@@ -1,0 +1,127 @@
+package de.jeanlucmakiola.clockula.data.alarms
+
+import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.domain.Alarm
+import de.jeanlucmakiola.clockula.domain.AlarmDraft
+import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.RepeatDays
+import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.testing.T0
+import de.jeanlucmakiola.clockula.testing.fullAlarm
+import de.jeanlucmakiola.clockula.testing.fullAlarmEntity
+import org.junit.jupiter.api.Test
+import kotlin.time.Instant
+
+/**
+ * The mapper is the single place a corrupt row is made harmless: reads degrade,
+ * they never throw, because a throw inside a cursor read is a crashed list.
+ */
+class AlarmMapperTest {
+
+    @Test
+    fun `a fully populated row maps field by field`() {
+        val alarm = AlarmMapper.toDomain(fullAlarmEntity())
+
+        assertThat(alarm).isEqualTo(
+            Alarm(
+                id = 42L,
+                time = TimeOfDay(7, 5),
+                label = "Gym",
+                enabled = true,
+                repeatDays = RepeatDays.WEEKDAYS,
+                skipNextOccurrence = true,
+                ringtoneUri = "content://media/42",
+                vibrate = false,
+                snoozeMinutes = 7,
+                snoozeLimit = 2,
+                volumeRampSeconds = 30,
+                dismissChallenge = DismissChallenge.MATH,
+                createdAt = Instant.fromEpochMilliseconds(1_700_000_000_000L),
+                updatedAt = Instant.fromEpochMilliseconds(1_700_000_060_000L),
+            ),
+        )
+    }
+
+    @Test
+    fun `a row round-trips through the domain model`() {
+        val entity = fullAlarmEntity()
+
+        assertThat(AlarmMapper.toEntity(AlarmMapper.toDomain(entity))).isEqualTo(entity)
+    }
+
+    @Test
+    fun `an alarm round-trips through the entity`() {
+        val alarm = fullAlarm()
+
+        assertThat(AlarmMapper.toDomain(AlarmMapper.toEntity(alarm))).isEqualTo(alarm)
+    }
+
+    @Test
+    fun `an unknown dismiss challenge degrades to none`() {
+        val entity = fullAlarmEntity().copy(dismissChallenge = "TELEPORT")
+
+        assertThat(AlarmMapper.toDomain(entity).dismissChallenge).isEqualTo(DismissChallenge.NONE)
+    }
+
+    @Test
+    fun `an absent dismiss challenge stays absent`() {
+        val entity = fullAlarmEntity().copy(dismissChallenge = null)
+
+        assertThat(AlarmMapper.toDomain(entity).dismissChallenge).isNull()
+    }
+
+    @Test
+    fun `an empty dismiss challenge degrades to none`() {
+        val entity = fullAlarmEntity().copy(dismissChallenge = "")
+
+        assertThat(AlarmMapper.toDomain(entity).dismissChallenge).isEqualTo(DismissChallenge.NONE)
+    }
+
+    @Test
+    fun `a corrupt repeat mask is sanitised`() {
+        val entity = fullAlarmEntity().copy(repeatDays = 255)
+
+        assertThat(AlarmMapper.toDomain(entity).repeatDays.mask).isEqualTo(127)
+    }
+
+    @Test
+    fun `an out-of-range time is clamped rather than thrown`() {
+        val entity = fullAlarmEntity().copy(hour = 25, minute = 88)
+
+        assertThat(AlarmMapper.toDomain(entity).time).isEqualTo(TimeOfDay(23, 59))
+    }
+
+    @Test
+    fun `a blank ringtone uri reads as absent`() {
+        val entity = fullAlarmEntity().copy(ringtoneUri = "")
+
+        assertThat(AlarmMapper.toDomain(entity).ringtoneUri).isNull()
+    }
+
+    @Test
+    fun `a draft becomes a new row stamped with the given instant`() {
+        val draft = AlarmDraft(TimeOfDay(6, 0), label = "Work", repeatDays = RepeatDays.WEEKDAYS)
+
+        val entity = AlarmMapper.toEntity(draft, T0)
+
+        assertThat(entity).isEqualTo(
+            AlarmEntity(
+                id = 0L,
+                hour = 6,
+                minute = 0,
+                label = "Work",
+                enabled = true,
+                repeatDays = 31,
+                skipNextOccurrence = false,
+                ringtoneUri = null,
+                vibrate = null,
+                snoozeMinutes = null,
+                snoozeLimit = null,
+                volumeRampSeconds = null,
+                dismissChallenge = null,
+                createdAt = T0.toEpochMilliseconds(),
+                updatedAt = T0.toEpochMilliseconds(),
+            ),
+        )
+    }
+}
