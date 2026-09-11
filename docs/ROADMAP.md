@@ -10,7 +10,10 @@ Status legend: ✅ done · 🚧 in progress · ⬜ not started
 
 ## Current state (one line)
 
-⬜ **Nothing built yet.** The spec is locked (`PLAN.md`); M0 is next.
+✅ **M0 done.** The project builds, installs and shows a themed placeholder;
+floret-kit is wired in as a composite build, the identity is seeded, and the
+full Codeberg-canonical release pipeline is in place. **M1** (the `core-prefs` +
+`core-di` extraction into floret-kit) is next.
 
 ---
 
@@ -42,7 +45,7 @@ Rules that hold across every iteration:
 
 ## v1 milestones
 
-### ⬜ M0 — Skeleton & pipeline
+### ✅ M0 — Skeleton & pipeline
 The project exists, builds, is themed, and ships itself.
 - Gradle project: `settings.gradle.kts`, version catalog copied from Agendula
   (drop `:provider`, add Room + KSP), AGP 9.x conventions, `vcsInfo` off on
@@ -58,6 +61,13 @@ The project exists, builds, is themed, and ships itself.
 - `README.md`, `LICENSE` (MIT), `CHANGELOG.md`, `.editorconfig`, `.gitattributes`,
   `.gitignore`, `docs/README.md` index.
 - **Done when:** it builds, installs, shows a themed placeholder, and CI is green.
+
+  ✅ `assembleDebug`, `lintDebug` and `testDebugUnitTest` all pass;
+  `scripts/check_reproducible_release.sh` reports every invariant holding.
+  Two notes for later: the store listing and `fastlane` changelogs are written
+  but no screenshots exist yet (M11), and `docs/ARCHITECTURE.md` is still
+  unwritten by design — M2 writes it, once there is an architecture to
+  describe.
 
 ### ⬜ M1 — floret-kit: `core-prefs` + `core-di`
 Pay the extraction the kit's roadmap has been waiting for a third app to trigger.
