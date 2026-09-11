@@ -1,0 +1,39 @@
+package de.jeanlucmakiola.clockula.domain.alarm
+
+import de.jeanlucmakiola.clockula.domain.Alarm
+import de.jeanlucmakiola.clockula.domain.AlarmSettings
+import kotlin.time.Instant
+
+data class UpcomingAlarm(
+    val alarm: Alarm,
+    val nextFire: Instant?,
+    val source: FireSource,
+)
+
+data class ScheduledFire(
+    val alarmId: Long,
+    val fireAt: Instant,
+    val source: FireSource,
+    val mode: ScheduleMode,
+)
+
+/** Everything the ringing service needs, rebuilt from persisted state after a kill. */
+data class RingSession(
+    val alarm: Alarm,
+    val settings: AlarmSettings,
+    val startedAt: Instant,
+    val canSnooze: Boolean,
+)
+
+sealed interface FireOutcome {
+    data class Ringing(val alarmId: Long) : FireOutcome
+    data object Ignored : FireOutcome
+}
+
+sealed interface SnoozeOutcome {
+    data class Snoozed(val alarmId: Long, val until: Instant, val remainingSnoozes: Int) : SnoozeOutcome
+
+    /** The limit was already reached; the alarm was dismissed instead. */
+    data class LimitReached(val alarmId: Long) : SnoozeOutcome
+    data object NotRinging : SnoozeOutcome
+}
