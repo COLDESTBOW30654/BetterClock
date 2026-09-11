@@ -1,0 +1,154 @@
+package de.jeanlucmakiola.clockula.data.prefs
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import app.cash.turbine.test
+import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.domain.ClockDefaults
+import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.floret.prefs.PrefStore
+import de.jeanlucmakiola.floret.prefs.ThemeMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * The clock defaults every alarm and timer inherits. A value the user could
+ * never choose must not come back out of a hand-edited or restored file, so
+ * both writes and reads clamp.
+ */
+class ClockPrefsTest {
+
+    private fun TestScope.newDataStore(tempDir: Path): DataStore<Preferences> =
+        PreferenceDataStoreFactory.create(
+            scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler) + Job()),
+            produceFile = { tempDir.resolve("clockula_prefs_test.preferences_pb").toFile() },
+        )
+
+    @Test
+    fun `a fresh install reads the documented defaults`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        assertThat(prefs.defaults.first()).isEqualTo(ClockDefaults())
+    }
+
+    @Test
+    fun `every default round-trips`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.setSnoozeMinutes(5)
+        prefs.setSnoozeLimit(1)
+        prefs.setVibrate(false)
+        prefs.setVolumeRampSeconds(0)
+        prefs.setAlarmRingtoneUri("content://a")
+        prefs.setTimerRingtoneUri("content://t")
+        prefs.setDismissChallenge(DismissChallenge.HOLD)
+        prefs.setTimerDuration(90.seconds)
+        prefs.setHomeZoneId("Europe/Berlin")
+
+        assertThat(prefs.defaults.first()).isEqualTo(
+            ClockDefaults(
+                snoozeMinutes = 5,
+                snoozeLimit = 1,
+                vibrate = false,
+                volumeRampSeconds = 0,
+                alarmRingtoneUri = "content://a",
+                timerRingtoneUri = "content://t",
+                dismissChallenge = DismissChallenge.HOLD,
+                timerDuration = 90.seconds,
+                homeZoneId = "Europe/Berlin",
+            ),
+        )
+    }
+
+    @Test
+    fun `the defaults do not re-emit when the same value is written again`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.defaults.test {
+            assertThat(awaitItem()).isEqualTo(ClockDefaults())
+
+            prefs.setSnoozeMinutes(ClockDefaults().snoozeMinutes)
+
+            expectNoEvents()
+            cancel()
+        }
+    }
+
+    @Test
+    fun `snooze minutes clamp on write`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.setSnoozeMinutes(0)
+        assertThat(prefs.defaults.first().snoozeMinutes).isEqualTo(1)
+
+        prefs.setSnoozeMinutes(999)
+        assertThat(prefs.defaults.first().snoozeMinutes).isEqualTo(60)
+    }
+
+    @Test
+    fun `a corrupt stored snooze value clamps on read`(@TempDir tempDir: Path) = runTest {
+        val dataStore = newDataStore(tempDir)
+        val prefs = SettingsPrefs(PrefStore(dataStore))
+
+        dataStore.updateData { stored ->
+            stored.toMutablePreferences().apply { this[intPreferencesKey("default_snooze_minutes")] = -5 }
+        }
+
+        assertThat(prefs.defaults.first().snoozeMinutes).isEqualTo(1)
+    }
+
+    @Test
+    fun `a corrupt dismiss challenge degrades to none`(@TempDir tempDir: Path) = runTest {
+        val dataStore = newDataStore(tempDir)
+        val prefs = SettingsPrefs(PrefStore(dataStore))
+
+        dataStore.updateData { stored ->
+            stored.toMutablePreferences()
+                .apply { this[stringPreferencesKey("default_dismiss_challenge")] = "TELEPORT" }
+        }
+
+        assertThat(prefs.defaults.first().dismissChallenge).isEqualTo(DismissChallenge.NONE)
+    }
+
+    @Test
+    fun `a home zone the device no longer knows reads back as absent`(@TempDir tempDir: Path) = runTest {
+        val dataStore = newDataStore(tempDir)
+        val prefs = SettingsPrefs(PrefStore(dataStore))
+
+        dataStore.updateData { stored ->
+            stored.toMutablePreferences().apply { this[stringPreferencesKey("home_zone_id")] = "Mars/Phobos" }
+        }
+        assertThat(prefs.defaults.first().homeZoneId).isNull()
+
+        prefs.setHomeZoneId("  Europe/Berlin  ")
+        assertThat(prefs.defaults.first().homeZoneId).isEqualTo("Europe/Berlin")
+
+        prefs.setHomeZoneId(null)
+        assertThat(prefs.defaults.first().homeZoneId).isNull()
+    }
+
+    @Test
+    fun `writing a clock default does not disturb the appearance flows`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.themeMode.test {
+            assertThat(awaitItem()).isEqualTo(ThemeMode.SYSTEM)
+
+            prefs.setSnoozeMinutes(5)
+
+            expectNoEvents()
+            cancel()
+        }
+    }
+}
