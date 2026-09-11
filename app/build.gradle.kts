@@ -123,6 +123,14 @@ android {
         informational += listOf("MissingTranslation", "MissingQuantity")
     }
 
+    // The exported schema doubles as an androidTest asset, so M3's
+    // MigrationTestHelper can open a v1 database on the device.
+    sourceSets {
+        getByName("androidTest") {
+            assets.srcDir("$projectDir/schemas")
+        }
+    }
+
     testOptions {
         unitTests {
             all { it.useJUnitPlatform() }
