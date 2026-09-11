@@ -20,3 +20,11 @@ interface WallClock {
 interface ElapsedRealtimeClock {
     fun elapsedRealtime(): Duration
 }
+
+/**
+ * The device's current zone. Injected, never `ZoneId.systemDefault()` at a call
+ * site, so a zone change is a value a test can hand over.
+ */
+interface ZoneProvider {
+    fun current(): java.time.ZoneId
+}

@@ -3,10 +3,12 @@ package de.jeanlucmakiola.clockula.data.time
 import android.os.SystemClock
 import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.domain.time.WallClock
+import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /** The device's calendar time. Moves with the user, the network and DST. */
 class SystemWallClock @Inject constructor() : WallClock {
@@ -20,4 +22,10 @@ class SystemWallClock @Inject constructor() : WallClock {
  */
 class SystemElapsedRealtimeClock @Inject constructor() : ElapsedRealtimeClock {
     override fun elapsedRealtime(): Duration = SystemClock.elapsedRealtime().milliseconds
+}
+
+/** The device's zone, read afresh on every call so a zone change is picked up. */
+@Singleton
+class SystemZoneProvider @Inject constructor() : ZoneProvider {
+    override fun current(): java.time.ZoneId = java.time.ZoneId.systemDefault()
 }
