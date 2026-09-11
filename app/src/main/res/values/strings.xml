@@ -2,6 +2,16 @@
     <string name="app_name">Clockula</string>
     <string name="app_tagline">A modern Material 3 Expressive clock app.\nComing into bloom.</string>
 
+    <!-- Alarms (M3): the notification channels and the ring actions -->
+    <string name="channel_alarm_ring_name">Ringing alarms</string>
+    <string name="channel_alarm_ring_description">The full-screen alarm while it is ringing. Turning this off does not silence an alarm.</string>
+    <string name="channel_alarm_snoozed_name">Snoozed alarms</string>
+    <string name="channel_alarm_snoozed_description">A quiet reminder that an alarm is snoozed, and when it comes back.</string>
+    <string name="alarm_notification_title">Alarm</string>
+    <string name="alarm_action_snooze">Snooze</string>
+    <string name="alarm_action_dismiss">Dismiss</string>
+    <string name="alarm_snoozed_until">Snoozed until %1$s</string>
+
     <!-- Crash reporting (floret-kit core-crash) -->
     <string name="crash_report_issue_title">Crash report</string>
     <string name="report_issue_url" translatable="false">https://codeberg.org/jlmakiola/clockula/issues/new</string>
