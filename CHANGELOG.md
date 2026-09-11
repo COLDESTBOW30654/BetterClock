@@ -21,3 +21,11 @@ Tag sections feed the release notes — see [`docs/RELEASING.md`](docs/RELEASING
   translations, release (F-Droid repo + Codeberg release + Google Play) and
   Renovate, with the F-Droid reproducibility rules intact.
 - The locked specification: `docs/PLAN.md` and `docs/ROADMAP.md`.
+- Preferences over floret-kit's new `core-prefs`: `SettingsPrefs` holds the
+  appearance slice (theme mode, dynamic colour) in a DataStore of Clockula's own,
+  under the family's key names. The theme now follows the stored preference —
+  light/dark override and dynamic colour persist across launches instead of
+  always following the system — and an unrelated preference write no longer
+  re-emits it.
+- floret-kit's `core-di` supplies the `@IoDispatcher` the preference store runs
+  on, so Clockula no longer declares its own dispatcher qualifier.

@@ -10,10 +10,10 @@ Status legend: ✅ done · 🚧 in progress · ⬜ not started
 
 ## Current state (one line)
 
-✅ **M0 done.** The project builds, installs and shows a themed placeholder;
-floret-kit is wired in as a composite build, the identity is seeded, and the
-full Codeberg-canonical release pipeline is in place. **M1** (the `core-prefs` +
-`core-di` extraction into floret-kit) is next.
+✅ **M1 done.** floret-kit 0.4.0 ships `core-prefs` and `core-di`, and Clockula's
+theme now follows its own stored preference over a typed DataStore. **M2** (the
+whole storage stack — Room, domain models, repositories, and the first
+`ARCHITECTURE.md`) is next.
 
 ---
 
@@ -69,7 +69,7 @@ The project exists, builds, is themed, and ships itself.
   unwritten by design — M2 writes it, once there is an architecture to
   describe.
 
-### ⬜ M1 — floret-kit: `core-prefs` + `core-di`
+### ✅ M1 — floret-kit: `core-prefs` + `core-di`
 Pay the extraction the kit's roadmap has been waiting for a third app to trigger.
 - In the kit: `core-prefs` (`ThemeMode`, `dynamicColor`, typed DataStore wrapper,
   `toEnum()`) and `core-di` (`@IoDispatcher` + provider), each with tests, module
@@ -78,6 +78,17 @@ Pay the extraction the kit's roadmap has been waiting for a third app to trigger
   scope** — note it in the kit's roadmap as a follow-up.
 - **Done when:** the kit's tests pass, Clockula builds against the new modules,
   and both repos are committed (submodule first, then the pointer bump).
+
+  ✅ floret-kit 0.4.0. `core-prefs` (56 kit tests) gives the family a typed
+  `Pref<T>`/`PrefStore` over DataStore; reads degrade to the default instead of
+  throwing, and `flow()` is distinct-until-changed. The appearance key names are
+  frozen at what Calendula and Agendula already write, so the sibling migration —
+  a follow-up in the kit's roadmap, not here — needs no data migration.
+  `core-di` carries `hilt-compiler` itself, since an `@InstallIn` module only
+  reaches a consumer's component if its own library was processed; Clockula's
+  `assembleDebug` is the integration test for that binding. Clockula's theme now
+  reads the stored preference, with the DataStore built on a corruption handler
+  so an unreadable prefs file cannot brick startup.
 
 ### ⬜ M2 — Data layer
 The whole storage stack, headless. No UI.
