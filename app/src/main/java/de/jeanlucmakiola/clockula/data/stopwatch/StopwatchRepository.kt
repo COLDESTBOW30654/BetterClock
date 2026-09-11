@@ -19,4 +19,7 @@ interface StopwatchRepository {
 
     /** Marks a lap at the current elapsed value. Returns null unless the stopwatch is RUNNING. */
     suspend fun lap(): Lap?
+
+    /** PAUSED at the banked `accumulated`, discarding the segment the reboot lost. No-op otherwise. */
+    suspend fun pauseAfterReboot()
 }

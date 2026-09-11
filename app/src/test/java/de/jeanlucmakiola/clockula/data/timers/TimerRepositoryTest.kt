@@ -299,4 +299,92 @@ class TimerRepositoryTest {
         assertThat(repository.timers().first()).isEqualTo(before)
         assertThat(repository.find(999L)).isNull()
     }
+
+    // --- M3: the post-reboot repair ---
+
+    @Test
+    fun `the repair re-anchors a running timer from its wall-clock fallback`() = runTest {
+        val id = startedTimer()
+        elapsed.reboot(50.seconds)
+        wallClock.advance(2.minutes)
+
+        repository.repairAfterReboot()
+
+        val timer = repository.find(id)!!
+        assertThat(timer.state).isEqualTo(TimerState.RUNNING)
+        assertThat(timer.remaining).isEqualTo(3.minutes)
+        assertThat(timer.endsAtElapsedRealtime).isEqualTo(50.seconds + 3.minutes)
+        assertThat(timer.startedAtElapsedRealtime).isEqualTo(50.seconds)
+        assertThat(timer.endsAtWallClock).isEqualTo(T0 + 5.minutes)
+    }
+
+    @Test
+    fun `a running timer whose wall-clock end has passed is expired by the repair`() = runTest {
+        val id = startedTimer()
+        elapsed.reboot(50.seconds)
+        wallClock.advance(10.minutes)
+
+        repository.repairAfterReboot()
+
+        val timer = repository.find(id)!!
+        assertThat(timer.state).isEqualTo(TimerState.EXPIRED)
+        assertThat(timer.remaining).isEqualTo(Duration.ZERO)
+        assertThat(
+            listOf(timer.startedAtElapsedRealtime, timer.endsAtElapsedRealtime, timer.endsAtWallClock),
+        ).containsExactly(null, null, null)
+    }
+
+    @Test
+    fun `the repair leaves every timer that was not running exactly as it was`() = runTest {
+        val paused = repository.create(TimerDraft(5.minutes, "paused"))
+        repository.start(paused)
+        elapsed.value = 1_100.seconds
+        repository.pause(paused)
+        repository.create(TimerDraft(3.minutes, "idle"))
+        val expired = repository.create(TimerDraft(1.minutes, "expired"))
+        repository.markExpired(expired)
+        elapsed.reboot(50.seconds)
+        wallClock.advance(2.minutes)
+        val before = dao.stored
+
+        repository.repairAfterReboot()
+
+        assertThat(dao.stored).isEqualTo(before)
+    }
+
+    @Test
+    fun `a running timer with no wall-clock fallback is paused at what it banked`() = runTest {
+        val id = startedTimer()
+        dao.update(dao.findById(id)!!.copy(endsAtWallClockMillis = null))
+        elapsed.reboot(50.seconds)
+
+        repository.repairAfterReboot()
+
+        val timer = repository.find(id)!!
+        assertThat(timer.state).isEqualTo(TimerState.PAUSED)
+        assertThat(timer.remaining).isAtLeast(Duration.ZERO)
+        assertThat(timer.remaining).isEqualTo(5.minutes)
+    }
+
+    @Test
+    fun `the repair closes the blind spot a reboot opens under a running timer`() = runTest {
+        val id = repository.create(TimerDraft(2.hours, "Roast"))
+        repository.start(id)
+
+        // A new boot whose uptime has already climbed past the stored start anchor,
+        // and half an hour of wall-clock time gone with it.
+        elapsed.reboot(5_000.seconds)
+        wallClock.advance(30.minutes)
+
+        val beforeRepair = repository.find(id)!!.snapshotAt(elapsed.elapsedRealtime(), wallClock.now())
+        assertThat(beforeRepair.isRunning).isTrue()
+        assertThat(beforeRepair.anchorIsStale).isFalse()
+        assertThat(beforeRepair.remaining).isNotEqualTo(90.minutes)
+
+        repository.repairAfterReboot()
+
+        val repaired = repository.find(id)!!.snapshotAt(elapsed.elapsedRealtime(), wallClock.now())
+        assertThat(repaired.remaining - 90.minutes).isLessThan(1.seconds)
+        assertThat(90.minutes - repaired.remaining).isLessThan(1.seconds)
+    }
 }

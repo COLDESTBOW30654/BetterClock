@@ -79,4 +79,17 @@ class StopwatchRepositoryImpl @Inject constructor(
         stateStore.set(run.copy(lastLapCumulative = cumulative))
         return LapMapper.toDomain(entity)
     }
+
+    /**
+     * The segment since [StopwatchRun.startedAtElapsedRealtime] ran on a clock the
+     * reboot reset, so it cannot be measured — and the stopwatch has no wall-clock
+     * fallback by design. Banking what was already accumulated loses the segment
+     * honestly; carrying the anchor over would invent one.
+     */
+    override suspend fun pauseAfterReboot() {
+        val run = stateStore.current()
+        if (run.state != StopwatchState.RUNNING) return
+
+        stateStore.set(run.copy(state = StopwatchState.PAUSED, startedAtElapsedRealtime = null))
+    }
 }

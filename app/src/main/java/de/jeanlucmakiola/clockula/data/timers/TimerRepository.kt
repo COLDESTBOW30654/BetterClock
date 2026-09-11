@@ -27,4 +27,13 @@ interface TimerRepository {
     suspend fun markExpired(id: Long)
 
     suspend fun reorder(idsInOrder: List<Long>)
+
+    /**
+     * Rewrites every RUNNING timer's monotonic anchors from its wall-clock
+     * fallback. Call once at the top of a new boot, before the new uptime can
+     * climb past a stored anchor. A timer already past its wall-clock end
+     * becomes EXPIRED; one with no wall-clock fallback becomes PAUSED at its
+     * banked remaining.
+     */
+    suspend fun repairAfterReboot()
 }

@@ -101,6 +101,32 @@ class TimerRepositoryImpl @Inject constructor(
     }
 
     /**
+     * A reboot invalidates every monotonic anchor, and the new boot's uptime
+     * eventually climbs past the stored one — at which point a dead anchor looks
+     * live. The wall-clock end is the only thing a reboot leaves standing, so
+     * every RUNNING timer is re-anchored from it.
+     */
+    override suspend fun repairAfterReboot() {
+        val now = elapsedRealtimeClock.elapsedRealtime()
+        val wall = wallClock.now()
+        for (entity in dao.running()) {
+            edit(entity.id, wall) { timer ->
+                val endsAt = timer.endsAtWallClock
+                    // No fallback to re-anchor from: bank what it had rather than
+                    // invent a remainder.
+                    ?: return@edit timer.copy(state = TimerState.PAUSED).cleared()
+
+                val left = endsAt - wall
+                if (left <= Duration.ZERO) {
+                    timer.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO).cleared()
+                } else {
+                    timer.anchored(left, now, wall)
+                }
+            }
+        }
+    }
+
+    /**
      * The row is read, transformed and written back in one DAO transaction, so a
      * second writer racing this one cannot have its write swallowed whole. A
      * missing row, or a [transform] returning null, writes nothing.

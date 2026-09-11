@@ -222,4 +222,69 @@ class StopwatchRepositoryTest {
         )
         assertThat(repository.laps().first().map { it.index }).containsExactly(1)
     }
+
+    // --- M3: the post-reboot repair ---
+
+    @Test
+    fun `pausing after a reboot banks what was accumulated and invents no segment`(@TempDir tempDir: Path) =
+        runTest {
+            val repository = repository(tempDir)
+            repository.start()
+            clock.reboot(20.seconds)
+
+            repository.pauseAfterReboot()
+
+            val run = repository.run().first()
+            assertThat(run.state).isEqualTo(StopwatchState.PAUSED)
+            assertThat(run.accumulated).isEqualTo(Duration.ZERO)
+            assertThat(run.startedAtElapsedRealtime).isNull()
+        }
+
+    @Test
+    fun `pausing after a reboot leaves a paused or idle run untouched`(@TempDir tempDir: Path) = runTest {
+        val repository = repository(tempDir)
+        repository.start()
+        clock.value = 1_030.seconds
+        repository.pause()
+        val paused = repository.run().first()
+
+        repository.pauseAfterReboot()
+
+        assertThat(repository.run().first()).isEqualTo(paused)
+    }
+
+    @Test
+    fun `an idle run is not written at all by the reboot repair`(@TempDir tempDir: Path) = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler) + Job()),
+            produceFile = { tempDir.resolve("stopwatch_idle_test.preferences_pb").toFile() },
+        )
+        val repository = StopwatchRepositoryImpl(dao, StopwatchStateStore(PrefStore(dataStore)), clock)
+
+        repository.pauseAfterReboot()
+
+        assertThat(dataStore.data.first().asMap()).isEmpty()
+    }
+
+    @Test
+    fun `the record written by the reboot repair still holds no wall-clock value`(@TempDir tempDir: Path) =
+        runTest {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler) + Job()),
+                produceFile = { tempDir.resolve("stopwatch_keys_test.preferences_pb").toFile() },
+            )
+            val repository = StopwatchRepositoryImpl(dao, StopwatchStateStore(PrefStore(dataStore)), clock)
+            repository.start()
+            clock.reboot(20.seconds)
+
+            repository.pauseAfterReboot()
+
+            val snapshot = dataStore.data.first().asMap()
+            assertThat(snapshot.values.filterIsInstance<Long>().filter { it >= 1_000_000_000_000L }).isEmpty()
+            assertThat(snapshot.keys.map { it.name }).containsExactly(
+                "stopwatch_state",
+                "stopwatch_accumulated_millis",
+                "stopwatch_last_lap_cumulative_millis",
+            )
+        }
 }

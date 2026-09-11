@@ -18,6 +18,9 @@ abstract class TimerDao {
     @Query("SELECT * FROM timers WHERE id = :id LIMIT 1")
     abstract suspend fun findById(id: Long): TimerEntity?
 
+    @Query("SELECT * FROM timers WHERE state = 'RUNNING'")
+    abstract suspend fun running(): List<TimerEntity>
+
     @Query("SELECT MAX(sort_order) FROM timers")
     abstract suspend fun maxSortOrder(): Int?
 
