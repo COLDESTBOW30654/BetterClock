@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.data.alarms.AlarmEntity
+import de.jeanlucmakiola.clockula.data.alarms.AlarmStateEntity
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -110,7 +111,45 @@ class ClockulaDatabaseTest {
     }
 
     @Test
-    fun theDatabaseOpensAtVersionOne() {
-        assertThat(db.openHelper.readableDatabase.version).isEqualTo(1)
+    fun upsertingTheSameAlarmStateTwiceLeavesOneRow() = runBlocking {
+        val id = db.alarmDao().insert(alarm(hour = 7, enabled = true))
+        db.alarmStateDao().upsert(ringState(alarmId = id, snoozeCount = 1))
+
+        db.alarmStateDao().upsert(ringState(alarmId = id, snoozeCount = 2))
+
+        assertThat(db.alarmStateDao().observeAll().first()).hasSize(1)
+        assertThat(db.alarmStateDao().findByAlarmId(id)!!.snoozeCount).isEqualTo(2)
     }
+
+    @Test
+    fun ringingReturnsTheRowThatStartedRingingLast() = runBlocking {
+        val first = db.alarmDao().insert(alarm(hour = 7, enabled = true))
+        val second = db.alarmDao().insert(alarm(hour = 8, enabled = true))
+        db.alarmStateDao().upsert(ringState(alarmId = first, ringingSince = 1_700_000_000_000L))
+        db.alarmStateDao().upsert(ringState(alarmId = second, ringingSince = 1_700_000_060_000L))
+
+        val ringing = db.alarmStateDao().ringing()
+
+        assertThat(ringing!!.alarmId).isEqualTo(second)
+    }
+
+    @Test
+    fun theDatabaseOpensAtVersionTwoAndTheNewDaoEmits() = runBlocking {
+        assertThat(db.openHelper.readableDatabase.version).isEqualTo(2)
+
+        assertThat(db.alarmStateDao().observeAll().first()).isEmpty()
+    }
+
+    private fun ringState(
+        alarmId: Long,
+        snoozeCount: Int = 0,
+        ringingSince: Long? = null,
+    ) = AlarmStateEntity(
+        alarmId = alarmId,
+        snoozedUntil = null,
+        snoozeCount = snoozeCount,
+        ringingSince = ringingSince,
+        handledOccurrence = null,
+        skippedOccurrence = null,
+    )
 }

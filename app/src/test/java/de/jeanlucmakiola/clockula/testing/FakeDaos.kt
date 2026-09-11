@@ -2,6 +2,8 @@ package de.jeanlucmakiola.clockula.testing
 
 import de.jeanlucmakiola.clockula.data.alarms.AlarmDao
 import de.jeanlucmakiola.clockula.data.alarms.AlarmEntity
+import de.jeanlucmakiola.clockula.data.alarms.AlarmStateDao
+import de.jeanlucmakiola.clockula.data.alarms.AlarmStateEntity
 import de.jeanlucmakiola.clockula.data.stopwatch.LapDao
 import de.jeanlucmakiola.clockula.data.stopwatch.LapEntity
 import de.jeanlucmakiola.clockula.data.timers.TimerDao
@@ -40,7 +42,10 @@ class FakeAlarmDao(
     override suspend fun enabled(): List<AlarmEntity> = sorted(rows.value).filter { it.enabled }
 
     override suspend fun insert(alarm: AlarmEntity): Long {
-        val id = if (alarm.id == 0L) nextRowId++ else alarm.id
+        val id = if (alarm.id == 0L) nextRowId else alarm.id
+        // SQLite hands out `max(rowid) + 1`, so a row inserted with an explicit
+        // id moves the allocator past it — the next generated id never collides.
+        nextRowId = maxOf(nextRowId, id + 1L)
         rows.update { it + alarm.copy(id = id) }
         return id
     }
@@ -82,6 +87,8 @@ open class FakeTimerDao(initial: List<TimerEntity> = emptyList()) : TimerDao() {
         rows.map { rows -> rows.firstOrNull { it.id == id } }
 
     override suspend fun findById(id: Long): TimerEntity? = rows.value.firstOrNull { it.id == id }
+
+    override suspend fun running(): List<TimerEntity> = sorted(rows.value).filter { it.state == "RUNNING" }
 
     override suspend fun maxSortOrder(): Int? = rows.value.maxOfOrNull { it.sortOrder }
 
@@ -167,4 +174,53 @@ class FakeLapDao(initial: List<LapEntity> = emptyList()) : LapDao() {
     override suspend fun deleteAll() {
         rows.value = emptyList()
     }
+}
+
+/**
+ * The `alarm_states` table in memory. When it is given the alarm table it
+ * enforces the same foreign key SQLite would, so a test cannot write ring state
+ * for an alarm that is no longer there and call it passing.
+ */
+class FakeAlarmStateDao(
+    initial: List<AlarmStateEntity> = emptyList(),
+    private val alarms: FakeAlarmDao? = null,
+) : AlarmStateDao {
+
+    private val rows = MutableStateFlow(initial)
+
+    /** Every write this DAO has seen, so "a read wrote nothing" is assertable. */
+    var writes: Int = 0
+        private set
+
+    val stored: List<AlarmStateEntity> get() = sorted(rows.value)
+
+    override fun observeAll(): Flow<List<AlarmStateEntity>> = rows.map(::sorted)
+
+    override suspend fun findByAlarmId(alarmId: Long): AlarmStateEntity? =
+        rows.value.firstOrNull { it.alarmId == alarmId }
+
+    override suspend fun ringing(): AlarmStateEntity? =
+        rows.value.filter { it.ringingSince != null }.maxByOrNull { it.ringingSince!! }
+
+    override suspend fun upsert(state: AlarmStateEntity) {
+        alarms?.let { table ->
+            check(table.stored.any { it.id == state.alarmId }) {
+                "FOREIGN KEY constraint failed: no alarm ${state.alarmId}"
+            }
+        }
+        writes++
+        rows.update { rows -> rows.filterNot { it.alarmId == state.alarmId } + state }
+    }
+
+    override suspend fun deleteByAlarmId(alarmId: Long) {
+        writes++
+        rows.update { rows -> rows.filterNot { it.alarmId == alarmId } }
+    }
+
+    override suspend fun deleteAll() {
+        writes++
+        rows.value = emptyList()
+    }
+
+    private fun sorted(rows: List<AlarmStateEntity>): List<AlarmStateEntity> = rows.sortedBy { it.alarmId }
 }

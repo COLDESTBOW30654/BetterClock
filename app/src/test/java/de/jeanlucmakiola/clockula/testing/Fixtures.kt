@@ -10,6 +10,11 @@ import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerState
+import de.jeanlucmakiola.clockula.domain.alarm.AlarmRingState
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -98,4 +103,86 @@ fun lapEntity(): LapEntity = LapEntity(
     lapIndex = 3,
     splitMillis = 1_234L,
     cumulativeMillis = 5_678L,
+)
+
+// --- M3: zones, instants and alarm fixtures ---
+
+/** Berlin 2026: spring forward 2026-03-29 02:00→03:00, fall back 2026-10-25 03:00→02:00. */
+val BERLIN: ZoneId = ZoneId.of("Europe/Berlin")
+
+/** New York 2026: spring forward 2026-03-08, fall back 2026-11-01. */
+val NEW_YORK: ZoneId = ZoneId.of("America/New_York")
+
+/** Lord Howe 2026: a **30-minute** gap on 2026-10-04 at 02:00. */
+val LORD_HOWE: ZoneId = ZoneId.of("Australia/Lord_Howe")
+
+/** Apia 2011: the calendar day 2011-12-30 never happened. */
+val APIA: ZoneId = ZoneId.of("Pacific/Apia")
+
+val UTC_ZONE: ZoneId = ZoneId.of("UTC")
+
+/**
+ * A local wall-clock reading resolved in [zone] the way `java.time` resolves
+ * it. Use it for *inputs*; spell expectations with [offsetInstant] so an
+ * assertion never restates the behaviour under test.
+ */
+fun instantAt(zone: ZoneId, iso: String): Instant =
+    ZonedDateTime.of(LocalDateTime.parse(iso), zone).toInstant().toKotlinInstant()
+
+/** An absolute instant, spelled with the offset it is expected to carry: `"2026-03-29T03:30+02:00"`. */
+fun offsetInstant(iso: String): Instant = OffsetDateTime.parse(iso).toInstant().toKotlinInstant()
+
+/** What [this] reads as on a wall clock in [zone]. */
+fun Instant.localAt(zone: ZoneId): LocalDateTime =
+    java.time.Instant.ofEpochMilli(toEpochMilliseconds()).atZone(zone).toLocalDateTime()
+
+/** The offset [zone] was on at [this]. */
+fun Instant.offsetAt(zone: ZoneId): java.time.ZoneOffset =
+    java.time.Instant.ofEpochMilli(toEpochMilliseconds()).atZone(zone).offset
+
+private fun java.time.Instant.toKotlinInstant(): Instant = Instant.fromEpochMilliseconds(toEpochMilli())
+
+/** An alarm with only the fields M3 reasons about spelled out. */
+fun alarmAt(
+    id: Long = 1L,
+    hour: Int,
+    minute: Int = 0,
+    repeatDays: RepeatDays = RepeatDays.NONE,
+    enabled: Boolean = true,
+    skipNextOccurrence: Boolean = false,
+    snoozeMinutes: Int? = null,
+    snoozeLimit: Int? = null,
+    label: String = "Wake up",
+): Alarm = Alarm(
+    id = id,
+    time = TimeOfDay(hour, minute),
+    label = label,
+    enabled = enabled,
+    repeatDays = repeatDays,
+    skipNextOccurrence = skipNextOccurrence,
+    ringtoneUri = null,
+    vibrate = null,
+    snoozeMinutes = snoozeMinutes,
+    snoozeLimit = snoozeLimit,
+    volumeRampSeconds = null,
+    dismissChallenge = null,
+    createdAt = T0,
+    updatedAt = T0,
+)
+
+/** Ring state, defaulted to the record an alarm with no stored row reads back as. */
+fun ringState(
+    alarmId: Long = 1L,
+    snoozedUntil: Instant? = null,
+    snoozeCount: Int = 0,
+    ringingSince: Instant? = null,
+    handledOccurrence: Instant? = null,
+    skippedOccurrence: Instant? = null,
+): AlarmRingState = AlarmRingState(
+    alarmId = alarmId,
+    snoozedUntil = snoozedUntil,
+    snoozeCount = snoozeCount,
+    ringingSince = ringingSince,
+    handledOccurrence = handledOccurrence,
+    skippedOccurrence = skippedOccurrence,
 )
