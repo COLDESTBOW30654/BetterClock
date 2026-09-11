@@ -21,8 +21,8 @@ import java.io.File
 import javax.inject.Singleton
 
 /**
- * Clockula's storage bindings. M1 wires the preference half only; the Room
- * database and its DAOs join this module in M2.
+ * The DataStore half of Clockula's storage. The Room database and its DAOs live
+ * next door in `DatabaseModule`.
  */
 @Module
 @InstallIn(SingletonComponent::class)
