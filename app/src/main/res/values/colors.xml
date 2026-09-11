@@ -1,0 +1,7 @@
+<resources>
+    <!-- Seed color: muted sage. Material 3 derives Light & Dark schemes from this.
+         The third 120-degree hue rotation of Calendula's slate; see ui/theme/Color.kt. -->
+    <color name="seed">#FF6B7A5C</color>
+    <!-- Adaptive icon background -->
+    <color name="ic_launcher_background">#FF6B7A5C</color>
+</resources>

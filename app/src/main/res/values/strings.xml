@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Clockula</string>
+    <string name="app_tagline">A modern Material 3 Expressive clock app.\nComing into bloom.</string>
+
+    <!-- Crash reporting (floret-kit core-crash) -->
+    <string name="crash_report_issue_title">Crash report</string>
+    <string name="report_issue_url" translatable="false">https://codeberg.org/jlmakiola/clockula/issues/new</string>
+</resources>
