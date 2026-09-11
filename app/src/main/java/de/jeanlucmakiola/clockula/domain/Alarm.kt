@@ -1,0 +1,131 @@
+package de.jeanlucmakiola.clockula.domain
+
+import java.time.DayOfWeek
+import kotlin.time.Instant
+
+/** A local time of day. Always valid; use [clamped] at a data boundary. */
+data class TimeOfDay(val hour: Int, val minute: Int) {
+
+    init {
+        require(hour in 0..23) { "hour out of range: $hour" }
+        require(minute in 0..59) { "minute out of range: $minute" }
+    }
+
+    /** Minutes since local midnight, 0..1439. */
+    val minutesOfDay: Int get() = hour * 60 + minute
+
+    companion object {
+        /** Never throws — out-of-range input is clamped into range. */
+        fun clamped(hour: Int, minute: Int): TimeOfDay =
+            TimeOfDay(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
+    }
+}
+
+/**
+ * The days an alarm repeats on, as a 7-bit mask: bit `n` is ISO day `n + 1`,
+ * so Monday is bit 0 and Sunday is bit 6. The constructor is private; every
+ * entry point sanitises, so a corrupt stored mask can never widen the set.
+ */
+@JvmInline
+value class RepeatDays private constructor(val mask: Int) {
+
+    /** Iteration order MONDAY..SUNDAY. */
+    val days: Set<DayOfWeek>
+        get() = DayOfWeek.entries.filterTo(LinkedHashSet()) { it in this }
+
+    val isRepeating: Boolean get() = mask != 0
+
+    operator fun contains(day: DayOfWeek): Boolean = mask and day.bit != 0
+
+    operator fun plus(day: DayOfWeek): RepeatDays = RepeatDays(mask or day.bit)
+
+    operator fun minus(day: DayOfWeek): RepeatDays = RepeatDays(mask and day.bit.inv())
+
+    companion object {
+        const val ALL_MASK: Int = 0b111_1111
+
+        val NONE: RepeatDays = RepeatDays(0)
+        val EVERY_DAY: RepeatDays = RepeatDays(ALL_MASK)
+        val WEEKDAYS: RepeatDays = of(
+            DayOfWeek.MONDAY,
+            DayOfWeek.TUESDAY,
+            DayOfWeek.WEDNESDAY,
+            DayOfWeek.THURSDAY,
+            DayOfWeek.FRIDAY,
+        )
+        val WEEKENDS: RepeatDays = of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
+
+        /** Keeps only bits 0..6; never throws. The only way to build one from stored data. */
+        fun fromMask(mask: Int): RepeatDays = RepeatDays(mask and ALL_MASK)
+
+        fun of(days: Set<DayOfWeek>): RepeatDays =
+            RepeatDays(days.fold(0) { mask, day -> mask or day.bit })
+
+        fun of(vararg days: DayOfWeek): RepeatDays =
+            RepeatDays(days.fold(0) { mask, day -> mask or day.bit })
+
+        /** ISO day `n` lives in bit `n - 1`, so `DayOfWeek.value` needs no lookup table. */
+        private val DayOfWeek.bit: Int get() = 1 shl (value - 1)
+    }
+}
+
+/** The optional barrier between a ringing alarm and dismissing it. */
+enum class DismissChallenge { NONE, MATH, HOLD }
+
+/**
+ * One alarm as the app sees it. The nullable fields are **overrides**: null
+ * means "inherit [ClockDefaults]". Resolve with [resolveSettings].
+ */
+data class Alarm(
+    val id: Long,
+    val time: TimeOfDay,
+    val label: String,
+    val enabled: Boolean,
+    val repeatDays: RepeatDays,
+    val skipNextOccurrence: Boolean,
+    val ringtoneUri: String?,
+    val vibrate: Boolean?,
+    val snoozeMinutes: Int?,
+    val snoozeLimit: Int?,
+    val volumeRampSeconds: Int?,
+    val dismissChallenge: DismissChallenge?,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
+
+/** Everything needed to create an alarm; the repository supplies id and timestamps. */
+data class AlarmDraft(
+    val time: TimeOfDay,
+    val label: String = "",
+    val enabled: Boolean = true,
+    val repeatDays: RepeatDays = RepeatDays.NONE,
+    val ringtoneUri: String? = null,
+    val vibrate: Boolean? = null,
+    val snoozeMinutes: Int? = null,
+    val snoozeLimit: Int? = null,
+    val volumeRampSeconds: Int? = null,
+    val dismissChallenge: DismissChallenge? = null,
+)
+
+/** An alarm's overrides resolved against the app defaults — no nullables left. */
+data class AlarmSettings(
+    val ringtoneUri: String?,
+    val vibrate: Boolean,
+    val snoozeMinutes: Int,
+    val snoozeLimit: Int,
+    val volumeRampSeconds: Int,
+    val dismissChallenge: DismissChallenge,
+)
+
+/**
+ * `?:` throughout, never `takeIf`/truthiness: a stored `false` is a choice the
+ * user made, not an absent value.
+ */
+fun Alarm.resolveSettings(defaults: ClockDefaults): AlarmSettings = AlarmSettings(
+    ringtoneUri = ringtoneUri ?: defaults.alarmRingtoneUri,
+    vibrate = vibrate ?: defaults.vibrate,
+    snoozeMinutes = snoozeMinutes ?: defaults.snoozeMinutes,
+    snoozeLimit = snoozeLimit ?: defaults.snoozeLimit,
+    volumeRampSeconds = volumeRampSeconds ?: defaults.volumeRampSeconds,
+    dismissChallenge = dismissChallenge ?: defaults.dismissChallenge,
+)
