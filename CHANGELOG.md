@@ -30,8 +30,8 @@ Tag sections feed the release notes — see [`docs/RELEASING.md`](docs/RELEASING
 - floret-kit's `core-di` supplies the `@IoDispatcher` the preference store runs
   on, so Clockula no longer declares its own dispatcher qualifier.
 - Clockula's own storage, headless: a Room database with `alarms`, `timers`,
-  `world_clocks` and `stopwatch_laps`, its version-1 schema exported and
-  committed so every future migration is reviewable and testable.
+  `world_clocks` and `stopwatch_laps`, its schema exported and committed at
+  every version so each migration is reviewable and testable.
 - Plain-Kotlin alarms, timers, world clocks and stopwatch runs behind four
   repository interfaces exposing Flows — nothing above the data layer knows Room
   exists, and a test fails the build if anyone reaches through. A corrupt row
@@ -49,3 +49,16 @@ Tag sections feed the release notes — see [`docs/RELEASING.md`](docs/RELEASING
   since boot. Changing the device's time — forwards or backwards — cannot warp
   either, and a timer that survives a reboot falls back to its wall-clock
   estimate and says so instead of vanishing.
+- Alarms that ring. A repeat schedule that is re-resolved against the device's
+  zone every time anything moves, so the clock going forwards, backwards or
+  through a daylight-saving transition cannot lose one: a 02:30 alarm on a
+  spring-forward night rings at 03:30 rather than vanishing, and on a fall-back
+  night rings once rather than twice.
+- Skip-next-occurrence that skips exactly one occurrence, snooze with a
+  per-alarm interval and limit, and a snooze that is still kept after a reboot.
+- An alarm that keeps ringing through a reboot or a process kill — the ring is
+  rebuilt from storage, not from memory — and one that still rings when the
+  full-screen-intent or notification permission is denied. The chain of
+  fallbacks ends in vibration, never in silence.
+- The post-reboot repair: a running timer no longer counts down from an anchor
+  the reboot killed, and the stopwatch no longer invents a segment it never ran.
