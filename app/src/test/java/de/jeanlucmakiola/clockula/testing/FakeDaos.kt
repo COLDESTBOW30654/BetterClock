@@ -21,10 +21,10 @@ import kotlinx.coroutines.flow.update
  * abstract DAOs are *extended*, not reimplemented, so their `@Transaction`
  * default bodies are the ones under test.
  */
-class FakeAlarmDao(
+open class FakeAlarmDao(
     initial: List<AlarmEntity> = emptyList(),
     nextId: Long = 1L,
-) : AlarmDao {
+) : AlarmDao() {
 
     private val rows = MutableStateFlow(initial)
     private var nextRowId = maxOf(nextId, (initial.maxOfOrNull { it.id } ?: 0L) + 1L)

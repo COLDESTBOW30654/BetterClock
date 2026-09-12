@@ -11,6 +11,8 @@ import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerState
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmRingState
+import de.jeanlucmakiola.clockula.domain.alarm.FireSource
+import de.jeanlucmakiola.clockula.domain.alarm.UpcomingAlarm
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -185,4 +187,32 @@ fun ringState(
     ringingSince = ringingSince,
     handledOccurrence = handledOccurrence,
     skippedOccurrence = skippedOccurrence,
+)
+
+/**
+ * One row of `AlarmEngine.upcoming()` as the list's pure builder sees it: the
+ * alarm, what the resolver made of it, and where that came from.
+ */
+fun upcomingAlarm(
+    id: Long = 1L,
+    hour: Int = 7,
+    minute: Int = 0,
+    label: String = "Wake up",
+    enabled: Boolean = true,
+    repeatDays: RepeatDays = RepeatDays.NONE,
+    skipNextOccurrence: Boolean = false,
+    nextFire: Instant? = null,
+    source: FireSource = FireSource.OCCURRENCE,
+): UpcomingAlarm = UpcomingAlarm(
+    alarm = alarmAt(
+        id = id,
+        hour = hour,
+        minute = minute,
+        repeatDays = repeatDays,
+        enabled = enabled,
+        skipNextOccurrence = skipNextOccurrence,
+        label = label,
+    ),
+    nextFire = nextFire,
+    source = source,
 )

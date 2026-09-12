@@ -51,10 +51,15 @@ class FakeAlarmScheduler(
     var cancelNextCount: Int = 0
         private set
 
+    /** How much AlarmManager traffic the slot has seen — D12's cheap interactions cost none. */
+    var scheduleNextCalls: Int = 0
+        private set
+
     var cancelAutoSilenceCount: Int = 0
         private set
 
     override fun scheduleNext(fireAt: Instant, alarmId: Long): ScheduleMode {
+        scheduleNextCalls++
         next = Registration(fireAt, alarmId)
         return mode
     }
