@@ -8,22 +8,18 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.ui.crash.CrashReportActivity
+import de.jeanlucmakiola.clockula.ui.shell.ClockulaShell
+import de.jeanlucmakiola.clockula.ui.shell.RequestNotificationPermissionOnce
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 import de.jeanlucmakiola.floret.crash.CrashReportDialog
 import de.jeanlucmakiola.floret.crash.CrashReporter
@@ -33,9 +29,11 @@ import de.jeanlucmakiola.floret.prefs.isDark
 import javax.inject.Inject
 
 /**
- * Single activity. M1 scaffolding: it brings up the theme — now following the
- * stored appearance preference — and the crash surface, and nothing else. The
- * four-tab shell and the live pill (docs/PLAN.md §9) land in M4.
+ * Single activity: the theme — following the stored appearance preference — the
+ * crash surface, and the four-tab shell with its live pill (docs/PLAN.md §9).
+ * Every screen above it is a destination inside that shell's `NavHost`; the
+ * ring screen is the one deliberate exception, since it has to come up over a
+ * lock screen on its own.
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -84,7 +82,10 @@ class MainActivity : ComponentActivity() {
                 darkTheme = darkTheme,
                 dynamicColor = appearance.dynamicColor,
             ) {
-                Placeholder(Modifier.fillMaxSize())
+                ClockulaShell(Modifier.fillMaxSize())
+                // First launch asks for notifications once, and only here:
+                // it belongs to starting the app, not to any one tab.
+                RequestNotificationPermissionOnce(settingsPrefs)
                 pendingCrashReport?.let { report ->
                     CrashReportDialog(
                         report = report,
@@ -118,24 +119,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Stands in for the app shell until M4. Proves the theme resolves and renders. */
-@Composable
-private fun Placeholder(modifier: Modifier = Modifier) {
-    Surface(modifier, color = MaterialTheme.colorScheme.background) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                text = stringResourceAppName(),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-    }
-}
-
 /** The scrims androidx uses for a three-button navigation bar, matched exactly. */
 private val NAV_BAR_LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
 private val NAV_BAR_DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
-
-@Composable
-private fun stringResourceAppName(): String =
-    androidx.compose.ui.res.stringResource(R.string.app_name)

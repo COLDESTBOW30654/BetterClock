@@ -15,4 +15,38 @@
     <!-- Crash reporting (floret-kit core-crash) -->
     <string name="crash_report_issue_title">Crash report</string>
     <string name="report_issue_url" translatable="false">https://codeberg.org/jlmakiola/clockula/issues/new</string>
+
+    <!-- M4: the app shell's four tabs -->
+    <string name="tab_alarms">Alarms</string>
+    <string name="tab_timers">Timers</string>
+    <string name="tab_stopwatch">Stopwatch</string>
+    <string name="tab_world_clock">World clock</string>
+
+    <!-- M4: the tabs' empty states -->
+    <string name="alarms_empty">No alarms yet</string>
+    <string name="timers_empty">No timers yet</string>
+    <string name="world_clocks_empty">No world clocks yet</string>
+
+    <!-- M4: the live pill -->
+    <string name="live_pill_pause">Pause</string>
+    <string name="live_pill_resume">Resume</string>
+    <string name="live_pill_stop">Stop</string>
+    <plurals name="live_pill_more_timers">
+        <item quantity="one">+%1$d more</item>
+        <item quantity="other">+%1$d more</item>
+    </plurals>
+    <string name="live_pill_timer_running">Timer %1$s, %2$s remaining</string>
+    <string name="live_pill_timer_paused">Timer %1$s paused, %2$s remaining</string>
+    <string name="live_pill_timer_expired">Timer %1$s finished</string>
+    <string name="live_pill_timer_untitled">Timer</string>
+    <string name="live_pill_stopwatch_running">Stopwatch running, %1$s</string>
+    <string name="live_pill_stopwatch_paused">Stopwatch paused at %1$s</string>
+
+    <!-- M4: the ring screen's dismiss challenge -->
+    <string name="ring_challenge_math_prompt">What is %1$s?</string>
+    <string name="ring_challenge_math_hint">Answer</string>
+    <string name="ring_challenge_wrong">Not quite \u2014 here is another</string>
+    <string name="ring_challenge_hold">Hold to dismiss</string>
+    <string name="ring_challenge_escape">Dismiss without solving</string>
+    <string name="ring_snooze_unavailable">No snoozes left</string>
 </resources>
