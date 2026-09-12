@@ -62,3 +62,27 @@ Tag sections feed the release notes — see [`docs/RELEASING.md`](docs/RELEASING
   fallbacks ends in vibration, never in silence.
 - The post-reboot repair: a running timer no longer counts down from an anchor
   the reboot killed, and the stopwatch no longer invents a segment it never ran.
+- The app shell: four tabs — alarms, timers, stopwatch, world clock — under a
+  navigation bar that becomes a rail on a tablet, chosen by the window's size
+  rather than by hand. Back from a tab goes home to Alarms; back from Alarms
+  leaves the app, and the predictive-back gesture previews whichever of the two
+  is actually about to happen.
+- The live pill: whatever is counting is visible from every tab, and pausable
+  and stoppable without going to find the row that owns it. It stays up while
+  paused — a control that vanishes under the thumb that pressed it is no control
+  — shows how many other timers are running behind it, and flips a timer that
+  reaches zero to "finished" the moment it does, rather than counting into
+  negative time. Stop resets; it never deletes a timer the user configured.
+- The real ring screen, over the lock screen with the display kept on for
+  exactly as long as the window lives: the time, the label, snooze, and an
+  optional dismiss challenge — a two-term sum, or a two-second hold — that can
+  never strand anyone. Three wrong answers or sixty seconds of ringing, either
+  one, opens a way out; snooze is never gated; solving the challenge dismisses
+  on the spot instead of asking twice; and the hold completes from an
+  accessibility click, so a screen reader is not locked out of its own alarm.
+  Back cannot silence an alarm.
+- The first Compose motion: fade-through between peer tabs, the kit's springs for
+  the pill coming and going and for the challenge block opening, all of which
+  already stand down when the system's "remove animations" setting is on.
+- Notification permission is asked for once, on first launch, and the fact that
+  it was asked is recorded rather than guessed at.
