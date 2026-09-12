@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.data.prefs
 
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.AppearancePrefs
 import de.jeanlucmakiola.floret.prefs.PrefStore
@@ -92,6 +93,26 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
     suspend fun setTimerDuration(duration: Duration) = store.set(ClockPrefs.timerDurationMillis, duration)
 
     suspend fun setHomeZoneId(zoneId: String?) = store.set(ClockPrefs.homeZoneId, zoneId)
+
+    // --- timer presets (M6) ---
+
+    /**
+     * The app-wide quick-start durations, sanitised on read as well as on write
+     * (D13). Absent means [de.jeanlucmakiola.clockula.domain.timer.TimerPresets.BUILT_IN];
+     * an explicitly empty value means the user removed them all and is honoured.
+     */
+    val timerPresets: Flow<List<Duration>> = store.flow(TimerPrefs.presets)
+
+    suspend fun setTimerPresets(values: List<Duration>) = store.set(TimerPrefs.presets, values)
+
+    /** Through [PrefStore.update], so two concurrent edits cannot swallow each other. */
+    suspend fun addTimerPreset(value: Duration) {
+        store.update(TimerPrefs.presets) { TimerPresets.plus(it, value) }
+    }
+
+    suspend fun removeTimerPreset(value: Duration) {
+        store.update(TimerPrefs.presets) { TimerPresets.minus(it, value) }
+    }
 
     // --- first-launch bookkeeping (M4) ---
 

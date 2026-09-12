@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.data.timers
 
+import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerDraft
 import de.jeanlucmakiola.clockula.domain.TimerState
@@ -71,21 +72,41 @@ class TimerRepositoryImpl @Inject constructor(
         it.copy(state = TimerState.IDLE, remaining = it.duration).cleared()
     }
 
+    /**
+     * One rule for all three live states: the extra is measured **from the
+     * tap**, never from an anchor that has gone by. [Timer.duration] is never
+     * moved, so `reset` still returns the timer to the length the user
+     * configured (M6 D12).
+     *
+     * | Before | After |
+     * |---|---|
+     * | RUNNING | still running, rebased on `snapshot.remaining + extra` |
+     * | PAUSED | still paused, `remaining + extra`. The user paused deliberately |
+     * | EXPIRED | **RUNNING with exactly `extra` left**, all three anchors written |
+     * | IDLE | nothing. A stale notification action is a silent no-op |
+     */
     override suspend fun addTime(id: Long, extra: Duration) {
         val now = elapsedRealtimeClock.elapsedRealtime()
         val wall = wallClock.now()
         edit(id, wall) { timer ->
-            if (timer.state == TimerState.RUNNING) {
+            when (timer.state) {
                 // Rebased on what is actually left, not on the old end anchor:
                 // a timer whose anchor is already past has zero left, and the
                 // user asked for `extra` more than zero — not `extra` more than
                 // an anchor that has gone by.
-                timer.anchored(timer.snapshotAt(now, wall).remaining + extra, now, wall)
-            } else {
-                // An expired timer that gains time is paused, not running: it has
-                // no anchors, and the user still has to press start.
-                val state = if (timer.state == TimerState.EXPIRED) TimerState.PAUSED else timer.state
-                timer.copy(state = state, remaining = timer.remaining + extra)
+                TimerState.RUNNING ->
+                    timer.anchored(timer.snapshotAt(now, wall).remaining + extra, now, wall)
+
+                // The same sentence, with the anchor that has gone by being the
+                // expiry itself: "+1 min" on a timer that has just rung is the
+                // commonest gesture in a timer app, and a second tap on Start is
+                // a papercut. Resuming here is also the only way to avoid
+                // emitting an intermediate PAUSED frame to the pill and the row.
+                TimerState.EXPIRED -> timer.anchored(extra, now, wall)
+
+                TimerState.PAUSED -> timer.copy(remaining = timer.remaining + extra)
+
+                TimerState.IDLE -> null
             }
         }
     }
@@ -94,10 +115,50 @@ class TimerRepositoryImpl @Inject constructor(
         it.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO).cleared()
     }
 
+    override suspend fun setDuration(id: Long, duration: Duration) = edit(id) { timer ->
+        // Refused unless IDLE: changing the configured length of a countdown
+        // that is already running is ambiguous, and every answer is a surprise
+        // (M6 D3). The editor hides the keypad for a non-idle timer, so this is
+        // here for a stale caller.
+        if (timer.state != TimerState.IDLE) return@edit null
+        val length = duration.coerceAtLeast(Duration.ZERO)
+        timer.copy(duration = length, remaining = length)
+    }
+
+    override suspend fun setRingtoneUri(id: Long, uri: String?) = edit(id) {
+        it.copy(ringtoneUri = Ringtones.normalise(uri))
+    }
+
     /** Ids the table no longer holds are dropped, so the survivors number 0..n-1. */
     override suspend fun reorder(idsInOrder: List<Long>) {
         val known = dao.observeAll().first().mapTo(HashSet()) { it.id }
         dao.reorder(idsInOrder.filter { it in known })
+    }
+
+    /**
+     * A clock change invalidates the opposite anchor from a reboot: the
+     * monotonic ones still hold, and the wall-clock fallback — the notification's
+     * chronometer base and the reboot fallback — is the one that has moved. It
+     * is re-derived from what the monotonic anchor says is left, so the two
+     * agree again (M6 D4, D19).
+     */
+    override suspend fun reanchorWallClocks() {
+        val now = elapsedRealtimeClock.elapsedRealtime()
+        val wall = wallClock.now()
+        for (entity in dao.running()) {
+            edit(entity.id, wall) { timer ->
+                val snapshot = timer.snapshotAt(now, wall)
+                // A stale anchor is a reboot `repairAfterReboot` has not run for
+                // yet, and its remainder is read *from* the wall-clock fallback:
+                // re-deriving the fallback from it would be circular.
+                if (snapshot.anchorIsStale || !snapshot.isRunning) return@edit null
+                val endsAt = wall + snapshot.remaining
+                // No clock change, no write — so a resync that changed nothing
+                // emits nothing to the row and the pill.
+                if (endsAt == timer.endsAtWallClock) return@edit null
+                timer.copy(endsAtWallClock = endsAt)
+            }
+        }
     }
 
     /**
