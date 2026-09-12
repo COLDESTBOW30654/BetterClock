@@ -92,4 +92,16 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
     suspend fun setTimerDuration(duration: Duration) = store.set(ClockPrefs.timerDurationMillis, duration)
 
     suspend fun setHomeZoneId(zoneId: String?) = store.set(ClockPrefs.homeZoneId, zoneId)
+
+    // --- first-launch bookkeeping (M4) ---
+
+    /**
+     * Whether the POST_NOTIFICATIONS request has already been shown once.
+     * Distinct-until-changed through [PrefStore.flow], so writing an unrelated
+     * preference does not re-emit it.
+     */
+    val notificationPermissionAsked: Flow<Boolean> = store.flow(UiPrefs.notificationPermissionAsked)
+
+    suspend fun markNotificationPermissionAsked() =
+        store.set(UiPrefs.notificationPermissionAsked, true)
 }

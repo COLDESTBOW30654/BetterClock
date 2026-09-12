@@ -11,7 +11,9 @@ import de.jeanlucmakiola.floret.prefs.PrefStore
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -26,11 +28,23 @@ import java.nio.file.Path
  */
 class SettingsPrefsTest {
 
-    private fun TestScope.newDataStore(tempDir: Path): DataStore<Preferences> =
+    /**
+     * One store's worth of lifetime. DataStore keeps a registry of the files it
+     * has open and refuses a second store over a live one, so a test that wants
+     * to *reopen* a file has to end the first scope first — the way a process
+     * ending is what really releases the file.
+     */
+    private fun TestScope.newScope(): CoroutineScope =
+        CoroutineScope(UnconfinedTestDispatcher(testScheduler) + Job())
+
+    private fun newDataStore(tempDir: Path, scope: CoroutineScope): DataStore<Preferences> =
         PreferenceDataStoreFactory.create(
-            scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler) + Job()),
+            scope = scope,
             produceFile = { tempDir.resolve("clockula_prefs_test.preferences_pb").toFile() },
         )
+
+    private fun TestScope.newDataStore(tempDir: Path): DataStore<Preferences> =
+        newDataStore(tempDir, newScope())
 
     @Test
     fun `a fresh install follows the system theme with dynamic colour on`(@TempDir tempDir: Path) = runTest {
@@ -100,6 +114,43 @@ class SettingsPrefsTest {
             assertThat(awaitItem()).isEqualTo(ThemeMode.SYSTEM)
 
             prefs.setDynamicColor(true)
+
+            expectNoEvents()
+            cancel()
+        }
+    }
+
+    // --- M4: the one-shot notification permission request ---
+
+    @Test
+    fun `a fresh install has not been asked for the notification permission`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        assertThat(prefs.notificationPermissionAsked.first()).isFalse()
+    }
+
+    @Test
+    fun `having asked once survives process death`(@TempDir tempDir: Path) = runTest {
+        val firstProcess = newScope()
+        SettingsPrefs(PrefStore(newDataStore(tempDir, firstProcess))).markNotificationPermissionAsked()
+
+        // The process death: the store's scope dies with the process, and that
+        // is also what lets the file be opened again.
+        firstProcess.coroutineContext.job.cancelAndJoin()
+
+        val reopened = SettingsPrefs(PrefStore(newDataStore(tempDir, newScope())))
+
+        assertThat(reopened.notificationPermissionAsked.first()).isTrue()
+    }
+
+    @Test
+    fun `the asked flag does not re-emit when an unrelated preference is written`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.notificationPermissionAsked.test {
+            assertThat(awaitItem()).isFalse()
+
+            prefs.setSnoozeMinutes(7)
 
             expectNoEvents()
             cancel()
