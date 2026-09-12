@@ -1,17 +1,121 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
-import de.jeanlucmakiola.clockula.ui.shell.EmptyTabScreen
+import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
+import de.jeanlucmakiola.floret.components.CollapsingScaffold
+import de.jeanlucmakiola.floret.components.GroupedListInset
+import de.jeanlucmakiola.floret.components.GroupedSurface
+import de.jeanlucmakiola.floret.components.Position
+import de.jeanlucmakiola.floret.components.positionOf
+import de.jeanlucmakiola.floret.identity.animateItemMotion
+import kotlinx.coroutines.flow.collectLatest
 
-/** A top-level tab: its title bar and its empty state. The alarm list is M5's. */
+/**
+ * The Alarms tab: a live list of alarms, each saying when it will ring, and a
+ * FAB that creates one and opens its editor.
+ *
+ * A `LazyColumn` inside `CollapsingScaffold(scrollable = false)`: an alarm list
+ * is short in practice but unbounded in principle, and the lazy list gets the
+ * top bar's collapse for free through the shared nested-scroll connection
+ * (M5 D4).
+ */
 @Composable
-fun AlarmsScreen(modifier: Modifier = Modifier) {
-    EmptyTabScreen(
+fun AlarmsScreen(
+    onEditAlarm: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: AlarmsViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val pillInset = LocalLivePillInset.current
+    val addAlarm = stringResource(R.string.alarms_add)
+
+    LaunchedEffect(viewModel) {
+        // The FAB creates the alarm and the editor edits a persisted row, so
+        // the id to navigate to arrives from the ViewModel (M5 D2, D22).
+        viewModel.openEditor.collectLatest(onEditAlarm)
+    }
+
+    CollapsingScaffold(
         title = stringResource(R.string.tab_alarms),
-        message = stringResource(R.string.alarms_empty),
         modifier = modifier,
-    )
+        scrollable = false,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = viewModel::onAddAlarm,
+                // The pill is bottom-centre and the FAB bottom-end, so on a
+                // narrow phone they would otherwise overlap (M5 D6).
+                modifier = Modifier.padding(bottom = pillInset),
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = addAlarm)
+            }
+        },
+    ) {
+        val rows = (state as? AlarmsUiState.Loaded)?.rows
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = AlarmsDefaults.ListBottomPadding,
+                bottom = AlarmsDefaults.ListBottomPadding + AlarmsDefaults.FabBand + pillInset,
+            ),
+        ) {
+            if (rows != null && rows.isEmpty()) {
+                item { AlarmsEmptyState() }
+            }
+            itemsIndexed(rows.orEmpty(), key = { _, row -> row.id }) { index, row ->
+                AlarmRow(
+                    row = row,
+                    position = positionOf(index, rows.orEmpty().size),
+                    onClick = { onEditAlarm(row.id) },
+                    onToggle = { enabled -> viewModel.onToggleEnabled(row.id, enabled) },
+                    // An alarm whose time changed slides to its new place
+                    // instead of teleporting.
+                    modifier = animateItemMotion(),
+                )
+            }
+        }
+    }
+}
+
+/** A real empty state, not a flash: the list has loaded and there is nothing in it. */
+@Composable
+private fun AlarmsEmptyState(modifier: Modifier = Modifier) {
+    GroupedSurface(
+        position = Position.Alone,
+        modifier = modifier.padding(horizontal = GroupedListInset),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.alarms_empty),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.alarms_empty_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }

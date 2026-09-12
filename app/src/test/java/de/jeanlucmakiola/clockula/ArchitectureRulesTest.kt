@@ -133,4 +133,42 @@ class ArchitectureRulesTest {
 
         assertThat(offenders).isEmpty()
     }
+    /**
+     * M5 D27: the decision surface — every `*ViewModel`, `*UiState` and
+     * `*Source` — is JVM-constructible by construction. That is what earns the
+     * no-Robolectric posture, so it is a build rule rather than a habit.
+     */
+    private val decisionSurface: List<File> = kotlinSources.filter {
+        it.name.endsWith("ViewModel.kt") ||
+            it.name.endsWith("UiState.kt") ||
+            it.name.endsWith("Source.kt")
+    }
+
+    @Test
+    fun `the decision surface cannot acquire a Composable`() {
+        val offenders = decisionSurface.filter { file ->
+            file.readLines().any { it.startsWith("import androidx.compose.") }
+        }.map { it.invariantSeparatorsPath }
+
+        assertThat(offenders).isEmpty()
+    }
+
+    @Test
+    fun `the decision surface names no Android type`() {
+        val offenders = decisionSurface.filter { file ->
+            file.readLines().any { it.startsWith("import android.") }
+        }.map { it.invariantSeparatorsPath }
+
+        assertThat(offenders).isEmpty()
+    }
+
+    @Test
+    fun `the screen re-derives none of the engine's time arithmetic`() {
+        val ui = kotlinSources
+            .filter { it.invariantSeparatorsPath.contains("de/jeanlucmakiola/clockula/ui/") }
+
+        val offenders = ui.containing("AlarmResolver", "AlarmOccurrences")
+
+        assertThat(offenders).isEmpty()
+    }
 }

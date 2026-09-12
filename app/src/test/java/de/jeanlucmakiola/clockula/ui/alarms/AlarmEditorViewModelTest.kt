@@ -1,0 +1,705 @@
+package de.jeanlucmakiola.clockula.ui.alarms
+
+import androidx.lifecycle.SavedStateHandle
+import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.data.alarms.AlarmMapper
+import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.RepeatDays
+import de.jeanlucmakiola.clockula.domain.Ringtones
+import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.testing.AlarmEngineHarness
+import de.jeanlucmakiola.clockula.testing.BERLIN
+import de.jeanlucmakiola.clockula.testing.FakeRingtoneCatalog
+import de.jeanlucmakiola.clockula.testing.FakeRingtonePreviewer
+import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
+import de.jeanlucmakiola.clockula.testing.PreviewEvent
+import de.jeanlucmakiola.clockula.testing.RingEvent
+import de.jeanlucmakiola.clockula.testing.alarmAt
+import de.jeanlucmakiola.clockula.testing.alarmEngineHarness
+import de.jeanlucmakiola.clockula.testing.instantAt
+import de.jeanlucmakiola.clockula.testing.offsetInstant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import java.time.DayOfWeek
+
+/**
+ * The editor over the **real** alarm engine: every control writes at once
+ * (M5 D22), a write is a transactional read-modify-write so a concurrent engine
+ * write is not clobbered (D25), and a *ringing* alarm is silenced before it is
+ * deleted (D11).
+ */
+class AlarmEditorViewModelTest {
+
+    @JvmField
+    @RegisterExtension
+    val main = MainDispatcherExtension()
+
+    private val catalog = FakeRingtoneCatalog()
+    private val previewer = FakeRingtonePreviewer()
+
+    private val fiveToday = instantAt(BERLIN, "2026-06-10T05:00")
+    private val sevenToday = offsetInstant("2026-06-10T07:00+02:00")
+    private val sevenTomorrow = offsetInstant("2026-06-11T07:00+02:00")
+
+    private fun TestScope.editor(harness: AlarmEngineHarness, alarmId: Long = 1L) =
+        AlarmEditorViewModel(
+            savedStateHandle = SavedStateHandle(mapOf(AlarmRoutes.ARG_ALARM_ID to alarmId)),
+            alarms = harness.alarms,
+            settings = harness.settings,
+            engine = harness.engine,
+            ringtones = catalog,
+            preview = previewer,
+            appScope = this,
+        )
+
+    private fun AlarmEditorViewModel.editing(): AlarmEditorUiState.Editing =
+        state.value as AlarmEditorUiState.Editing
+
+    private suspend fun AlarmEngineHarness.givenAlarmWith(
+        id: Long = 1L,
+        hour: Int = 7,
+        minute: Int = 0,
+        repeatDays: RepeatDays = RepeatDays.NONE,
+        label: String = "Gym",
+        ringtoneUri: String? = null,
+        vibrate: Boolean? = null,
+        snoozeMinutes: Int? = null,
+    ) {
+        val alarm = alarmAt(id = id, hour = hour, minute = minute, repeatDays = repeatDays, label = label)
+            .copy(ringtoneUri = ringtoneUri, vibrate = vibrate, snoozeMinutes = snoozeMinutes)
+        alarmDao.insert(AlarmMapper.toEntity(alarm))
+    }
+
+    // --- loading ---
+
+    @Test
+    fun `an id no alarm has is already gone`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+
+        val viewModel = editor(harness, alarmId = 404L)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value).isEqualTo(AlarmEditorUiState.Gone)
+    }
+
+    @Test
+    fun `a stored alarm arrives with its own fields`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith(hour = 7, minute = 5, label = "Gym", repeatDays = RepeatDays.WEEKDAYS)
+
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+
+        val editing = viewModel.editing()
+        assertThat(listOf(editing.time, editing.label, editing.repeatDays, editing.skipNextOccurrence))
+            .containsExactly(TimeOfDay(7, 5), "Gym", RepeatDays.WEEKDAYS, false)
+            .inOrder()
+    }
+
+    @Test
+    fun `an alarm with no overrides inherits every one of them`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith()
+
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            val editing = viewModel.editing()
+            assertThat(
+                listOf(
+                    editing.vibrate,
+                    editing.snoozeMinutes,
+                    editing.snoozeLimit,
+                    editing.volumeRampSeconds,
+                    editing.dismissChallenge,
+                ),
+            ).containsExactly(
+                OverrideValue(true, inherited = true),
+                OverrideValue(10, inherited = true),
+                OverrideValue(3, inherited = true),
+                OverrideValue(15, inherited = true),
+                OverrideValue(DismissChallenge.NONE, inherited = true),
+            ).inOrder()
+        }
+
+    @Test
+    fun `one stored override leaves the others inherited`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(snoozeMinutes = 7)
+
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            val editing = viewModel.editing()
+            assertThat(editing.snoozeMinutes to editing.snoozeLimit)
+                .isEqualTo(OverrideValue(7, inherited = false) to OverrideValue(3, inherited = true))
+        }
+
+    // --- time and repeat ---
+
+    @Test
+    fun `picking a time stores it and moves the registration`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
+
+            val stored = harness.alarmDao.stored.single()
+            assertThat(TimeOfDay(stored.hour, stored.minute) to harness.scheduler.next?.fireAt)
+                .isEqualTo(TimeOfDay(6, 45) to offsetInstant("2026-06-10T06:45+02:00"))
+        }
+
+    @Test
+    fun `an out-of-range time is clamped, never thrown`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onTimePicked(31, 99)
+            advanceUntilIdle()
+
+            val stored = harness.alarmDao.stored.single()
+            assertThat(TimeOfDay(stored.hour, stored.minute)).isEqualTo(TimeOfDay(23, 59))
+        }
+
+    @Test
+    fun `toggling a day adds it and toggling again removes it`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith()
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onDayToggled(DayOfWeek.TUESDAY)
+            advanceUntilIdle()
+            val afterOn = viewModel.editing().repeatDays
+            viewModel.onDayToggled(DayOfWeek.TUESDAY)
+            advanceUntilIdle()
+
+            assertThat((DayOfWeek.TUESDAY in afterOn) to (DayOfWeek.TUESDAY in viewModel.editing().repeatDays))
+                .isEqualTo(true to false)
+        }
+
+    @Test
+    fun `clearing the last repeat day makes skipping impossible`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(repeatDays = RepeatDays.of(DayOfWeek.TUESDAY))
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onDayToggled(DayOfWeek.TUESDAY)
+            advanceUntilIdle()
+
+            val editing = viewModel.editing()
+            assertThat(editing.repeatDays to editing.canSkipNext).isEqualTo(RepeatDays.NONE to false)
+        }
+
+    @Test
+    fun `clearing the last repeat day disarms the skip instead of disabling the alarm`(
+        @TempDir tempDir: Path,
+    ) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith(hour = 7, repeatDays = RepeatDays.of(DayOfWeek.TUESDAY))
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+        viewModel.onSkipNextChanged(true)
+        advanceUntilIdle()
+        check(harness.alarmDao.stored.single().skipNextOccurrence)
+
+        viewModel.onDayToggled(DayOfWeek.TUESDAY)
+        advanceUntilIdle()
+
+        // A skip left armed on a mask that no longer repeats makes the resolver
+        // disable the alarm — silently, because `canSkipNext` has just hidden
+        // the control that would explain it.
+        val stored = harness.alarmDao.stored.single()
+        assertThat(listOf(stored.enabled, stored.skipNextOccurrence, stored.repeatDays))
+            .containsExactly(true, false, RepeatDays.NONE.mask)
+            .inOrder()
+    }
+
+    @Test
+    fun `adding a repeat day makes skipping possible`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith()
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            check(!viewModel.editing().canSkipNext)
+
+            viewModel.onDayToggled(DayOfWeek.TUESDAY)
+            advanceUntilIdle()
+
+            assertThat(viewModel.editing().canSkipNext).isTrue()
+        }
+
+    // --- label ---
+
+    @Test
+    fun `a typed label is visible at once and stored`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(label = "Gym")
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onLabelTyped("Gy")
+            val shown = viewModel.editing().label
+            advanceUntilIdle()
+
+            assertThat(shown to harness.alarmDao.stored.single().label).isEqualTo("Gy" to "Gy")
+        }
+
+    @Test
+    fun `rapid typing stores the last keystroke, in order`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(label = "")
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onLabelTyped("G")
+            viewModel.onLabelTyped("Gy")
+            viewModel.onLabelTyped("Gym")
+            advanceUntilIdle()
+
+            assertThat(harness.alarmDao.stored.single().label).isEqualTo("Gym")
+        }
+
+    @Test
+    fun `leaving the editor does not lose the last keystroke`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(label = "")
+            val viewModel = editor(harness)
+
+            viewModel.onLabelTyped("Gym")
+            viewModel.onCleared()
+            advanceUntilIdle()
+
+            assertThat(harness.alarmDao.stored.single().label).isEqualTo("Gym")
+        }
+
+    @Test
+    fun `a keystroke waits on no provider round-trip`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(label = "Gym", ringtoneUri = "content://media/1")
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            check(viewModel.editing().ringtone.title == "Argon")
+            val queriesAfterLoad = catalog.metadataCalls
+
+            // The provider now blocks. The label field feeds the state straight
+            // back into the text field, so a render that awaits the catalog per
+            // keystroke makes the field lag the IME.
+            catalog.titleGate = CompletableDeferred()
+            viewModel.onLabelTyped("Gy")
+            advanceUntilIdle()
+
+            assertThat(viewModel.editing().label to catalog.metadataCalls)
+                .isEqualTo("Gy" to queriesAfterLoad)
+        }
+
+    @Test
+    fun `a label change moves no registration`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith(hour = 7)
+        harness.engine.reschedule()
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+        val registrations = harness.scheduler.scheduleNextCalls
+
+        viewModel.onLabelTyped("Gym")
+        advanceUntilIdle()
+
+        assertThat(harness.scheduler.scheduleNextCalls to harness.scheduler.next?.fireAt)
+            .isEqualTo(registrations to sevenToday)
+    }
+
+    // --- overrides ---
+
+    @Test
+    fun `a stored false override is a choice, not an absence`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith()
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onVibrateChanged(false)
+            advanceUntilIdle()
+
+            assertThat(harness.alarmDao.stored.single().vibrate to viewModel.editing().vibrate)
+                .isEqualTo(false to OverrideValue(false, inherited = false))
+        }
+
+    @Test
+    fun `choosing app default clears the override`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith(vibrate = false)
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+
+        viewModel.onVibrateChanged(null)
+        advanceUntilIdle()
+
+        assertThat(harness.alarmDao.stored.single().vibrate to viewModel.editing().vibrate)
+            .isEqualTo(null to OverrideValue(true, inherited = true))
+    }
+
+    @Test
+    fun `choosing silent stores the sentinel`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith()
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+
+        viewModel.onRingtoneChosen(Ringtones.SILENT_URI)
+        advanceUntilIdle()
+
+        assertThat(harness.alarmDao.stored.single().ringtoneUri to viewModel.editing().ringtone.silent)
+            .isEqualTo(Ringtones.SILENT_URI to true)
+    }
+
+    @Test
+    fun `a ringtone change moves no registration`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith(hour = 7)
+        harness.engine.reschedule()
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+        val registrations = harness.scheduler.scheduleNextCalls
+
+        viewModel.onRingtoneChosen("content://media/2")
+        advanceUntilIdle()
+
+        assertThat(harness.scheduler.scheduleNextCalls to harness.scheduler.next?.fireAt)
+            .isEqualTo(registrations to sevenToday)
+    }
+
+    @Test
+    fun `an unreadable sound is reported, never rewritten`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            catalog.unplayable = setOf("content://media/9")
+            harness.givenAlarmWith(ringtoneUri = "content://media/9")
+
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            val ringtone = viewModel.editing().ringtone
+            assertThat(listOf(ringtone.unavailable, ringtone.storedUri, harness.alarmDao.stored.single().ringtoneUri))
+                .containsExactly(true, "content://media/9", "content://media/9")
+                .inOrder()
+        }
+
+    // --- the SAF pick ---
+
+    @Test
+    fun `a picked document's grant is taken and its uri stored`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            catalog.canPersist = true
+            harness.givenAlarmWith()
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onDocumentPicked("content://docs/a")
+            advanceUntilIdle()
+
+            assertThat(
+                listOf(
+                    catalog.persisted,
+                    harness.alarmDao.stored.single().ringtoneUri,
+                    viewModel.editing().ringtone.accessMayLapse,
+                ),
+            ).containsExactly(listOf("content://docs/a"), "content://docs/a", false).inOrder()
+        }
+
+    @Test
+    fun `a grant that cannot be made persistent is disclosed, not refused`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            catalog.canPersist = false
+            harness.givenAlarmWith()
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onDocumentPicked("content://docs/a")
+            advanceUntilIdle()
+
+            assertThat(
+                harness.alarmDao.stored.single().ringtoneUri to viewModel.editing().ringtone.accessMayLapse,
+            ).isEqualTo("content://docs/a" to true)
+        }
+
+    @Test
+    fun `a cancelled pick changes nothing`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith()
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+        val before = viewModel.state.value
+
+        viewModel.onDocumentPicked(null)
+        advanceUntilIdle()
+
+        assertThat(harness.alarmDao.stored.single().ringtoneUri to viewModel.state.value)
+            .isEqualTo(null to before)
+    }
+
+    // --- the picker and the preview ---
+
+    @Test
+    fun `opening the picker loads the device's tones once`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith()
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            check(viewModel.ringtonePicker.value == null)
+
+            viewModel.onOpenRingtonePicker()
+            val whileLoading = viewModel.ringtonePicker.value
+            advanceUntilIdle()
+
+            val settled = viewModel.ringtonePicker.value
+            assertThat(
+                listOf(
+                    whileLoading?.loading,
+                    settled?.loading,
+                    settled?.options?.filterIsInstance<RingtoneChoice.Sound>()?.map { it.uri },
+                    catalog.alarmTonesCalls,
+                ),
+            ).containsExactly(
+                true,
+                false,
+                catalog.tones.map { it.uri },
+                1,
+            ).inOrder()
+        }
+
+    @Test
+    fun `a device with no sounds still offers the stored one`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            catalog.tones = emptyList()
+            catalog.titles = mapOf("content://docs/a" to "Mine")
+            harness.givenAlarmWith(ringtoneUri = "content://docs/a")
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onOpenRingtonePicker()
+            advanceUntilIdle()
+
+            val picker = viewModel.ringtonePicker.value
+            assertThat(
+                picker?.options?.filterIsInstance<RingtoneChoice.Sound>()?.map { it.uri } to
+                    picker?.deviceHasNoSounds,
+            ).isEqualTo(listOf("content://docs/a") to true)
+        }
+
+    @Test
+    fun `choosing an option stops the preview and closes the picker`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith()
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            viewModel.onOpenRingtonePicker()
+            viewModel.onPreview("content://media/1")
+            advanceUntilIdle()
+
+            viewModel.onRingtoneChosen("content://media/1")
+            advanceUntilIdle()
+
+            assertThat(previewer.events.last() to viewModel.ringtonePicker.value)
+                .isEqualTo(PreviewEvent.Stopped to null)
+        }
+
+    @Test
+    fun `a second preview stops the first`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith()
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+
+        viewModel.onPreview("content://media/1")
+        advanceUntilIdle()
+        viewModel.onPreview("content://media/2")
+        advanceUntilIdle()
+
+        assertThat(previewer.events).containsExactly(
+            PreviewEvent.Played("content://media/1"),
+            PreviewEvent.Stopped,
+            PreviewEvent.Played("content://media/2"),
+        ).inOrder()
+    }
+
+    @Test
+    fun `previewing nothing or silence only stops`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith()
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+
+        viewModel.onPreview(null)
+        viewModel.onPreview(Ringtones.SILENT_URI)
+        advanceUntilIdle()
+
+        assertThat(previewer.events.filterIsInstance<PreviewEvent.Played>() to previewer.events.isNotEmpty())
+            .isEqualTo(emptyList<PreviewEvent.Played>() to true)
+    }
+
+    @Test
+    fun `leaving the editor stops the preview`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith()
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+        viewModel.onPreview("content://media/1")
+        advanceUntilIdle()
+
+        viewModel.onCleared()
+        advanceUntilIdle()
+
+        assertThat(previewer.events.last()).isEqualTo(PreviewEvent.Stopped)
+    }
+
+    // --- skip ---
+
+    @Test
+    fun `arming a skip moves the registration to the occurrence after it`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7, repeatDays = RepeatDays.EVERY_DAY)
+            harness.engine.reschedule()
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onSkipNextChanged(true)
+            advanceUntilIdle()
+
+            assertThat(
+                listOf(
+                    harness.alarmDao.stored.single().skipNextOccurrence,
+                    harness.scheduler.next?.fireAt,
+                    viewModel.editing().skipNextOccurrence,
+                ),
+            ).containsExactly(true, sevenTomorrow, true).inOrder()
+        }
+
+    @Test
+    fun `a one-shot alarm cannot skip its only occurrence`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7, repeatDays = RepeatDays.NONE)
+
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            assertThat(viewModel.editing().canSkipNext).isFalse()
+        }
+
+    // --- delete ---
+
+    @Test
+    fun `deleting the alarm leaves the editor gone`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith(hour = 7)
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+
+        viewModel.onDelete()
+        advanceUntilIdle()
+
+        assertThat(harness.alarmDao.stored to viewModel.state.value)
+            .isEqualTo(emptyList<Any>() to AlarmEditorUiState.Gone)
+    }
+
+    @Test
+    fun `deleting the ringing alarm silences it first`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith(hour = 7)
+        harness.givenRinging(alarmId = 1L, at = sevenToday)
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+
+        viewModel.onDelete()
+        advanceUntilIdle()
+
+        assertThat(harness.ring.events.last() to harness.alarmDao.stored)
+            .isEqualTo(RingEvent.Stopped(1L) to emptyList<Any>())
+    }
+
+    @Test
+    fun `deleting the last alarm clears the slot`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith(hour = 7)
+        harness.engine.reschedule()
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+        check(harness.scheduler.next != null)
+
+        viewModel.onDelete()
+        advanceUntilIdle()
+
+        assertThat(harness.scheduler.next).isNull()
+    }
+
+    // --- concurrency ---
+
+    @Test
+    fun `two changes in a row both survive`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.givenAlarmWith(hour = 7)
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+
+        viewModel.onSnoozeLimitChanged(1)
+        viewModel.onTimePicked(6, 45)
+        advanceUntilIdle()
+
+        val stored = harness.alarmDao.stored.single()
+        assertThat(stored.snoozeLimit to TimeOfDay(stored.hour, stored.minute))
+            .isEqualTo(1 to TimeOfDay(6, 45))
+    }
+
+    @Test
+    fun `an engine disable underneath the editor is not clobbered`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            harness.alarms.setEnabled(1L, enabled = false)
+            viewModel.onVolumeRampChanged(30)
+            advanceUntilIdle()
+
+            val stored = harness.alarmDao.stored.single()
+            assertThat(stored.volumeRampSeconds to stored.enabled).isEqualTo(30 to false)
+        }
+}

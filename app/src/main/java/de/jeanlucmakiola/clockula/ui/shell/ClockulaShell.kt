@@ -22,10 +22,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.navArgument
 import androidx.navigation.compose.rememberNavController
+import de.jeanlucmakiola.clockula.ui.alarms.AlarmEditorScreen
+import de.jeanlucmakiola.clockula.ui.alarms.AlarmRoutes
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmsScreen
 import de.jeanlucmakiola.clockula.ui.stopwatch.StopwatchScreen
 import de.jeanlucmakiola.clockula.ui.timers.TimersScreen
@@ -100,7 +104,20 @@ fun ClockulaShell(
                     popEnterTransition = { fade.targetContentEnter },
                     popExitTransition = { fade.initialContentExit },
                 ) {
-                    composable(ClockulaDestination.ALARMS.route) { AlarmsScreen() }
+                    composable(ClockulaDestination.ALARMS.route) {
+                        AlarmsScreen(onEditAlarm = { navController.navigate(AlarmRoutes.editor(it)) })
+                    }
+                    // A sibling route in the same flat host, not a nested one:
+                    // it is no tab, so the Alarms tab stays selected and the
+                    // shell stands aside on back (M5 D1).
+                    composable(
+                        route = AlarmRoutes.EDITOR_PATTERN,
+                        arguments = listOf(
+                            navArgument(AlarmRoutes.ARG_ALARM_ID) { type = NavType.LongType },
+                        ),
+                    ) {
+                        AlarmEditorScreen(onBack = { navController.popBackStack() })
+                    }
                     composable(ClockulaDestination.TIMERS.route) { TimersScreen() }
                     composable(ClockulaDestination.STOPWATCH.route) { StopwatchScreen() }
                     composable(ClockulaDestination.WORLD_CLOCK.route) { WorldClockScreen() }
