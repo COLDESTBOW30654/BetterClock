@@ -8,6 +8,8 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmRing
+import de.jeanlucmakiola.clockula.domain.alarm.AudioSourcePolicy
+import de.jeanlucmakiola.clockula.domain.alarm.RingtoneSourceKind
 import de.jeanlucmakiola.clockula.domain.alarm.VolumeRamp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,11 +95,21 @@ class AlarmAudioPlayer(private val context: Context) {
         abandonFocus()
     }
 
-    private fun sources(ringtoneUri: String?): List<Uri> = listOfNotNull(
-        ringtoneUri?.takeIf { it.isNotBlank() }?.let(Uri::parse),
-        RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM),
-        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
-    )
+    /**
+     * The order is [AudioSourcePolicy]'s, so the decision — including the silent
+     * sentinel's empty list, which is what forces vibration (M5 D18) — lives in
+     * a pure object a JVM test can enumerate rather than in this file.
+     */
+    private fun sources(ringtoneUri: String?): List<Uri> =
+        AudioSourcePolicy.sourcesFor(ringtoneUri).mapNotNull { kind ->
+            when (kind) {
+                RingtoneSourceKind.ALARM_OWN -> ringtoneUri?.let(Uri::parse)
+                RingtoneSourceKind.DEVICE_DEFAULT ->
+                    RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM)
+                RingtoneSourceKind.BUILT_IN_DEFAULT ->
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            }
+        }
 
     /**
      * A prepared, not-yet-started player, or null. A source that throws has its

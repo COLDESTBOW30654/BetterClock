@@ -22,6 +22,7 @@ import de.jeanlucmakiola.clockula.system.RebootRepair
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration.Companion.minutes
@@ -116,9 +117,15 @@ class AlarmEngine @Inject constructor(
         )
     }
 
-    /** Read-only. Never writes. Sorted by nextFire ascending, nulls last, then by id. */
-    fun upcoming(): Flow<List<UpcomingAlarm>> =
-        combine(alarms.alarms(), states.states()) { alarms, states ->
+    /**
+     * Read-only. Never writes. Sorted by nextFire ascending, nulls last, then by id.
+     *
+     * [refresh] is the re-read cadence: every emission re-resolves against a
+     * fresh `wallClock.now()`. The default resolves once per repository
+     * emission; a live readout passes a `Ticker`'s flow (M5 D8).
+     */
+    fun upcoming(refresh: Flow<Unit> = flowOf(Unit)): Flow<List<UpcomingAlarm>> =
+        combine(alarms.alarms(), states.states(), refresh) { alarms, states, _ ->
             val now = wallClock.now()
             val zone = zones.current()
             val byId = states.associateBy { it.alarmId }
