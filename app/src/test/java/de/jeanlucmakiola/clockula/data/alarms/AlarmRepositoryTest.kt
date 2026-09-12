@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.data.alarms
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.domain.AlarmDraft
+import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.testing.FakeAlarmDao
 import de.jeanlucmakiola.clockula.testing.FakeWallClock
@@ -159,5 +160,72 @@ class AlarmRepositoryTest {
             assertThat(awaitItem()!!.id).isEqualTo(7L)
             cancel()
         }
+    }
+    // --- M5: the transactional read-modify-write (D25) ---
+
+    @Test
+    fun `editing changes the one field the transform touched`() = runTest {
+        val repository = repository(FakeAlarmDao())
+        val id = repository.create(AlarmDraft(TimeOfDay(7, 0)))
+        val original = repository.find(id)!!
+
+        repository.edit(id) { it.copy(label = "Gym") }
+
+        assertThat(repository.find(id)).isEqualTo(original.copy(label = "Gym"))
+    }
+
+    @Test
+    fun `editing stamps the wall clock's current value`() = runTest {
+        val repository = repository(FakeAlarmDao())
+        val id = repository.create(AlarmDraft(TimeOfDay(7, 0)))
+
+        wallClock.advance(5.minutes)
+        repository.edit(id) { it.copy(label = "Gym") }
+
+        assertThat(repository.find(id)!!.updatedAt).isEqualTo(T0 + 5.minutes)
+    }
+
+    @Test
+    fun `editing an id no alarm has writes nothing and throws nothing`() = runTest {
+        val dao = FakeAlarmDao()
+        val repository = repository(dao)
+        repository.create(AlarmDraft(TimeOfDay(7, 0)))
+        val before = dao.stored
+
+        repository.edit(999L) { it.copy(label = "Gym") }
+
+        assertThat(dao.stored).isEqualTo(before)
+    }
+
+    @Test
+    fun `a transform cannot move a row to another id`() = runTest {
+        val repository = repository(FakeAlarmDao())
+        val id = repository.create(AlarmDraft(TimeOfDay(7, 0)))
+
+        repository.edit(id) { it.copy(id = id + 100L, label = "Gym") }
+
+        assertThat(repository.find(id)!!.label).isEqualTo("Gym")
+    }
+
+    @Test
+    fun `two edits to different fields both survive`() = runTest {
+        val repository = repository(FakeAlarmDao())
+        val id = repository.create(AlarmDraft(TimeOfDay(7, 0)))
+
+        repository.edit(id) { it.copy(snoozeLimit = 1) }
+        repository.edit(id) { it.copy(time = TimeOfDay(6, 45)) }
+
+        val alarm = repository.find(id)!!
+        assertThat(alarm.snoozeLimit to alarm.time).isEqualTo(1 to TimeOfDay(6, 45))
+    }
+
+    @Test
+    fun `the silent sentinel survives a create and an edit`() = runTest {
+        val repository = repository(FakeAlarmDao())
+        val id = repository.create(AlarmDraft(TimeOfDay(7, 0), ringtoneUri = Ringtones.SILENT_URI))
+
+        repository.edit(id) { it.copy(label = "Gym") }
+
+        assertThat(repository.find(id)!!.ringtoneUri).isEqualTo(Ringtones.SILENT_URI)
     }
 }

@@ -14,4 +14,11 @@ interface AlarmRepository {
     suspend fun delete(id: Long)
     suspend fun setEnabled(id: Long, enabled: Boolean)
     suspend fun setSkipNextOccurrence(id: Long, skip: Boolean)
+
+    /**
+     * Transactional read-modify-write. Stamps `updated_at` from the wall clock
+     * and keeps the id, so a concurrent `setEnabled` from the engine cannot be
+     * clobbered by a stale whole-row write. A missing id writes nothing.
+     */
+    suspend fun edit(id: Long, transform: (Alarm) -> Alarm)
 }

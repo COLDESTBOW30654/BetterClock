@@ -41,4 +41,15 @@ class AlarmRepositoryImpl @Inject constructor(
 
     override suspend fun setSkipNextOccurrence(id: Long, skip: Boolean) =
         dao.setSkipNextOccurrence(id, skip, wallClock.now().toEpochMilliseconds())
+
+    override suspend fun edit(id: Long, transform: (Alarm) -> Alarm) {
+        val updatedAt = wallClock.now().toEpochMilliseconds()
+        dao.updateWithin(id) { entity ->
+            // The id is forced back on, so a transform can change a field but
+            // never move the row; the read and the write are one transaction, so
+            // a concurrent `setEnabled` from the engine is not clobbered.
+            AlarmMapper.toEntity(transform(AlarmMapper.toDomain(entity)))
+                .copy(id = entity.id, createdAt = entity.createdAt, updatedAt = updatedAt)
+        }
+    }
 }

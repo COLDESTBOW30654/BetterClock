@@ -5,6 +5,7 @@ import de.jeanlucmakiola.clockula.domain.Alarm
 import de.jeanlucmakiola.clockula.domain.AlarmDraft
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.RepeatDays
+import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.testing.T0
 import de.jeanlucmakiola.clockula.testing.fullAlarm
@@ -123,5 +124,13 @@ class AlarmMapperTest {
                 updatedAt = T0.toEpochMilliseconds(),
             ),
         )
+    }
+    @Test
+    fun `the silent sentinel round-trips, because blank-to-null does not eat it`() {
+        val entity = fullAlarmEntity().copy(ringtoneUri = Ringtones.SILENT_URI)
+
+        val roundTripped = AlarmMapper.toEntity(AlarmMapper.toDomain(entity))
+
+        assertThat(roundTripped.ringtoneUri).isEqualTo(Ringtones.SILENT_URI)
     }
 }
