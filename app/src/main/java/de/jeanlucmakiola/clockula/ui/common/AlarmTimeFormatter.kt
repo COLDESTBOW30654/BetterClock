@@ -1,4 +1,4 @@
-package de.jeanlucmakiola.clockula.ui.ring
+package de.jeanlucmakiola.clockula.ui.common
 
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
@@ -10,7 +10,11 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** Honours the user's 12/24-hour setting. Deliberately not unit-tested: it is one platform call. */
+/**
+ * Honours the user's 12/24-hour setting. Deliberately not unit-tested: it is
+ * one platform call. Shared by the ring screen, the alarm list and the editor,
+ * so all three read a time the same way (M5).
+ */
 @Composable
 internal fun rememberAlarmTimeFormatter(): (TimeOfDay) -> String {
     val context = LocalContext.current
