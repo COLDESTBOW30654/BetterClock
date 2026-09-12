@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.domain.time
 
+import kotlinx.coroutines.flow.Flow
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -27,4 +28,13 @@ interface ElapsedRealtimeClock {
  */
 interface ZoneProvider {
     fun current(): java.time.ZoneId
+}
+
+/**
+ * Emits on a fixed cadence so a readout can advance without a repository write.
+ * Injected, never a raw `delay` at a call site, so a test drives the tick
+ * instead of waiting for it. Emits once immediately, then every [period].
+ */
+interface Ticker {
+    fun ticks(period: Duration): Flow<Unit>
 }
