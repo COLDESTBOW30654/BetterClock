@@ -1,0 +1,57 @@
+package de.jeanlucmakiola.clockula.ui.timers
+
+import de.jeanlucmakiola.clockula.domain.Timer
+import de.jeanlucmakiola.clockula.domain.timer.TimerMode
+import de.jeanlucmakiola.clockula.domain.timer.TimerReadings
+import kotlin.time.Duration
+import kotlin.time.Instant
+
+data class TimerRowState(
+    val id: Long,
+    /** Verbatim; blank stays blank. */
+    val label: String,
+    val mode: TimerMode,
+    /** What the row reads: the configured duration when IDLE, the snapshot otherwise. */
+    val remaining: Duration,
+    val duration: Duration,
+    /** remaining/duration, clamped 0f..1f. 1f when IDLE, 0f when EXPIRED or duration is zero. */
+    val progress: Float,
+)
+
+sealed interface TimersUiState {
+    /** Before the first repository emission. Not the empty state. */
+    data object Loading : TimersUiState
+
+    data class Loaded(val rows: List<TimerRowState>, val presets: List<Duration>) : TimersUiState
+}
+
+internal object TimerListRows {
+    /**
+     * Pure. Storage order — `sortOrder`, then `id` — which is exactly the order
+     * the repository already emits, so the screen re-asserts it rather than
+     * inventing one of its own. An expired timer does **not** jump to the top:
+     * a row that moves under a thumb is worse than a row the user has to look
+     * for (D22). Never throws.
+     */
+    fun from(
+        timers: List<Timer>,
+        elapsedRealtime: Duration,
+        wallClock: Instant,
+    ): List<TimerRowState> = timers.sortedWith(compareBy({ it.sortOrder }, { it.id })).map { timer ->
+        val reading = TimerReadings.of(timer, elapsedRealtime, wallClock)
+        TimerRowState(
+            id = timer.id,
+            label = timer.label,
+            mode = reading.mode,
+            remaining = reading.remaining,
+            duration = timer.duration,
+            progress = progressOf(reading.remaining, timer.duration),
+        )
+    }
+
+    /** A zero-length timer divides by nothing, and a longer remainder is clamped full. */
+    private fun progressOf(remaining: Duration, duration: Duration): Float {
+        if (duration <= Duration.ZERO) return 0f
+        return (remaining / duration).toFloat().coerceIn(0f, 1f)
+    }
+}

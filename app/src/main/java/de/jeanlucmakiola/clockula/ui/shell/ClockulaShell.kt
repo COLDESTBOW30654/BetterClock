@@ -14,6 +14,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,8 @@ import de.jeanlucmakiola.clockula.ui.alarms.AlarmEditorScreen
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmRoutes
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmsScreen
 import de.jeanlucmakiola.clockula.ui.stopwatch.StopwatchScreen
+import de.jeanlucmakiola.clockula.ui.timers.TimerEditorScreen
+import de.jeanlucmakiola.clockula.ui.timers.TimerRoutes
 import de.jeanlucmakiola.clockula.ui.timers.TimersScreen
 import de.jeanlucmakiola.clockula.ui.worldclock.WorldClockScreen
 import de.jeanlucmakiola.floret.identity.fadeThrough
@@ -52,6 +55,8 @@ import de.jeanlucmakiola.floret.identity.predictiveBack
 @Composable
 fun ClockulaShell(
     modifier: Modifier = Modifier,
+    openTab: ClockulaDestination? = null,
+    onTabOpened: () -> Unit = {},
     viewModel: ShellViewModel = hiltViewModel(),
     navController: NavHostController = rememberNavController(),
 ) {
@@ -64,6 +69,15 @@ fun ClockulaShell(
     // Peer destinations have no spatial relationship, so tabs fade through
     // rather than sliding: a slide would claim a hierarchy that is not there.
     val fade = fadeThrough()
+
+    // A notification's deep link, replayed as exactly the command a tab tap
+    // produces — which is what the user expects, and it leaves M4's asserted
+    // back policy alone: the start destination is still Alarms (M6 D24).
+    LaunchedEffect(openTab) {
+        val target = openTab ?: return@LaunchedEffect
+        navController.replay(ShellNavigation.onTabSelected(route, target))
+        onTabOpened()
+    }
 
     NavigationSuiteScaffold(
         navigationItems = {
@@ -118,7 +132,20 @@ fun ClockulaShell(
                     ) {
                         AlarmEditorScreen(onBack = { navController.popBackStack() })
                     }
-                    composable(ClockulaDestination.TIMERS.route) { TimersScreen() }
+                    composable(ClockulaDestination.TIMERS.route) {
+                        TimersScreen(onEditTimer = { navController.navigate(TimerRoutes.editor(it)) })
+                    }
+                    // A sibling route in the same flat host, exactly as the
+                    // alarm editor is: it is no tab, so the Timers tab stays
+                    // selected and the shell stands aside on back (M5 D1).
+                    composable(
+                        route = TimerRoutes.EDITOR_PATTERN,
+                        arguments = listOf(
+                            navArgument(TimerRoutes.ARG_TIMER_ID) { type = NavType.LongType },
+                        ),
+                    ) {
+                        TimerEditorScreen(onBack = { navController.popBackStack() })
+                    }
                     composable(ClockulaDestination.STOPWATCH.route) { StopwatchScreen() }
                     composable(ClockulaDestination.WORLD_CLOCK.route) { WorldClockScreen() }
                 }

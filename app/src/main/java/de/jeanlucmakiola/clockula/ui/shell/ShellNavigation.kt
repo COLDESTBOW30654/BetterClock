@@ -1,5 +1,7 @@
 package de.jeanlucmakiola.clockula.ui.shell
 
+import de.jeanlucmakiola.clockula.timer.TimerIntents
+
 /** What a tab tap does to the back stack. Pure data; the composable replays it. */
 data class TabNavCommand(
     val route: String,
@@ -44,6 +46,17 @@ object ShellNavigation {
             restoreState = currentRoute != target.route,
             launchSingleTop = true,
         )
+
+    /**
+     * The tab an incoming intent action asks for. Null for null and for
+     * anything unknown, so an unrecognised action leaves the start destination
+     * alone (M6 D24). M9 extends this with the rest of the `AlarmClock`
+     * contract; M6 wires exactly one action to it.
+     */
+    fun tabForAction(action: String?): ClockulaDestination? = when (action) {
+        TimerIntents.ACTION_SHOW_TIMERS -> ClockulaDestination.TIMERS
+        else -> null
+    }
 
     /**
      * Alarms is the shell's root: back from any other tab returns to it, and

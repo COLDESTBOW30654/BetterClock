@@ -18,7 +18,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.ui.crash.CrashReportActivity
+import de.jeanlucmakiola.clockula.ui.shell.ClockulaDestination
 import de.jeanlucmakiola.clockula.ui.shell.ClockulaShell
+import de.jeanlucmakiola.clockula.ui.shell.ShellNavigation
 import de.jeanlucmakiola.clockula.ui.shell.RequestNotificationPermissionOnce
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 import de.jeanlucmakiola.floret.crash.CrashReportDialog
@@ -49,6 +51,14 @@ class MainActivity : ComponentActivity() {
     // crash-loop is handled out of band, before setContent — see below.
     private var pendingCrashReport by mutableStateOf<String?>(null)
 
+    /**
+     * A tab an incoming intent asked for, consumed once by the shell (M6 D24).
+     * Read in both `onCreate` and `onNewIntent`, because the activity is
+     * `singleTop`: tapping a timer notification with the app already open
+     * delivers a new intent to the running instance rather than creating one.
+     */
+    private var openTab by mutableStateOf<ClockulaDestination?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -63,6 +73,8 @@ class MainActivity : ComponentActivity() {
 
         // Surface a single captured crash as a dialog on the next launch.
         if (CrashReporter.shouldPrompt(this)) pendingCrashReport = CrashReporter.pendingReport(this)
+
+        openTab = ShellNavigation.tabForAction(intent?.action)
 
         setContent {
             // Until the first snapshot arrives, the family's defaults stand in —
@@ -82,7 +94,13 @@ class MainActivity : ComponentActivity() {
                 darkTheme = darkTheme,
                 dynamicColor = appearance.dynamicColor,
             ) {
-                ClockulaShell(Modifier.fillMaxSize())
+                ClockulaShell(
+                    modifier = Modifier.fillMaxSize(),
+                    openTab = openTab,
+                    // Consumed once: a request left standing would re-select the
+                    // tab on every recomposition and fight the user's taps.
+                    onTabOpened = { openTab = null },
+                )
                 // First launch asks for notifications once, and only here:
                 // it belongs to starting the app, not to any one tab.
                 RequestNotificationPermissionOnce(settingsPrefs)
@@ -109,6 +127,12 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
             navigationBarStyle = SystemBarStyle.auto(NAV_BAR_LIGHT_SCRIM, NAV_BAR_DARK_SCRIM) { darkTheme },
         )
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openTab = ShellNavigation.tabForAction(intent.action)
     }
 
     override fun onResume() {
