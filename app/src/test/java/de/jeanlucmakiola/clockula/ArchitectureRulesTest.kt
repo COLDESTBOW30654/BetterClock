@@ -25,6 +25,18 @@ class ArchitectureRulesTest {
     private fun List<File>.containing(vararg needles: String): List<String> =
         filter { file -> needles.any { it in file.readText() } }.map { it.invariantSeparatorsPath }
 
+    /**
+     * As [containing], but blind to comments: prose may name a platform class
+     * it explains — `AlarmEditorViewModel`'s KDoc says "no AlarmManager
+     * traffic" — while code that *uses* one is the offence.
+     */
+    private fun List<File>.usingInCode(vararg needles: String): List<String> = filter { file ->
+        file.readLines()
+            .map { it.trim() }
+            .filterNot { it.startsWith("//") || it.startsWith("*") || it.startsWith("/*") }
+            .any { line -> needles.any { it in line } }
+    }.map { it.invariantSeparatorsPath }
+
     @Test
     fun `Room does not leak above the data layer`() {
         val offenders = outsideDataLayer.containing("androidx.room")
@@ -123,6 +135,7 @@ class ArchitectureRulesTest {
             val path = file.invariantSeparatorsPath
             path.contains("de/jeanlucmakiola/clockula/domain/alarm/") ||
                 path.endsWith("de/jeanlucmakiola/clockula/alarm/AlarmEngine.kt") ||
+                path.endsWith("de/jeanlucmakiola/clockula/timer/TimerEngine.kt") ||
                 path.endsWith("de/jeanlucmakiola/clockula/alarm/AlarmResolver.kt") ||
                 path.contains("de/jeanlucmakiola/clockula/system/")
         }
@@ -168,6 +181,35 @@ class ArchitectureRulesTest {
             .filter { it.invariantSeparatorsPath.contains("de/jeanlucmakiola/clockula/ui/") }
 
         val offenders = ui.containing("AlarmResolver", "AlarmOccurrences")
+
+        assertThat(offenders).isEmpty()
+    }
+
+    /**
+     * M6 D31: the screen schedules nothing and decides no ring — the mirror of
+     * "the screen re-derives none of the engine's time arithmetic".
+     */
+    @Test
+    fun `the screen schedules no timer and decides no ring`() {
+        val ui = kotlinSources
+            .filter { it.invariantSeparatorsPath.contains("de/jeanlucmakiola/clockula/ui/") }
+
+        val offenders = ui.usingInCode("TimerScheduler", "TimerService", "TimerRingPolicy", "AlarmManager")
+
+        assertThat(offenders).isEmpty()
+    }
+
+    /**
+     * M6 D31: "reuses M3's audio path" made mechanical. One `MediaPlayer`
+     * wrapper for both ring paths and one for the picker's preview; a third
+     * audio path cannot be added without the build failing. The `/ring/` match
+     * covers the wrapper both before and after D8's package move.
+     */
+    @Test
+    fun `MediaPlayer lives only in the ring path and the ringtone catalog`() {
+        val offenders = kotlinSources.containing("MediaPlayer").filterNot { path ->
+            path.contains("/ring/") || path.contains("de/jeanlucmakiola/clockula/data/ringtones/")
+        }
 
         assertThat(offenders).isEmpty()
     }

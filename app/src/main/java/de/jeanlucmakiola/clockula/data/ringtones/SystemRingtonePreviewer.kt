@@ -61,7 +61,7 @@ class SystemRingtonePreviewer @Inject constructor(
             val prepared = withContext(io) { prepare(parsed) } ?: return
             // Stopped while we were preparing — by the next preview, by taking a
             // row, or by leaving the picker: release rather than start, or the
-            // sound would outlive what asked for it (as `AlarmAudioPlayer` does).
+            // sound would outlive what asked for it (as `RingAudioPlayer` does).
             if (stopped) {
                 release(prepared)
                 return

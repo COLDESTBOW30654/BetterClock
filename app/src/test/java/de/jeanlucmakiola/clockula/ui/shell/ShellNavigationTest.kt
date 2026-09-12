@@ -1,6 +1,8 @@
 package de.jeanlucmakiola.clockula.ui.shell
 
 import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.timer.TimerIntents
+import de.jeanlucmakiola.clockula.ui.timers.TimerRoutes
 import org.junit.jupiter.api.Test
 
 /**
@@ -137,5 +139,37 @@ class ShellNavigationTest {
     @Test
     fun `back from a nested destination is not the shell's to intercept`() {
         assertThat(ShellNavigation.onBack("alarms/12")).isEqualTo(ShellBackAction.Exit)
+    }
+
+    // --- M6 §5.15: the timer editor's route, and the notification's deep link ---
+
+    /** §5.15 #1 */
+    @Test
+    fun `the timer editor is no tab, so the timers tab stays selected`() {
+        assertThat(ShellNavigation.destinationOf(TimerRoutes.editor(7L))).isNull()
+    }
+
+    /** §5.15 #2 */
+    @Test
+    fun `the shell stands aside on back, leaving the timer editor to pop itself`() {
+        assertThat(ShellNavigation.onBack(TimerRoutes.editor(7L))).isEqualTo(ShellBackAction.Exit)
+    }
+
+    /** §5.15 #3 */
+    @Test
+    fun `a timer notification asks for the timers tab`() {
+        assertThat(ShellNavigation.tabForAction(TimerIntents.ACTION_SHOW_TIMERS))
+            .isEqualTo(ClockulaDestination.TIMERS)
+    }
+
+    /** §5.15 #4 */
+    @Test
+    fun `an absent or unknown action asks for no tab at all`() {
+        val answers = listOf(
+            ShellNavigation.tabForAction(null),
+            ShellNavigation.tabForAction("android.intent.action.MAIN"),
+        )
+
+        assertThat(answers).containsExactly(null, null)
     }
 }

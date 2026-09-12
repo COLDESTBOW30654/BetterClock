@@ -17,6 +17,7 @@ import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -215,4 +216,109 @@ fun upcomingAlarm(
     ),
     nextFire = nextFire,
     source = source,
+)
+
+// --- M6: timer builders, beside `runningTimer()`'s every-field-distinct row ---
+
+/**
+ * One timer with only the fields M6 reasons about spelled out. The anchors are
+ * passed, never derived, so a test can hand over the corrupt and stale
+ * combinations a repository would never write.
+ */
+fun timerAt(
+    id: Long = 1L,
+    label: String = "Pasta",
+    duration: Duration = 5.minutes,
+    state: TimerState = TimerState.IDLE,
+    remaining: Duration = duration,
+    startedAtElapsedRealtime: Duration? = null,
+    endsAtElapsedRealtime: Duration? = null,
+    endsAtWallClock: Instant? = null,
+    ringtoneUri: String? = null,
+    sortOrder: Int = 0,
+): Timer = Timer(
+    id = id,
+    label = label,
+    duration = duration,
+    state = state,
+    remaining = remaining,
+    startedAtElapsedRealtime = startedAtElapsedRealtime,
+    endsAtElapsedRealtime = endsAtElapsedRealtime,
+    endsAtWallClock = endsAtWallClock,
+    ringtoneUri = ringtoneUri,
+    sortOrder = sortOrder,
+    createdAt = T0,
+    updatedAt = T0,
+)
+
+fun idleTimer(
+    id: Long = 1L,
+    duration: Duration = 5.minutes,
+    label: String = "Pasta",
+    sortOrder: Int = 0,
+    ringtoneUri: String? = null,
+): Timer = timerAt(
+    id = id,
+    label = label,
+    duration = duration,
+    state = TimerState.IDLE,
+    remaining = duration,
+    sortOrder = sortOrder,
+    ringtoneUri = ringtoneUri,
+)
+
+/** RUNNING with all three anchors derived from one reading of both clocks, [left] from now. */
+fun runningTimerWith(
+    id: Long = 1L,
+    left: Duration,
+    elapsedNow: Duration = Duration.ZERO,
+    wallNow: Instant = T0,
+    duration: Duration = 5.minutes,
+    label: String = "Pasta",
+    sortOrder: Int = 0,
+    ringtoneUri: String? = null,
+): Timer = timerAt(
+    id = id,
+    label = label,
+    duration = duration,
+    state = TimerState.RUNNING,
+    remaining = left,
+    startedAtElapsedRealtime = elapsedNow,
+    endsAtElapsedRealtime = elapsedNow + left,
+    endsAtWallClock = wallNow + left,
+    sortOrder = sortOrder,
+    ringtoneUri = ringtoneUri,
+)
+
+fun pausedTimer(
+    id: Long = 1L,
+    remaining: Duration = 1.minutes,
+    duration: Duration = 5.minutes,
+    label: String = "Pasta",
+    sortOrder: Int = 0,
+    ringtoneUri: String? = null,
+): Timer = timerAt(
+    id = id,
+    label = label,
+    duration = duration,
+    state = TimerState.PAUSED,
+    remaining = remaining,
+    sortOrder = sortOrder,
+    ringtoneUri = ringtoneUri,
+)
+
+fun expiredTimer(
+    id: Long = 1L,
+    duration: Duration = 5.minutes,
+    label: String = "Pasta",
+    sortOrder: Int = 0,
+    ringtoneUri: String? = null,
+): Timer = timerAt(
+    id = id,
+    label = label,
+    duration = duration,
+    state = TimerState.EXPIRED,
+    remaining = Duration.ZERO,
+    sortOrder = sortOrder,
+    ringtoneUri = ringtoneUri,
 )

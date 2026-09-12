@@ -1,4 +1,4 @@
-package de.jeanlucmakiola.clockula.ui.alarms
+package de.jeanlucmakiola.clockula.ui.common
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage

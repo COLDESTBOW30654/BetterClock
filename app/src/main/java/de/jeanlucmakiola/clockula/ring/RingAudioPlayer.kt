@@ -1,4 +1,4 @@
-package de.jeanlucmakiola.clockula.alarm.ring
+package de.jeanlucmakiola.clockula.ring
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -7,10 +7,10 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
-import de.jeanlucmakiola.clockula.domain.alarm.AlarmRing
-import de.jeanlucmakiola.clockula.domain.alarm.AudioSourcePolicy
-import de.jeanlucmakiola.clockula.domain.alarm.RingtoneSourceKind
-import de.jeanlucmakiola.clockula.domain.alarm.VolumeRamp
+import de.jeanlucmakiola.clockula.domain.ring.AudioSourcePolicy
+import de.jeanlucmakiola.clockula.domain.ring.RingAudio
+import de.jeanlucmakiola.clockula.domain.ring.RingtoneSourceKind
+import de.jeanlucmakiola.clockula.domain.ring.VolumeRamp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,10 +27,10 @@ import kotlin.time.Duration.Companion.seconds
  * which would edit the user's own alarm volume and leave it edited.
  *
  * [start] returns false when no audio source could be opened at all — which is
- * what turns forced vibration on (`RingFallbackPolicy`), so the alarm is never
- * silent.
+ * what turns forced vibration on (`RingFallbackPolicy`), so neither an alarm
+ * nor a timer is ever silent.
  */
-class AlarmAudioPlayer(private val context: Context) {
+class RingAudioPlayer(private val context: Context) {
 
     private val audioManager: AudioManager = context.getSystemService(AudioManager::class.java)
 
@@ -48,8 +48,8 @@ class AlarmAudioPlayer(private val context: Context) {
     private var stopped: Boolean = false
 
     /**
-     * Tries the alarm's ringtone, then the device default, then the built-in
-     * default. Suspending, because [MediaPlayer.prepare] is blocking I/O and the
+     * Tries the ringing thing's own ringtone, then the device default, then the
+     * built-in default. Suspending, because [MediaPlayer.prepare] is blocking I/O and the
      * moment the alarm rings is the worst possible moment to block the main
      * thread with it.
      */
@@ -77,8 +77,8 @@ class AlarmAudioPlayer(private val context: Context) {
         ramp = scope.launch {
             var elapsed = Duration.ZERO
             while (isActive && elapsed < rampFor) {
-                delay(AlarmRing.RAMP_TICK)
-                elapsed += AlarmRing.RAMP_TICK
+                delay(RingAudio.RAMP_TICK)
+                elapsed += RingAudio.RAMP_TICK
                 val level = VolumeRamp.levelAt(elapsed, rampFor)
                 runCatching { player?.setVolume(level, level) }
             }

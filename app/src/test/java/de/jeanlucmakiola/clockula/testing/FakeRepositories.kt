@@ -8,6 +8,9 @@ import de.jeanlucmakiola.clockula.domain.StopwatchState
 import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerDraft
 import de.jeanlucmakiola.clockula.domain.TimerState
+import de.jeanlucmakiola.clockula.domain.snapshotAt
+import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
+import de.jeanlucmakiola.clockula.domain.time.WallClock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -19,10 +22,16 @@ import kotlin.time.Duration
  * observing flow exactly as Room's would, and every mutating call is logged so
  * "the pill stopped it rather than deleting it" is assertable.
  *
- * It has no clock, so the anchors it writes are deliberately absent — a test
- * that cares about them hands the rows over with [set] instead.
+ * Its clocks are injected and default to standing still, so the anchors it
+ * writes are the ones the real repository would write from one reading of both
+ * — which is what lets a real `TimerEngine` register a deadline over it (M6
+ * D25). A test that wants a particular row still hands it over with [set].
  */
-class FakeTimerRepository(initial: List<Timer> = emptyList()) : TimerRepository {
+class FakeTimerRepository(
+    initial: List<Timer> = emptyList(),
+    private val elapsed: ElapsedRealtimeClock = FakeElapsedRealtimeClock(Duration.ZERO),
+    private val wall: WallClock = FakeWallClock(T0),
+) : TimerRepository {
 
     private val rows = MutableStateFlow(initial)
     private val log = mutableListOf<String>()
@@ -72,14 +81,32 @@ class FakeTimerRepository(initial: List<Timer> = emptyList()) : TimerRepository 
 
     override suspend fun start(id: Long) {
         log += "start($id)"
-        mutate(id) { it.copy(state = TimerState.RUNNING) }
+        val now = elapsed.elapsedRealtime()
+        val wallNow = wall.now()
+        mutate(id) { timer ->
+            if (timer.state == TimerState.RUNNING) {
+                timer
+            } else {
+                val left = if (timer.state == TimerState.PAUSED) timer.remaining else timer.duration
+                timer.copy(
+                    state = TimerState.RUNNING,
+                    remaining = left,
+                    startedAtElapsedRealtime = now,
+                    endsAtElapsedRealtime = now + left,
+                    endsAtWallClock = wallNow + left,
+                )
+            }
+        }
     }
 
     override suspend fun pause(id: Long) {
         log += "pause($id)"
+        val now = elapsed.elapsedRealtime()
+        val wallNow = wall.now()
         mutate(id) {
             it.copy(
                 state = TimerState.PAUSED,
+                remaining = it.snapshotAt(now, wallNow).remaining,
                 startedAtElapsedRealtime = null,
                 endsAtElapsedRealtime = null,
                 endsAtWallClock = null,
@@ -110,9 +137,34 @@ class FakeTimerRepository(initial: List<Timer> = emptyList()) : TimerRepository 
         mutate(id) { it.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO) }
     }
 
+    override suspend fun setDuration(id: Long, duration: Duration) {
+        log += "setDuration($id)"
+        mutate(id) { if (it.state == TimerState.IDLE) it.copy(duration = duration, remaining = duration) else it }
+    }
+
+    override suspend fun setRingtoneUri(id: Long, uri: String?) {
+        log += "setRingtoneUri($id)"
+        mutate(id) { it.copy(ringtoneUri = uri?.trim()?.takeIf(String::isNotEmpty)) }
+    }
+
     override suspend fun reorder(idsInOrder: List<Long>) {
         log += "reorder(${idsInOrder.joinToString(",")})"
         rows.update { all -> all.map { it.copy(sortOrder = idsInOrder.indexOf(it.id)) } }
+    }
+
+    override suspend fun reanchorWallClocks() {
+        log += "reanchorWallClocks()"
+        val now = elapsed.elapsedRealtime()
+        val wallNow = wall.now()
+        rows.update { all ->
+            all.map { timer ->
+                if (timer.state != TimerState.RUNNING) {
+                    timer
+                } else {
+                    timer.copy(endsAtWallClock = wallNow + timer.snapshotAt(now, wallNow).remaining)
+                }
+            }
+        }
     }
 
     override suspend fun repairAfterReboot() {

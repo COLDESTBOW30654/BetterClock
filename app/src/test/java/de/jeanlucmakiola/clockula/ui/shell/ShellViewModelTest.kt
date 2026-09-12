@@ -15,15 +15,18 @@ import de.jeanlucmakiola.clockula.testing.FakeStopwatchRepository
 import de.jeanlucmakiola.clockula.testing.FakeTicker
 import de.jeanlucmakiola.clockula.testing.FakeTimerRepository
 import de.jeanlucmakiola.clockula.testing.FakeWallClock
+import de.jeanlucmakiola.clockula.testing.TimerEngineSeams
 import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
 import de.jeanlucmakiola.clockula.testing.instantAt
 import de.jeanlucmakiola.clockula.testing.runningTimer
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The pill's two buttons, and the promise behind them: the primary one pauses
@@ -39,9 +42,20 @@ class ShellViewModelTest {
     private val now = 1.hours
     private val wallInstant = instantAt(BERLIN, "2026-06-10T12:00")
 
-    private val timers = FakeTimerRepository()
+    private val timers = FakeTimerRepository(
+        elapsed = FakeElapsedRealtimeClock(now),
+        wall = FakeWallClock(wallInstant),
+    )
     private val stopwatch = FakeStopwatchRepository()
     private val ticker = FakeTicker()
+
+    /**
+     * The pill's timer branch goes through the **real** engine over the same
+     * repository (M6 D25): without it, pausing from the pill would leave the
+     * expiry slot pointing at a dead deadline. The repository's call log is
+     * therefore still what the older cases assert on.
+     */
+    private val seams = TimerEngineSeams(timers = timers, now = wallInstant, uptime = now)
 
     private fun viewModel() = ShellViewModel(
         source = LivePillSource(
@@ -53,6 +67,7 @@ class ShellViewModelTest {
         ),
         timers = timers,
         stopwatch = stopwatch,
+        timerEngine = seams.engine,
     )
 
     private fun timerState(id: Long = 7L, mode: LivePillMode) = LivePillState(
@@ -68,6 +83,31 @@ class ShellViewModelTest {
         value = 4.minutes,
         otherActiveTimers = 0,
     )
+
+    private fun pausedTimerRow(id: Long = 7L, left: Duration = 4.minutes): Timer =
+        runningTimer().copy(
+            id = id,
+            state = TimerState.PAUSED,
+            remaining = left,
+            startedAtElapsedRealtime = null,
+            endsAtElapsedRealtime = null,
+            endsAtWallClock = null,
+        )
+
+    private fun expiredTimerRow(id: Long = 7L): Timer = runningTimer().copy(
+        id = id,
+        state = TimerState.EXPIRED,
+        remaining = Duration.ZERO,
+        startedAtElapsedRealtime = null,
+        endsAtElapsedRealtime = null,
+        endsAtWallClock = null,
+    )
+
+    private fun rowFor(mode: LivePillMode): Timer = when (mode) {
+        LivePillMode.RUNNING -> runningTimerRow()
+        LivePillMode.PAUSED -> pausedTimerRow()
+        LivePillMode.EXPIRED -> expiredTimerRow()
+    }
 
     private fun runningTimerRow(id: Long = 7L, left: Duration = 4.minutes): Timer =
         runningTimer().copy(
@@ -95,6 +135,8 @@ class ShellViewModelTest {
 
     @Test
     fun `the primary action pauses a running timer`() = runTest(main.dispatcher) {
+        timers.set(listOf(runningTimerRow()))
+
         viewModel().onPillPrimaryAction(timerState(mode = LivePillMode.RUNNING))
 
         assertThat(timers.calls.last()).isEqualTo("pause(7)")
@@ -102,6 +144,8 @@ class ShellViewModelTest {
 
     @Test
     fun `the primary action resumes a paused timer`() = runTest(main.dispatcher) {
+        timers.set(listOf(pausedTimerRow()))
+
         viewModel().onPillPrimaryAction(timerState(mode = LivePillMode.PAUSED))
 
         assertThat(timers.calls.last()).isEqualTo("start(7)")
@@ -132,7 +176,12 @@ class ShellViewModelTest {
     fun `stop resets a timer in any mode and never deletes it`() = runTest(main.dispatcher) {
         val viewModel = viewModel()
 
-        LivePillMode.entries.forEach { viewModel.onPillStop(timerState(mode = it)) }
+        LivePillMode.entries.forEach { mode ->
+            // Re-seeded, not re-created: `reset` is a no-op on a timer that is
+            // already idle, and each mode is its own question.
+            timers.set(listOf(rowFor(mode)))
+            viewModel.onPillStop(timerState(mode = mode))
+        }
 
         assertThat(timers.calls).containsExactly("reset(7)", "reset(7)", "reset(7)")
     }
@@ -159,5 +208,54 @@ class ShellViewModelTest {
             assertThat(awaitItem()).isNull()
             cancel()
         }
+    }
+
+    // --- M6 §5.14: the pill's timer branch goes through the engine (D25) ---
+
+    /** §5.14 #1 */
+    @Test
+    fun `pausing from the pill cancels the expiry slot with it`() = runTest(main.dispatcher) {
+        timers.set(listOf(runningTimerRow()))
+        seams.engine.resync()
+
+        viewModel().onPillPrimaryAction(timerState(mode = LivePillMode.RUNNING))
+
+        assertThat(timers.timers().first().single().state to seams.scheduler.expiryAt)
+            .isEqualTo(TimerState.PAUSED to null)
+    }
+
+    /** §5.14 #2 */
+    @Test
+    fun `resuming from the pill registers the deadline again`() = runTest(main.dispatcher) {
+        timers.set(listOf(pausedTimerRow(left = 4.minutes)))
+
+        viewModel().onPillPrimaryAction(timerState(mode = LivePillMode.PAUSED))
+
+        assertThat(timers.timers().first().single().state to seams.scheduler.expiryAt)
+            .isEqualTo(TimerState.RUNNING to now + 4.minutes)
+    }
+
+    /** §5.14 #3 */
+    @Test
+    fun `stopping a sounding timer from the pill closes the ring session`() = runTest(main.dispatcher) {
+        timers.set(listOf(expiredTimerRow()))
+        seams.ringState.set(wallInstant - 30.seconds)
+
+        viewModel().onPillStop(timerState(mode = LivePillMode.EXPIRED))
+
+        assertThat(timers.timers().first().single().state to seams.ringState.current())
+            .isEqualTo(TimerState.IDLE to null)
+    }
+
+    /** §5.14 #4 */
+    @Test
+    fun `the stopwatch's half of the pill does not reach the timer engine`() = runTest(main.dispatcher) {
+        val viewModel = viewModel()
+
+        viewModel.onPillPrimaryAction(stopwatchState(mode = LivePillMode.RUNNING))
+        viewModel.onPillStop(stopwatchState(mode = LivePillMode.RUNNING))
+
+        assertThat(seams.scheduler.scheduled).isEmpty()
+        assertThat(seams.service.transitions).isEmpty()
     }
 }

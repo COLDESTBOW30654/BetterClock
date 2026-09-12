@@ -47,7 +47,11 @@ class ShellInstrumentedTest {
     fun tappingATabSwapsTheContent() {
         composeTestRule.onNodeWithText(string(R.string.tab_timers)).performClick()
 
-        composeTestRule.onNodeWithText(string(R.string.timers_empty)).assertIsDisplayed()
+        // The empty Timers tab hosts the setup panel inline (D23), so "Start" is
+        // what is on screen. `timers_set_title` is only the FAB's
+        // `contentDescription`, which `onNodeWithText` does not match — and the
+        // FAB is rendered only once a timer exists.
+        composeTestRule.onNodeWithText(string(R.string.timers_setup_start)).assertIsDisplayed()
         composeTestRule.onNodeWithText(string(R.string.alarms_empty)).assertDoesNotExist()
     }
 

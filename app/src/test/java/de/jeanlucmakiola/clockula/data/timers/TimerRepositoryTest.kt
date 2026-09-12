@@ -387,4 +387,151 @@ class TimerRepositoryTest {
         assertThat(repaired.remaining - 90.minutes).isLessThan(1.seconds)
         assertThat(90.minutes - repaired.remaining).isLessThan(1.seconds)
     }
+
+    // --- M6: "+1 min" on an expired timer, and the two named edits (§5.9, D3/D12) ---
+
+    /** §5.9 #1 */
+    @Test
+    fun `adding time to an expired timer resumes it with exactly the extra`() = runTest {
+        val id = startedTimer()
+        elapsed.value = 1_400.seconds
+        repository.markExpired(id)
+
+        elapsed.value = 2_000.seconds
+        repository.addTime(id, 1.minutes)
+
+        val timer = repository.find(id)!!
+        assertThat(
+            listOf(
+                timer.state,
+                timer.remaining,
+                timer.startedAtElapsedRealtime,
+                timer.endsAtElapsedRealtime,
+                timer.endsAtWallClock,
+            ),
+        ).containsExactly(
+            TimerState.RUNNING,
+            1.minutes,
+            2_000.seconds,
+            2_060.seconds,
+            T0 + 1.minutes,
+        ).inOrder()
+    }
+
+    /** §5.9 #2 */
+    @Test
+    fun `adding time to an expired timer leaves its configured duration alone`() = runTest {
+        val id = startedTimer()
+        repository.markExpired(id)
+
+        repository.addTime(id, 1.minutes)
+
+        assertThat(repository.find(id)!!.duration).isEqualTo(5.minutes)
+    }
+
+    /** §5.9 #3 */
+    @Test
+    fun `setting an idle timer's duration moves its remaining with it`() = runTest {
+        val id = repository.create(TimerDraft(5.minutes, "Pasta"))
+
+        repository.setDuration(id, 90.seconds)
+
+        val timer = repository.find(id)!!
+        assertThat(listOf(timer.duration, timer.remaining)).containsExactly(90.seconds, 90.seconds)
+        assertThat(
+            listOf(timer.startedAtElapsedRealtime, timer.endsAtElapsedRealtime, timer.endsAtWallClock),
+        ).containsExactly(null, null, null)
+    }
+
+    /** §5.9 #4 */
+    @Test
+    fun `a running timer's duration is not the caller's to change`() = runTest {
+        startedTimer()
+        val before = dao.stored.single()
+
+        repository.setDuration(before.id, 90.seconds)
+
+        assertThat(dao.stored.single()).isEqualTo(before)
+    }
+
+    /** §5.9 #5 */
+    @Test
+    fun `a paused timer's duration is not the caller's to change either`() = runTest {
+        val id = startedTimer()
+        elapsed.value = 1_100.seconds
+        repository.pause(id)
+        val before = dao.stored.single()
+
+        repository.setDuration(id, 90.seconds)
+
+        assertThat(dao.stored.single()).isEqualTo(before)
+    }
+
+    /** §5.9 #6 */
+    @Test
+    fun `a negative duration is stored as zero, never as a negative`() = runTest {
+        val id = repository.create(TimerDraft(5.minutes, "Pasta"))
+
+        repository.setDuration(id, -5.seconds)
+
+        assertThat(repository.find(id)!!.duration).isEqualTo(Duration.ZERO)
+    }
+
+    /** §5.9 #7 */
+    @Test
+    fun `a ringtone is trimmed, and a blank one is absence`() = runTest {
+        val id = repository.create(TimerDraft(5.minutes, "Pasta"))
+
+        repository.setRingtoneUri(id, "  content://x  ")
+        val trimmed = repository.find(id)!!.ringtoneUri
+        repository.setRingtoneUri(id, "   ")
+
+        assertThat(trimmed to repository.find(id)!!.ringtoneUri).isEqualTo("content://x" to null)
+    }
+
+    /** §5.9 #8 */
+    @Test
+    fun `both new edits touch no anchor and go through the DAO transaction`() = runTest {
+        val spy = TransactionSpyTimerDao()
+        val repository = TimerRepositoryImpl(spy, elapsed, wallClock)
+        val id = repository.create(TimerDraft(5.minutes, "Pasta"))
+        repository.start(id)
+        val anchors = repository.find(id)!!.let {
+            listOf(it.startedAtElapsedRealtime, it.endsAtElapsedRealtime, it.endsAtWallClock)
+        }
+
+        repository.setRingtoneUri(id, "content://x")
+        repository.setDuration(id, 90.seconds)
+
+        val timer = repository.find(id)!!
+        assertThat(
+            listOf(timer.startedAtElapsedRealtime, timer.endsAtElapsedRealtime, timer.endsAtWallClock),
+        ).isEqualTo(anchors)
+        assertThat(spy.updatesOutsideATransaction).isEqualTo(0)
+    }
+
+    /** §5.9 #9 — added with the review fix for finding 1. */
+    @Test
+    fun `re-anchoring writes nothing when the wall clock has not moved`() = runTest {
+        val id = startedTimer()
+        val before = repository.find(id)!!
+
+        repository.reanchorWallClocks()
+
+        assertThat(repository.find(id)).isEqualTo(before)
+    }
+
+    /** §5.9 #10 — added with the review fix for finding 1. */
+    @Test
+    fun `re-anchoring leaves a paused timer alone`() = runTest {
+        val id = repository.create(TimerDraft(5.minutes, "Pasta"))
+        repository.start(id)
+        repository.pause(id)
+        val before = repository.find(id)!!
+
+        wallClock.advance(1.hours)
+        repository.reanchorWallClocks()
+
+        assertThat(repository.find(id)).isEqualTo(before)
+    }
 }

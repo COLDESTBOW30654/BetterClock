@@ -1,4 +1,4 @@
-package de.jeanlucmakiola.clockula.domain.alarm
+package de.jeanlucmakiola.clockula.domain.ring
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
@@ -17,7 +17,7 @@ class VolumeRampTest {
     fun `the ramp starts at the floor rather than at silence`() {
         val level = VolumeRamp.levelAt(Duration.ZERO, ramp)
 
-        assertThat(level).isEqualTo(AlarmRing.MIN_VOLUME)
+        assertThat(level).isEqualTo(RingAudio.MIN_VOLUME)
     }
 
     @Test
@@ -44,7 +44,7 @@ class VolumeRampTest {
     fun `a negative elapsed reading never falls below the floor`() {
         val level = VolumeRamp.levelAt((-5).seconds, ramp)
 
-        assertThat(level).isEqualTo(AlarmRing.MIN_VOLUME)
+        assertThat(level).isEqualTo(RingAudio.MIN_VOLUME)
     }
 
     @Test
@@ -60,6 +60,6 @@ class VolumeRampTest {
             VolumeRamp.levelAt((-5).seconds + (35.seconds / 100) * step, ramp)
         }
 
-        assertThat(samples.filterNot { it >= AlarmRing.MIN_VOLUME && it <= 1f }).isEmpty()
+        assertThat(samples.filterNot { it >= RingAudio.MIN_VOLUME && it <= 1f }).isEmpty()
     }
 }

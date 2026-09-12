@@ -1,4 +1,4 @@
-package de.jeanlucmakiola.clockula.alarm.ring
+package de.jeanlucmakiola.clockula.ring
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -6,14 +6,14 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import de.jeanlucmakiola.clockula.domain.alarm.AlarmVibrationPattern
+import de.jeanlucmakiola.clockula.domain.ring.VibrationPattern
 
 /**
  * The waveform, looped, with `USAGE_ALARM` attributes so Do Not Disturb treats
- * it the way it treats the sound. `minSdk` is 29, so `VibratorManager` (API 31+)
+ * it the way it treats the sound. Shared by the alarm's ring and the timer's. `minSdk` is 29, so `VibratorManager` (API 31+)
  * is guarded and the older accessor stands in below it.
  */
-class AlarmVibrator(private val context: Context) {
+class RingVibrator(private val context: Context) {
 
     private val attributes: AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -30,9 +30,9 @@ class AlarmVibrator(private val context: Context) {
     fun start() {
         val device = vibrator?.takeIf { it.hasVibrator() } ?: return
         val effect = VibrationEffect.createWaveform(
-            AlarmVibrationPattern.TIMINGS,
-            AlarmVibrationPattern.AMPLITUDES,
-            AlarmVibrationPattern.REPEAT_INDEX,
+            VibrationPattern.TIMINGS,
+            VibrationPattern.AMPLITUDES,
+            VibrationPattern.REPEAT_INDEX,
         )
         runCatching {
             @Suppress("DEPRECATION")

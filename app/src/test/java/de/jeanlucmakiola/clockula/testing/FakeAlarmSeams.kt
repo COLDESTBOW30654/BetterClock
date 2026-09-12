@@ -169,7 +169,12 @@ class RecordingTimerRepository : TimerRepository {
     override suspend fun reset(id: Long): Unit = TODO("not used by the reboot gate")
     override suspend fun addTime(id: Long, extra: Duration): Unit = TODO("not used by the reboot gate")
     override suspend fun markExpired(id: Long): Unit = TODO("not used by the reboot gate")
+    override suspend fun setDuration(id: Long, duration: Duration): Unit =
+        TODO("not used by the reboot gate")
+    override suspend fun setRingtoneUri(id: Long, uri: String?): Unit =
+        TODO("not used by the reboot gate")
     override suspend fun reorder(idsInOrder: List<Long>): Unit = TODO("not used by the reboot gate")
+    override suspend fun reanchorWallClocks(): Unit = TODO("not used by the reboot gate")
 }
 
 /** A [StopwatchRepository] that records only the one call the reboot gate makes. */

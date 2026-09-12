@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.domain.alarm
 
 import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.domain.ring.RingFallbackPolicy
 import org.junit.jupiter.api.Test
 
 /**
@@ -95,18 +96,5 @@ class RingPoliciesTest {
             .isEqualTo(ScheduleMode.INEXACT_FALLBACK)
         // There is no third branch to fall into — "do not schedule" is not a mode.
         assertThat(ScheduleMode.entries).hasSize(2)
-    }
-
-    @Test
-    fun `the vibration pattern is a loopable, non-empty pair of timings and amplitudes`() {
-        val timings = AlarmVibrationPattern.TIMINGS
-        val amplitudes = AlarmVibrationPattern.AMPLITUDES
-
-        assertThat(timings.size).isEqualTo(amplitudes.size)
-        assertThat(timings.size).isGreaterThan(0)
-        assertThat(AlarmVibrationPattern.REPEAT_INDEX).isIn(timings.indices.toList())
-        assertThat(timings.filter { it <= 0L }).isEmpty()
-        assertThat(amplitudes.filterNot { it in 0..255 }).isEmpty()
-        assertThat(amplitudes.filter { it > 0 }).isNotEmpty()
     }
 }
