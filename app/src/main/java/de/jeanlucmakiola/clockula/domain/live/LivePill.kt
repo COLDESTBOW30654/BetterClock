@@ -3,8 +3,9 @@ package de.jeanlucmakiola.clockula.domain.live
 import de.jeanlucmakiola.clockula.domain.StopwatchRun
 import de.jeanlucmakiola.clockula.domain.StopwatchState
 import de.jeanlucmakiola.clockula.domain.Timer
-import de.jeanlucmakiola.clockula.domain.TimerState
 import de.jeanlucmakiola.clockula.domain.snapshotAt
+import de.jeanlucmakiola.clockula.domain.timer.TimerMode
+import de.jeanlucmakiola.clockula.domain.timer.TimerReadings
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -40,25 +41,19 @@ object LivePillSelector {
     ): LivePillState? {
         // Active, not running: a timer the user paused from the pill must keep
         // the pill, or the control vanishes under the thumb that used it.
-        val active = timers.filter { it.state != TimerState.IDLE }
-        val winner = active
-            .map { it.read(elapsedRealtime, wallClock) }
-            // A deadline missed costs something; a stopwatch tick missed costs
-            // nothing — so expiry outranks running, which outranks paused, and
-            // every timer outranks the stopwatch. Ties break the way the alarm
-            // engine's do: the lower sort order, then the lower id.
-            .minWithOrNull(
-                compareBy<Reading> { it.mode.rank }
-                    .thenBy { if (it.mode == LivePillMode.RUNNING) it.value else Duration.ZERO }
-                    .thenBy { it.timer.sortOrder }
-                    .thenBy { it.timer.id },
-            )
+        //
+        // The precedence itself is `TimerReadings`', not the pill's own: the
+        // pill, the notification and the ring all have to answer "which of
+        // several running things does the user need to see", and three copies
+        // of one comparator is how they start disagreeing (M6 D7).
+        val active = TimerReadings.active(timers, elapsedRealtime, wallClock)
+        val winner = TimerReadings.subject(active)
 
         if (winner != null) {
             return LivePillState(
                 subject = LivePillSubject.TimerSubject(winner.timer.id, winner.timer.label),
-                mode = winner.mode,
-                value = winner.value,
+                mode = winner.mode.toPillMode(),
+                value = winner.remaining,
                 otherActiveTimers = active.size - 1,
             )
         }
@@ -75,28 +70,15 @@ object LivePillSelector {
         )
     }
 
-    /** One timer as the pill would show it, read through the snapshot. */
-    private data class Reading(val timer: Timer, val mode: LivePillMode, val value: Duration)
-
-    private val LivePillMode.rank: Int
-        get() = when (this) {
-            LivePillMode.EXPIRED -> 0
-            LivePillMode.RUNNING -> 1
-            LivePillMode.PAUSED -> 2
-        }
-
-    private fun Timer.read(elapsedRealtime: Duration, wallClock: Instant): Reading {
-        if (state == TimerState.PAUSED) return Reading(this, LivePillMode.PAUSED, remaining)
-
-        val snapshot = snapshotAt(elapsedRealtime, wallClock)
-        return when {
-            // Reached zero: the pill flips before M6's expiry write lands, so it
-            // never shows a live timer counting into negative time.
-            snapshot.hasExpired -> Reading(this, LivePillMode.EXPIRED, Duration.ZERO)
-            snapshot.isRunning -> Reading(this, LivePillMode.RUNNING, snapshot.remaining)
-            // Neither: a corrupt row. Show what it last banked, and let the user
-            // start it again rather than throwing inside a list.
-            else -> Reading(this, LivePillMode.PAUSED, snapshot.remaining)
-        }
+    /**
+     * The pill keeps its own three-valued vocabulary — it has a stopwatch to
+     * describe too — mapped from the read mode in one total `when`. IDLE is
+     * unreachable here because `active` has already dropped it; showing what
+     * the row banked is the harmless answer if it ever arrives.
+     */
+    private fun TimerMode.toPillMode(): LivePillMode = when (this) {
+        TimerMode.EXPIRED -> LivePillMode.EXPIRED
+        TimerMode.RUNNING -> LivePillMode.RUNNING
+        TimerMode.PAUSED, TimerMode.IDLE -> LivePillMode.PAUSED
     }
 }

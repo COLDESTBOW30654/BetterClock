@@ -1,0 +1,81 @@
+package de.jeanlucmakiola.clockula.domain.timer
+
+import de.jeanlucmakiola.clockula.domain.ClockDefaults
+import kotlin.time.Instant
+
+sealed interface TimerRingDecision {
+    /** Nothing is expired. */
+    data object Silent : TimerRingDecision
+
+    /** Expired, but an alarm owns the audio (D9). */
+    data class Suppressed(val subjectId: Long) : TimerRingDecision
+
+    /** Expired, but the session's window has run out (D11). */
+    data class AutoSilenced(val subjectId: Long) : TimerRingDecision
+
+    data class Sound(
+        val subjectId: Long,
+        val settings: TimerSettings,
+        /** When the window closes: the session anchor + [TimerRing.AUTO_SILENCE_AFTER]. */
+        val silenceAt: Instant,
+    ) : TimerRingDecision
+}
+
+data class TimerRingOutcome(
+    val decision: TimerRingDecision,
+    /** What `timer_ring_sounding_since` should now hold. The engine writes it only when it differs. */
+    val soundingSince: Instant?,
+)
+
+/** The whole audio arbitration, as a pure function of current state (D9–D11). */
+object TimerRingPolicy {
+    /**
+     * [expired] is `TimerReadings.expired`'s output, so its first element is
+     * already the subject (D10). Nothing here is an event: a timer suppressed
+     * by a ringing alarm sounds the moment the same function is asked again
+     * with the flag down, which is what makes the ring *deferred, not lost*.
+     */
+    fun decide(
+        expired: List<TimerReading>,
+        defaults: ClockDefaults,
+        alarmIsRinging: Boolean,
+        soundingSince: Instant?,
+        now: Instant,
+    ): TimerRingOutcome {
+        // Nothing expired closes the session, whatever was stored: the anchor
+        // has no meaning without a timer to acknowledge.
+        val subject = expired.firstOrNull()
+            ?: return TimerRingOutcome(TimerRingDecision.Silent, soundingSince = null)
+
+        // Auto-silence before suppression: a window that has run out stays run
+        // out, and an alarm ringing over it must not hand it a fresh one.
+        if (soundingSince != null && now - soundingSince >= TimerRing.AUTO_SILENCE_AFTER) {
+            return TimerRingOutcome(
+                TimerRingDecision.AutoSilenced(subject.timer.id),
+                soundingSince = soundingSince,
+            )
+        }
+
+        // One USAGE_ALARM stream, one winner. The row stays EXPIRED and the
+        // notification still says so; only the audio waits its turn (D9).
+        if (alarmIsRinging) {
+            return TimerRingOutcome(
+                TimerRingDecision.Suppressed(subject.timer.id),
+                soundingSince = soundingSince,
+            )
+        }
+
+        // The anchor is the instant the audio *opened*, so a second timer
+        // expiring mid-session inherits the window rather than buying a fresh
+        // ten minutes (D10).
+        val anchor = soundingSince ?: now
+        return TimerRingOutcome(
+            TimerRingDecision.Sound(
+                subjectId = subject.timer.id,
+                settings = subject.timer.resolveSettings(defaults),
+                silenceAt = anchor + TimerRing.AUTO_SILENCE_AFTER,
+            ),
+            soundingSince = anchor,
+        )
+    }
+}

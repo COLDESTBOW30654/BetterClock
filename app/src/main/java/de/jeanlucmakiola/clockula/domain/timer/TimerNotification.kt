@@ -1,0 +1,60 @@
+package de.jeanlucmakiola.clockula.domain.timer
+
+import kotlin.time.Duration
+import kotlin.time.Instant
+
+enum class TimerNotificationAction { PAUSE, RESUME, RESET, ADD_MINUTE }
+
+data class TimerNotificationState(
+    val subjectId: Long,
+    /** Verbatim; blank stays blank — the notification supplies the fallback. */
+    val label: String,
+    val mode: TimerMode,
+    val remaining: Duration,
+    /** The chronometer's wall-clock base. Non-null only for a RUNNING subject with a wall-clock end. */
+    val chronometerBase: Instant?,
+    val otherActiveTimers: Int,
+    val actions: List<TimerNotificationAction>,
+    /** False exactly once per ring session, so expiry heads-up once and a countdown never does. */
+    val alertOnce: Boolean,
+)
+
+/** One notification for however many timers: the subject, and a count (D17). */
+object TimerNotificationPolicy {
+    /** Null when nothing is active. [active] is [TimerReadings.active]'s output. */
+    fun stateFor(
+        active: List<TimerReading>,
+        alreadyAlerted: Boolean,
+    ): TimerNotificationState? {
+        val subject = TimerReadings.subject(active) ?: return null
+        return TimerNotificationState(
+            subjectId = subject.timer.id,
+            label = subject.timer.label,
+            mode = subject.mode,
+            remaining = subject.remaining,
+            // The platform renders the countdown, so the service posts once per
+            // state change rather than once per second (D19). A running row with
+            // no wall-clock end is corrupt: fall back to a static readout rather
+            // than count to a wrong instant.
+            chronometerBase = subject.timer.endsAtWallClock
+                ?.takeIf { subject.mode == TimerMode.RUNNING },
+            // `active` has already dropped the idle rows, so the others are the
+            // rest of this list — never a negative.
+            otherActiveTimers = (active.size - 1).coerceAtLeast(0),
+            actions = actionsFor(subject.mode),
+            // An expiry heads-ups exactly once; a countdown update never does,
+            // and there is no second notification and no channel gymnastics.
+            alertOnce = subject.mode != TimerMode.EXPIRED || alreadyAlerted,
+        )
+    }
+
+    /** The same pair the row offers for that mode — one vocabulary, two surfaces (D17). */
+    private fun actionsFor(mode: TimerMode): List<TimerNotificationAction> = when (mode) {
+        TimerMode.RUNNING -> listOf(TimerNotificationAction.PAUSE, TimerNotificationAction.ADD_MINUTE)
+        TimerMode.PAUSED -> listOf(TimerNotificationAction.RESUME, TimerNotificationAction.RESET)
+        TimerMode.EXPIRED -> listOf(TimerNotificationAction.RESET, TimerNotificationAction.ADD_MINUTE)
+        // Unreachable: an idle timer is not active. Offering nothing is the
+        // honest answer rather than a control that would do nothing.
+        TimerMode.IDLE -> emptyList()
+    }
+}
