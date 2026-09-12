@@ -4,6 +4,8 @@ import android.app.Application
 import dagger.hilt.android.HiltAndroidApp
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.ring.RingNotifications
+import de.jeanlucmakiola.clockula.timer.TimerEngine
+import de.jeanlucmakiola.clockula.timer.service.TimerNotifications
 import de.jeanlucmakiola.floret.crash.CrashConfig
 import de.jeanlucmakiola.floret.crash.CrashReporter
 import de.jeanlucmakiola.floret.di.ApplicationScope
@@ -28,6 +30,9 @@ class ClockulaApp : Application() {
     lateinit var engine: AlarmEngine
 
     @Inject
+    lateinit var timerEngine: TimerEngine
+
+    @Inject
     @ApplicationScope
     lateinit var scope: CoroutineScope
 
@@ -46,11 +51,20 @@ class ClockulaApp : Application() {
         )
 
         RingNotifications.createChannels(this)
+        TimerNotifications.createChannel(this)
 
         // The same three steps as a BOOT_COMPLETED, and taken through the engine
         // rather than one by one so the whole pass runs under the engine's lock:
         // a cold start caused by the fire broadcast must not interleave its
         // read-modify-write over `alarm_states` with the fire's own.
-        scope.launch { engine.onBootCompleted() }
+        scope.launch {
+            engine.onBootCompleted()
+            // After the alarm engine's pass, and idempotent within a boot: the
+            // boot-id gate makes the second repair a no-op, so neither engine
+            // depends on the other's ordering (M6 D21). Process death costs the
+            // timers nothing — the anchors and the AlarmManager slot survive it —
+            // but the service may not have, so this brings it back.
+            timerEngine.onBootCompleted()
+        }
     }
 }

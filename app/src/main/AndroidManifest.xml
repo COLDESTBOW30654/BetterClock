@@ -104,6 +104,28 @@
             android:name=".alarm.receiver.AlarmActionReceiver"
             android:exported="false" />
 
+        <!-- The timers: one foreground service covering both phases, the
+             countdown and the ring. systemExempted for the same reason the
+             alarm's ringing service is, and M6 adds **no** permission for it —
+             the foreground-service, wake-lock, vibrate and notification set
+             above already covers it (slice plan D6, D18). -->
+        <service
+            android:name=".timer.service.TimerService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
+
+        <!-- The single expiry slot arriving. It carries no timer id: the fire is
+             an idempotent sweep (D5). Unexported, like the alarm's. -->
+        <receiver
+            android:name=".timer.receiver.TimerExpiryReceiver"
+            android:exported="false" />
+
+        <!-- The timer notification's buttons. Broadcasts rather than service
+             starts, so they work with the process dead (D16). -->
+        <receiver
+            android:name=".timer.receiver.TimerActionReceiver"
+            android:exported="false" />
+
         <!-- Protected system broadcasts are delivered to unexported receivers —
              this is how androidx.work declares its own RescheduleReceiver.
              LOCKED_BOOT_COMPLETED is deliberately absent: the database and the

@@ -1,0 +1,254 @@
+package de.jeanlucmakiola.clockula.timer
+
+import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
+import de.jeanlucmakiola.clockula.data.timers.TimerRepository
+import de.jeanlucmakiola.clockula.data.timers.TimerRingStateStore
+import de.jeanlucmakiola.clockula.domain.TimerState
+import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
+import de.jeanlucmakiola.clockula.domain.time.WallClock
+import de.jeanlucmakiola.clockula.domain.timer.TimerExpiry
+import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationPolicy
+import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationState
+import de.jeanlucmakiola.clockula.domain.timer.TimerReadings
+import de.jeanlucmakiola.clockula.domain.timer.TimerRing
+import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
+import de.jeanlucmakiola.clockula.domain.timer.TimerRingPolicy
+import de.jeanlucmakiola.clockula.system.RebootRepair
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.time.Duration
+import kotlin.time.Instant
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** What the service must currently be doing. Everything in it came from a pure policy (D15). */
+data class TimerServiceState(
+    /** Null ⇒ nothing is active ⇒ the service stops itself. */
+    val notification: TimerNotificationState?,
+    val ring: TimerRingDecision,
+    /** Until the earliest running timer expires. Null when none is running. */
+    val expiresIn: Duration?,
+    /** Until the ring session auto-silences. Null unless it is sounding. */
+    val silenceIn: Duration?,
+)
+
+/**
+ * The timers' analogue of `AlarmEngine`: plain Kotlin, no `android.*` import
+ * ever, reaching the platform through three seams it does not implement. It
+ * owns every write the pure policies ask for, and every public entry point is
+ * serialised on one non-reentrant `Mutex` (D1, D2, D15).
+ *
+ * It is not driven by a Flow, for the same reason the alarm engine is not:
+ * resolution writes state, so an engine that resynced on every repository
+ * emission would re-trigger itself on its own writes. [resync] is called
+ * explicitly — from the app class, the two receivers, the service and the two
+ * ViewModels, which is to say from threads that know nothing about each other.
+ *
+ * The two engines never call each other. The only thing they share is the
+ * question "is an alarm ringing right now", behind [AlarmRingStatus] (D9).
+ */
+@Singleton
+class TimerEngine @Inject constructor(
+    private val timers: TimerRepository,
+    private val settings: SettingsPrefs,
+    private val ringState: TimerRingStateStore,
+    private val scheduler: TimerScheduler,
+    private val service: TimerServiceHandle,
+    private val alarmRing: AlarmRingStatus,
+    private val rebootRepair: RebootRepair,
+    private val elapsed: ElapsedRealtimeClock,
+    private val wall: WallClock,
+) {
+    /**
+     * A `Mutex` is not reentrant, so exactly one layer takes it: the public
+     * entry points below. Every private `…Locked` body assumes it is held.
+     */
+    private val lock = Mutex()
+
+    /** Sweep what is due, re-register the earliest deadline, match the service to "anything active". */
+    suspend fun resync(): Duration? = lock.withLock { resyncLocked() }
+
+    /**
+     * The slot arriving. The sweep is idempotent and carries no id (D5): a fire
+     * delivered late expires everything that came due while it was delayed, and
+     * one delivered early — or for a timer the user has since stopped — finds
+     * nothing due and writes nothing. The anchors *are* the watermark.
+     */
+    suspend fun onExpiryDue(): List<Long> = lock.withLock {
+        val due = sweepLocked()
+        registerLocked()
+        due
+    }
+
+    /** The reboot repair (idempotent within a boot), then a resync. */
+    suspend fun onBootCompleted(): Duration? = lock.withLock {
+        // The boot-id gate makes the second call of a boot a no-op, so neither
+        // engine depends on the other's ordering — one line for one fewer
+        // invisible coupling (D21). The repair runs *before* the timers are
+        // read, so the slot is registered from the repaired anchors and a timer
+        // the repair expired rings.
+        rebootRepair.repairIfRebooted()
+        resyncLocked()
+    }
+
+    /**
+     * A clock or zone change. Nothing is rescheduled — the expiry slot is on the
+     * elapsed-realtime base, so a `TIME_SET` cannot move it (D4) — but every
+     * running row's wall-clock fallback has just been invalidated, and that
+     * value is both the notification's chronometer base (D19) and the reboot
+     * fallback. Re-anchoring it is the only write; the monotonic anchors are
+     * the ones that must not move.
+     */
+    suspend fun onSystemTimeOrZoneChanged(): Duration? = lock.withLock {
+        timers.reanchorWallClocks()
+        resyncLocked()
+    }
+
+    /** Everything the service must do, with the session anchor persisted if it changed (D15). */
+    suspend fun serviceState(alreadyAlerted: Boolean): TimerServiceState =
+        lock.withLock { serviceStateLocked(alreadyAlerted) }
+
+    /** Starts IDLE/EXPIRED from the configured duration, resumes PAUSED. No-op when RUNNING. */
+    suspend fun start(timerId: Long): Unit = lock.withLock {
+        val timer = timers.find(timerId) ?: return@withLock
+        if (timer.state == TimerState.RUNNING) return@withLock
+        timers.start(timerId)
+        resyncLocked()
+    }
+
+    /** No-op unless RUNNING. */
+    suspend fun pause(timerId: Long): Unit = lock.withLock {
+        // Guarded by the state it makes sense for, because the id can be stale:
+        // the notification was built before the user changed something, and a
+        // mismatch must be a silent no-op rather than a surprise write (D16).
+        val timer = timers.find(timerId) ?: return@withLock
+        if (timer.state != TimerState.RUNNING) return@withLock
+        timers.pause(timerId)
+        resyncLocked()
+    }
+
+    /** Back to IDLE at the configured duration; closes the ring session. No-op when already IDLE. */
+    suspend fun reset(timerId: Long): Unit = lock.withLock {
+        val timer = timers.find(timerId) ?: return@withLock
+        if (timer.state == TimerState.IDLE) return@withLock
+        timers.reset(timerId)
+        resyncLocked()
+    }
+
+    /** D12. No-op when IDLE. */
+    suspend fun addTime(timerId: Long, extra: Duration = TimerRing.ADD_TIME): Unit = lock.withLock {
+        val timer = timers.find(timerId) ?: return@withLock
+        if (timer.state == TimerState.IDLE) return@withLock
+        timers.addTime(timerId, extra)
+        resyncLocked()
+    }
+
+    /**
+     * Deletes, then resyncs — so a *ringing* timer cannot be deleted into a
+     * stuck ring (D2). It is on the engine and not on a ViewModel-plus-resync
+     * path deliberately: the wrong call should be impossible to write.
+     */
+    suspend fun delete(timerId: Long): Unit = lock.withLock {
+        timers.delete(timerId)
+        resyncLocked()
+    }
+
+    /**
+     * The one pass every verb ends with: mark what is due, hand the single slot
+     * the next earliest deadline, and match the service to "anything active".
+     * Returns the deadline the slot now holds.
+     */
+    private suspend fun resyncLocked(): Duration? {
+        sweepLocked()
+        return registerLocked()
+    }
+
+    /** The half of [resyncLocked] that writes no row: the slot, the service, the session. */
+    private suspend fun registerLocked(): Duration? {
+        val rows = timers.timers().first()
+        val now = elapsed.elapsedRealtime()
+        val wallNow = wall.now()
+
+        val deadline = TimerExpiry.nextDeadline(rows, now, wallNow)
+        if (deadline == null) scheduler.cancelExpiry() else scheduler.scheduleExpiry(deadline)
+
+        // The live pill's predicate, not "running": dropping the notification on
+        // pause would leave a user who paused from the shade with no way to
+        // resume without opening the app (D6). One "active" predicate in the
+        // whole app.
+        val active = TimerReadings.active(rows, now, wallNow)
+        // The session closes when the expired set returns to empty — not when
+        // the list does: a "+1 min" that resumes the timer that was ringing has
+        // acknowledged it, and a second still-expired timer keeps the session's
+        // one window (D10, D12).
+        if (TimerReadings.expired(active).isEmpty()) closeSessionLocked()
+        service.sync(active.isNotEmpty())
+
+        return deadline
+    }
+
+    /** Every timer whose snapshot has reached zero, marked EXPIRED in one pass. */
+    private suspend fun sweepLocked(): List<Long> {
+        val due = TimerExpiry.dueIds(
+            timers.timers().first(),
+            elapsed.elapsedRealtime(),
+            wall.now(),
+        )
+        if (due.isEmpty()) return due
+        for (id in due) timers.markExpired(id)
+        dropLapsedSessionLocked()
+        return due
+    }
+
+    /**
+     * A timer reaching zero is an **event**, and `due` is only ever non-empty on
+     * the transition — so this runs exactly once per expiry.
+     *
+     * A session's window is inherited by a timer expiring *inside* it (D10), but
+     * a window that has already run out belongs to timers the user chose to
+     * leave EXPIRED (D11): a timer expiring after it must not be born
+     * auto-silenced. Dropping the lapsed anchor lets the next pass open a fresh
+     * session, which is also what re-arms the notification's one heads-up.
+     */
+    private suspend fun dropLapsedSessionLocked() {
+        val anchor = ringState.current() ?: return
+        if (wall.now() - anchor >= TimerRing.AUTO_SILENCE_AFTER) ringState.set(null)
+    }
+
+    private suspend fun serviceStateLocked(alreadyAlerted: Boolean): TimerServiceState {
+        val rows = timers.timers().first()
+        val now = elapsed.elapsedRealtime()
+        val wallNow = wall.now()
+
+        val active = TimerReadings.active(rows, now, wallNow)
+        val outcome = TimerRingPolicy.decide(
+            expired = TimerReadings.expired(active),
+            defaults = settings.currentDefaults(),
+            alarmIsRinging = alarmRing.currentlyRinging(),
+            soundingSince = ringState.current(),
+            now = wallNow,
+        )
+        // The engine owns the write; the service is an actuator. Written only
+        // when it changed, so three reads of an unchanged session cost one
+        // transaction (D15).
+        persistSessionLocked(outcome.soundingSince)
+
+        val sounding = outcome.decision as? TimerRingDecision.Sound
+        return TimerServiceState(
+            notification = TimerNotificationPolicy.stateFor(active, alreadyAlerted),
+            ring = outcome.decision,
+            // Floored, so a rounding error cannot spin the service's loop (D20).
+            expiresIn = TimerExpiry.nextDeadline(rows, now, wallNow)
+                ?.let { (it - now).coerceAtLeast(TimerRing.WAKE_FLOOR) },
+            silenceIn = sounding?.let { (it.silenceAt - wallNow).coerceAtLeast(TimerRing.WAKE_FLOOR) },
+        )
+    }
+
+    /** The session closes when the expired set returns to empty (D10). */
+    private suspend fun closeSessionLocked() = persistSessionLocked(null)
+
+    private suspend fun persistSessionLocked(soundingSince: Instant?) {
+        if (ringState.current() != soundingSince) ringState.set(soundingSince)
+    }
+}

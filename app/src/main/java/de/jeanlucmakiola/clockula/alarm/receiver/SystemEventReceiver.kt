@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
+import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.floret.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -14,6 +15,11 @@ import javax.inject.Inject
  * app update clears it too, and a clock or zone change moves what "07:00" means.
  * All four are answered the same way — re-resolve from now.
  *
+ * Both engines are told, in that order. For the timers a clock change
+ * reschedules nothing (their slot is elapsed-realtime anchored); it re-anchors
+ * the wall-clock fallback, which is what the notification's chronometer counts
+ * to and what a reboot would fall back on.
+ *
  * `LOCKED_BOOT_COMPLETED` is deliberately not handled: the database and
  * DataStore live in credential-encrypted storage, unreadable before first unlock.
  */
@@ -22,6 +28,9 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
 
     @Inject
     lateinit var engine: AlarmEngine
+
+    @Inject
+    lateinit var timerEngine: TimerEngine
 
     @Inject
     @ApplicationScope
@@ -35,13 +44,30 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
         scope.launch {
             try {
                 when (action) {
-                    Intent.ACTION_BOOT_COMPLETED -> engine.onBootCompleted()
+                    Intent.ACTION_BOOT_COMPLETED -> {
+                        engine.onBootCompleted()
+                        timerEngine.onBootCompleted()
+                    }
 
-                    Intent.ACTION_MY_PACKAGE_REPLACED -> engine.onPackageReplaced()
+                    Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                        engine.onPackageReplaced()
+                        // An app update clears AlarmManager for the timers too.
+                        timerEngine.resync()
+                    }
 
                     Intent.ACTION_TIME_CHANGED,
                     Intent.ACTION_TIMEZONE_CHANGED,
-                    -> engine.onSystemTimeOrZoneChanged()
+                    -> {
+                        engine.onSystemTimeOrZoneChanged()
+                        // **Not** to reschedule anything: the expiry slot is on
+                        // the elapsed-realtime base, so a clock change cannot
+                        // move it. What does move is `endsAtWallClock` — the
+                        // notification's chronometer base and the reboot
+                        // fallback, and the one wall-clock value in the timer
+                        // path — so it is re-anchored from the monotonic one
+                        // before the resync (M6 D4, D19).
+                        timerEngine.onSystemTimeOrZoneChanged()
+                    }
                 }
             } finally {
                 pendingResult.finish()
