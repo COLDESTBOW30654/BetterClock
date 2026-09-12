@@ -86,3 +86,28 @@ Tag sections feed the release notes — see [`docs/RELEASING.md`](docs/RELEASING
   already stand down when the system's "remove animations" setting is on.
 - Notification permission is asked for once, on first launch, and the fact that
   it was asked is recorded rather than guessed at.
+- The alarms tab, for real: a list of your alarms that says when each one will
+  ring — "in 9h 12m" — and marks the next one to go off, with the repeat days
+  and a switch on every row. A switched-off alarm stays where it is, faded
+  rather than shuffled to the bottom, and the countdown keeps up on its own
+  without anything being saved.
+- Create, edit, delete, enable and disable an alarm, applied as you make them
+  rather than behind a Save button: tapping + creates an alarm at the next whole
+  hour and opens it, every control writes at once, and back is just back.
+- The Material time picker, with a keypad to type a time and the dial behind one
+  toggle, following the device's own 12- or 24-hour setting.
+- A repeat-day selector that starts on your locale's first day of the week, not
+  on a hardcoded Monday, and a "skip next alarm" switch for a repeating one —
+  so you can sleep in on Thursday without switching the alarm off and
+  forgetting to switch it back.
+- A per-alarm sound, vibration, gradual volume, snooze length, snooze limit and
+  dismiss challenge — each of which can say "follow the app default" rather than
+  silently copying today's default and drifting away from it later. Every row
+  shows what it currently resolves to.
+- A ringtone picker with the device's own alarm sounds, a file you choose
+  yourself, and a Silent option that still vibrates — because an alarm that does
+  literally nothing is not an alarm. You can play a sound before taking it.
+- A sound Clockula cannot read right now says so under the row, and your choice
+  is kept rather than quietly replaced with the default: an unmounted card comes
+  back. If a file you picked cannot be held onto permanently, that is disclosed
+  too instead of being hidden.
