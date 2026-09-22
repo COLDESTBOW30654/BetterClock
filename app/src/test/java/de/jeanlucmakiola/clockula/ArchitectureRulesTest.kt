@@ -136,6 +136,7 @@ class ArchitectureRulesTest {
             path.contains("de/jeanlucmakiola/clockula/domain/alarm/") ||
                 path.endsWith("de/jeanlucmakiola/clockula/alarm/AlarmEngine.kt") ||
                 path.endsWith("de/jeanlucmakiola/clockula/timer/TimerEngine.kt") ||
+                path.endsWith("de/jeanlucmakiola/clockula/stopwatch/StopwatchEngine.kt") ||
                 path.endsWith("de/jeanlucmakiola/clockula/alarm/AlarmResolver.kt") ||
                 path.contains("de/jeanlucmakiola/clockula/system/")
         }
@@ -194,7 +195,15 @@ class ArchitectureRulesTest {
         val ui = kotlinSources
             .filter { it.invariantSeparatorsPath.contains("de/jeanlucmakiola/clockula/ui/") }
 
-        val offenders = ui.usingInCode("TimerScheduler", "TimerService", "TimerRingPolicy", "AlarmManager")
+        val offenders = ui.usingInCode(
+            "TimerScheduler",
+            "TimerService",
+            "TimerRingPolicy",
+            "AlarmManager",
+            // M7 D23: the screen posts no notification and starts no service.
+            "StopwatchService",
+            "StopwatchNotifications",
+        )
 
         assertThat(offenders).isEmpty()
     }
@@ -209,6 +218,44 @@ class ArchitectureRulesTest {
     fun `MediaPlayer lives only in the ring path and the ringtone catalog`() {
         val offenders = kotlinSources.containing("MediaPlayer").filterNot { path ->
             path.contains("/ring/") || path.contains("de/jeanlucmakiola/clockula/data/ringtones/")
+        }
+
+        assertThat(offenders).isEmpty()
+    }
+
+    /**
+     * M7 D19: the stopwatch is silent. It never opens audio, never vibrates and
+     * never takes a wake lock — which is the one thing a future "make the lap
+     * button click" change would quietly break.
+     */
+    @Test
+    fun `the stopwatch makes no sound`() {
+        val stopwatch = kotlinSources
+            .filter { it.invariantSeparatorsPath.contains("de/jeanlucmakiola/clockula/stopwatch/") }
+
+        val offenders = stopwatch.usingInCode(
+            "MediaPlayer",
+            "RingAudioPlayer",
+            "RingVibrator",
+            "Vibrator",
+            "AudioManager",
+            // D3's "no wake lock, ever" is half of the promise this rule makes,
+            // so the needle list has to name it too.
+            "PowerManager",
+            "WakeLock",
+        )
+
+        assertThat(offenders).isEmpty()
+    }
+
+    /**
+     * M7 D12: tabular figures are configured **once**, in the theme, so no call
+     * site ever re-specifies them and no readout can be left proportional.
+     */
+    @Test
+    fun `tabular figures are configured only in the theme`() {
+        val offenders = kotlinSources.containing("fontFeatureSettings").filterNot {
+            it.contains("de/jeanlucmakiola/clockula/ui/theme/")
         }
 
         assertThat(offenders).isEmpty()
