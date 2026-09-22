@@ -12,11 +12,13 @@ import java.time.format.FormatStyle
 
 /**
  * Honours the user's 12/24-hour setting. Deliberately not unit-tested: it is
- * one platform call. Shared by the ring screen, the alarm list and the editor,
- * so all three read a time the same way (M5).
+ * one platform call. The app's **one** time formatter — the ring screen, the
+ * alarm list, the editor and the world clock all read a time through it, so a
+ * second `DateFormat.is24HourFormat` call site would be the start of two
+ * answers (M5, M8 D17).
  */
 @Composable
-internal fun rememberAlarmTimeFormatter(): (TimeOfDay) -> String {
+internal fun rememberLocalTimeFormatter(): (LocalTime) -> String {
     val context = LocalContext.current
     // The locale can change under a running activity, and the 12/24-hour
     // choice rides the same configuration, so both are re-read with it.
@@ -31,6 +33,15 @@ internal fun rememberAlarmTimeFormatter(): (TimeOfDay) -> String {
         }
     }
     return remember(formatter) {
-        { time -> formatter.format(LocalTime.of(time.hour, time.minute)) }
+        { time -> formatter.format(time) }
+    }
+}
+
+/** Delegates to [rememberLocalTimeFormatter]. Unchanged for every existing caller. */
+@Composable
+internal fun rememberAlarmTimeFormatter(): (TimeOfDay) -> String {
+    val formatLocalTime = rememberLocalTimeFormatter()
+    return remember(formatLocalTime) {
+        { time -> formatLocalTime(LocalTime.of(time.hour, time.minute)) }
     }
 }

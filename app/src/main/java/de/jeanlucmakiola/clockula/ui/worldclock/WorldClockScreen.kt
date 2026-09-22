@@ -1,17 +1,264 @@
 package de.jeanlucmakiola.clockula.ui.worldclock
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
-import de.jeanlucmakiola.clockula.ui.shell.EmptyTabScreen
+import de.jeanlucmakiola.clockula.domain.worldclock.WorldClocks
+import de.jeanlucmakiola.clockula.ui.common.rememberLocalTimeFormatter
+import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
+import de.jeanlucmakiola.floret.components.CollapsingScaffold
+import de.jeanlucmakiola.floret.components.GroupedListInset
+import de.jeanlucmakiola.floret.components.GroupedSurface
+import de.jeanlucmakiola.floret.components.Position
+import de.jeanlucmakiola.floret.components.ReorderableColumn
+import java.time.LocalTime
 
-/** A top-level tab: its title bar and its empty state. The zone list is M8's. */
+/**
+ * The World clock tab: a hero analog face for **home**, then the cities, each
+ * with its offset and day relative to home.
+ *
+ * The face is the home readout and the digital time is deliberately not
+ * repeated under it — an analog face that also prints its own time is a face
+ * nobody looks at (D11). The caption is where the ICU long zone name is shown,
+ * which is the one place it earns its length.
+ *
+ * `scrollable` stays true: `ReorderableColumn` is not lazy and cannot live
+ * inside a `LazyColumn`, and a list capped at twenty-four rows is exactly the
+ * shape it was written for (D12).
+ */
 @Composable
-fun WorldClockScreen(modifier: Modifier = Modifier) {
-    EmptyTabScreen(
+fun WorldClockScreen(
+    modifier: Modifier = Modifier,
+    viewModel: WorldClockViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val picker by viewModel.picker.collectAsStateWithLifecycle()
+    val pillInset = LocalLivePillInset.current
+    val formatTime = rememberLocalTimeFormatter()
+    val loaded = state as? WorldClockUiState.Loaded
+
+    // Saveable, not remembered: a rotation mid-confirmation must not lose the
+    // question it was asking (D13).
+    var pendingRemoval by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val addLabel = stringResource(R.string.world_clock_add)
+    val limitLabel = stringResource(R.string.world_clock_limit, WorldClocks.MAX)
+
+    CollapsingScaffold(
         title = stringResource(R.string.tab_world_clock),
-        message = stringResource(R.string.world_clocks_empty),
         modifier = modifier,
+        actions = {
+            IconButton(onClick = viewModel::onOpenHomePicker) {
+                Icon(
+                    imageVector = Icons.Rounded.Home,
+                    contentDescription = stringResource(R.string.world_clock_home_action),
+                )
+            }
+        },
+        floatingActionButton = {
+            val canAdd = loaded?.canAdd != false
+            ExtendedFloatingActionButton(
+                onClick = { if (canAdd) viewModel.onOpenAddPicker() },
+                // The pill is bottom-centre and the FAB bottom-end, so on a
+                // narrow phone they would otherwise overlap (M5 D6).
+                modifier = Modifier
+                    .padding(bottom = pillInset)
+                    // Past the cap the FAB says why rather than going missing:
+                    // a control that vanishes is a control nobody can ask about.
+                    .semantics { if (!canAdd) contentDescription = limitLabel },
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null)
+                Text(addLabel, modifier = Modifier.padding(start = 8.dp))
+            }
+        },
+    ) {
+        if (loaded != null) {
+            HomeFace(home = loaded.home, formatTime = formatTime)
+
+            if (loaded.rows.isEmpty()) {
+                EmptyWorldClocks()
+            } else {
+                ReorderableColumn(
+                    items = loaded.rows,
+                    keyOf = { it.id },
+                    onReorder = { rows -> viewModel.onReorder(rows.map { it.id }) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { row, position, dragHandle, isDragging ->
+                    WorldClockRow(
+                        row = row,
+                        position = position,
+                        formatTime = formatTime,
+                        dragHandle = dragHandle,
+                        isDragging = isDragging,
+                        onMoveUp = { viewModel.onMoveUp(row.id) },
+                        onMoveDown = { viewModel.onMoveDown(row.id) },
+                        onRemove = { pendingRemoval = row.id },
+                    )
+                }
+            }
+
+            // Past the cap the FAB refuses, and a refusal only a screen reader
+            // can hear is a dead button to everybody else.
+            if (!loaded.canAdd) {
+                LimitNote(label = limitLabel)
+            }
+        }
+        Spacer(Modifier.height(WorldClockDefaults.ListBottomPadding + FabBand + pillInset))
+    }
+
+    picker?.let { open ->
+        ZonePickerScreen(
+            state = open,
+            onQueryChange = viewModel::onQueryChange,
+            onPickZone = viewModel::onPickZone,
+            onPickDeviceZone = viewModel::onPickDeviceZone,
+            onDismiss = viewModel::onDismissPicker,
+        )
+    }
+
+    // The cheap moment to ask is before, so there is no undo chip — the same
+    // trade M5 and M6 made for alarms and timers (D13).
+    val removing = pendingRemoval?.let { id -> loaded?.rows?.firstOrNull { it.id == id } }
+    if (removing != null) {
+        AlertDialog(
+            onDismissRequest = { pendingRemoval = null },
+            title = { Text(stringResource(R.string.world_clock_remove_title, removing.name)) },
+            text = { Text(stringResource(R.string.world_clock_remove_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.onRemove(removing.id)
+                        pendingRemoval = null
+                    },
+                ) {
+                    Text(stringResource(R.string.action_remove))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoval = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun HomeFace(home: HomeFaceState, formatTime: (LocalTime) -> String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GroupedListInset, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        WorldClockFace(
+            time = home.time,
+            dayFraction = home.dayFraction,
+            contentDescription = stringResource(
+                R.string.world_clock_face_description,
+                home.city,
+                formatTime(home.time),
+            ),
+            modifier = Modifier.padding(bottom = 12.dp),
+        )
+        // The face has no other label saying whose time it is, and a city here
+        // is otherwise indistinguishable from a city in the list below.
+        Text(
+            text = stringResource(R.string.world_clock_home),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = home.city,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        // The one place the ICU long zone name earns its length.
+        home.zoneName?.let { name ->
+            Text(
+                text = name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** A real empty state: nothing is seeded, so a fresh install really has no rows. */
+@Composable
+private fun EmptyWorldClocks() {
+    GroupedSurface(
+        position = Position.Alone,
+        modifier = Modifier.padding(horizontal = GroupedListInset),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.world_clocks_empty),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.world_clock_empty_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * The cap, in words a sighted user can read. M3's `ExtendedFloatingActionButton`
+ * has no `enabled` parameter to dim the FAB with, so the reason the Add button
+ * does nothing is said on the screen as well as in its content description
+ * (D12).
+ */
+@Composable
+private fun LimitNote(label: String) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GroupedListInset, vertical = 12.dp),
     )
 }
+
+/** What the extended FAB keeps clear below the last row. */
+private val FabBand = 72.dp
