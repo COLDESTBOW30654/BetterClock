@@ -28,6 +28,9 @@ interface ElapsedRealtimeClock {
  */
 interface ZoneProvider {
     fun current(): java.time.ZoneId
+
+    /** Every zone id the device's tzdata knows. Injected for the same reason [current] is. */
+    fun available(): Set<String>
 }
 
 /**

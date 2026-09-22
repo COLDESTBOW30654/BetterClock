@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.domain
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
+import java.time.ZoneId
 
 /**
  * IANA zone ids, not a bespoke city table. The same validation M9 will run over
@@ -49,5 +50,19 @@ class ZonesTest {
         assertThat(Zones.normalise("")).isNull()
         assertThat(Zones.normalise("Mars/Phobos")).isNull()
         assertThat(Zones.normalise("+02:00")).isNull()
+    }
+
+    /**
+     * The id set is snapshotted once — `ZoneId.getAvailableZoneIds()` builds a
+     * fresh ~600-entry `HashSet` per call and the world clock asks per row per
+     * tick. The snapshot must still be the platform's own answer, not a table
+     * of ours.
+     */
+    @Test
+    fun `the snapshot agrees with the platform for every id the device knows`() {
+        val deviceIds = ZoneId.getAvailableZoneIds()
+
+        assertThat(deviceIds.filterNot(Zones::isValid)).isEmpty()
+        assertThat(Zones.isValid("Mars/Phobos")).isFalse()
     }
 }
