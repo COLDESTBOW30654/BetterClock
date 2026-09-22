@@ -2,50 +2,91 @@ package de.jeanlucmakiola.clockula.ui.stopwatch
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
-import de.jeanlucmakiola.clockula.domain.format.ClockFormat
+import de.jeanlucmakiola.clockula.domain.StopwatchState
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
-import de.jeanlucmakiola.floret.components.GroupedListInset
-import de.jeanlucmakiola.floret.components.GroupedSurface
-import de.jeanlucmakiola.floret.components.Position
+import de.jeanlucmakiola.floret.components.positionOf
+import de.jeanlucmakiola.floret.identity.animateItemMotion
 import kotlin.time.Duration
 
 /**
- * A top-level tab: its title bar and the readout, standing at zero. Starting,
- * lapping and the readout's final typography are M7's — which is why the
- * figure here is the same [ClockFormat] a running stopwatch will print.
+ * The Stopwatch tab: a fixed readout with its controls, over a lap list that
+ * runs **newest first** (D10). The interesting lap is the one that just
+ * happened, and a growing list must not push it off screen — which is Google
+ * Clock's order, the reference `PLAN.md` §11 names.
+ *
+ * Nothing on this screen is remembered: the run lives in DataStore and the laps
+ * in Room, so a recreation costs the tab nothing at all.
  */
 @Composable
-fun StopwatchScreen(modifier: Modifier = Modifier) {
-    CollapsingScaffold(title = stringResource(R.string.tab_stopwatch), modifier = modifier) {
-        GroupedSurface(
-            position = Position.Alone,
-            modifier = Modifier.padding(horizontal = GroupedListInset),
+fun StopwatchScreen(
+    modifier: Modifier = Modifier,
+    viewModel: StopwatchViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val pillInset = LocalLivePillInset.current
+    val loaded = state as? StopwatchUiState.Loaded
+
+    CollapsingScaffold(
+        title = stringResource(R.string.tab_stopwatch),
+        modifier = modifier,
+        scrollable = false,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = ClockFormat.elapsed(Duration.ZERO),
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+            StopwatchReadoutPanel(
+                // Before the first emission there is nothing to show but a
+                // stopwatch standing at zero — which is what an idle one is.
+                mode = loaded?.mode ?: StopwatchState.IDLE,
+                elapsed = loaded?.elapsed ?: Duration.ZERO,
+                canLap = loaded?.canLap == true,
+                onStart = viewModel::onStart,
+                onPause = viewModel::onPause,
+                onLap = viewModel::onLap,
+                onReset = viewModel::onReset,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+
+            val laps = loaded?.laps.orEmpty()
+            // No lap recorded ⇒ no list at all: the in-progress row's split and
+            // its total would both equal the hero figure (D11).
+            if (laps.isEmpty()) {
+                Spacer(Modifier.height(pillInset))
+            } else {
+                LapColumnHeader()
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(
+                        bottom = StopwatchDefaults.ListBottomPadding + pillInset,
+                    ),
+                ) {
+                    itemsIndexed(laps, key = { _, row -> row.index }) { index, row ->
+                        LapRow(
+                            row = row,
+                            position = positionOf(index, laps.size),
+                            modifier = animateItemMotion(),
+                        )
+                    }
+                }
             }
         }
-        Spacer(Modifier.height(LocalLivePillInset.current))
     }
 }

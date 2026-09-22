@@ -164,4 +164,30 @@
     <string name="ringtone_unavailable">Unavailable \u2014 the default alarm sound will be used</string>
     <string name="ringtone_unknown">Unknown sound</string>
     <string name="ringtone_access_may_lapse">Clockula may lose access to this file later</string>
+    <!-- M7: the stopwatch tab -->
+    <string name="stopwatch_start">Start</string>
+    <string name="stopwatch_pause">Pause</string>
+    <string name="stopwatch_resume">Resume</string>
+    <string name="stopwatch_reset">Reset</string>
+    <string name="stopwatch_lap">Lap</string>
+    <string name="stopwatch_lap_limit">Lap limit reached</string>
+    <string name="stopwatch_readout">Elapsed %1$s</string>
+    <string name="stopwatch_laps_header_lap">Lap</string>
+    <string name="stopwatch_laps_header_split">Split</string>
+    <string name="stopwatch_laps_header_total">Total</string>
+    <string name="stopwatch_lap_number">Lap %1$d</string>
+    <string name="stopwatch_lap_row">Lap %1$d, split %2$s, total %3$s</string>
+    <string name="stopwatch_lap_row_best">Lap %1$d, fastest, split %2$s, total %3$s</string>
+    <string name="stopwatch_lap_row_worst">Lap %1$d, slowest, split %2$s, total %3$s</string>
+    <string name="stopwatch_lap_row_in_progress">Lap %1$d in progress, split %2$s, total %3$s</string>
+
+    <!-- M7: the stopwatch notification. It makes no sound. -->
+    <string name="channel_stopwatch_name">Stopwatch</string>
+    <string name="channel_stopwatch_description">The running stopwatch and its controls. It makes no sound.</string>
+    <string name="stopwatch_notification_title">Stopwatch</string>
+    <string name="stopwatch_paused_at">Paused \u00b7 %1$s</string>
+    <plurals name="stopwatch_laps_recorded">
+        <item quantity="one">%1$d lap</item>
+        <item quantity="other">%1$d laps</item>
+    </plurals>
 </resources>
