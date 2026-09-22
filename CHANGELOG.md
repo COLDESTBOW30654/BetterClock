@@ -154,3 +154,17 @@ Tag sections feed the release notes — see [`docs/RELEASING.md`](docs/RELEASING
   direction, cannot move it at all.
 - The app's big numbers now sit in fixed columns, so a readout no longer jitters
   as its digits change — on every screen that shows one, not only the stopwatch.
+- A world clock tab, with an analog face for your own time zone whose dial
+  changes shape with the hour — so a glance says whether it is the middle of the
+  night there, without a line of text saying so.
+- Cities added from the device's own time-zone database, searched by name in
+  your language — accents and all, so typing "sao" finds São Paulo — with the
+  country and the offset from GMT shown before you pick.
+- Each city shows its time, how far ahead or behind your own it is, and whether
+  it is a different day; all of it re-read from the real time-zone rules, so a
+  daylight-saving change in either place is right on the day it happens.
+- Cities reordered by dragging them, or by a "move up" / "move down" action a
+  screen reader can reach — a list you can only rearrange by dragging is a list
+  some people cannot rearrange at all.
+- A home time zone you can set by hand or leave following the device, and which
+  every city's offset and day difference are measured against.
