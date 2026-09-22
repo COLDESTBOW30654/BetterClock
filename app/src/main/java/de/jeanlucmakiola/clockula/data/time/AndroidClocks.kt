@@ -28,4 +28,7 @@ class SystemElapsedRealtimeClock @Inject constructor() : ElapsedRealtimeClock {
 @Singleton
 class SystemZoneProvider @Inject constructor() : ZoneProvider {
     override fun current(): java.time.ZoneId = java.time.ZoneId.systemDefault()
+
+    /** The device's own tzdata, so the picker offers the zones this build knows. */
+    override fun available(): Set<String> = java.time.ZoneId.getAvailableZoneIds()
 }
