@@ -190,6 +190,7 @@ class RecordingStopwatchRepository : StopwatchRepository {
     override fun run(): Flow<StopwatchRun> = TODO("not used by the reboot gate")
     override fun laps(): Flow<List<Lap>> = TODO("not used by the reboot gate")
     override suspend fun currentRun(): StopwatchRun = TODO("not used by the reboot gate")
+    override suspend fun lapCount(): Int = TODO("not used by the reboot gate")
     override suspend fun start(): Unit = TODO("not used by the reboot gate")
     override suspend fun pause(): Unit = TODO("not used by the reboot gate")
     override suspend fun reset(): Unit = TODO("not used by the reboot gate")

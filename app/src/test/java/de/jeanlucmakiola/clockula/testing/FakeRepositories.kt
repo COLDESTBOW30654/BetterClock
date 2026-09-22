@@ -195,6 +195,8 @@ class FakeStopwatchRepository(initial: StopwatchRun = StopwatchRun()) : Stopwatc
 
     override suspend fun currentRun(): StopwatchRun = state.value
 
+    override suspend fun lapCount(): Int = lapRows.value.size
+
     override suspend fun start() {
         log += "start()"
         state.update { it.copy(state = StopwatchState.RUNNING) }

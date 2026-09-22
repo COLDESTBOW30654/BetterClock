@@ -3,7 +3,7 @@ package de.jeanlucmakiola.clockula.data.stopwatch
 import de.jeanlucmakiola.clockula.domain.Lap
 import de.jeanlucmakiola.clockula.domain.StopwatchRun
 import de.jeanlucmakiola.clockula.domain.StopwatchState
-import de.jeanlucmakiola.clockula.domain.snapshotAt
+import de.jeanlucmakiola.clockula.domain.stopwatch.StopwatchReadings
 import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -29,13 +29,28 @@ class StopwatchRepositoryImpl @Inject constructor(
 
     override suspend fun currentRun(): StopwatchRun = stateStore.current()
 
+    override suspend fun lapCount(): Int = lapDao.count()
+
     override suspend fun start() {
         val run = stateStore.current()
         val now = elapsedRealtimeClock.elapsedRealtime()
         when (run.state) {
             StopwatchState.RUNNING -> return
             StopwatchState.PAUSED ->
-                stateStore.set(run.copy(state = StopwatchState.RUNNING, startedAtElapsedRealtime = now))
+                stateStore.set(
+                    run.copy(
+                        state = StopwatchState.RUNNING,
+                        // Resuming banks the floor a readout already applies: a lap
+                        // recorded inside a segment the reboot repair discarded is a
+                        // real measurement, so the run is at least that far along
+                        // (D11). Without this the record ticks from below its own
+                        // last lap, and the shade's free-running chronometer — posted
+                        // from the floored reading — would count while the tab sat
+                        // frozen.
+                        accumulated = maxOf(run.accumulated, run.lastLapCumulative),
+                        startedAtElapsedRealtime = now,
+                    ),
+                )
             StopwatchState.IDLE -> {
                 // A fresh run, not a resume: last run's laps would be nonsense here.
                 lapDao.deleteAll()
@@ -55,7 +70,9 @@ class StopwatchRepositoryImpl @Inject constructor(
         val run = stateStore.current()
         if (run.state != StopwatchState.RUNNING) return
 
-        val elapsed = run.snapshotAt(elapsedRealtimeClock.elapsedRealtime()).elapsed
+        // The value every surface is showing, not the raw snapshot: banking less
+        // than the user was just reading would make the readout jump backwards.
+        val elapsed = StopwatchReadings.of(run, elapsedRealtimeClock.elapsedRealtime()).elapsed
         stateStore.set(
             run.copy(
                 state = StopwatchState.PAUSED,
@@ -74,7 +91,11 @@ class StopwatchRepositoryImpl @Inject constructor(
         val run = stateStore.current()
         if (run.state != StopwatchState.RUNNING) return null
 
-        val cumulative = run.snapshotAt(elapsedRealtimeClock.elapsedRealtime()).elapsed
+        // The same floored reading the hero figure, the lap table and the shade
+        // are all showing: a lap that recorded a cumulative *below* the previous
+        // lap's would drag `lastLapCumulative` — and with it every readout —
+        // backwards (D11).
+        val cumulative = StopwatchReadings.of(run, elapsedRealtimeClock.elapsedRealtime()).elapsed
         val entity = lapDao.appendLap(cumulative.inWholeMilliseconds)
         stateStore.set(run.copy(lastLapCumulative = cumulative))
         return LapMapper.toDomain(entity)

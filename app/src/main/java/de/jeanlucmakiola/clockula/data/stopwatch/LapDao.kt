@@ -11,6 +11,9 @@ abstract class LapDao {
     @Query("SELECT * FROM stopwatch_laps ORDER BY lap_index")
     abstract fun observeAll(): Flow<List<LapEntity>>
 
+    @Query("SELECT COUNT(*) FROM stopwatch_laps")
+    abstract suspend fun count(): Int
+
     @Query("SELECT * FROM stopwatch_laps ORDER BY lap_index DESC LIMIT 1")
     abstract suspend fun latest(): LapEntity?
 

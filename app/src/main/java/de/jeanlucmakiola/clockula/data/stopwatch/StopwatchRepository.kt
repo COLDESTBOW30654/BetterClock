@@ -9,6 +9,9 @@ interface StopwatchRepository {
     fun laps(): Flow<List<Lap>>
     suspend fun currentRun(): StopwatchRun
 
+    /** How many laps are recorded right now. Never materialises the rows. */
+    suspend fun lapCount(): Int
+
     /** From IDLE: a fresh run, laps cleared. From PAUSED: resume, laps kept. No-op when RUNNING. */
     suspend fun start()
 

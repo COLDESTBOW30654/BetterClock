@@ -161,6 +161,8 @@ class FakeLapDao(initial: List<LapEntity> = emptyList()) : LapDao() {
 
     override fun observeAll(): Flow<List<LapEntity>> = rows.map { rows -> rows.sortedBy { it.lapIndex } }
 
+    override suspend fun count(): Int = rows.value.size
+
     override suspend fun latest(): LapEntity? = rows.value.maxByOrNull { it.lapIndex }
 
     /** The unique `lap_index` index, enforced the way SQLite would. */

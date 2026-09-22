@@ -287,4 +287,104 @@ class StopwatchRepositoryTest {
                 "stopwatch_last_lap_cumulative_millis",
             )
         }
+
+    // --- M7 §5.6: the last lap's cumulative, which M7 is the first caller of ---
+
+    /** §5.6 #1 */
+    @Test
+    fun `a lap records its own cumulative as the last lap's`(@TempDir tempDir: Path) = runTest {
+        val repository = repository(tempDir)
+        repository.start()
+        clock.value = 1_020.seconds
+
+        val lap = repository.lap()
+
+        assertThat(repository.run().first().lastLapCumulative).isEqualTo(lap?.cumulative)
+    }
+
+    /** §5.6 #2 */
+    @Test
+    fun `resetting clears the last lap's cumulative`(@TempDir tempDir: Path) = runTest {
+        val repository = repository(tempDir)
+        repository.start()
+        clock.value = 1_020.seconds
+        repository.lap()
+
+        repository.reset()
+
+        assertThat(repository.run().first().lastLapCumulative).isEqualTo(Duration.ZERO)
+    }
+
+    /** §5.6 #3 */
+    @Test
+    fun `a fresh run starts with no last lap behind it`(@TempDir tempDir: Path) = runTest {
+        val repository = repository(tempDir)
+        repository.start()
+        clock.value = 1_020.seconds
+        repository.lap()
+        repository.reset()
+
+        repository.start()
+
+        assertThat(repository.run().first().lastLapCumulative).isEqualTo(Duration.ZERO)
+    }
+
+    // --- M7 review: the floor the readout applies is banked, not only displayed ---
+
+    /**
+     * Review finding 2. A lap survives the segment the reboot repair discards, so
+     * the reading is floored at it (D11) — and resuming has to bank that floor, or
+     * the record ticks from below its own last lap while every surface shows the
+     * floored value.
+     */
+    @Test
+    fun `resuming banks the last lap's total when the reboot discarded the segment`(
+        @TempDir tempDir: Path,
+    ) = runTest {
+        val repository = repository(tempDir)
+        repository.start()
+        clock.value = 1_060.seconds
+        repository.lap()
+        clock.reboot(5.seconds)
+        repository.pauseAfterReboot()
+
+        repository.start()
+
+        val run = repository.run().first()
+        assertThat(run.accumulated).isEqualTo(60.seconds)
+        assertThat(run.startedAtElapsedRealtime).isEqualTo(5.seconds)
+        assertThat(run.snapshotAt(15.seconds).elapsed).isEqualTo(70.seconds)
+    }
+
+    /** Review finding 1: a lap's cumulative can never fall below the previous lap's. */
+    @Test
+    fun `a lap after a discarded segment records the floored reading`(@TempDir tempDir: Path) = runTest {
+        val repository = repository(tempDir)
+        repository.start()
+        clock.value = 1_060.seconds
+        repository.lap()
+        clock.reboot(5.seconds)
+        repository.pauseAfterReboot()
+        repository.start()
+
+        clock.value = 15.seconds
+        val lap = repository.lap()
+
+        assertThat(lap).isEqualTo(Lap(index = 2, split = 10.seconds, cumulative = 70.seconds))
+        assertThat(repository.run().first().lastLapCumulative).isEqualTo(70.seconds)
+    }
+
+    /** The same floor when the user pauses: banking less than was on screen is a jump backwards. */
+    @Test
+    fun `pausing never banks less than the last lap's total`(@TempDir tempDir: Path) = runTest {
+        val repository = repository(tempDir)
+        repository.start()
+        clock.value = 1_060.seconds
+        repository.lap()
+        clock.reboot(5.seconds)
+
+        repository.pause()
+
+        assertThat(repository.run().first().accumulated).isEqualTo(60.seconds)
+    }
 }
