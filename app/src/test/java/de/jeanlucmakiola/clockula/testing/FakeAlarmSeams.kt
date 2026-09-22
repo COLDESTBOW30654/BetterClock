@@ -138,8 +138,13 @@ class FakeAlarmCapabilities(
 }
 
 /** The device's zone, which a test can change under a scheduled alarm. */
-class FakeZoneProvider(var zone: ZoneId = BERLIN) : ZoneProvider {
+class FakeZoneProvider(
+    var zone: ZoneId = BERLIN,
+    var availableIds: Set<String> = ZoneId.getAvailableZoneIds(),
+) : ZoneProvider {
     override fun current(): ZoneId = zone
+
+    override fun available(): Set<String> = availableIds
 }
 
 class FakeBootIdProvider(
