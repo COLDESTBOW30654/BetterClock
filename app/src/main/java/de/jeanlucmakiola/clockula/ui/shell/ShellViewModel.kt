@@ -3,11 +3,11 @@ package de.jeanlucmakiola.clockula.ui.shell
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import de.jeanlucmakiola.clockula.data.stopwatch.StopwatchRepository
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.domain.live.LivePillMode
 import de.jeanlucmakiola.clockula.domain.live.LivePillState
 import de.jeanlucmakiola.clockula.domain.live.LivePillSubject
+import de.jeanlucmakiola.clockula.stopwatch.StopwatchEngine
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,7 +20,9 @@ import javax.inject.Inject
 class ShellViewModel @Inject internal constructor(
     source: LivePillSource,
     private val timers: TimerRepository,
-    private val stopwatch: StopwatchRepository,
+    // M7 D8: the pill's stopwatch branch goes through the engine too, so the
+    // foreground service moves with the state it shows.
+    private val stopwatchEngine: StopwatchEngine,
     // M6 D25: the pill's timer branch goes through the engine, so pausing from
     // the pill moves the expiry slot and the service with it.
     private val timerEngine: TimerEngine,
@@ -42,7 +44,7 @@ class ShellViewModel @Inject internal constructor(
                     if (resume) timerEngine.start(subject.timerId) else timerEngine.pause(subject.timerId)
 
                 LivePillSubject.StopwatchSubject ->
-                    if (resume) stopwatch.start() else stopwatch.pause()
+                    if (resume) stopwatchEngine.start() else stopwatchEngine.pause()
             }
         }
     }
@@ -56,7 +58,7 @@ class ShellViewModel @Inject internal constructor(
                 // makes a timer its own preset (D13). Through the engine, so
                 // stopping a *sounding* timer closes the ring session with it.
                 is LivePillSubject.TimerSubject -> timerEngine.reset(subject.timerId)
-                LivePillSubject.StopwatchSubject -> stopwatch.reset()
+                LivePillSubject.StopwatchSubject -> stopwatchEngine.reset()
             }
         }
     }

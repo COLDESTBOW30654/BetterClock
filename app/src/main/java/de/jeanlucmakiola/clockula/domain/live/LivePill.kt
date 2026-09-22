@@ -3,7 +3,7 @@ package de.jeanlucmakiola.clockula.domain.live
 import de.jeanlucmakiola.clockula.domain.StopwatchRun
 import de.jeanlucmakiola.clockula.domain.StopwatchState
 import de.jeanlucmakiola.clockula.domain.Timer
-import de.jeanlucmakiola.clockula.domain.snapshotAt
+import de.jeanlucmakiola.clockula.domain.stopwatch.StopwatchReadings
 import de.jeanlucmakiola.clockula.domain.timer.TimerMode
 import de.jeanlucmakiola.clockula.domain.timer.TimerReadings
 import kotlin.time.Duration
@@ -58,14 +58,20 @@ object LivePillSelector {
             )
         }
 
-        if (stopwatch.state == StopwatchState.IDLE) return null
-        // The snapshot, not the stored row: a run whose anchor did not survive a
-        // reboot reads as paused at what it banked rather than as running.
-        val snapshot = stopwatch.snapshotAt(elapsedRealtime)
+        if (!StopwatchReadings.isActive(stopwatch)) return null
+        // The reading, not the stored row, and not a second copy of it: the pill,
+        // the notification and the tab all ask "what does this read right now",
+        // and `StopwatchReadings` is the one answer (M7 D6). A run whose anchor
+        // did not survive a reboot reads as paused at what it banked.
+        val reading = StopwatchReadings.of(stopwatch, elapsedRealtime)
         return LivePillState(
             subject = LivePillSubject.StopwatchSubject,
-            mode = if (snapshot.isRunning) LivePillMode.RUNNING else LivePillMode.PAUSED,
-            value = snapshot.elapsed,
+            mode = if (reading.mode == StopwatchState.RUNNING) {
+                LivePillMode.RUNNING
+            } else {
+                LivePillMode.PAUSED
+            },
+            value = reading.elapsed,
             otherActiveTimers = 0,
         )
     }

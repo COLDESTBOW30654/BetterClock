@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.ui.shell
 
+import de.jeanlucmakiola.clockula.stopwatch.StopwatchIntents
 import de.jeanlucmakiola.clockula.timer.TimerIntents
 
 /** What a tab tap does to the back stack. Pure data; the composable replays it. */
@@ -55,6 +56,7 @@ object ShellNavigation {
      */
     fun tabForAction(action: String?): ClockulaDestination? = when (action) {
         TimerIntents.ACTION_SHOW_TIMERS -> ClockulaDestination.TIMERS
+        StopwatchIntents.ACTION_SHOW_STOPWATCH -> ClockulaDestination.STOPWATCH
         else -> null
     }
 

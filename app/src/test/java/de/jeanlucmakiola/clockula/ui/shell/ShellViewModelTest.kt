@@ -15,6 +15,7 @@ import de.jeanlucmakiola.clockula.testing.FakeStopwatchRepository
 import de.jeanlucmakiola.clockula.testing.FakeTicker
 import de.jeanlucmakiola.clockula.testing.FakeTimerRepository
 import de.jeanlucmakiola.clockula.testing.FakeWallClock
+import de.jeanlucmakiola.clockula.testing.StopwatchEngineSeams
 import de.jeanlucmakiola.clockula.testing.TimerEngineSeams
 import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
 import de.jeanlucmakiola.clockula.testing.instantAt
@@ -57,6 +58,15 @@ class ShellViewModelTest {
      */
     private val seams = TimerEngineSeams(timers = timers, now = wallInstant, uptime = now)
 
+    /**
+     * And the stopwatch branch goes through the **real** [StopwatchEngine] over
+     * the same repository (M7 D8): without it, pausing from the pill would
+     * leave the shade showing a stopwatch that is no longer running. The stored
+     * record — not a call log — is therefore what the stopwatch cases assert on.
+     */
+    private val stopwatchSeams =
+        StopwatchEngineSeams(stopwatch = stopwatch, now = wallInstant, uptime = now)
+
     private fun viewModel() = ShellViewModel(
         source = LivePillSource(
             timers = timers,
@@ -66,7 +76,7 @@ class ShellViewModelTest {
             ticker = ticker,
         ),
         timers = timers,
-        stopwatch = stopwatch,
+        stopwatchEngine = stopwatchSeams.engine,
         timerEngine = seams.engine,
     )
 
@@ -75,6 +85,12 @@ class ShellViewModelTest {
         mode = mode,
         value = 4.minutes,
         otherActiveTimers = 0,
+    )
+
+    private fun runningStopwatch(elapsedSoFar: Duration = 4.minutes): StopwatchRun = StopwatchRun(
+        state = StopwatchState.RUNNING,
+        accumulated = elapsedSoFar,
+        startedAtElapsedRealtime = now,
     )
 
     private fun stopwatchState(mode: LivePillMode) = LivePillState(
@@ -153,16 +169,20 @@ class ShellViewModelTest {
 
     @Test
     fun `the primary action pauses a running stopwatch`() = runTest(main.dispatcher) {
+        stopwatch.set(runningStopwatch())
+
         viewModel().onPillPrimaryAction(stopwatchState(mode = LivePillMode.RUNNING))
 
-        assertThat(stopwatch.calls.last()).isEqualTo("pause()")
+        assertThat(stopwatch.currentRun().state).isEqualTo(StopwatchState.PAUSED)
     }
 
     @Test
     fun `the primary action resumes a paused stopwatch`() = runTest(main.dispatcher) {
+        stopwatch.set(StopwatchRun(state = StopwatchState.PAUSED, accumulated = 4.minutes))
+
         viewModel().onPillPrimaryAction(stopwatchState(mode = LivePillMode.PAUSED))
 
-        assertThat(stopwatch.calls.last()).isEqualTo("start()")
+        assertThat(stopwatch.currentRun().state).isEqualTo(StopwatchState.RUNNING)
     }
 
     @Test
@@ -188,9 +208,11 @@ class ShellViewModelTest {
 
     @Test
     fun `stop resets the stopwatch`() = runTest(main.dispatcher) {
+        stopwatch.set(runningStopwatch())
+
         viewModel().onPillStop(stopwatchState(mode = LivePillMode.RUNNING))
 
-        assertThat(stopwatch.calls.last()).isEqualTo("reset()")
+        assertThat(stopwatch.currentRun()).isEqualTo(StopwatchRun())
     }
 
     @Test
@@ -258,4 +280,44 @@ class ShellViewModelTest {
         assertThat(seams.scheduler.scheduled).isEmpty()
         assertThat(seams.service.transitions).isEmpty()
     }
+
+    // --- M7 §5.9: the pill's stopwatch branch goes through the engine (D8) ---
+
+    /** §5.9 #1 */
+    @Test
+    fun `pausing from the pill leaves the stopwatch service up`() = runTest(main.dispatcher) {
+        stopwatch.set(runningStopwatch())
+
+        viewModel().onPillPrimaryAction(stopwatchState(mode = LivePillMode.RUNNING))
+
+        assertThat(stopwatch.currentRun().state).isEqualTo(StopwatchState.PAUSED)
+        assertThat(stopwatchSeams.service.active).isTrue()
+    }
+
+    /** §5.9 #2 */
+    @Test
+    fun `stop resets the stopwatch and takes its service down`() = runTest(main.dispatcher) {
+        stopwatch.set(runningStopwatch())
+        val viewModel = viewModel()
+        viewModel.onPillPrimaryAction(stopwatchState(mode = LivePillMode.RUNNING))
+
+        viewModel.onPillStop(stopwatchState(mode = LivePillMode.PAUSED))
+
+        assertThat(stopwatch.currentRun()).isEqualTo(StopwatchRun())
+        assertThat(stopwatch.laps().first()).isEmpty()
+        assertThat(stopwatchSeams.service.transitions.last()).isFalse()
+    }
+
+    /** §5.9 #3 */
+    @Test
+    fun `the timer's half of the pill does not reach the stopwatch engine`() =
+        runTest(main.dispatcher) {
+            timers.set(listOf(runningTimerRow()))
+            val viewModel = viewModel()
+
+            viewModel.onPillPrimaryAction(timerState(mode = LivePillMode.RUNNING))
+            viewModel.onPillStop(timerState(mode = LivePillMode.RUNNING))
+
+            assertThat(stopwatchSeams.service.transitions).isEmpty()
+        }
 }

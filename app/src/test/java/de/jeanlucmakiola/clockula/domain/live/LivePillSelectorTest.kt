@@ -5,6 +5,7 @@ import de.jeanlucmakiola.clockula.domain.StopwatchRun
 import de.jeanlucmakiola.clockula.domain.StopwatchState
 import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerState
+import de.jeanlucmakiola.clockula.domain.stopwatch.StopwatchReadings
 import de.jeanlucmakiola.clockula.testing.BERLIN
 import de.jeanlucmakiola.clockula.testing.instantAt
 import de.jeanlucmakiola.clockula.testing.runningTimer
@@ -385,5 +386,31 @@ class LivePillSelectorTest {
         val second = select(timers)
 
         assertThat(first).isEqualTo(second)
+    }
+
+
+    // --- M7 §5.10: the pill and the tab share one reading (D6) ---
+
+    /** §5.10 #1 */
+    @Test
+    fun `the pill's stopwatch reading is StopwatchReadings' own`() {
+        val runs = listOf(
+            StopwatchRun(StopwatchState.RUNNING, 10.seconds, now - 30.seconds),
+            StopwatchRun(StopwatchState.PAUSED, 42.seconds, null),
+            StopwatchRun(StopwatchState.RUNNING, 25.seconds, now + 500.seconds),
+            idleStopwatch,
+        )
+
+        val pills = runs.map { select(emptyList(), run = it) }
+
+        val expected = runs.map { run ->
+            val reading = StopwatchReadings.of(run, now)
+            when (reading.mode) {
+                StopwatchState.IDLE -> null
+                StopwatchState.RUNNING -> LivePillMode.RUNNING to reading.elapsed
+                StopwatchState.PAUSED -> LivePillMode.PAUSED to reading.elapsed
+            }
+        }
+        assertThat(pills.map { it?.let { pill -> pill.mode to pill.value } }).isEqualTo(expected)
     }
 }

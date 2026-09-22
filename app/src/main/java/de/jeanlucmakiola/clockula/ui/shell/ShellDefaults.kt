@@ -29,8 +29,9 @@ object ShellDefaults {
 
     /**
      * One second: the pill formats to whole seconds, so anything faster is
-     * recomposition nobody can see. The stopwatch tab's centisecond readout is
-     * M7's, and will ask the ticker for its own period.
+     * recomposition nobody can see. The stopwatch tab's centisecond readout
+     * asks the ticker for its own period, `StopwatchDefaults.ReadoutTick`
+     * (~60 Hz), and only while the stopwatch is running (M7 D9).
      */
     val PillTick: Duration = 1.seconds
 }

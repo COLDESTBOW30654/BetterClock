@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.ui.shell
 
 import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.stopwatch.StopwatchIntents
 import de.jeanlucmakiola.clockula.timer.TimerIntents
 import de.jeanlucmakiola.clockula.ui.timers.TimerRoutes
 import org.junit.jupiter.api.Test
@@ -171,5 +172,26 @@ class ShellNavigationTest {
         )
 
         assertThat(answers).containsExactly(null, null)
+    }
+
+    // --- M7 §5.11: the stopwatch notification's deep link (D16) ---
+
+    /** §5.11 #1 */
+    @Test
+    fun `a stopwatch notification asks for the stopwatch tab`() {
+        assertThat(ShellNavigation.tabForAction(StopwatchIntents.ACTION_SHOW_STOPWATCH))
+            .isEqualTo(ClockulaDestination.STOPWATCH)
+    }
+
+    /** §5.11 #2 */
+    @Test
+    fun `the third action changes none of the other answers`() {
+        val answers = listOf(
+            ShellNavigation.tabForAction(TimerIntents.ACTION_SHOW_TIMERS),
+            ShellNavigation.tabForAction(null),
+            ShellNavigation.tabForAction("android.intent.action.VIEW"),
+        )
+
+        assertThat(answers).containsExactly(ClockulaDestination.TIMERS, null, null).inOrder()
     }
 }
