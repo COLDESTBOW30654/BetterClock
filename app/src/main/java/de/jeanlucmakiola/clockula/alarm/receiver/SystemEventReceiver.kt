@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
+import de.jeanlucmakiola.clockula.stopwatch.StopwatchEngine
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.floret.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +34,9 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
     lateinit var timerEngine: TimerEngine
 
     @Inject
+    lateinit var stopwatchEngine: StopwatchEngine
+
+    @Inject
     @ApplicationScope
     lateinit var scope: CoroutineScope
 
@@ -47,12 +51,15 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
                     Intent.ACTION_BOOT_COMPLETED -> {
                         engine.onBootCompleted()
                         timerEngine.onBootCompleted()
+                        stopwatchEngine.onBootCompleted()
                     }
 
                     Intent.ACTION_MY_PACKAGE_REPLACED -> {
                         engine.onPackageReplaced()
                         // An app update clears AlarmManager for the timers too.
                         timerEngine.resync()
+                        // And it took the stopwatch's service with it.
+                        stopwatchEngine.resync()
                     }
 
                     Intent.ACTION_TIME_CHANGED,
@@ -67,6 +74,11 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
                         // path — so it is re-anchored from the monotonic one
                         // before the resync (M6 D4, D19).
                         timerEngine.onSystemTimeOrZoneChanged()
+                        // The stopwatch writes nothing at all here: its reading
+                        // is monotonic, so it cannot move. The call exists so
+                        // the notification re-posts with a freshly derived
+                        // chronometer base (M7 D4, D17).
+                        stopwatchEngine.onSystemTimeChanged()
                     }
                 }
             } finally {

@@ -4,6 +4,8 @@ import android.app.Application
 import dagger.hilt.android.HiltAndroidApp
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.ring.RingNotifications
+import de.jeanlucmakiola.clockula.stopwatch.StopwatchEngine
+import de.jeanlucmakiola.clockula.stopwatch.service.StopwatchNotifications
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.clockula.timer.service.TimerNotifications
 import de.jeanlucmakiola.floret.crash.CrashConfig
@@ -33,6 +35,9 @@ class ClockulaApp : Application() {
     lateinit var timerEngine: TimerEngine
 
     @Inject
+    lateinit var stopwatchEngine: StopwatchEngine
+
+    @Inject
     @ApplicationScope
     lateinit var scope: CoroutineScope
 
@@ -52,6 +57,7 @@ class ClockulaApp : Application() {
 
         RingNotifications.createChannels(this)
         TimerNotifications.createChannel(this)
+        StopwatchNotifications.createChannel(this)
 
         // The same three steps as a BOOT_COMPLETED, and taken through the engine
         // rather than one by one so the whole pass runs under the engine's lock:
@@ -65,6 +71,12 @@ class ClockulaApp : Application() {
             // timers nothing — the anchors and the AlarmManager slot survive it —
             // but the service may not have, so this brings it back.
             timerEngine.onBootCompleted()
+            // And the third, after the other two. Process death costs the
+            // stopwatch nothing — the run is in DataStore and the laps in Room —
+            // but the service may not have survived it, so this brings it back;
+            // and if this is a new boot the gate above has already repaired the
+            // run, leaving it paused at what it banked (M7 D17).
+            stopwatchEngine.onBootCompleted()
         }
     }
 }
