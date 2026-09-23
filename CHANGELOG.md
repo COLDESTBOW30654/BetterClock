@@ -168,3 +168,24 @@ Tag sections feed the release notes — see [`docs/RELEASING.md`](docs/RELEASING
   some people cannot rearrange at all.
 - A home time zone you can set by hand or leave following the device, and which
   every city's offset and day difference are measured against.
+- Other apps can now drive Clockula. The whole `android.provider.AlarmClock`
+  contract is answered — setting an alarm, setting a timer, showing the alarms
+  or the timers, dismissing an alarm, snoozing one and dismissing a timer — so
+  an assistant, an automation app or a watch companion can ask for any of it.
+- Nothing another app sends can make Clockula write something you did not ask
+  for: a nonsense hour opens the alarm in the editor instead of setting one at
+  some other time, an unusable sound falls back to your default instead of
+  blocking the alarm, and a request that matches two of your alarms asks which
+  one you meant rather than guessing. A link to an alarm or a timer that cannot
+  be read dismisses nothing at all, rather than falling back to "all of them".
+- An alarm or timer set by voice without showing you a screen removes itself
+  once it has been dismissed, so talking to your assistant every morning no
+  longer leaves a list of dead 06:30 alarms behind.
+
+### Changed
+- Tapping the alarm icon in the status bar, or the next-alarm line on the lock
+  screen, now opens your alarms. It used to open the ringing screen for an alarm
+  that was not ringing, which closed itself again straight away.
+- The database moved to version 3, adding one column to the alarms and timers
+  tables for the alarms and timers another app asked to be temporary. Existing
+  alarms and timers are unaffected and stay exactly as they were.
