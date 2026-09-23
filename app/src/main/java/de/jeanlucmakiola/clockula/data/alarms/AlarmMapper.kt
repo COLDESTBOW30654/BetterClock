@@ -27,6 +27,7 @@ object AlarmMapper {
         dismissChallenge = entity.dismissChallenge?.toEnum(DismissChallenge.NONE),
         createdAt = Instant.fromEpochMilliseconds(entity.createdAt),
         updatedAt = Instant.fromEpochMilliseconds(entity.updatedAt),
+        deleteAfterUse = entity.deleteAfterUse,
     )
 
     fun toDomain(entities: List<AlarmEntity>): List<Alarm> = entities.map(::toDomain)
@@ -47,6 +48,7 @@ object AlarmMapper {
         dismissChallenge = alarm.dismissChallenge?.name,
         createdAt = alarm.createdAt.toEpochMilliseconds(),
         updatedAt = alarm.updatedAt.toEpochMilliseconds(),
+        deleteAfterUse = alarm.deleteAfterUse,
     )
 
     /** id = 0, createdAt = updatedAt = [now]. */
@@ -66,5 +68,6 @@ object AlarmMapper {
         dismissChallenge = draft.dismissChallenge?.name,
         createdAt = now.toEpochMilliseconds(),
         updatedAt = now.toEpochMilliseconds(),
+        deleteAfterUse = draft.deleteAfterUse,
     )
 }

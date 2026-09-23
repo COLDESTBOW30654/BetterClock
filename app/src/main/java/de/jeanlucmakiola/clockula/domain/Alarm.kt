@@ -91,6 +91,8 @@ data class Alarm(
     val dismissChallenge: DismissChallenge?,
     val createdAt: Instant,
     val updatedAt: Instant,
+    /** A transient alarm the `AlarmClock` contract asked for: deleted once its cycle closes (M9 D10). */
+    val deleteAfterUse: Boolean,
 )
 
 /** Everything needed to create an alarm; the repository supplies id and timestamps. */
@@ -105,6 +107,7 @@ data class AlarmDraft(
     val snoozeLimit: Int? = null,
     val volumeRampSeconds: Int? = null,
     val dismissChallenge: DismissChallenge? = null,
+    val deleteAfterUse: Boolean = false,
 )
 
 /** An alarm's overrides resolved against the app defaults — no nullables left. */

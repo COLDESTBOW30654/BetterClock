@@ -534,4 +534,24 @@ class TimerRepositoryTest {
 
         assertThat(repository.find(id)).isEqualTo(before)
     }
+
+    @Test
+    fun `a transient draft is stored and read back as transient`() = runTest {
+        val id = repository.create(TimerDraft(5.minutes, "Pasta", deleteAfterUse = true))
+
+        assertThat(repository.find(id)!!.deleteAfterUse).isTrue()
+    }
+
+    @Test
+    fun `resetting a transient timer returns it to idle without deleting it`() = runTest {
+        val id = repository.create(TimerDraft(5.minutes, "Pasta", deleteAfterUse = true))
+        repository.start(id)
+        repository.markExpired(id)
+
+        repository.reset(id)
+
+        val timer = repository.find(id)
+        assertThat(timer).isNotNull()
+        assertThat(timer!!.state).isEqualTo(TimerState.IDLE)
+    }
 }

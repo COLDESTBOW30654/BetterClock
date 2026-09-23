@@ -35,6 +35,7 @@ class TimerSnapshotTest {
         sortOrder = 0,
         createdAt = T0,
         updatedAt = T0,
+        deleteAfterUse = false,
     )
 
     private fun idleTimer(state: TimerState, remaining: Duration) = timer(

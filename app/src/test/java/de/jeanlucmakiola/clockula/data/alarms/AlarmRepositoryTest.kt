@@ -228,4 +228,24 @@ class AlarmRepositoryTest {
 
         assertThat(repository.find(id)!!.ringtoneUri).isEqualTo(Ringtones.SILENT_URI)
     }
+
+    @Test
+    fun `a transient draft is stored and read back as transient`() = runTest {
+        val repository = repository(FakeAlarmDao())
+
+        val id = repository.create(AlarmDraft(TimeOfDay(7, 0), deleteAfterUse = true))
+
+        assertThat(repository.find(id)!!.deleteAfterUse).isTrue()
+    }
+
+    @Test
+    fun `editing an alarm leaves the transient flag alone`() = runTest {
+        val repository = repository(FakeAlarmDao())
+        val id = repository.create(AlarmDraft(TimeOfDay(7, 0), deleteAfterUse = true))
+
+        repository.edit(id) { it.copy(label = "x") }
+
+        assertThat(repository.find(id)!!.deleteAfterUse).isTrue()
+    }
+
 }

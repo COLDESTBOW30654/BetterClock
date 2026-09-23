@@ -40,21 +40,35 @@ class SchemaExportTest {
     }
 
     @Test
-    fun `the previous version is never regenerated away`() {
-        val schemas = File(schemasDir, "de.jeanlucmakiola.clockula.data.db.ClockulaDatabase")
+    fun `the version 3 schema is exported and committed`() {
+        val schema = File(schemasDir, "de.jeanlucmakiola.clockula.data.db.ClockulaDatabase/3.json")
 
-        assertThat(schemas.list()?.toList()).containsAtLeast("1.json", "2.json")
+        assertThat(schema.isFile).isTrue()
+        val text = schema.readText()
+        assertThat(text).contains("\"version\": 3")
+        assertThat(text).contains("delete_after_use")
+        assertThat(text).contains("\"tableName\": \"alarms\"")
+        assertThat(text).contains("\"tableName\": \"timers\"")
     }
 
     @Test
-    fun `exactly one migration ships, and it reaches the exported schema version`() {
+    fun `the previous version is never regenerated away`() {
+        val schemas = File(schemasDir, "de.jeanlucmakiola.clockula.data.db.ClockulaDatabase")
+
+        assertThat(schemas.list()?.toList()).containsAtLeast("1.json", "2.json", "3.json")
+    }
+
+    @Test
+    fun `the migrations form an unbroken chain up to the exported schema version`() {
         val exported = File(schemasDir, "de.jeanlucmakiola.clockula.data.db.ClockulaDatabase")
             .list()!!.map { it.removeSuffix(".json").toInt() }
+        val migrations = Migrations.ALL.toList()
 
-        assertThat(exported.max()).isEqualTo(2)
-        assertThat(Migrations.ALL.toList()).hasSize(1)
-        assertThat(Migrations.ALL.single().startVersion).isEqualTo(1)
-        assertThat(Migrations.ALL.single().endVersion).isEqualTo(2)
-        assertThat(Migrations.ALL.single()).isEqualTo(Migrations.MIGRATION_1_2)
+        assertThat(exported.max()).isEqualTo(3)
+        assertThat(migrations).hasSize(2)
+        assertThat(migrations.map { it.startVersion to it.endVersion })
+            .containsExactly(1 to 2, 2 to 3).inOrder()
+        assertThat(migrations).containsExactly(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3)
+            .inOrder()
     }
 }

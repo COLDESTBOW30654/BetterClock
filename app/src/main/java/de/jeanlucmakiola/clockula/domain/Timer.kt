@@ -22,12 +22,15 @@ data class Timer(
     val sortOrder: Int,
     val createdAt: Instant,
     val updatedAt: Instant,
+    /** A transient timer the `AlarmClock` contract asked for: deleted once it is dismissed (M9 D10). */
+    val deleteAfterUse: Boolean,
 )
 
 data class TimerDraft(
     val duration: Duration,
     val label: String = "",
     val ringtoneUri: String? = null,
+    val deleteAfterUse: Boolean = false,
 )
 
 /** What a [Timer] reads as *right now*. [remaining] is never negative. */

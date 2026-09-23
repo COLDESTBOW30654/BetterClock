@@ -42,6 +42,7 @@ class AlarmSettingsTest {
         dismissChallenge = dismissChallenge,
         createdAt = T0,
         updatedAt = T0,
+        deleteAfterUse = false,
     )
 
     @Test

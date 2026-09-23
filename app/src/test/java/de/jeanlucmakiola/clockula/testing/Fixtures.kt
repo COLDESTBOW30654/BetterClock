@@ -62,6 +62,7 @@ fun fullAlarm(): Alarm = Alarm(
     dismissChallenge = DismissChallenge.MATH,
     createdAt = Instant.fromEpochMilliseconds(1_700_000_000_000L),
     updatedAt = Instant.fromEpochMilliseconds(1_700_000_060_000L),
+    deleteAfterUse = false,
 )
 
 fun runningTimerEntity(): TimerEntity = TimerEntity(
@@ -92,6 +93,7 @@ fun runningTimer(): Timer = Timer(
     sortOrder = 3,
     createdAt = Instant.fromEpochMilliseconds(1_700_000_000_000L),
     updatedAt = Instant.fromEpochMilliseconds(1_700_000_060_000L),
+    deleteAfterUse = false,
 )
 
 fun worldClockEntity(): WorldClockEntity = WorldClockEntity(
@@ -156,6 +158,7 @@ fun alarmAt(
     snoozeMinutes: Int? = null,
     snoozeLimit: Int? = null,
     label: String = "Wake up",
+    deleteAfterUse: Boolean = false,
 ): Alarm = Alarm(
     id = id,
     time = TimeOfDay(hour, minute),
@@ -171,6 +174,7 @@ fun alarmAt(
     dismissChallenge = null,
     createdAt = T0,
     updatedAt = T0,
+    deleteAfterUse = deleteAfterUse,
 )
 
 /** Ring state, defaulted to the record an alarm with no stored row reads back as. */
@@ -236,6 +240,7 @@ fun timerAt(
     endsAtWallClock: Instant? = null,
     ringtoneUri: String? = null,
     sortOrder: Int = 0,
+    deleteAfterUse: Boolean = false,
 ): Timer = Timer(
     id = id,
     label = label,
@@ -249,6 +254,7 @@ fun timerAt(
     sortOrder = sortOrder,
     createdAt = T0,
     updatedAt = T0,
+    deleteAfterUse = deleteAfterUse,
 )
 
 fun idleTimer(
@@ -257,6 +263,7 @@ fun idleTimer(
     label: String = "Pasta",
     sortOrder: Int = 0,
     ringtoneUri: String? = null,
+    deleteAfterUse: Boolean = false,
 ): Timer = timerAt(
     id = id,
     label = label,
@@ -265,6 +272,7 @@ fun idleTimer(
     remaining = duration,
     sortOrder = sortOrder,
     ringtoneUri = ringtoneUri,
+    deleteAfterUse = deleteAfterUse,
 )
 
 /** RUNNING with all three anchors derived from one reading of both clocks, [left] from now. */
@@ -277,6 +285,7 @@ fun runningTimerWith(
     label: String = "Pasta",
     sortOrder: Int = 0,
     ringtoneUri: String? = null,
+    deleteAfterUse: Boolean = false,
 ): Timer = timerAt(
     id = id,
     label = label,
@@ -288,6 +297,7 @@ fun runningTimerWith(
     endsAtWallClock = wallNow + left,
     sortOrder = sortOrder,
     ringtoneUri = ringtoneUri,
+    deleteAfterUse = deleteAfterUse,
 )
 
 fun pausedTimer(
@@ -313,6 +323,7 @@ fun expiredTimer(
     label: String = "Pasta",
     sortOrder: Int = 0,
     ringtoneUri: String? = null,
+    deleteAfterUse: Boolean = false,
 ): Timer = timerAt(
     id = id,
     label = label,
@@ -321,4 +332,5 @@ fun expiredTimer(
     remaining = Duration.ZERO,
     sortOrder = sortOrder,
     ringtoneUri = ringtoneUri,
+    deleteAfterUse = deleteAfterUse,
 )

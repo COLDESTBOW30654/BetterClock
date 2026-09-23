@@ -27,4 +27,5 @@ data class AlarmEntity(
     @ColumnInfo(name = "dismiss_challenge") val dismissChallenge: String?,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "delete_after_use", defaultValue = "0") val deleteAfterUse: Boolean = false,
 )

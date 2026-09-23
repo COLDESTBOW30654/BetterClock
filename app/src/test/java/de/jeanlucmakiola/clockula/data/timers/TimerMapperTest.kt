@@ -94,4 +94,29 @@ class TimerMapperTest {
             ),
         )
     }
+
+    @Test
+    fun `a transient row reads back as a transient timer`() {
+        val timer = TimerMapper.toDomain(runningTimerEntity().copy(deleteAfterUse = true))
+
+        assertThat(timer.deleteAfterUse).isTrue()
+    }
+
+    @Test
+    fun `a transient timer writes the column back`() {
+        val entity = TimerMapper.toEntity(runningTimer().copy(deleteAfterUse = true))
+
+        assertThat(entity.deleteAfterUse).isTrue()
+    }
+
+    @Test
+    fun `a draft carries the flag, and an ordinary draft does not`() {
+        val flags = listOf(
+            TimerMapper.toEntity(TimerDraft(90.seconds, deleteAfterUse = true), 0, T0).deleteAfterUse,
+            TimerMapper.toEntity(TimerDraft(90.seconds), 0, T0).deleteAfterUse,
+        )
+
+        assertThat(flags).containsExactly(true, false).inOrder()
+    }
+
 }

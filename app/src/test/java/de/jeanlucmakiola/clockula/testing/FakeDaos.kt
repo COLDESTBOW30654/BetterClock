@@ -32,6 +32,15 @@ open class FakeAlarmDao(
     /** The stored rows, for asserting that a call wrote nothing. */
     val stored: List<AlarmEntity> get() = sorted(rows.value)
 
+    /**
+     * `alarm_states.alarm_id` is declared `ON DELETE CASCADE`, so a deleted
+     * alarm takes its ring state with it. The fake cannot infer that from a
+     * schema it does not have, so the harness wires it here — otherwise a test
+     * about a deleted alarm would leave an orphan row the real database cannot
+     * hold.
+     */
+    var onDeleted: (suspend (Long) -> Unit)? = null
+
     override fun observeAll(): Flow<List<AlarmEntity>> = rows.map(::sorted)
 
     override fun observeById(id: Long): Flow<AlarmEntity?> =
@@ -56,6 +65,7 @@ open class FakeAlarmDao(
 
     override suspend fun deleteById(id: Long) {
         rows.update { rows -> rows.filterNot { it.id == id } }
+        onDeleted?.invoke(id)
     }
 
     override suspend fun setEnabled(id: Long, enabled: Boolean, updatedAt: Long) {

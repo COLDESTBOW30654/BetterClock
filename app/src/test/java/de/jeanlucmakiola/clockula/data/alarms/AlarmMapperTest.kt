@@ -39,6 +39,7 @@ class AlarmMapperTest {
                 dismissChallenge = DismissChallenge.MATH,
                 createdAt = Instant.fromEpochMilliseconds(1_700_000_000_000L),
                 updatedAt = Instant.fromEpochMilliseconds(1_700_000_060_000L),
+                deleteAfterUse = false,
             ),
         )
     }
@@ -133,4 +134,29 @@ class AlarmMapperTest {
 
         assertThat(roundTripped.ringtoneUri).isEqualTo(Ringtones.SILENT_URI)
     }
+
+    @Test
+    fun `a transient row reads back as a transient alarm`() {
+        val alarm = AlarmMapper.toDomain(fullAlarmEntity().copy(deleteAfterUse = true))
+
+        assertThat(alarm.deleteAfterUse).isTrue()
+    }
+
+    @Test
+    fun `a transient alarm writes the column back`() {
+        val entity = AlarmMapper.toEntity(fullAlarm().copy(deleteAfterUse = true))
+
+        assertThat(entity.deleteAfterUse).isTrue()
+    }
+
+    @Test
+    fun `a draft carries the flag, and an ordinary draft does not`() {
+        val flags = listOf(
+            AlarmMapper.toEntity(AlarmDraft(TimeOfDay(6, 0), deleteAfterUse = true), T0).deleteAfterUse,
+            AlarmMapper.toEntity(AlarmDraft(TimeOfDay(6, 0)), T0).deleteAfterUse,
+        )
+
+        assertThat(flags).containsExactly(true, false).inOrder()
+    }
+
 }

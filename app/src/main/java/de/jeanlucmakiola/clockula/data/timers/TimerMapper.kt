@@ -22,6 +22,7 @@ object TimerMapper {
         sortOrder = entity.sortOrder,
         createdAt = Instant.fromEpochMilliseconds(entity.createdAt),
         updatedAt = Instant.fromEpochMilliseconds(entity.updatedAt),
+        deleteAfterUse = entity.deleteAfterUse,
     )
 
     fun toDomain(entities: List<TimerEntity>): List<Timer> = entities.map(::toDomain)
@@ -39,6 +40,7 @@ object TimerMapper {
         sortOrder = timer.sortOrder,
         createdAt = timer.createdAt.toEpochMilliseconds(),
         updatedAt = timer.updatedAt.toEpochMilliseconds(),
+        deleteAfterUse = timer.deleteAfterUse,
     )
 
     fun toEntity(draft: TimerDraft, sortOrder: Int, now: Instant): TimerEntity {
@@ -56,6 +58,7 @@ object TimerMapper {
             sortOrder = sortOrder,
             createdAt = now.toEpochMilliseconds(),
             updatedAt = now.toEpochMilliseconds(),
+            deleteAfterUse = draft.deleteAfterUse,
         )
     }
 }

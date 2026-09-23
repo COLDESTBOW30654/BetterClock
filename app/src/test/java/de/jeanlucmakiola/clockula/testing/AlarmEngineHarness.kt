@@ -62,6 +62,12 @@ class AlarmEngineHarness(
         zones = zones,
     )
 
+    init {
+        // `ON DELETE CASCADE`, as the schema declares it (M3) and as M9's
+        // transient alarms rely on: deleting the alarm deletes its ring state.
+        alarmDao.onDeleted = { stateDao.deleteByAlarmId(it) }
+    }
+
     /** Inserts an alarm straight into storage, bypassing the engine. */
     suspend fun givenAlarm(
         id: Long = 1L,
@@ -73,6 +79,7 @@ class AlarmEngineHarness(
         label: String = "Wake up",
         snoozeMinutes: Int? = null,
         snoozeLimit: Int? = null,
+        deleteAfterUse: Boolean = false,
     ): Alarm {
         val alarm = alarmAt(
             id = id,
@@ -84,6 +91,7 @@ class AlarmEngineHarness(
             label = label,
             snoozeMinutes = snoozeMinutes,
             snoozeLimit = snoozeLimit,
+            deleteAfterUse = deleteAfterUse,
         )
         alarmDao.insert(AlarmMapper.toEntity(alarm))
         return alarm
