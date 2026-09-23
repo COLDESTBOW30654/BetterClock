@@ -30,6 +30,21 @@ sealed interface FireOutcome {
     data object Ignored : FireOutcome
 }
 
+/** What [de.jeanlucmakiola.clockula.alarm.AlarmEngine.dismissUpcoming] did (M9 D14). */
+sealed interface DismissOutcome {
+    /** It was ringing; the cycle closed. */
+    data class Dismissed(val alarmId: Long) : DismissOutcome
+
+    /** Repeating: the upcoming instance is skipped, the alarm stays enabled. */
+    data class SkippedNext(val alarmId: Long) : DismissOutcome
+
+    /** One-shot: disabled — or deleted, when it was transient. */
+    data class Disabled(val alarmId: Long) : DismissOutcome
+
+    /** Unknown id, or an alarm with no upcoming instance. Nothing was written. */
+    data object NotFound : DismissOutcome
+}
+
 sealed interface SnoozeOutcome {
     data class Snoozed(val alarmId: Long, val until: Instant, val remainingSnoozes: Int) : SnoozeOutcome
 
