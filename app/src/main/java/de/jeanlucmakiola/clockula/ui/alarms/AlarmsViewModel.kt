@@ -68,6 +68,14 @@ class AlarmsViewModel @Inject internal constructor(
         }
     }
 
+    /** The `AlarmClock` contract's dismissal, and the chooser dialog's, through the engine (M9 D14). */
+    fun onDismissUpcoming(alarmId: Long) {
+        // One engine verb, so the contract's dismissal and the user's are the
+        // same code: it closes a ring, arms a repeating alarm's skip, or
+        // disables a one-shot — each of which moves state only the engine owns.
+        viewModelScope.launch { engine.dismissUpcoming(alarmId) }
+    }
+
     /** Dismisses a ring first when switching off (M5 D11), then re-resolves. */
     fun onToggleEnabled(alarmId: Long, enabled: Boolean) {
         viewModelScope.launch {

@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,6 +47,8 @@ import kotlin.time.Duration
 fun TimersScreen(
     onEditTimer: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    requestSetup: Boolean = false,
+    onSetupRequestConsumed: () -> Unit = {},
     viewModel: TimersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -63,6 +66,19 @@ fun TimersScreen(
     val loaded = state as? TimersUiState.Loaded
     val rows = loaded?.rows
     val presets = loaded?.presets.orEmpty()
+
+    // `SET_TIMER` with no usable length asks for the setup panel (M9 D7). On an
+    // empty list that panel is already inline and *is* the empty state, so the
+    // sheet must not also open there.
+    // Keyed on whether the list has *arrived and is empty*, never on the list
+    // itself: `rows` is recomputed on every readout tick, so keying on it would
+    // cancel and relaunch this effect once a second for the life of the tab.
+    LaunchedEffect(requestSetup, rows?.isEmpty()) {
+        val loadedRows = rows ?: return@LaunchedEffect
+        if (!requestSetup) return@LaunchedEffect
+        if (loadedRows.isNotEmpty()) sheetOpen = true
+        onSetupRequestConsumed()
+    }
 
     fun start() {
         viewModel.onStartNew(entry.duration)

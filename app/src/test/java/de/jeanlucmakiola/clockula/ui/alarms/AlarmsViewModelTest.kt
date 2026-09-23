@@ -345,4 +345,55 @@ class AlarmsViewModelTest {
 
             assertThat(viewModel.state.value.rows().map { it.id }).containsExactly(2L)
         }
+
+    // --- M9: the AlarmClock contract's dismissal, and the chooser dialog's ---
+
+    @Test
+    fun `dismissing a ringing alarm from the dialog closes the cycle`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7)
+            harness.engine.reschedule()
+            harness.givenRinging(alarmId = 1L, at = sevenToday)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+
+            viewModel.onDismissUpcoming(1L)
+            advanceUntilIdle()
+
+            assertThat(harness.states.state(1L).ringingSince).isNull()
+            assertThat(harness.ring.events.last()).isEqualTo(RingEvent.Stopped(1L))
+        }
+
+    @Test
+    fun `dismissing a repeating alarm only skips its next occurrence`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7, repeatDays = RepeatDays.EVERY_DAY)
+            harness.engine.reschedule()
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+
+            viewModel.onDismissUpcoming(1L)
+            advanceUntilIdle()
+
+            val alarm = harness.alarms.find(1L)!!
+            assertThat(alarm.skipNextOccurrence to alarm.enabled).isEqualTo(true to true)
+        }
+
+    @Test
+    fun `dismissing an id no alarm has writes nothing`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7)
+            harness.engine.reschedule()
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+            val before = harness.alarmDao.stored
+
+            viewModel.onDismissUpcoming(404L)
+            advanceUntilIdle()
+
+            assertThat(harness.alarmDao.stored).isEqualTo(before)
+        }
 }

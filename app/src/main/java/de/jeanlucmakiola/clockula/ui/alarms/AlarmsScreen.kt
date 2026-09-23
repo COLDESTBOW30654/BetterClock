@@ -43,9 +43,12 @@ import kotlinx.coroutines.flow.collectLatest
 fun AlarmsScreen(
     onEditAlarm: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    dismissCandidates: LongArray = LongArray(0),
+    onDismissCandidatesConsumed: () -> Unit = {},
     viewModel: AlarmsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val rows = (state as? AlarmsUiState.Loaded)?.rows
     val pillInset = LocalLivePillInset.current
     val addAlarm = stringResource(R.string.alarms_add)
 
@@ -70,7 +73,6 @@ fun AlarmsScreen(
             }
         },
     ) {
-        val rows = (state as? AlarmsUiState.Loaded)?.rows
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -92,6 +94,25 @@ fun AlarmsScreen(
                     modifier = animateItemMotion(),
                 )
             }
+        }
+    }
+
+    // "Which alarm should I dismiss?" — asked only when a search named more
+    // than one, and answered out of the rows already on screen (M9 D13).
+    if (dismissCandidates.isNotEmpty() && rows != null) {
+        val chosen = DismissChooser.rowsFor(rows, dismissCandidates.toList())
+        if (chosen.isEmpty()) {
+            // Every candidate has since gone: there is nothing to ask about.
+            LaunchedEffect(dismissCandidates) { onDismissCandidatesConsumed() }
+        } else {
+            DismissAlarmDialog(
+                rows = chosen,
+                onDismissAlarm = { alarmId ->
+                    viewModel.onDismissUpcoming(alarmId)
+                    onDismissCandidatesConsumed()
+                },
+                onCancel = onDismissCandidatesConsumed,
+            )
         }
     }
 }

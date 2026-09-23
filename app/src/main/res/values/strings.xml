@@ -230,4 +230,9 @@
         <item quantity="one">%d minute</item>
         <item quantity="other">%d minutes</item>
     </plurals>
+
+    <!-- M9: the one question the AlarmClock contract has to ask -->
+    <string name="interop_dismiss_title">Which alarm?</string>
+    <!-- %1$s is the time, followed by the label when the alarm has one. -->
+    <string name="interop_dismiss_row_description">Dismiss the alarm at %1$s</string>
 </resources>
