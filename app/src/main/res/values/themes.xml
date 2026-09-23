@@ -4,4 +4,8 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+
+    <!-- The exported AlarmClock door has no content view: translucent and
+         title-less so nothing flashes on the way through (M9 D3). -->
+    <style name="Theme.Clockula.Invisible" parent="android:Theme.Translucent.NoTitleBar" />
 </resources>
