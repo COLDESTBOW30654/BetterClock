@@ -14,6 +14,9 @@ object AlarmIntents {
     const val ACTION_SNOOZE: String = PREFIX + "action.ALARM_SNOOZE"
     const val ACTION_DISMISS: String = PREFIX + "action.ALARM_DISMISS"
 
+    /** Internal: "show me the alarms tab", the transport for `SHOW_ALARMS` and the next-alarm show intent. */
+    const val ACTION_SHOW_ALARMS: String = PREFIX + "action.SHOW_ALARMS"
+
     const val EXTRA_ALARM_ID: String = PREFIX + "extra.ALARM_ID"
     const val EXTRA_FIRE_AT: String = PREFIX + "extra.FIRE_AT"
 

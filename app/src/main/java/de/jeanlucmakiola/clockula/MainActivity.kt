@@ -17,10 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
+import de.jeanlucmakiola.clockula.interop.InteropIntents
 import de.jeanlucmakiola.clockula.ui.crash.CrashReportActivity
-import de.jeanlucmakiola.clockula.ui.shell.ClockulaDestination
 import de.jeanlucmakiola.clockula.ui.shell.ClockulaShell
 import de.jeanlucmakiola.clockula.ui.shell.ShellNavigation
+import de.jeanlucmakiola.clockula.ui.shell.ShellRequest
 import de.jeanlucmakiola.clockula.ui.shell.RequestNotificationPermissionOnce
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 import de.jeanlucmakiola.floret.crash.CrashReportDialog
@@ -52,12 +53,17 @@ class MainActivity : ComponentActivity() {
     private var pendingCrashReport by mutableStateOf<String?>(null)
 
     /**
-     * A tab an incoming intent asked for, consumed once by the shell (M6 D24).
-     * Read in both `onCreate` and `onNewIntent`, because the activity is
-     * `singleTop`: tapping a timer notification with the app already open
-     * delivers a new intent to the running instance rather than creating one.
+     * What an incoming intent asked the shell for, consumed once by it
+     * (M6 D24, M9 D23). Read in both `onCreate` and `onNewIntent`, because the
+     * activity is `singleTop`: tapping a timer notification with the app already
+     * open delivers a new intent to the running instance rather than creating
+     * one.
+     *
+     * Only ever *navigation*: the exported `AlarmClockActivity` has already done
+     * the writing, so a process death that recreates this activity with its
+     * original intent replays a tab selection and never a second alarm.
      */
-    private var openTab by mutableStateOf<ClockulaDestination?>(null)
+    private var openRequest by mutableStateOf<ShellRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,7 +80,12 @@ class MainActivity : ComponentActivity() {
         // Surface a single captured crash as a dialog on the next launch.
         if (CrashReporter.shouldPrompt(this)) pendingCrashReport = CrashReporter.pendingReport(this)
 
-        openTab = ShellNavigation.tabForAction(intent?.action)
+        // Handled **once**. `setIntent` keeps the launching intent, so
+        // re-deriving it on every configuration change would replay stateful
+        // navigation: a rotation would force the user back into the editor,
+        // re-open the timer setup sheet, or re-ask the dismiss question they
+        // just answered. A new intent arrives through `onNewIntent` instead.
+        if (savedInstanceState == null) openRequest = requestFrom(intent)
 
         setContent {
             // Until the first snapshot arrives, the family's defaults stand in —
@@ -96,10 +107,10 @@ class MainActivity : ComponentActivity() {
             ) {
                 ClockulaShell(
                     modifier = Modifier.fillMaxSize(),
-                    openTab = openTab,
+                    openRequest = openRequest,
                     // Consumed once: a request left standing would re-select the
                     // tab on every recomposition and fight the user's taps.
-                    onTabOpened = { openTab = null },
+                    onRequestConsumed = { openRequest = null },
                 )
                 // First launch asks for notifications once, and only here:
                 // it belongs to starting the app, not to any one tab.
@@ -132,7 +143,29 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        openTab = ShellNavigation.tabForAction(intent.action)
+        openRequest = requestFrom(intent)
+    }
+
+    /**
+     * Degrades rather than throws: a malformed intent still lands somewhere
+     * sensible (M9 D23).
+     *
+     * Each extra read is guarded, because reading *any* extra unparcels the
+     * whole `Bundle`. This activity is exported, so another app can hand it a
+     * Parcelable whose class is not in our classloader, and the
+     * `BadParcelableException` that follows would be thrown inside `onCreate` —
+     * a launch crash that also feeds `CrashReporter.isCrashLoop`. Reading the
+     * action never unparcels, so an intent we cannot unpack still selects its
+     * tab. `IntentExtrasReader.read` carries the same guard.
+     */
+    private fun requestFrom(intent: Intent?): ShellRequest? {
+        if (intent == null) return null
+        val alarmId = runCatching { intent.getLongExtra(InteropIntents.EXTRA_ALARM_ID, 0L) }.getOrNull()
+        val alarmIds = runCatching { intent.getLongArrayExtra(InteropIntents.EXTRA_ALARM_IDS) }
+            .getOrNull()
+            ?.toList()
+            .orEmpty()
+        return ShellNavigation.requestFor(intent.action, alarmId, alarmIds)
     }
 
     override fun onResume() {

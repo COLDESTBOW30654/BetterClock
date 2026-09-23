@@ -1,5 +1,7 @@
 package de.jeanlucmakiola.clockula.ui.shell
 
+import de.jeanlucmakiola.clockula.alarm.AlarmIntents
+import de.jeanlucmakiola.clockula.interop.InteropIntents
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchIntents
 import de.jeanlucmakiola.clockula.timer.TimerIntents
 
@@ -12,6 +14,17 @@ data class TabNavCommand(
     val restoreState: Boolean,
     val launchSingleTop: Boolean,
 )
+
+/**
+ * What an incoming intent asks the shell to do. Three of the `AlarmClock`
+ * contract's outcomes are not "select a tab" (M9 D23).
+ */
+sealed interface ShellRequest {
+    data class OpenTab(val destination: ClockulaDestination) : ShellRequest
+    data class OpenAlarmEditor(val alarmId: Long) : ShellRequest
+    data object ComposeTimer : ShellRequest
+    data class ChooseAlarmToDismiss(val alarmIds: List<Long>) : ShellRequest
+}
 
 sealed interface ShellBackAction {
     data class GoTo(val destination: ClockulaDestination) : ShellBackAction
@@ -51,14 +64,43 @@ object ShellNavigation {
     /**
      * The tab an incoming intent action asks for. Null for null and for
      * anything unknown, so an unrecognised action leaves the start destination
-     * alone (M6 D24). M9 extends this with the rest of the `AlarmClock`
-     * contract; M6 wires exactly one action to it.
+     * alone (M6 D24). M9 finished it with one more action: the platform's own
+     * `AlarmClock` strings never reach `MainActivity` — the exported door
+     * translates them into these internal ones — so mapping them here would be
+     * dead code that looks like a contract (M9 D22).
      */
     fun tabForAction(action: String?): ClockulaDestination? = when (action) {
+        AlarmIntents.ACTION_SHOW_ALARMS -> ClockulaDestination.ALARMS
         TimerIntents.ACTION_SHOW_TIMERS -> ClockulaDestination.TIMERS
         StopwatchIntents.ACTION_SHOW_STOPWATCH -> ClockulaDestination.STOPWATCH
         else -> null
     }
+
+    /**
+     * The request an incoming *internal* intent makes of the shell. Null for an
+     * action the shell does not answer; **degrades rather than throws** — a
+     * missing or non-positive alarm id, or an empty id list, falls back to the
+     * Alarms tab (M9 D23).
+     */
+    fun requestFor(action: String?, alarmId: Long?, alarmIds: List<Long>): ShellRequest? =
+        when (action) {
+            null -> null
+            InteropIntents.ACTION_OPEN_ALARM_EDITOR ->
+                if (alarmId != null && alarmId > 0L) {
+                    ShellRequest.OpenAlarmEditor(alarmId)
+                } else {
+                    ShellRequest.OpenTab(ClockulaDestination.ALARMS)
+                }
+            InteropIntents.ACTION_COMPOSE_TIMER -> ShellRequest.ComposeTimer
+            InteropIntents.ACTION_CHOOSE_ALARM_TO_DISMISS ->
+                if (alarmIds.isEmpty()) {
+                    ShellRequest.OpenTab(ClockulaDestination.ALARMS)
+                } else {
+                    ShellRequest.ChooseAlarmToDismiss(alarmIds)
+                }
+            // An unknown action is never rescued by its extras.
+            else -> tabForAction(action)?.let(ShellRequest::OpenTab)
+        }
 
     /**
      * Alarms is the shell's root: back from any other tab returns to it, and

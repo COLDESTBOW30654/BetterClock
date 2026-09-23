@@ -16,6 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -55,8 +58,8 @@ import de.jeanlucmakiola.floret.identity.predictiveBack
 @Composable
 fun ClockulaShell(
     modifier: Modifier = Modifier,
-    openTab: ClockulaDestination? = null,
-    onTabOpened: () -> Unit = {},
+    openRequest: ShellRequest? = null,
+    onRequestConsumed: () -> Unit = {},
     viewModel: ShellViewModel = hiltViewModel(),
     navController: NavHostController = rememberNavController(),
 ) {
@@ -70,13 +73,44 @@ fun ClockulaShell(
     // rather than sliding: a slide would claim a hierarchy that is not there.
     val fade = fadeThrough()
 
-    // A notification's deep link, replayed as exactly the command a tab tap
-    // produces — which is what the user expects, and it leaves M4's asserted
-    // back policy alone: the start destination is still Alarms (M6 D24).
-    LaunchedEffect(openTab) {
-        val target = openTab ?: return@LaunchedEffect
-        navController.replay(ShellNavigation.onTabSelected(route, target))
-        onTabOpened()
+    // The `AlarmClock` contract's chooser, held across a rotation but not a
+    // process death: the intent that asked has been consumed, and re-asking
+    // would be a dialog with no provenance (M9 D13).
+    var dismissCandidates by rememberSaveable { mutableStateOf(LongArray(0)) }
+    // Whether an incoming intent asked for the timer setup panel (M9 D7).
+    var timerSetupRequested by rememberSaveable { mutableStateOf(false) }
+
+    // A notification's deep link — or the exported door's outcome — replayed as
+    // exactly the command a tab tap produces, which is what the user expects,
+    // and it leaves M4's asserted back policy alone: the start destination is
+    // still Alarms (M6 D24, M9 D23).
+    LaunchedEffect(openRequest) {
+        when (val request = openRequest) {
+            null -> return@LaunchedEffect
+            is ShellRequest.OpenTab ->
+                navController.replay(ShellNavigation.onTabSelected(route, request.destination))
+            is ShellRequest.OpenAlarmEditor -> {
+                // The same two steps the FAB takes, so the back stack is the one
+                // M5 asserted: the tab, then the editor on top of it.
+                navController.replay(
+                    ShellNavigation.onTabSelected(route, ClockulaDestination.ALARMS),
+                )
+                navController.navigate(AlarmRoutes.editor(request.alarmId))
+            }
+            ShellRequest.ComposeTimer -> {
+                navController.replay(
+                    ShellNavigation.onTabSelected(route, ClockulaDestination.TIMERS),
+                )
+                timerSetupRequested = true
+            }
+            is ShellRequest.ChooseAlarmToDismiss -> {
+                navController.replay(
+                    ShellNavigation.onTabSelected(route, ClockulaDestination.ALARMS),
+                )
+                dismissCandidates = request.alarmIds.toLongArray()
+            }
+        }
+        onRequestConsumed()
     }
 
     NavigationSuiteScaffold(
@@ -119,7 +153,11 @@ fun ClockulaShell(
                     popExitTransition = { fade.initialContentExit },
                 ) {
                     composable(ClockulaDestination.ALARMS.route) {
-                        AlarmsScreen(onEditAlarm = { navController.navigate(AlarmRoutes.editor(it)) })
+                        AlarmsScreen(
+                            onEditAlarm = { navController.navigate(AlarmRoutes.editor(it)) },
+                            dismissCandidates = dismissCandidates,
+                            onDismissCandidatesConsumed = { dismissCandidates = LongArray(0) },
+                        )
                     }
                     // A sibling route in the same flat host, not a nested one:
                     // it is no tab, so the Alarms tab stays selected and the
@@ -133,7 +171,11 @@ fun ClockulaShell(
                         AlarmEditorScreen(onBack = { navController.popBackStack() })
                     }
                     composable(ClockulaDestination.TIMERS.route) {
-                        TimersScreen(onEditTimer = { navController.navigate(TimerRoutes.editor(it)) })
+                        TimersScreen(
+                            onEditTimer = { navController.navigate(TimerRoutes.editor(it)) },
+                            requestSetup = timerSetupRequested,
+                            onSetupRequestConsumed = { timerSetupRequested = false },
+                        )
                     }
                     // A sibling route in the same flat host, exactly as the
                     // alarm editor is: it is no tab, so the Timers tab stays
