@@ -1,22 +1,18 @@
 package de.jeanlucmakiola.clockula.domain.worldclock
 
-import java.text.Normalizer
-import java.util.Locale
+import de.jeanlucmakiola.clockula.domain.text.TextFolding
 
 object ZoneSearch {
 
     /** Every run of characters that is neither a letter nor a digit — one word break. */
     private val WORD_BREAK = Regex("[^\\p{L}\\p{N}]+")
 
-    /** The combining marks NFD leaves behind once the base letter is separated out. */
-    private val COMBINING_MARKS = Regex("\\p{Mn}+")
-
-    /** NFD, combining marks stripped, lowercased through `Locale.ROOT`, trimmed. */
-    fun fold(text: String): String =
-        COMBINING_MARKS
-            .replace(Normalizer.normalize(text, Normalizer.Form.NFD), "")
-            .lowercase(Locale.ROOT)
-            .trim()
+    /**
+     * NFD, combining marks stripped, lowercased through `Locale.ROOT`, trimmed.
+     * Delegated to [TextFolding] since M9: the label search folds the same way,
+     * and a second copy is how two surfaces start disagreeing (M9 D18).
+     */
+    fun fold(text: String): String = TextFolding.fold(text)
 
     /** [fold] split on every run of non-letter, non-digit characters; blanks dropped. */
     fun words(text: String): List<String> =
