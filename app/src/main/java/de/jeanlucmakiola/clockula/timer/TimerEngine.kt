@@ -130,10 +130,37 @@ class TimerEngine @Inject constructor(
 
     /** Back to IDLE at the configured duration; closes the ring session. No-op when already IDLE. */
     suspend fun reset(timerId: Long): Unit = lock.withLock {
-        val timer = timers.find(timerId) ?: return@withLock
-        if (timer.state == TimerState.IDLE) return@withLock
-        timers.reset(timerId)
+        if (!resetLocked(timerId)) return@withLock
         resyncLocked()
+    }
+
+    /**
+     * Resets (or deletes, when transient) every timer that reads as EXPIRED.
+     * Ids in list order (M9 D16).
+     *
+     * A "stop all" the *UI* deliberately does not offer: that rule was about a
+     * thumb on a ring, where silently resetting both destroys the information
+     * "which one finished". An app saying "dismiss all expired timers" has
+     * stated exactly which information it is discarding (M9 D17).
+     */
+    suspend fun dismissAllExpired(): List<Long> = lock.withLock {
+        val expired = expiredIdsLocked()
+        if (expired.isEmpty()) return@withLock expired
+        for (id in expired) resetLocked(id)
+        resyncLocked()
+        expired
+    }
+
+    /**
+     * Resets [timerId] iff it reads as EXPIRED. A no-op `false` otherwise (M9 D16):
+     * dismissing a running countdown because a caller referenced it would
+     * destroy a measurement.
+     */
+    suspend fun dismissExpired(timerId: Long): Boolean = lock.withLock {
+        if (timerId !in expiredIdsLocked()) return@withLock false
+        resetLocked(timerId)
+        resyncLocked()
+        true
     }
 
     /** D12. No-op when IDLE. */
@@ -152,6 +179,26 @@ class TimerEngine @Inject constructor(
     suspend fun delete(timerId: Long): Unit = lock.withLock {
         timers.delete(timerId)
         resyncLocked()
+    }
+
+    /**
+     * One timer back to IDLE — or **deleted**, when the contract asked for a
+     * transient one: stop/reset *is* a timer's dismissal in Clockula's
+     * vocabulary, so there is no second concept to invent (M9 D10). False when
+     * there was nothing to do, so the caller can skip the resync.
+     */
+    private suspend fun resetLocked(timerId: Long): Boolean {
+        val timer = timers.find(timerId) ?: return false
+        if (timer.state == TimerState.IDLE) return false
+        if (timer.deleteAfterUse) timers.delete(timerId) else timers.reset(timerId)
+        return true
+    }
+
+    /** Every timer that *reads* EXPIRED, in the app's one subject order. */
+    private suspend fun expiredIdsLocked(): List<Long> {
+        val rows = timers.timers().first()
+        val readings = TimerReadings.active(rows, elapsed.elapsedRealtime(), wall.now())
+        return TimerReadings.expired(readings).map { it.timer.id }
     }
 
     /**

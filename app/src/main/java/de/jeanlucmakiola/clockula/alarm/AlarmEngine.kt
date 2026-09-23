@@ -9,12 +9,14 @@ import de.jeanlucmakiola.clockula.domain.alarm.AlarmResolution
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmResolver
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmRing
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmRingState
+import de.jeanlucmakiola.clockula.domain.alarm.DismissOutcome
 import de.jeanlucmakiola.clockula.domain.alarm.FireOutcome
 import de.jeanlucmakiola.clockula.domain.alarm.FireSource
 import de.jeanlucmakiola.clockula.domain.alarm.RingSession
 import de.jeanlucmakiola.clockula.domain.alarm.ScheduledFire
 import de.jeanlucmakiola.clockula.domain.alarm.SnoozeOutcome
 import de.jeanlucmakiola.clockula.domain.alarm.UpcomingAlarm
+import de.jeanlucmakiola.clockula.domain.interop.InteropLimits
 import de.jeanlucmakiola.clockula.domain.resolveSettings
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
@@ -83,7 +85,45 @@ class AlarmEngine @Inject constructor(
         closeCycleLocked(alarmId, state)
     }
 
-    suspend fun snooze(alarmId: Long): SnoozeOutcome = lock.withLock { snoozeLocked(alarmId) }
+    /** [minutesOverride] is a one-off, already clamped; it is never persisted anywhere (M9 D15). */
+    suspend fun snooze(alarmId: Long, minutesOverride: Int? = null): SnoozeOutcome =
+        lock.withLock { snoozeLocked(alarmId, minutesOverride) }
+
+    /**
+     * The `AlarmClock` contract's dismissal, and the chooser dialog's (M9 D14).
+     *
+     * One lock for all three branches, because each moves state the engine owns:
+     * closing a ring touches the global ring slot and the auto-silence backstop,
+     * and both arming a skip and disabling move the next-alarm registration. A
+     * caller doing `find` → `setEnabled` → `reschedule` would race a fire
+     * broadcast between the read and the write.
+     */
+    suspend fun dismissUpcoming(alarmId: Long): DismissOutcome = lock.withLock {
+        val alarm = alarms.find(alarmId) ?: return@withLock DismissOutcome.NotFound
+        val state = states.state(alarmId)
+
+        // Ringing or snoozed: the cycle closes, whatever the alarm repeats.
+        if (state.ringingSince != null || state.snoozedUntil != null) {
+            closeCycleLocked(alarmId, state)
+            return@withLock DismissOutcome.Dismissed(alarmId)
+        }
+
+        // A switched-off alarm has no upcoming instance to dismiss, so nothing
+        // is written and the caller is told so.
+        if (!alarm.enabled) return@withLock DismissOutcome.NotFound
+
+        // "Dismissing a repeating alarm only prevents the upcoming instance from
+        // ringing"; dismissing a single occurrence "effectively disables" it.
+        if (alarm.repeatDays.isRepeating) {
+            alarms.setSkipNextOccurrence(alarmId, true)
+            rescheduleLocked()
+            return@withLock DismissOutcome.SkippedNext(alarmId)
+        }
+
+        disableOrDeleteLocked(alarm)
+        rescheduleLocked()
+        DismissOutcome.Disabled(alarmId)
+    }
 
     suspend fun dismiss(alarmId: Long): Unit =
         lock.withLock { closeCycleLocked(alarmId, states.state(alarmId)) }
@@ -213,7 +253,7 @@ class AlarmEngine @Inject constructor(
         return FireOutcome.Ringing(alarmId)
     }
 
-    private suspend fun snoozeLocked(alarmId: Long): SnoozeOutcome {
+    private suspend fun snoozeLocked(alarmId: Long, minutesOverride: Int? = null): SnoozeOutcome {
         val state = states.state(alarmId)
         if (state.ringingSince == null) return SnoozeOutcome.NotRinging
         val alarm = alarms.find(alarmId) ?: return SnoozeOutcome.NotRinging
@@ -226,7 +266,10 @@ class AlarmEngine @Inject constructor(
             return SnoozeOutcome.LimitReached(alarmId)
         }
 
-        val until = wallClock.now() + resolved.snoozeMinutes.minutes
+        // The override applies to *this* ring only and is written nowhere —
+        // neither to the alarm's own column nor to the default (M9 D15).
+        val minutes = minutesOverride?.coerceIn(InteropLimits.SNOOZE_MINUTES) ?: resolved.snoozeMinutes
+        val until = wallClock.now() + minutes.minutes
         val snoozed = state.copy(
             ringingSince = null,
             snoozedUntil = until,
@@ -258,7 +301,18 @@ class AlarmEngine @Inject constructor(
     private suspend fun persist(alarm: Alarm, before: AlarmRingState, resolution: AlarmResolution) {
         if (resolution.state != before) states.save(resolution.state)
         if (resolution.clearSkipFlag) alarms.setSkipNextOccurrence(alarm.id, false)
-        if (resolution.disableAlarm) alarms.setEnabled(alarm.id, false)
+        // A transient alarm is deleted wherever a permanent one would be
+        // disabled: the cycle has closed either way (M9 D10).
+        if (resolution.disableAlarm) disableOrDeleteLocked(alarm)
+    }
+
+    /**
+     * The contract's "remove this alarm after it has been dismissed", in the one
+     * place a non-repeating alarm's cycle closes. The `alarm_states` foreign key
+     * cascades, so the ring state goes with the row (M9 D10).
+     */
+    private suspend fun disableOrDeleteLocked(alarm: Alarm) {
+        if (alarm.deleteAfterUse) alarms.delete(alarm.id) else alarms.setEnabled(alarm.id, false)
     }
 
     /**
@@ -284,7 +338,7 @@ class AlarmEngine @Inject constructor(
         if (closed != state) states.save(closed)
 
         val alarm = alarms.find(alarmId)
-        if (alarm != null && !alarm.repeatDays.isRepeating) alarms.setEnabled(alarmId, false)
+        if (alarm != null && !alarm.repeatDays.isRepeating) disableOrDeleteLocked(alarm)
         rescheduleLocked()
     }
 }
