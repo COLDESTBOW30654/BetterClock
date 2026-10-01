@@ -47,7 +47,15 @@ object ShellNavigation {
     /** Exact match only: a nested route is not a tab. */
     fun destinationOf(route: String?): ClockulaDestination? = byRoute[route]
 
-    /** Keep the parent tab highlighted while its editor — or setup page — is open. */
+    /**
+     * Keep the parent tab highlighted while its editor — or setup page — is open.
+     *
+     * Settings (M10) deliberately has **no** entry here: it opens from a gear on
+     * every tab, not from one owning tab, so there is no single parent to
+     * highlight. It falls through to [destinationOf], which returns null for it,
+     * and the caller's `selected ?: start` then leaves Alarms highlighted
+     * underneath — the same fallback an unrecognised route already gets.
+     */
     fun selectedDestinationOf(route: String?): ClockulaDestination? = when (route) {
         AlarmRoutes.EDITOR_PATTERN -> ClockulaDestination.ALARMS
         TimerRoutes.EDITOR_PATTERN, TimerRoutes.NEW -> ClockulaDestination.TIMERS

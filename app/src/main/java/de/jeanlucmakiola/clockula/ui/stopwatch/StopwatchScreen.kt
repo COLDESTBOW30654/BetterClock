@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +42,7 @@ import kotlin.time.Duration
  */
 @Composable
 fun StopwatchScreen(
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: StopwatchViewModel = hiltViewModel(),
 ) {
@@ -57,6 +62,14 @@ fun StopwatchScreen(
         title = stringResource(R.string.tab_stopwatch),
         modifier = modifier,
         scrollable = false,
+        actions = {
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = stringResource(R.string.settings_title),
+                )
+            }
+        },
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),

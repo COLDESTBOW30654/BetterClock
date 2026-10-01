@@ -73,6 +73,7 @@ internal fun VibratePicker(
     default: Boolean,
     onSelect: (Boolean?) -> Unit,
     onDismiss: () -> Unit,
+    includeAppDefault: Boolean = true,
 ) = OverridePicker(
     title = stringResource(R.string.editor_vibrate),
     options = OverrideOptions.Vibrate,
@@ -81,6 +82,7 @@ internal fun VibratePicker(
     text = { vibrateText(it) },
     onSelect = onSelect,
     onDismiss = onDismiss,
+    includeAppDefault = includeAppDefault,
 )
 
 @Composable
@@ -89,6 +91,7 @@ internal fun VolumeRampPicker(
     default: Int,
     onSelect: (Int?) -> Unit,
     onDismiss: () -> Unit,
+    includeAppDefault: Boolean = true,
 ) = OverridePicker(
     title = stringResource(R.string.editor_volume_ramp),
     options = OverrideOptions.VolumeRampSeconds,
@@ -97,6 +100,7 @@ internal fun VolumeRampPicker(
     text = { volumeRampText(it) },
     onSelect = onSelect,
     onDismiss = onDismiss,
+    includeAppDefault = includeAppDefault,
 )
 
 @Composable
@@ -105,6 +109,7 @@ internal fun SnoozeLengthPicker(
     default: Int,
     onSelect: (Int?) -> Unit,
     onDismiss: () -> Unit,
+    includeAppDefault: Boolean = true,
 ) = OverridePicker(
     title = stringResource(R.string.editor_snooze_length),
     options = OverrideOptions.SnoozeMinutes,
@@ -113,6 +118,7 @@ internal fun SnoozeLengthPicker(
     text = { snoozeMinutesText(it) },
     onSelect = onSelect,
     onDismiss = onDismiss,
+    includeAppDefault = includeAppDefault,
 )
 
 @Composable
@@ -121,6 +127,7 @@ internal fun SnoozeLimitPicker(
     default: Int,
     onSelect: (Int?) -> Unit,
     onDismiss: () -> Unit,
+    includeAppDefault: Boolean = true,
 ) = OverridePicker(
     title = stringResource(R.string.editor_snooze_limit),
     options = OverrideOptions.SnoozeLimit,
@@ -129,6 +136,7 @@ internal fun SnoozeLimitPicker(
     text = { snoozeLimitText(it) },
     onSelect = onSelect,
     onDismiss = onDismiss,
+    includeAppDefault = includeAppDefault,
 )
 
 @Composable
@@ -137,6 +145,7 @@ internal fun DismissChallengePicker(
     default: DismissChallenge,
     onSelect: (DismissChallenge?) -> Unit,
     onDismiss: () -> Unit,
+    includeAppDefault: Boolean = true,
 ) = OverridePicker(
     title = stringResource(R.string.editor_dismiss_challenge),
     options = OverrideOptions.DismissChallenges,
@@ -145,11 +154,18 @@ internal fun DismissChallengePicker(
     text = { challengeText(it) },
     onSelect = onSelect,
     onDismiss = onDismiss,
+    includeAppDefault = includeAppDefault,
 )
 
 /**
  * One shape for all five: the "App default" rung names what the default
  * currently is, so choosing to inherit is not choosing blind.
+ *
+ * [includeAppDefault] drops that rung for a caller with no higher-level
+ * default to inherit from — the settings screen (M10), which edits the
+ * default itself rather than an override of it. `stored` is then never null
+ * in practice (there is nothing to fall back to), so the options list is
+ * simply `options` without its leading `null`.
  */
 @Composable
 private fun <T : Any> OverridePicker(
@@ -160,10 +176,11 @@ private fun <T : Any> OverridePicker(
     text: @Composable (T) -> String,
     onSelect: (T?) -> Unit,
     onDismiss: () -> Unit,
+    includeAppDefault: Boolean = true,
 ) {
     OptionPicker(
         title = title,
-        options = options,
+        options = if (includeAppDefault) options else options.filterNotNull(),
         selected = stored,
         label = { option ->
             if (option == null) {

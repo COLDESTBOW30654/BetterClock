@@ -12,8 +12,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +48,7 @@ import de.jeanlucmakiola.floret.identity.animateItemMotion
 fun TimersScreen(
     onEditTimer: (Long) -> Unit,
     onAddTimer: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: TimersViewModel = hiltViewModel(),
 ) {
@@ -60,6 +63,14 @@ fun TimersScreen(
         title = stringResource(R.string.tab_timers),
         modifier = modifier,
         scrollable = false,
+        actions = {
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = stringResource(R.string.settings_title),
+                )
+            }
+        },
         floatingActionButton = {
             // Only over a list: on an empty tab the keypad is already on
             // screen, and a FAB that opens what is in front of you is noise.

@@ -42,8 +42,8 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     // Field-injected rather than read through a ViewModel: the appearance feeds
-    // the theme before any screen exists. The settings ViewModel arrives with
-    // the settings screen in M10.
+    // the theme before any screen exists, which is before the settings screen's
+    // own ViewModel (ui/settings/SettingsViewModel, M10) is ever created.
     @Inject
     lateinit var settingsPrefs: SettingsPrefs
 

@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchIntents
 import de.jeanlucmakiola.clockula.timer.TimerIntents
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmRoutes
+import de.jeanlucmakiola.clockula.ui.settings.SettingsRoutes
 import de.jeanlucmakiola.clockula.ui.timers.TimerRoutes
 import org.junit.jupiter.api.Test
 
@@ -149,6 +150,15 @@ class ShellNavigationTest {
     @Test
     fun `the timer editor is no tab, so the timers tab stays selected`() {
         assertThat(ShellNavigation.destinationOf(TimerRoutes.editor(7L))).isNull()
+    }
+
+    // --- M10: settings has no single owning tab ---
+
+    @Test
+    fun `settings has no owning tab, so the caller falls back to the start destination`() {
+        assertThat(ShellNavigation.selectedDestinationOf(SettingsRoutes.MAIN)).isNull()
+        assertThat(ShellNavigation.selectedDestinationOf(SettingsRoutes.SELF_CHECK)).isNull()
+        assertThat(ShellNavigation.selectedDestinationOf(SettingsRoutes.BACKUP)).isNull()
     }
 
     @Test

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -56,6 +57,7 @@ import java.time.LocalTime
  */
 @Composable
 fun WorldClockScreen(
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: WorldClockViewModel = hiltViewModel(),
 ) {
@@ -80,6 +82,12 @@ fun WorldClockScreen(
                 Icon(
                     imageVector = Icons.Rounded.Home,
                     contentDescription = stringResource(R.string.world_clock_home_action),
+                )
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = stringResource(R.string.settings_title),
                 )
             }
         },

@@ -1,0 +1,212 @@
+package de.jeanlucmakiola.clockula.ui.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
+import de.jeanlucmakiola.clockula.data.ringtones.RingtoneCatalog
+import de.jeanlucmakiola.clockula.data.ringtones.RingtonePreviewer
+import de.jeanlucmakiola.clockula.domain.ClockDefaults
+import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.Ringtones
+import de.jeanlucmakiola.clockula.domain.Zones
+import de.jeanlucmakiola.clockula.ui.common.RingtonePicker
+import de.jeanlucmakiola.clockula.ui.common.RingtonePickerUiState
+import de.jeanlucmakiola.clockula.ui.worldclock.WorldClockSource
+import de.jeanlucmakiola.clockula.ui.worldclock.ZonePickerMode
+import de.jeanlucmakiola.clockula.ui.worldclock.ZonePickerUiState
+import de.jeanlucmakiola.floret.prefs.ThemeMode
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlin.time.Duration
+import javax.inject.Inject
+
+/**
+ * The settings hub: every write lands at once, exactly as the alarm editor's
+ * does (M5 D22) — there is no Save button here either. The ringtone and home
+ * time-zone pickers reuse the same machinery the alarm editor and the world
+ * clock tab already built, rather than duplicating it: `RingtonePicker`/
+ * `RingtonePickerUiState` (`ui/common`) and `WorldClockSource`'s HOME-mode
+ * picker (`ui/worldclock`) are `internal`, so this module-internal reuse
+ * costs nothing beyond the import.
+ */
+@HiltViewModel
+class SettingsViewModel @Inject internal constructor(
+    private val settings: SettingsPrefs,
+    private val ringtones: RingtoneCatalog,
+    private val preview: RingtonePreviewer,
+    private val worldClocks: WorldClockSource,
+) : ViewModel() {
+
+    internal val state: StateFlow<SettingsUiState> = combine(
+        settings.appearance,
+        settings.defaults,
+    ) { appearance, defaults ->
+        SettingsUiState.Loaded(appearance, defaults)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_GRACE_MS), SettingsUiState.Loading)
+
+    private val _ringtonePicker = MutableStateFlow<Pair<DefaultRingtoneKind, RingtonePickerUiState>?>(null)
+
+    /** Null while closed; the kind being edited and its picker state while open. */
+    internal val ringtonePicker: StateFlow<Pair<DefaultRingtoneKind, RingtonePickerUiState>?> =
+        _ringtonePicker.asStateFlow()
+
+    /** What the previewer is sounding, so the next preview knows to stop it first. */
+    private var previewing: String? = null
+
+    private val zoneQuery = MutableStateFlow("")
+    private val zonePickerOpen = MutableStateFlow(false)
+
+    /** Null while closed. Reuses [WorldClockSource]'s HOME-mode picker verbatim. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal val zonePicker: StateFlow<ZonePickerUiState?> = zonePickerOpen
+        .flatMapLatest { open ->
+            if (!open) flowOf(null) else worldClocks.pickerState(ZonePickerMode.HOME, zoneQuery)
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun onThemeModeSelected(mode: ThemeMode) = viewModelScope.launch { settings.setThemeMode(mode) }
+
+    fun onDynamicColorChanged(enabled: Boolean) = viewModelScope.launch { settings.setDynamicColor(enabled) }
+
+    fun onVibrateChanged(value: Boolean) = viewModelScope.launch { settings.setVibrate(value) }
+
+    fun onSnoozeMinutesChanged(value: Int) = viewModelScope.launch { settings.setSnoozeMinutes(value) }
+
+    fun onSnoozeLimitChanged(value: Int) = viewModelScope.launch { settings.setSnoozeLimit(value) }
+
+    fun onVolumeRampChanged(value: Int) = viewModelScope.launch { settings.setVolumeRampSeconds(value) }
+
+    fun onDismissChallengeChanged(value: DismissChallenge) =
+        viewModelScope.launch { settings.setDismissChallenge(value) }
+
+    fun onTimerDurationChanged(value: Duration) = viewModelScope.launch { settings.setTimerDuration(value) }
+
+    // --- the default ringtone pickers ---
+
+    internal fun onOpenRingtonePicker(kind: DefaultRingtoneKind) {
+        val loaded = state.value as? SettingsUiState.Loaded ?: return
+        val stored = loaded.defaults.storedUriFor(kind)
+        _ringtonePicker.value = kind to RingtonePickerUiState(
+            loading = true,
+            options = emptyList(),
+            selectedUri = stored,
+            deviceHasNoSounds = false,
+            defaultTitle = null,
+        )
+        viewModelScope.launch {
+            val tones = ringtones.alarmTones()
+            val title = stored
+                ?.takeUnless { Ringtones.isSilent(it) }
+                ?.let { ringtones.titleOf(it) }
+            _ringtonePicker.value = kind to RingtonePickerUiState(
+                loading = false,
+                options = RingtonePicker.optionsFor(tones, stored, title),
+                selectedUri = stored,
+                deviceHasNoSounds = tones.isEmpty(),
+                defaultTitle = null,
+            )
+        }
+    }
+
+    fun onCloseRingtonePicker() {
+        stopPreview()
+        _ringtonePicker.value = null
+    }
+
+    /** null = device default; [Ringtones.SILENT_URI] = Silent; otherwise a sound. */
+    fun onRingtoneChosen(uri: String?) {
+        val kind = _ringtonePicker.value?.first ?: return
+        onCloseRingtonePicker()
+        val normalised = Ringtones.normalise(uri)
+        viewModelScope.launch { setDefaultRingtone(kind, normalised) }
+    }
+
+    /** The SAF result as a String. null = cancelled, which changes nothing. */
+    fun onDocumentPicked(uri: String?) {
+        val kind = _ringtonePicker.value?.first ?: return
+        val picked = Ringtones.normalise(uri) ?: return
+        onCloseRingtonePicker()
+        viewModelScope.launch {
+            // Unlike the alarm editor, the default itself has no fallback
+            // override to disclose a lapsed grant through — it simply tries to
+            // persist one, same as the editor, and stores the URI regardless.
+            ringtones.persistPickedDocument(picked)
+            setDefaultRingtone(kind, picked)
+        }
+    }
+
+    /** null or the silent sentinel stops rather than plays. */
+    fun onPreview(uri: String?) {
+        val sound = Ringtones.normalise(uri)?.takeUnless { Ringtones.isSilent(it) }
+        if (sound == null) {
+            stopPreview()
+            return
+        }
+        if (previewing != null) stopPreview()
+        previewing = sound
+        viewModelScope.launch { preview.play(sound) }
+    }
+
+    public override fun onCleared() {
+        stopPreview()
+        super.onCleared()
+    }
+
+    private fun stopPreview() {
+        previewing = null
+        preview.stop()
+    }
+
+    private suspend fun setDefaultRingtone(kind: DefaultRingtoneKind, uri: String?) = when (kind) {
+        DefaultRingtoneKind.ALARM -> settings.setAlarmRingtoneUri(uri)
+        DefaultRingtoneKind.TIMER -> settings.setTimerRingtoneUri(uri)
+    }
+
+    private fun ClockDefaults.storedUriFor(kind: DefaultRingtoneKind) =
+        when (kind) {
+            DefaultRingtoneKind.ALARM -> alarmRingtoneUri
+            DefaultRingtoneKind.TIMER -> timerRingtoneUri
+        }
+
+    // --- the home time-zone picker ---
+
+    fun onOpenHomeZonePicker() {
+        zoneQuery.value = ""
+        zonePickerOpen.value = true
+    }
+
+    fun onZoneQueryChanged(query: String) {
+        zoneQuery.value = query
+    }
+
+    fun onDismissZonePicker() {
+        zonePickerOpen.value = false
+        zoneQuery.value = ""
+    }
+
+    /** A blank or non-IANA id writes nothing and does not throw. */
+    fun onHomeZonePicked(zoneId: String) {
+        val normalised = Zones.normalise(zoneId)
+        onDismissZonePicker()
+        if (normalised != null) viewModelScope.launch { settings.setHomeZoneId(normalised) }
+    }
+
+    /** Clears `home_zone_id`, so home follows the device again. */
+    fun onHomeDeviceZonePicked() {
+        onDismissZonePicker()
+        viewModelScope.launch { settings.setHomeZoneId(null) }
+    }
+
+    private companion object {
+        const val SUBSCRIPTION_GRACE_MS = 5_000L
+    }
+}

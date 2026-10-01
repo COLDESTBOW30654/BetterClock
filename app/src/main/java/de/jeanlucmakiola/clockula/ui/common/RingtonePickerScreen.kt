@@ -48,6 +48,12 @@ internal fun RingtonePickerScreen(
     onPreview: (String?) -> Unit,
     onPickFile: () -> Unit,
     onDismiss: () -> Unit,
+    // Overrides the AppDefault row's title. The alarm/timer editors inherit an
+    // *app* default, so "App default" is correct there; a caller editing that
+    // default itself (Settings, M10) has nothing above it to inherit — only a
+    // device default — so it passes R.string.ringtone_device_default here and
+    // defaultUri = null, reusing the same row for a different rung.
+    appDefaultLabel: String = stringResource(R.string.override_app_default),
 ) {
     FullScreenPicker(
         title = stringResource(R.string.ringtone_picker_title),
@@ -79,7 +85,7 @@ internal fun RingtonePickerScreen(
                     )
                 }
             }
-            ringtoneOptions(state, rows, onChoose, onPreview, defaultUri)
+            ringtoneOptions(state, rows, onChoose, onPreview, defaultUri, appDefaultLabel)
             item {
                 GroupedRow(
                     title = stringResource(R.string.ringtone_pick_file),
@@ -97,6 +103,7 @@ private fun LazyListScope.ringtoneOptions(
     onChoose: (String?) -> Unit,
     onPreview: (String?) -> Unit,
     defaultUri: String?,
+    appDefaultLabel: String,
 ) {
     state.options.forEachIndexed { index, option ->
         item(key = optionKey(option)) {
@@ -106,6 +113,7 @@ private fun LazyListScope.ringtoneOptions(
                 selected = RingtonePicker.isSelected(option, state.selectedUri),
                 defaultUri = defaultUri,
                 defaultTitle = state.defaultTitle,
+                appDefaultLabel = appDefaultLabel,
                 onChoose = onChoose,
                 onPreview = onPreview,
             )
@@ -126,6 +134,7 @@ private fun RingtoneOptionRow(
     selected: Boolean,
     defaultUri: String?,
     defaultTitle: String?,
+    appDefaultLabel: String,
     onChoose: (String?) -> Unit,
     onPreview: (String?) -> Unit,
 ) {
@@ -133,7 +142,7 @@ private fun RingtoneOptionRow(
     val deviceDefault = stringResource(R.string.ringtone_device_default)
     val silentTitle = stringResource(R.string.ringtone_silent)
     val title = when (option) {
-        RingtoneChoice.AppDefault -> stringResource(R.string.override_app_default)
+        RingtoneChoice.AppDefault -> appDefaultLabel
         RingtoneChoice.Silent -> stringResource(R.string.ringtone_silent)
         is RingtoneChoice.Sound -> option.title.ifBlank { unknown }
     }

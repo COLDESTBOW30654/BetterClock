@@ -35,6 +35,10 @@ import androidx.navigation.compose.rememberNavController
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmEditorScreen
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmRoutes
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmsScreen
+import de.jeanlucmakiola.clockula.ui.settings.BackupScreen
+import de.jeanlucmakiola.clockula.ui.settings.SelfCheckScreen
+import de.jeanlucmakiola.clockula.ui.settings.SettingsRoutes
+import de.jeanlucmakiola.clockula.ui.settings.SettingsScreen
 import de.jeanlucmakiola.clockula.ui.stopwatch.StopwatchScreen
 import de.jeanlucmakiola.clockula.ui.timers.TimerEditorScreen
 import de.jeanlucmakiola.clockula.ui.timers.TimerRoutes
@@ -157,6 +161,7 @@ fun ClockulaShell(
                         AlarmsScreen(
                             onEditAlarm = { navController.navigate(AlarmRoutes.editor(it)) },
                             onCreateAlarm = { navController.navigate(AlarmRoutes.newEditor(it)) },
+                            onOpenSettings = { navController.navigate(SettingsRoutes.MAIN) },
                             dismissCandidates = dismissCandidates,
                             onDismissCandidatesConsumed = { dismissCandidates = LongArray(0) },
                         )
@@ -183,6 +188,7 @@ fun ClockulaShell(
                         TimersScreen(
                             onEditTimer = { navController.navigate(TimerRoutes.editor(it)) },
                             onAddTimer = { navController.navigate(TimerRoutes.NEW) },
+                            onOpenSettings = { navController.navigate(SettingsRoutes.MAIN) },
                         )
                     }
                     // Sibling routes in the same flat host, exactly as the
@@ -199,8 +205,32 @@ fun ClockulaShell(
                     composable(TimerRoutes.NEW) {
                         TimerSetupScreen(onBack = { navController.popBackStack() })
                     }
-                    composable(ClockulaDestination.STOPWATCH.route) { StopwatchScreen() }
-                    composable(ClockulaDestination.WORLD_CLOCK.route) { WorldClockScreen() }
+                    composable(ClockulaDestination.STOPWATCH.route) {
+                        StopwatchScreen(
+                            onOpenSettings = { navController.navigate(SettingsRoutes.MAIN) },
+                        )
+                    }
+                    composable(ClockulaDestination.WORLD_CLOCK.route) {
+                        WorldClockScreen(
+                            onOpenSettings = { navController.navigate(SettingsRoutes.MAIN) },
+                        )
+                    }
+                    // Sibling routes, reachable from any tab via the gear — no
+                    // single tab owns Settings, which is why ShellNavigation
+                    // deliberately maps none of these to a parent destination.
+                    composable(SettingsRoutes.MAIN) {
+                        SettingsScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpenSelfCheck = { navController.navigate(SettingsRoutes.SELF_CHECK) },
+                            onOpenBackup = { navController.navigate(SettingsRoutes.BACKUP) },
+                        )
+                    }
+                    composable(SettingsRoutes.SELF_CHECK) {
+                        SelfCheckScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable(SettingsRoutes.BACKUP) {
+                        BackupScreen(onBack = { navController.popBackStack() })
+                    }
                 }
             }
             // In the pill's own band above the navigation component, not in the
