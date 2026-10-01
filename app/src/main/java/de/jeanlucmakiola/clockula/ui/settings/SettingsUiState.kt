@@ -3,10 +3,18 @@ package de.jeanlucmakiola.clockula.ui.settings
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.floret.prefs.Appearance
 
-/** The settings hub's state: the appearance choices and the clock defaults. */
+/**
+ * The settings hub's state: the appearance choices, the clock defaults, and
+ * the self-check's problem count — null until that one-off read completes, so
+ * the row shows nothing rather than a wrong zero while it's in flight.
+ */
 internal sealed interface SettingsUiState {
     data object Loading : SettingsUiState
-    data class Loaded(val appearance: Appearance, val defaults: ClockDefaults) : SettingsUiState
+    data class Loaded(
+        val appearance: Appearance,
+        val defaults: ClockDefaults,
+        val selfCheckProblemCount: Int? = null,
+    ) : SettingsUiState
 }
 
 /** Which of the two default ringtones the picker is editing. */

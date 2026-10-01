@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.jeanlucmakiola.clockula.alarm.DeviceStateReader
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.ringtones.RingtoneCatalog
 import de.jeanlucmakiola.clockula.data.ringtones.RingtonePreviewer
@@ -10,6 +11,8 @@ import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.Zones
+import de.jeanlucmakiola.clockula.domain.selfcheck.CheckStatus
+import de.jeanlucmakiola.clockula.domain.selfcheck.SelfCheck
 import de.jeanlucmakiola.clockula.ui.common.RingtonePicker
 import de.jeanlucmakiola.clockula.ui.common.RingtonePickerUiState
 import de.jeanlucmakiola.clockula.ui.worldclock.WorldClockSource
@@ -44,14 +47,30 @@ class SettingsViewModel @Inject internal constructor(
     private val ringtones: RingtoneCatalog,
     private val preview: RingtonePreviewer,
     private val worldClocks: WorldClockSource,
+    private val deviceState: DeviceStateReader,
 ) : ViewModel() {
+
+    /**
+     * Null until the one-off self-check read completes. Not live/ticking —
+     * the row only needs to be right when the hub is opened; the self-check
+     * screen itself re-reads on every visit.
+     */
+    private val selfCheckProblemCount = MutableStateFlow<Int?>(null)
 
     internal val state: StateFlow<SettingsUiState> = combine(
         settings.appearance,
         settings.defaults,
-    ) { appearance, defaults ->
-        SettingsUiState.Loaded(appearance, defaults)
+        selfCheckProblemCount,
+    ) { appearance, defaults, problemCount ->
+        SettingsUiState.Loaded(appearance, defaults, problemCount)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_GRACE_MS), SettingsUiState.Loading)
+
+    init {
+        viewModelScope.launch {
+            val results = SelfCheck.evaluate(deviceState.read())
+            selfCheckProblemCount.value = results.count { it.status == CheckStatus.PROBLEM }
+        }
+    }
 
     private val _ringtonePicker = MutableStateFlow<Pair<DefaultRingtoneKind, RingtonePickerUiState>?>(null)
 

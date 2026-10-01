@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import de.jeanlucmakiola.clockula.alarm.AlarmCapabilities
 import de.jeanlucmakiola.clockula.alarm.AlarmNotifier
 import de.jeanlucmakiola.clockula.alarm.AlarmScheduler
+import de.jeanlucmakiola.clockula.alarm.DeviceStateReader
 import de.jeanlucmakiola.clockula.alarm.RingCoordinator
 import de.jeanlucmakiola.clockula.data.prefs.BootStateStore
 import de.jeanlucmakiola.clockula.data.stopwatch.StopwatchRepository
@@ -17,6 +18,7 @@ import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerDraft
 import de.jeanlucmakiola.clockula.domain.alarm.CapabilitySnapshot
 import de.jeanlucmakiola.clockula.domain.alarm.ScheduleMode
+import de.jeanlucmakiola.clockula.domain.selfcheck.DeviceState
 import de.jeanlucmakiola.clockula.domain.time.BootId
 import de.jeanlucmakiola.clockula.domain.time.BootIdProvider
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
@@ -79,6 +81,10 @@ class FakeAlarmScheduler(
     }
 
     override fun systemNextAlarm(): Instant? = next?.fireAt
+
+    var nextOwnerPackage: String? = null
+
+    override fun systemNextAlarmOwnerPackage(): String? = nextOwnerPackage
 }
 
 /** What the ring coordinator was told to do, in order — the order is the contract (D7). */
@@ -135,6 +141,35 @@ class FakeAlarmCapabilities(
     ),
 ) : AlarmCapabilities {
     override fun snapshot(): CapabilitySnapshot = snapshot
+}
+
+/** A canned self-check read, swappable per test; defaults to an all-clear [DeviceState]. */
+class FakeDeviceStateReader(
+    var state: DeviceState = DeviceState(
+        sdkInt = 34,
+        canScheduleExactAlarms = true,
+        notificationsEnabled = true,
+        alarmChannelBlocked = false,
+        canUseFullScreenIntent = true,
+        ignoringBatteryOptimizations = true,
+        backgroundRestricted = false,
+        interruptionFilter = 1, // NotificationManager.INTERRUPTION_FILTER_ALL
+        alarmStreamVolume = 5,
+        alarmStreamMaxVolume = 7,
+        manufacturer = "Google",
+        ownPackageName = "de.jeanlucmakiola.clockula",
+        systemNextAlarm = null,
+        systemNextAlarmOwnerPackage = null,
+        expectedNextFire = null,
+    ),
+) : DeviceStateReader {
+    var reads: Int = 0
+        private set
+
+    override suspend fun read(): DeviceState {
+        reads++
+        return state
+    }
 }
 
 /** The device's zone, which a test can change under a scheduled alarm. */

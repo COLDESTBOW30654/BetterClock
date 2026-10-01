@@ -67,6 +67,8 @@ class AndroidAlarmScheduler @Inject constructor(
     override fun systemNextAlarm(): Instant? =
         manager.nextAlarmClock?.let { Instant.fromEpochMilliseconds(it.triggerTime) }
 
+    override fun systemNextAlarmOwnerPackage(): String? = manager.nextAlarmClock?.showIntent?.creatorPackage
+
     /**
      * One request code per slot, so the cancel below finds the same PendingIntent
      * the schedule above created — the extras are updated, never matched on.

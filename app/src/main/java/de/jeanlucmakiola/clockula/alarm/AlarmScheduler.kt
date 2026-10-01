@@ -16,4 +16,12 @@ interface AlarmScheduler {
 
     /** `AlarmManager.getNextAlarmClock()`, as the *system* sees it. */
     fun systemNextAlarm(): Instant?
+
+    /**
+     * The package that scheduled [systemNextAlarm], read from its show
+     * intent's creator — M10's self-check uses this to tell "nobody's alarm",
+     * "some other app's alarm" and "Clockula's own alarm" apart. Null when
+     * there is no next alarm, or the platform cannot say who registered it.
+     */
+    fun systemNextAlarmOwnerPackage(): String?
 }

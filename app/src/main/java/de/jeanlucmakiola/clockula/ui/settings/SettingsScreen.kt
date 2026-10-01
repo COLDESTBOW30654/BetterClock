@@ -209,7 +209,7 @@ fun SettingsScreen(
         GroupedSectionHeader(stringResource(R.string.settings_section_reliability))
         GroupedRow(
             title = stringResource(R.string.settings_self_check),
-            summary = stringResource(R.string.settings_self_check_summary),
+            summary = selfCheckSummary(loaded?.selfCheckProblemCount),
             position = Position.Alone,
             leading = { Icon(Icons.Rounded.AccessTime, contentDescription = null) },
             onClick = onOpenSelfCheck,
@@ -362,6 +362,14 @@ private fun themeModeLabel(mode: ThemeMode): String = stringResource(
         ThemeMode.DARK -> R.string.settings_theme_dark
     },
 )
+
+/** Null while the one-off read is in flight; otherwise the plain-language count. */
+@Composable
+private fun selfCheckSummary(problemCount: Int?): String = when {
+    problemCount == null -> stringResource(R.string.settings_self_check_summary)
+    problemCount == 0 -> stringResource(R.string.settings_self_check_all_clear)
+    else -> pluralStringResource(R.plurals.settings_self_check_problems, problemCount, problemCount)
+}
 
 @Composable
 private fun ringtoneSummary(uri: String?): String = when {

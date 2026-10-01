@@ -7,10 +7,12 @@ import dagger.hilt.components.SingletonComponent
 import de.jeanlucmakiola.clockula.alarm.AlarmCapabilities
 import de.jeanlucmakiola.clockula.alarm.AlarmNotifier
 import de.jeanlucmakiola.clockula.alarm.AlarmScheduler
+import de.jeanlucmakiola.clockula.alarm.DeviceStateReader
 import de.jeanlucmakiola.clockula.alarm.RingCoordinator
 import de.jeanlucmakiola.clockula.alarm.android.AndroidAlarmCapabilities
 import de.jeanlucmakiola.clockula.alarm.android.AndroidAlarmNotifier
 import de.jeanlucmakiola.clockula.alarm.android.AndroidAlarmScheduler
+import de.jeanlucmakiola.clockula.alarm.android.AndroidDeviceStateReader
 import de.jeanlucmakiola.clockula.alarm.android.ServiceRingCoordinator
 import javax.inject.Singleton
 
@@ -38,4 +40,8 @@ abstract class AlarmModule {
     @Binds
     @Singleton
     abstract fun bindAlarmNotifier(impl: AndroidAlarmNotifier): AlarmNotifier
+
+    @Binds
+    @Singleton
+    abstract fun bindDeviceStateReader(impl: AndroidDeviceStateReader): DeviceStateReader
 }

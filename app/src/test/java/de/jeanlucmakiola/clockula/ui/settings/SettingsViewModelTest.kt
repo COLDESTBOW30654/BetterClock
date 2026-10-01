@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.ui.settings
 
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.testing.FakeDeviceStateReader
 import de.jeanlucmakiola.clockula.testing.FakeRingtoneCatalog
 import de.jeanlucmakiola.clockula.testing.FakeRingtonePreviewer
 import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
@@ -40,6 +41,7 @@ class SettingsViewModelTest {
             ringtones = FakeRingtoneCatalog(),
             preview = FakeRingtonePreviewer(),
             worldClocks = harness.source,
+            deviceState = FakeDeviceStateReader(),
         )
     }
 
