@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Pause
@@ -18,7 +18,7 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -97,13 +97,12 @@ private fun PillBody(
     val color = if (state.mode == LivePillMode.EXPIRED) {
         MaterialTheme.colorScheme.tertiaryContainer
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
+        MaterialTheme.colorScheme.surfaceContainerHigh
     }
     Surface(
         color = color,
         contentColor = contentColorFor(color),
-        shape = RoundedCornerShape(50),
-        shadowElevation = 6.dp,
+        shape = CircleShape,
         modifier = Modifier.height(ShellDefaults.LivePillHeight).animateContentSizeMotion(),
     ) {
         Row(
@@ -136,7 +135,7 @@ private fun PillBody(
             }
             if (state.canPause) {
                 val resume = state.mode == LivePillMode.PAUSED
-                IconButton(onClick = { if (live) onPrimaryAction(state) }) {
+                FilledTonalIconButton(onClick = { if (live) onPrimaryAction(state) }, enabled = live) {
                     Icon(
                         imageVector = if (resume) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
                         contentDescription = stringResource(
@@ -145,7 +144,7 @@ private fun PillBody(
                     )
                 }
             }
-            IconButton(onClick = { if (live) onStop(state) }) {
+            FilledTonalIconButton(onClick = { if (live) onStop(state) }, enabled = live) {
                 Icon(
                     imageVector = Icons.Rounded.Stop,
                     contentDescription = stringResource(R.string.live_pill_stop),
@@ -158,7 +157,11 @@ private fun PillBody(
 /** Countdowns round up, elapsed truncates — the pill never reads ahead of reality. */
 @Composable
 private fun LivePillState.readout(): String = when (subject) {
-    is LivePillSubject.TimerSubject -> ClockFormat.countdown(value)
+    is LivePillSubject.TimerSubject -> if (mode == LivePillMode.EXPIRED) {
+        stringResource(R.string.timer_finished)
+    } else {
+        ClockFormat.countdown(value)
+    }
     LivePillSubject.StopwatchSubject -> ClockFormat.elapsed(value)
 }
 

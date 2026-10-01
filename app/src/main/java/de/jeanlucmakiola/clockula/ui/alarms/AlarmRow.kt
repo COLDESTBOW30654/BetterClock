@@ -1,9 +1,16 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
@@ -13,14 +20,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.RepeatDaysSummary
 import de.jeanlucmakiola.clockula.domain.RepeatSummary
 import de.jeanlucmakiola.clockula.domain.format.NextFireLabel
 import de.jeanlucmakiola.clockula.ui.common.rememberAlarmTimeFormatter
-import de.jeanlucmakiola.floret.components.GroupedRow
+import de.jeanlucmakiola.floret.components.GroupedListInset
+import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
 import java.time.DayOfWeek
 import java.time.format.TextStyle
@@ -28,17 +39,12 @@ import java.time.temporal.WeekFields
 import java.util.Locale
 
 /**
- * One alarm, as the canonical two-line grouped row: the time (with the label
- * beside it), the repeat summary and the next-fire line, and the switch.
- *
- * A disabled alarm is `dimmed` — the kit's own answer for "present but
- * switched off" — and the *next* alarm is marked with colour rather than size:
- * Expressive is not big or bold (M5 D7, D15).
+ * A standalone alarm card. The time and switch share the first line, leaving
+ * room below for the label and schedule without squeezing either beside the time.
  */
 @Composable
 internal fun AlarmRow(
     row: AlarmRowState,
-    position: Position,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -46,33 +52,67 @@ internal fun AlarmRow(
     val formatTime = rememberAlarmTimeFormatter()
     val time = formatTime(row.time)
     val toggleDescription = stringResource(R.string.alarm_row_toggle, time)
-    GroupedRow(
-        title = rowTitle(time, row.label),
-        summary = rowSummary(row),
-        position = position,
-        dimmed = !row.enabled,
-        modifier = modifier,
-        trailing = {
-            Switch(
-                checked = row.enabled,
-                onCheckedChange = onToggle,
-                // "Alarm at 07:00" — a bare switch announces neither which row
-                // it belongs to nor what it does.
-                modifier = Modifier.semantics { contentDescription = toggleDescription },
-            )
-        },
+    val textColor = if (row.enabled) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
+    val supportingColor = if (row.enabled) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    }
+    GroupedSurface(
+        position = Position.Alone,
+        modifier = modifier.padding(horizontal = GroupedListInset),
         onClick = onClick,
-    )
-}
-
-@Composable
-private fun rowTitle(time: String, label: String): AnnotatedString {
-    val variant = MaterialTheme.colorScheme.onSurfaceVariant
-    return buildAnnotatedString {
-        append(time)
-        if (label.isNotBlank()) {
-            append("  ")
-            withStyle(SpanStyle(color = variant)) { append(label) }
+        color = if (row.enabled) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = time,
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // Keep the switch live and fully visible even when the alarm is off.
+                Switch(
+                    checked = row.enabled,
+                    onCheckedChange = onToggle,
+                    // "Alarm at 07:00" — a bare switch announces neither which row
+                    // it belongs to nor what it does.
+                    modifier = Modifier.semantics { contentDescription = toggleDescription },
+                )
+            }
+            if (row.label.isNotBlank()) {
+                Text(
+                    text = row.label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = textColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = rowSummary(row),
+                style = MaterialTheme.typography.bodyMedium,
+                color = supportingColor,
+            )
         }
     }
 }
@@ -88,7 +128,11 @@ private fun rowSummary(row: AlarmRowState): AnnotatedString {
         append(repeat)
         if (next != null) {
             append(separator)
-            if (row.isNext) withStyle(SpanStyle(color = primary)) { append(next) } else append(next)
+            if (row.enabled && row.isNext) {
+                withStyle(SpanStyle(color = primary)) { append(next) }
+            } else {
+                append(next)
+            }
         }
         if (row.skippingNext) {
             append(separator)

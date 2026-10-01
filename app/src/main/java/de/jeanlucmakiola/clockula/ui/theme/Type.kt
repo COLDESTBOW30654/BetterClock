@@ -44,16 +44,18 @@ val ClockulaTypography: Typography = Typography().run {
  *
  * The M3 `*Defaults` shape — composable getters over `MaterialTheme.typography`
  * rather than constants — so a theme change still flows through them. No new
- * font, no size outside the M3 scale, and no weight above Medium: `PLAN.md` §8's
- * "Expressive ≠ big or bold" applies hardest to the one screen most tempted to
- * break it.
+ * font and no size outside the M3 scale: refinement is still shape, colour,
+ * space and motion over the readout as a whole, never a one-off size bump on
+ * a single screen. Weight is the one dial turned up, and turned up everywhere
+ * a readout lives, not just here — every hero number in the app reads
+ * `FontWeight.Bold` (superseding the Medium cap `PLAN.md` §8 originally set).
  */
 object ClockulaReadoutDefaults {
 
     /** The stopwatch's big number. */
     val Hero: TextStyle
         @Composable @ReadOnlyComposable
-        get() = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Medium)
+        get() = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold)
 
     /**
      * The hundredths beside [Hero], about half its size. A readout whose

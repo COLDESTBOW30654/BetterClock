@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -20,6 +21,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
@@ -31,10 +33,10 @@ import de.jeanlucmakiola.floret.components.Position
 import java.time.LocalTime
 
 /**
- * One city inside a `GroupedSurface` at `ReorderableRowHeight` — a bespoke
+ * One city inside a `GroupedSurface` at an 80dp row height — a bespoke
  * `Row` rather than a `GroupedRow`, for the same reason M7's `LapRow` is:
- * `ListItem` imposes its own 72dp two-line minimum and would fight the
- * reorderable column's 64dp pitch, and the row already needs a drag handle in
+ * `ListItem` imposes its own minimum and would fight the
+ * reorderable column's fixed pitch, and the row already needs a drag handle in
  * the leading slot (D14).
  *
  * A drag-only reorder is inaccessible — TalkBack cannot press-and-drag and
@@ -93,6 +95,7 @@ internal fun WorldClockRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight()
                 .padding(start = 12.dp, end = 20.dp)
                 .semantics(mergeDescendants = true) {
                     // Spoken as one sentence rather than as three merged child
@@ -131,7 +134,8 @@ internal fun WorldClockRow(
                     text = time,
                     // Tabular, because M7 made the headline role tabular
                     // app-wide: a column of times must not jitter as it ticks.
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
                     color = if (isDragging) {
                         MaterialTheme.colorScheme.primary
                     } else {

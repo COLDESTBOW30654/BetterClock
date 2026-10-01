@@ -1,11 +1,12 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.FloatingActionButton
@@ -26,7 +27,6 @@ import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
-import de.jeanlucmakiola.floret.components.positionOf
 import de.jeanlucmakiola.floret.identity.animateItemMotion
 import kotlinx.coroutines.flow.collectLatest
 
@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.collectLatest
 @Composable
 fun AlarmsScreen(
     onEditAlarm: (Long) -> Unit,
+    onCreateAlarm: (Long) -> Unit,
     modifier: Modifier = Modifier,
     dismissCandidates: LongArray = LongArray(0),
     onDismissCandidatesConsumed: () -> Unit = {},
@@ -55,7 +56,7 @@ fun AlarmsScreen(
     LaunchedEffect(viewModel) {
         // The FAB creates the alarm and the editor edits a persisted row, so
         // the id to navigate to arrives from the ViewModel (M5 D2, D22).
-        viewModel.openEditor.collectLatest(onEditAlarm)
+        viewModel.openEditor.collectLatest(onCreateAlarm)
     }
 
     CollapsingScaffold(
@@ -75,6 +76,7 @@ fun AlarmsScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(
                 top = AlarmsDefaults.ListBottomPadding,
                 bottom = AlarmsDefaults.ListBottomPadding + AlarmsDefaults.FabBand + pillInset,
@@ -83,10 +85,9 @@ fun AlarmsScreen(
             if (rows != null && rows.isEmpty()) {
                 item { AlarmsEmptyState() }
             }
-            itemsIndexed(rows.orEmpty(), key = { _, row -> row.id }) { index, row ->
+            items(rows.orEmpty(), key = { row -> row.id }) { row ->
                 AlarmRow(
                     row = row,
-                    position = positionOf(index, rows.orEmpty().size),
                     onClick = { onEditAlarm(row.id) },
                     onToggle = { enabled -> viewModel.onToggleEnabled(row.id, enabled) },
                     // An alarm whose time changed slides to its new place

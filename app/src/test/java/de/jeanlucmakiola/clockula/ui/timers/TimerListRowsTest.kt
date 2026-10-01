@@ -68,10 +68,10 @@ class TimerListRowsTest {
 
     /** §5.11 #4 */
     @Test
-    fun `an idle timer reads its configured length, full`() {
+    fun `an idle timer reads its configured length, empty progress`() {
         val row = rows(listOf(idleTimer(duration = 5.minutes))).single()
 
-        assertThat(row.remaining to row.progress).isEqualTo(5.minutes to 1f)
+        assertThat(row.remaining to row.progress).isEqualTo(5.minutes to 0f)
     }
 
     /** §5.11 #5 */
@@ -89,15 +89,15 @@ class TimerListRowsTest {
 
         val row = rows(listOf(timer)).single()
 
-        assertThat(row.remaining to row.progress).isEqualTo(60.seconds to 0.2f)
+        assertThat(row.remaining to row.progress).isEqualTo(60.seconds to 0.8f)
     }
 
     /** §5.11 #7 */
     @Test
-    fun `an expired timer reads empty`() {
+    fun `an expired timer reads full progress`() {
         val row = rows(listOf(expiredTimer(duration = 5.minutes))).single()
 
-        assertThat(row.remaining to row.progress).isEqualTo(Duration.ZERO to 0f)
+        assertThat(row.remaining to row.progress).isEqualTo(Duration.ZERO to 1f)
     }
 
     /** §5.11 #8 */
@@ -110,10 +110,10 @@ class TimerListRowsTest {
 
     /** §5.11 #9 */
     @Test
-    fun `a timer with more left than its length is clamped full`() {
+    fun `a timer with more left than its length is clamped empty`() {
         val timer = runningTimerWith(left = 10.minutes, elapsedNow = now, duration = 5.minutes)
 
-        assertThat(rows(listOf(timer)).single().progress).isEqualTo(1f)
+        assertThat(rows(listOf(timer)).single().progress).isEqualTo(0f)
     }
 
     /** §5.11 #10 */

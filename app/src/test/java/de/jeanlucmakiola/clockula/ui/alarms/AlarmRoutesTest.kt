@@ -14,6 +14,7 @@ class AlarmRoutesTest {
     @Test
     fun `the editor route carries the alarm's id`() {
         assertThat(AlarmRoutes.editor(7L)).isEqualTo("alarms/edit/7")
+        assertThat(AlarmRoutes.newEditor(7L)).isEqualTo("alarms/edit/7?pickTime=true")
     }
 
     @Test

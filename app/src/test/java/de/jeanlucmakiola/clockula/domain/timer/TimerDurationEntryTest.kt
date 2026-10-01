@@ -137,4 +137,23 @@ class TimerDurationEntryTest {
             Locale.setDefault(previous)
         }
     }
+
+    @Test
+    fun `the per-unit segments keep their own leading zero unlike display`() {
+        val entry = typed("130")
+
+        assertThat(listOf(entry.hoursSegment, entry.minutesSegment, entry.secondsSegment))
+            .containsExactly("00", "01", "30")
+            .inOrder()
+    }
+
+    @Test
+    fun `the double-zero key shifts in two zeroes at once`() {
+        assertThat(typed("5").plusDoubleZero()).isEqualTo(typed("500"))
+    }
+
+    @Test
+    fun `a double zero into an empty entry is ignored, same as a single leading zero`() {
+        assertThat(TimerDurationEntry().plusDoubleZero()).isEqualTo(TimerDurationEntry())
+    }
 }

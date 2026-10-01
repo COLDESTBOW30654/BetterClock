@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
@@ -96,10 +97,13 @@ class TimersInstrumentedTest {
     /** §5.19 #1 */
     @Test
     fun typingOnTheKeypadAndPressingStartCreatesOneRunningTimer() {
+        // The list starts empty (teardown clears it), so the keypad is
+        // already inline — no FAB tap needed to reach it.
         openTimersTab()
 
         typeDigits('1', '3', '0')
-        composeTestRule.onNodeWithText(string(R.string.timers_setup_start)).performClick()
+        // The play button is icon-only; "Start" is its content description.
+        composeTestRule.onNodeWithContentDescription(string(R.string.timers_setup_start)).performClick()
         composeTestRule.waitForIdle()
 
         val timers = stored()
@@ -116,7 +120,9 @@ class TimersInstrumentedTest {
         launched.recreate()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("0:01:30").assertIsDisplayed()
+        // The readout is now three segments ("00h 01m 30s"); its merged
+        // semantics still carry the spoken "0:01:30" form (`TimerDurationReadout`).
+        composeTestRule.onNodeWithContentDescription("0:01:30").assertIsDisplayed()
     }
 
     /** §5.19 #3 */

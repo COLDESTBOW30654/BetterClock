@@ -122,7 +122,7 @@ class AlarmsInstrumentedTest {
     fun theFabCreatesAnAlarmAndOpensItsEditor() {
         openEditorForNewAlarm()
 
-        composeTestRule.onNodeWithText(string(R.string.editor_title)).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("hour", substring = true).assertIsDisplayed()
         assertThat(runBlocking { seams.alarms().alarms().first() }).hasSize(1)
     }
 
@@ -205,7 +205,7 @@ class AlarmsInstrumentedTest {
         composeTestRule.onNodeWithText("Work").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText(string(R.string.editor_delete)).performClick()
+        composeTestRule.onNodeWithContentDescription(string(R.string.editor_delete)).performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(string(R.string.action_delete)).performClick()
         composeTestRule.waitForIdle()

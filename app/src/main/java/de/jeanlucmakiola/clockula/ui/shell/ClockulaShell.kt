@@ -38,6 +38,7 @@ import de.jeanlucmakiola.clockula.ui.alarms.AlarmsScreen
 import de.jeanlucmakiola.clockula.ui.stopwatch.StopwatchScreen
 import de.jeanlucmakiola.clockula.ui.timers.TimerEditorScreen
 import de.jeanlucmakiola.clockula.ui.timers.TimerRoutes
+import de.jeanlucmakiola.clockula.ui.timers.TimerSetupScreen
 import de.jeanlucmakiola.clockula.ui.timers.TimersScreen
 import de.jeanlucmakiola.clockula.ui.worldclock.WorldClockScreen
 import de.jeanlucmakiola.floret.identity.fadeThrough
@@ -66,7 +67,7 @@ fun ClockulaShell(
     val pill by viewModel.livePill.collectAsStateWithLifecycle()
     val entry by navController.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val selected = ShellNavigation.destinationOf(route) ?: ShellNavigation.start
+    val selected = ShellNavigation.selectedDestinationOf(route) ?: ShellNavigation.start
     val back = ShellNavigation.onBack(route)
 
     // Peer destinations have no spatial relationship, so tabs fade through
@@ -77,8 +78,6 @@ fun ClockulaShell(
     // process death: the intent that asked has been consumed, and re-asking
     // would be a dialog with no provenance (M9 D13).
     var dismissCandidates by rememberSaveable { mutableStateOf(LongArray(0)) }
-    // Whether an incoming intent asked for the timer setup panel (M9 D7).
-    var timerSetupRequested by rememberSaveable { mutableStateOf(false) }
 
     // A notification's deep link — or the exported door's outcome — replayed as
     // exactly the command a tab tap produces, which is what the user expects,
@@ -98,10 +97,12 @@ fun ClockulaShell(
                 navController.navigate(AlarmRoutes.editor(request.alarmId))
             }
             ShellRequest.ComposeTimer -> {
+                // The same two steps the FAB takes: the tab, then the
+                // full-screen setup page on top of it (M9 D7).
                 navController.replay(
                     ShellNavigation.onTabSelected(route, ClockulaDestination.TIMERS),
                 )
-                timerSetupRequested = true
+                navController.navigate(TimerRoutes.NEW)
             }
             is ShellRequest.ChooseAlarmToDismiss -> {
                 navController.replay(
@@ -155,6 +156,7 @@ fun ClockulaShell(
                     composable(ClockulaDestination.ALARMS.route) {
                         AlarmsScreen(
                             onEditAlarm = { navController.navigate(AlarmRoutes.editor(it)) },
+                            onCreateAlarm = { navController.navigate(AlarmRoutes.newEditor(it)) },
                             dismissCandidates = dismissCandidates,
                             onDismissCandidatesConsumed = { dismissCandidates = LongArray(0) },
                         )
@@ -166,20 +168,26 @@ fun ClockulaShell(
                         route = AlarmRoutes.EDITOR_PATTERN,
                         arguments = listOf(
                             navArgument(AlarmRoutes.ARG_ALARM_ID) { type = NavType.LongType },
+                            navArgument(AlarmRoutes.ARG_PICK_TIME) {
+                                type = NavType.BoolType
+                                defaultValue = false
+                            },
                         ),
-                    ) {
-                        AlarmEditorScreen(onBack = { navController.popBackStack() })
+                    ) { entry ->
+                        AlarmEditorScreen(
+                            onBack = { navController.popBackStack() },
+                            openTimePicker = entry.arguments?.getBoolean(AlarmRoutes.ARG_PICK_TIME) == true,
+                        )
                     }
                     composable(ClockulaDestination.TIMERS.route) {
                         TimersScreen(
                             onEditTimer = { navController.navigate(TimerRoutes.editor(it)) },
-                            requestSetup = timerSetupRequested,
-                            onSetupRequestConsumed = { timerSetupRequested = false },
+                            onAddTimer = { navController.navigate(TimerRoutes.NEW) },
                         )
                     }
-                    // A sibling route in the same flat host, exactly as the
-                    // alarm editor is: it is no tab, so the Timers tab stays
-                    // selected and the shell stands aside on back (M5 D1).
+                    // Sibling routes in the same flat host, exactly as the
+                    // alarm editor is: neither is a tab, so the Timers tab
+                    // stays selected and the shell stands aside on back (M5 D1).
                     composable(
                         route = TimerRoutes.EDITOR_PATTERN,
                         arguments = listOf(
@@ -187,6 +195,9 @@ fun ClockulaShell(
                         ),
                     ) {
                         TimerEditorScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable(TimerRoutes.NEW) {
+                        TimerSetupScreen(onBack = { navController.popBackStack() })
                     }
                     composable(ClockulaDestination.STOPWATCH.route) { StopwatchScreen() }
                     composable(ClockulaDestination.WORLD_CLOCK.route) { WorldClockScreen() }

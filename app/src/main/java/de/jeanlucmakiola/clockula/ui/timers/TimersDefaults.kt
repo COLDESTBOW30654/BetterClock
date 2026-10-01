@@ -16,4 +16,15 @@ internal object TimersDefaults {
 
     /** Comfortably past the 48 dp minimum: a keypad is aimed at without looking. */
     val KeypadKeySize: Dp = 64.dp
+
+    /** The 8 dp spacing step, so the grid's gaps are the system's rather than ours. */
+    val KeypadKeyGap: Dp = 8.dp
+
+    /**
+     * The setup screen's own, larger keys: it has the whole screen and nothing
+     * else competing for it, so the keypad — the one thing that screen does —
+     * takes the emphasis a shared, dialog-sized keypad can't afford.
+     */
+    val KeypadKeySizeLarge: Dp = 92.dp
+    val KeypadKeyGapLarge: Dp = 14.dp
 }

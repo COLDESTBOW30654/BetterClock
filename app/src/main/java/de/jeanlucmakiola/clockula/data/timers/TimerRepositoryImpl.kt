@@ -73,19 +73,20 @@ class TimerRepositoryImpl @Inject constructor(
     }
 
     /**
-     * One rule for all three live states: the extra is measured **from the
+     * One rule for all three live states: the signed adjustment is measured **from the
      * tap**, never from an anchor that has gone by. [Timer.duration] is never
      * moved, so `reset` still returns the timer to the length the user
      * configured (M6 D12).
      *
      * | Before | After |
      * |---|---|
-     * | RUNNING | still running, rebased on `snapshot.remaining + extra` |
-     * | PAUSED | still paused, `remaining + extra`. The user paused deliberately |
-     * | EXPIRED | **RUNNING with exactly `extra` left**, all three anchors written |
+     * | RUNNING | still running, rebased on `snapshot.remaining + extra` if positive |
+     * | PAUSED | still paused, `remaining + extra` if positive |
+     * | EXPIRED | **RUNNING with exactly `extra` left** for positive additions |
      * | IDLE | nothing. A stale notification action is a silent no-op |
      */
     override suspend fun addTime(id: Long, extra: Duration) {
+        if (extra == Duration.ZERO) return
         val now = elapsedRealtimeClock.elapsedRealtime()
         val wall = wallClock.now()
         edit(id, wall) { timer ->
@@ -94,17 +95,22 @@ class TimerRepositoryImpl @Inject constructor(
                 // a timer whose anchor is already past has zero left, and the
                 // user asked for `extra` more than zero — not `extra` more than
                 // an anchor that has gone by.
-                TimerState.RUNNING ->
-                    timer.anchored(timer.snapshotAt(now, wall).remaining + extra, now, wall)
+                TimerState.RUNNING -> {
+                    val left = timer.snapshotAt(now, wall).remaining + extra
+                    if (left <= Duration.ZERO) null else timer.anchored(left, now, wall)
+                }
 
                 // The same sentence, with the anchor that has gone by being the
                 // expiry itself: "+1 min" on a timer that has just rung is the
                 // commonest gesture in a timer app, and a second tap on Start is
                 // a papercut. Resuming here is also the only way to avoid
                 // emitting an intermediate PAUSED frame to the pill and the row.
-                TimerState.EXPIRED -> timer.anchored(extra, now, wall)
+                TimerState.EXPIRED -> if (extra > Duration.ZERO) timer.anchored(extra, now, wall) else null
 
-                TimerState.PAUSED -> timer.copy(remaining = timer.remaining + extra)
+                TimerState.PAUSED -> {
+                    val left = timer.remaining + extra
+                    if (left <= Duration.ZERO) null else timer.copy(remaining = left)
+                }
 
                 TimerState.IDLE -> null
             }

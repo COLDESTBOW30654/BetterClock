@@ -58,6 +58,7 @@ class TimerNotificationPolicyTest {
             listOf(TimerNotificationAction.PAUSE, TimerNotificationAction.ADD_MINUTE) to
                 subject.timer.endsAtWallClock,
         )
+        assertThat(state.duration).isEqualTo(subject.timer.duration)
     }
 
     /** §5.5 #3 */

@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -42,6 +44,14 @@ fun StopwatchScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pillInset = LocalLivePillInset.current
     val loaded = state as? StopwatchUiState.Loaded
+    val laps = loaded?.laps.orEmpty()
+    val lapListState = rememberLazyListState()
+
+    // A new lap is prepended. LazyColumn otherwise keeps the old first visible
+    // key anchored and leaves the new in-progress row above the viewport.
+    LaunchedEffect(laps.firstOrNull()?.index) {
+        if (laps.isNotEmpty()) lapListState.scrollToItem(0)
+    }
 
     CollapsingScaffold(
         title = stringResource(R.string.tab_stopwatch),
@@ -57,6 +67,7 @@ fun StopwatchScreen(
                 // stopwatch standing at zero — which is what an idle one is.
                 mode = loaded?.mode ?: StopwatchState.IDLE,
                 elapsed = loaded?.elapsed ?: Duration.ZERO,
+                hasLaps = laps.isNotEmpty(),
                 canLap = loaded?.canLap == true,
                 onStart = viewModel::onStart,
                 onPause = viewModel::onPause,
@@ -65,7 +76,6 @@ fun StopwatchScreen(
                 modifier = Modifier.padding(top = 8.dp),
             )
 
-            val laps = loaded?.laps.orEmpty()
             // No lap recorded ⇒ no list at all: the in-progress row's split and
             // its total would both equal the hero figure (D11).
             if (laps.isEmpty()) {
@@ -74,6 +84,7 @@ fun StopwatchScreen(
                 LapColumnHeader()
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth(),
+                    state = lapListState,
                     contentPadding = PaddingValues(
                         bottom = StopwatchDefaults.ListBottomPadding + pillInset,
                     ),

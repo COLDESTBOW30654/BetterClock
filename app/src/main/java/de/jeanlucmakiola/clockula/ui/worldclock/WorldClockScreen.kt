@@ -111,6 +111,7 @@ fun WorldClockScreen(
                     keyOf = { it.id },
                     onReorder = { rows -> viewModel.onReorder(rows.map { it.id }) },
                     modifier = Modifier.fillMaxWidth(),
+                    rowHeight = 80.dp,
                 ) { row, position, dragHandle, isDragging ->
                     WorldClockRow(
                         row = row,

@@ -38,13 +38,14 @@ internal fun RepeatDaySelector(
     repeatDays: RepeatDays,
     onDayToggled: (DayOfWeek) -> Unit,
     modifier: Modifier = Modifier,
+    position: Position = Position.Alone,
 ) {
     val configuration = LocalConfiguration.current
     val locale = remember(configuration) { Locale.getDefault() }
     val days = RepeatDaysOrder.startingAt(rememberWeekStart())
 
     GroupedSurface(
-        position = Position.Alone,
+        position = position,
         modifier = modifier.padding(horizontal = GroupedListInset),
     ) {
         Row(

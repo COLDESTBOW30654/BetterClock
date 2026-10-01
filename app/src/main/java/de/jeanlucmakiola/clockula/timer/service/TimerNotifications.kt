@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import de.jeanlucmakiola.clockula.MainActivity
 import de.jeanlucmakiola.clockula.R
@@ -74,7 +75,7 @@ object TimerNotifications {
             .setContentIntent(showPendingIntent(context))
             .build()
 
-    /** The subject, and a count. Two actions at most — the pair the row offers. */
+    /** The subject, and a count. Two quick actions; the app row also offers subtraction. */
     fun timer(context: Context, state: TimerNotificationState): Notification {
         val builder = NotificationCompat.Builder(context, TIMER_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -85,6 +86,9 @@ object TimerNotifications {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
+            // The platform countdown supplies a ticking status bar chip on
+            // Android 16+ when the system promotes the running notification.
+            .setRequestPromotedOngoing(state.mode == TimerMode.RUNNING)
             // False exactly once per ring session, so an expiry heads-ups once
             // and a countdown update never does (D17). `setOnlyAlertOnce` alone
             // would let the *first* post of a countdown alert, because it only
@@ -92,6 +96,16 @@ object TimerNotifications {
             .setSilent(state.alertOnce)
             .setOnlyAlertOnce(state.alertOnce)
             .setContentIntent(showPendingIntent(context))
+
+        // System templates keep the notification eligible for Live Updates.
+        val duration = state.duration.inWholeMilliseconds
+        var progress = 0
+        if (duration > 0L) {
+            val elapsed = (duration - state.remaining.inWholeMilliseconds)
+                .coerceIn(0L, duration)
+            progress = ((elapsed.toDouble() / duration) * 100).toInt()
+            builder.setProgress(100, progress, false)
+        }
 
         if (state.otherActiveTimers > 0) {
             builder.setSubText(
@@ -123,7 +137,14 @@ object TimerNotifications {
                 actionPendingIntent(context, action, state.subjectId),
             )
         }
-        return builder.build()
+        val notification = builder.build()
+        if (Build.VERSION.SDK_INT < 36 || duration <= 0L) return notification
+
+        // Android 16's native progress template gives the timer a tracker in
+        // the expanded Live Update. Older devices retain the standard bar.
+        return Notification.Builder.recoverBuilder(context, notification)
+            .setStyle(Notification.ProgressStyle().setProgress(progress))
+            .build()
     }
 
     /** A static readout: a paused timer, an expired one, or a corrupt running row (D19). */

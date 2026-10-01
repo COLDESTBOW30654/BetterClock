@@ -1,25 +1,24 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.ui.common.rememberAlarmTimeFormatter
+import de.jeanlucmakiola.floret.components.OptionCard
 
 /**
- * "Which alarm?" — an M3 basic dialog with a list. Tapping a row **is** the
+ * "Which alarm?" — an M3 basic dialog with Floret option cards. Tapping a card **is** the
  * answer; the one action button is Cancel (M9 D13).
  *
  * The canonical component for "pick one of a short list, or cancel": not a
@@ -41,7 +40,10 @@ internal fun DismissAlarmDialog(
         text = {
             // A dialog's own body does not scroll, and a search can name more
             // alarms than fit on a short screen.
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 rows.forEach { row ->
                     DismissAlarmRow(
                         row = row,
@@ -69,19 +71,10 @@ private fun DismissAlarmRow(
     val repeat = repeatSummaryText(row.repeatDays)
     val spoken = if (row.label.isBlank()) time else "$time, ${row.label}"
     val description = stringResource(R.string.interop_dismiss_row_description, spoken)
-    ListItem(
-        headlineContent = { Text(time) },
-        overlineContent = { Text(repeat) },
-        supportingContent = row.label.takeIf { it.isNotBlank() }?.let { label -> { Text(label) } },
-        // A `ListItem`'s default container is `surface`, which sits *lower* than
-        // the dialog's own `surfaceContainerHigh` and would draw a visible
-        // lighter block per row. `Color.Transparent` is the absence of a colour,
-        // not a literal one.
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            // One node per row, saying what it is and what tapping it does;
-            // the 48dp target comes free with `ListItem`.
-            .semantics(mergeDescendants = true) { contentDescription = description },
+    OptionCard(
+        label = time,
+        supportingText = listOfNotNull(row.label.takeIf { it.isNotBlank() }, repeat).joinToString(" · "),
+        onClick = onClick,
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
     )
 }

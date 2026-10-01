@@ -38,6 +38,14 @@ data class TimerDurationEntry(val digits: String = "") {
     /** [duration] inside `TimerPresets.MIN..MAX`. */
     val canStart: Boolean get() = duration in TimerPresets.MIN..TimerPresets.MAX
 
+    /**
+     * Two digits each, unlike [display]: the per-unit readout (00h 00m 00s)
+     * never strips a leading zero, since each segment carries its own suffix.
+     */
+    val hoursSegment: String get() = digits.padStart(DIGITS, '0').substring(0, 2)
+    val minutesSegment: String get() = digits.padStart(DIGITS, '0').substring(2, 4)
+    val secondsSegment: String get() = digits.padStart(DIGITS, '0').substring(4, 6)
+
     /** A non-digit, a seventh digit, and a leading zero into an empty entry are all ignored. */
     fun plusDigit(digit: Char): TimerDurationEntry = when {
         !digit.isDigit() -> this
@@ -47,6 +55,9 @@ data class TimerDurationEntry(val digits: String = "") {
         digits.isEmpty() && digit == '0' -> this
         else -> TimerDurationEntry(digits + digit)
     }
+
+    /** Google Clock's "00" key: two zeroes shifted in at once, nothing more. */
+    fun plusDoubleZero(): TimerDurationEntry = plusDigit('0').plusDigit('0')
 
     fun backspace(): TimerDurationEntry =
         if (digits.isEmpty()) this else TimerDurationEntry(digits.dropLast(1))

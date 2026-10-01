@@ -14,7 +14,7 @@ data class TimerRowState(
     /** What the row reads: the configured duration when IDLE, the snapshot otherwise. */
     val remaining: Duration,
     val duration: Duration,
-    /** remaining/duration, clamped 0f..1f. 1f when IDLE, 0f when EXPIRED or duration is zero. */
+    /** Elapsed fraction, clamped 0f..1f. It grows as the countdown falls. */
     val progress: Float,
 )
 
@@ -45,13 +45,14 @@ internal object TimerListRows {
             mode = reading.mode,
             remaining = reading.remaining,
             duration = timer.duration,
-            progress = progressOf(reading.remaining, timer.duration),
+            progress = progressOf(reading.remaining, timer.duration, reading.mode),
         )
     }
 
-    /** A zero-length timer divides by nothing, and a longer remainder is clamped full. */
-    private fun progressOf(remaining: Duration, duration: Duration): Float {
+    /** A zero-length timer divides by nothing, and extra remaining time starts empty. */
+    private fun progressOf(remaining: Duration, duration: Duration, mode: TimerMode): Float {
+        if (mode == TimerMode.EXPIRED) return 1f
         if (duration <= Duration.ZERO) return 0f
-        return (remaining / duration).toFloat().coerceIn(0f, 1f)
+        return (1f - (remaining / duration).toFloat()).coerceIn(0f, 1f)
     }
 }

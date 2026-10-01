@@ -27,6 +27,8 @@
     <!-- The ring notification. Denied, the alarm still sounds: the audio belongs
          to the foreground service, not to the notification. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Enables the system's Live Update and status bar chip for a running timer. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <!-- The ringing service. systemExempted is Android's own answer for an app
          holding an exact-alarm permission that continues an alarm in the

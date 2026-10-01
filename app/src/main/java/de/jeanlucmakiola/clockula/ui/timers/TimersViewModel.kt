@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import javax.inject.Inject
 
 /**
@@ -74,6 +75,8 @@ class TimersViewModel @Inject internal constructor(
     fun onReset(timerId: Long) = launchOnEngine { engine.reset(timerId) }
 
     fun onAddMinute(timerId: Long) = launchOnEngine { engine.addTime(timerId) }
+
+    fun onSubtractMinute(timerId: Long) = launchOnEngine { engine.addTime(timerId, -1.minutes) }
 
     /** Through the engine, so a *ringing* timer cannot be deleted into a stuck ring (D2). */
     fun onDelete(timerId: Long) = launchOnEngine { engine.delete(timerId) }

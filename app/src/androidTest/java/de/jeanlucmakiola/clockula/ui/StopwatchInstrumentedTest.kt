@@ -105,14 +105,14 @@ class StopwatchInstrumentedTest {
 
     /** §5.14 #2 */
     @Test
-    fun twoTapsOnLapAppendTwoRowsAndLeaveAThirdInProgress() {
+    fun newLapsStayVisibleAtTheTopOfTheList() {
         openStopwatchTab()
 
-        startAndLap(times = 2)
+        startAndLap(times = 4)
 
-        assertThat(storedLaps().map { it.index }).containsExactly(1, 2).inOrder()
+        assertThat(storedLaps().map { it.index }).containsExactly(1, 2, 3, 4).inOrder()
         composeTestRule
-            .onNodeWithContentDescription(context.getString(R.string.stopwatch_lap_number, 3), substring = true)
+            .onNodeWithContentDescription(context.getString(R.string.stopwatch_lap_number, 5), substring = true)
             .assertIsDisplayed()
     }
 

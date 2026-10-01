@@ -11,6 +11,7 @@ data class TimerNotificationState(
     val label: String,
     val mode: TimerMode,
     val remaining: Duration,
+    val duration: Duration,
     /** The chronometer's wall-clock base. Non-null only for a RUNNING subject with a wall-clock end. */
     val chronometerBase: Instant?,
     val otherActiveTimers: Int,
@@ -32,6 +33,7 @@ object TimerNotificationPolicy {
             label = subject.timer.label,
             mode = subject.mode,
             remaining = subject.remaining,
+            duration = subject.timer.duration,
             // The platform renders the countdown, so the service posts once per
             // state change rather than once per second (D19). A running row with
             // no wall-clock end is corrupt: fall back to a static readout rather
@@ -48,7 +50,7 @@ object TimerNotificationPolicy {
         )
     }
 
-    /** The same pair the row offers for that mode — one vocabulary, two surfaces (D17). */
+    /** The two most useful shade actions for each mode; the app row has more room. */
     private fun actionsFor(mode: TimerMode): List<TimerNotificationAction> = when (mode) {
         TimerMode.RUNNING -> listOf(TimerNotificationAction.PAUSE, TimerNotificationAction.ADD_MINUTE)
         TimerMode.PAUSED -> listOf(TimerNotificationAction.RESUME, TimerNotificationAction.RESET)

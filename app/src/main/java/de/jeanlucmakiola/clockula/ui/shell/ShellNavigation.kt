@@ -4,6 +4,8 @@ import de.jeanlucmakiola.clockula.alarm.AlarmIntents
 import de.jeanlucmakiola.clockula.interop.InteropIntents
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchIntents
 import de.jeanlucmakiola.clockula.timer.TimerIntents
+import de.jeanlucmakiola.clockula.ui.alarms.AlarmRoutes
+import de.jeanlucmakiola.clockula.ui.timers.TimerRoutes
 
 /** What a tab tap does to the back stack. Pure data; the composable replays it. */
 data class TabNavCommand(
@@ -44,6 +46,13 @@ object ShellNavigation {
 
     /** Exact match only: a nested route is not a tab. */
     fun destinationOf(route: String?): ClockulaDestination? = byRoute[route]
+
+    /** Keep the parent tab highlighted while its editor — or setup page — is open. */
+    fun selectedDestinationOf(route: String?): ClockulaDestination? = when (route) {
+        AlarmRoutes.EDITOR_PATTERN -> ClockulaDestination.ALARMS
+        TimerRoutes.EDITOR_PATTERN, TimerRoutes.NEW -> ClockulaDestination.TIMERS
+        else -> destinationOf(route)
+    }
 
     /**
      * The canonical multi-back-stack command. Re-selecting the tab the user is

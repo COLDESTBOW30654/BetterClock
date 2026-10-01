@@ -1,21 +1,39 @@
 package de.jeanlucmakiola.clockula.ui.timers
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -23,41 +41,70 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.format.ClockFormat
 import de.jeanlucmakiola.clockula.domain.timer.TimerMode
+import de.jeanlucmakiola.clockula.ui.common.pressMotion
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.identity.animateContentSizeMotion
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.minutes
 
 /**
- * One timer as a card in the grouped vocabulary every other surface in the
- * family uses: the readout, the label, the wavy progress and the two controls
- * for whatever the timer is currently doing.
+ * One timer as a standalone card, exactly as [de.jeanlucmakiola.clockula.ui.alarms.AlarmRow]
+ * is: `Position.Alone`, never grouped into a connected block with its
+ * neighbours, so each timer reads as its own object in the list rather than
+ * rows of a table.
  *
  * The progress indicator's **amplitude is the state** — the default wave while
  * the timer runs, flat while it is paused or finished. That is
  * `docs/PLAN.md` §8's "refinement comes from shape, colour, space and motion,
  * never from enlarging text", and timer progress is one of the three places §8
  * sanctions a showpiece (D29).
+ *
+ * The top-right delete button asks nothing first: re-creating a timer costs
+ * one tap on the keypad and a Start, which is faster than reading a
+ * confirmation dialog would be, so there is nothing a dialog would protect
+ * that undoing the mistake doesn't already cover.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TimerRow(
     row: TimerRowState,
-    position: Position,
     onOpen: () -> Unit,
     onStart: () -> Unit,
     onPause: () -> Unit,
     onReset: () -> Unit,
     onAddMinute: () -> Unit,
+    onSubtractMinute: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val untitled = stringResource(R.string.timer_untitled)
     val openDescription = stringResource(R.string.timer_row_open)
     val readout = readoutOf(row)
+    var adjustmentMinutes by remember(row.id) { mutableIntStateOf(0) }
+    var adjustmentSerial by remember(row.id) { mutableIntStateOf(0) }
+    val animatedProgress by animateFloatAsState(
+        targetValue = row.progress,
+        animationSpec = tween(durationMillis = 1_000, easing = LinearEasing),
+        label = "timer progress",
+    )
+    LaunchedEffect(adjustmentSerial) {
+        if (adjustmentSerial > 0) {
+            delay(1_500)
+            adjustmentMinutes = 0
+        }
+    }
+    fun adjust(direction: Int, action: () -> Unit) {
+        action()
+        adjustmentMinutes += direction
+        adjustmentSerial++
+    }
     // "%1$s left" is a sentence only while something is left: an expired timer
     // reads "Finished", and "Finished left" is not a readout. The card's own
     // text is otherwise announced as it stands.
@@ -65,8 +112,9 @@ internal fun TimerRow(
         TimerMode.EXPIRED -> readout
         else -> stringResource(R.string.timer_row_progress, readout)
     }
+    val deleteDescription = stringResource(R.string.timer_editor_delete)
     GroupedSurface(
-        position = position,
+        position = Position.Alone,
         modifier = modifier
             .padding(horizontal = GroupedListInset)
             // The *purpose of the tap*, not a description of the card: a
@@ -78,62 +126,114 @@ internal fun TimerRow(
         onClick = onOpen,
         color = containerFor(row.mode),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().animateContentSizeMotion(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Bottom,
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = readout,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = contentColorFor(containerFor(row.mode)),
-                    modifier = Modifier.semantics { contentDescription = readoutDescription },
+                if (row.label.isNotBlank()) {
+                    Text(
+                        text = row.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // The delete button sits over this corner; the label
+                        // never grows wide enough to reach it, but the trailing
+                        // padding keeps the two from ever touching.
+                        modifier = Modifier.padding(end = DeleteButtonSize + 12.dp),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().animateContentSizeMotion(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = readout,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = contentColorFor(containerFor(row.mode)),
+                        modifier = Modifier.semantics { contentDescription = readoutDescription },
+                    )
+                    AnimatedContent(
+                        targetState = adjustmentMinutes,
+                        transitionSpec = {
+                            (fadeIn(tween(180)) + scaleIn(initialScale = 0.8f)) togetherWith
+                                fadeOut(tween(120))
+                        },
+                        label = "timer minute adjustment",
+                    ) { feedback ->
+                        if (feedback != 0) {
+                            Text(
+                                text = stringResource(
+                                    if (feedback > 0) R.string.timer_adjustment_added
+                                    else R.string.timer_adjustment_removed,
+                                    kotlin.math.abs(feedback),
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+
+                LinearWavyProgressIndicator(
+                    progress = { animatedProgress },
+                    amplitude = if (row.mode == TimerMode.RUNNING) {
+                        WavyProgressIndicatorDefaults.indicatorAmplitude
+                    } else {
+                        FLAT
+                    },
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                Text(
-                    text = row.label.ifBlank { untitled },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp),
+
+                TimerControls(
+                    mode = row.mode,
+                    canSubtract = row.remaining > 1.minutes,
+                    onStart = onStart,
+                    onPause = onPause,
+                    onReset = onReset,
+                    onAddMinute = { adjust(1, onAddMinute) },
+                    onSubtractMinute = { adjust(-1, onSubtractMinute) },
                 )
             }
 
-            LinearWavyProgressIndicator(
-                // A lambda, so the bar animates without recomposing the row.
-                progress = { row.progress },
-                amplitude = if (row.mode == TimerMode.RUNNING) {
-                    WavyProgressIndicatorDefaults.indicatorAmplitude
-                } else {
-                    FLAT
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            TimerControls(
-                mode = row.mode,
-                onStart = onStart,
-                onPause = onPause,
-                onReset = onReset,
-                onAddMinute = onAddMinute,
-            )
+            FilledTonalIconButton(
+                onClick = onDelete,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    // Flush against the card's own corner, the button's square
+                    // bounds would sit partly under the rounded clip; this
+                    // inset keeps it visually inside the card.
+                    .padding(top = 12.dp, end = 12.dp)
+                    .size(DeleteButtonSize),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = deleteDescription,
+                    modifier = Modifier.size(DeleteIconSize),
+                )
+            }
         }
     }
 }
 
-/** Two buttons, and the same pair the notification offers for that mode (D17). */
+/** Small enough to read as a corner glyph, not a second action row. */
+private val DeleteButtonSize = 32.dp
+private val DeleteIconSize = 18.dp
+
+/** The timer's controls, with subtraction while more than one minute remains. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TimerControls(
     mode: TimerMode,
+    canSubtract: Boolean,
     onStart: () -> Unit,
     onPause: () -> Unit,
     onReset: () -> Unit,
     onAddMinute: () -> Unit,
+    onSubtractMinute: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val primary: Pair<Int, () -> Unit> = when (mode) {
@@ -149,17 +249,22 @@ private fun TimerControls(
     }
 
     ButtonGroup(modifier = modifier) {
-        listOf(primary, secondary).forEach { (label, action) ->
-            // `animateWidth` is the expressive press-widening — the component's
-            // whole point, and the reason the pair is a ButtonGroup rather than
-            // two buttons in a Row.
+        val actions = buildList {
+            add(primary)
+            if (mode == TimerMode.RUNNING || mode == TimerMode.PAUSED) {
+                add(R.string.timer_subtract_minute to onSubtractMinute)
+            }
+            add(secondary)
+        }
+        actions.forEach { (label, action) ->
             val interaction = remember { MutableInteractionSource() }
             FilledTonalButton(
                 onClick = action,
+                enabled = label != R.string.timer_subtract_minute || canSubtract,
                 interactionSource = interaction,
-                modifier = Modifier.animateWidth(interaction),
+                modifier = Modifier.pressMotion(interaction),
             ) {
-                Text(stringResource(label))
+                Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -1,0 +1,196 @@
+package de.jeanlucmakiola.clockula.ui.timers
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.timer.TimerDurationEntry
+import de.jeanlucmakiola.floret.components.CollapsingScaffold
+
+/**
+ * Adding a timer, full screen — Google Clock's own calculator keypad rather
+ * than a sheet or an inline card: the one thing this page does is take a
+ * duration, and it gets the whole screen to do it in. No presets here; the
+ * keypad and the "00" key already make a round number fast to type (D23's
+ * rationale for the old inline/sheet split no longer applies once there is no
+ * list to stay behind).
+ *
+ * [onBack] both cancels and — after a successful Start — returns to the list,
+ * since "Start" is still the commit point: the row exists and is running the
+ * moment it is created (D23).
+ */
+@Composable
+fun TimerSetupScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: TimersViewModel = hiltViewModel(),
+) {
+    // Saveable, not remembered: the typed digits survive rotation *and*
+    // process death, same as the state they replaced (D23).
+    var digits by rememberSaveable { mutableStateOf("") }
+    val entry = TimerDurationEntry(digits)
+
+    fun start() {
+        viewModel.onStartNew(entry.duration)
+        onBack()
+    }
+
+    CollapsingScaffold(
+        title = stringResource(R.string.timers_set_title),
+        onBack = onBack,
+        modifier = modifier,
+        largeTopBar = false,
+        predictiveBack = true,
+        // The content owns its own layout below: a thumb-zone keypad wants a
+        // flexible spacer above it, which a `verticalScroll` column — the
+        // scaffold's default — gives an unbounded height and no weight to
+        // divide (M5's lesson, applied here).
+        scrollable = false,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(24.dp))
+            Readout(entry = entry)
+
+            // Pushes the keypad into the lower half of the screen — the thumb
+            // zone on a one-handed phone grip — rather than centring it, which
+            // leaves the heaviest, most-tapped surface at the hardest reach.
+            Spacer(Modifier.weight(1f))
+
+            TimerKeypad(
+                onDigit = { digits = entry.plusDigit(it).digits },
+                onDoubleZero = { digits = entry.plusDoubleZero().digits },
+                onBackspace = { digits = entry.backspace().digits },
+                keySize = TimersDefaults.KeypadKeySizeLarge,
+                keyGap = TimersDefaults.KeypadKeyGapLarge,
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            StartRow(
+                entry = entry,
+                onClear = { digits = entry.cleared().digits },
+                onStart = ::start,
+            )
+
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+/** Shared with the Timers tab's own empty-state inline input. */
+@Composable
+internal fun Readout(entry: TimerDurationEntry, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        TimerDurationReadout(entry = entry)
+        if (!entry.isEmpty && !entry.canStart) {
+            Text(
+                text = stringResource(R.string.timers_setup_range_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * The play button — bigger than a normal icon button and filled rather than
+ * tonal, since it is the one unambiguous primary action on the screen and
+ * Google Clock marks it the same way — stays dead centre and never moves:
+ * Clear sits in a fixed slot beside it and only fades/scales into that slot,
+ * rather than sharing a centred row that would shift Start sideways the
+ * moment Clear appears.
+ *
+ * Also shared with the Timers tab's empty-state inline input.
+ */
+@Composable
+internal fun StartRow(
+    entry: TimerDurationEntry,
+    onClear: () -> Unit,
+    onStart: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val start = stringResource(R.string.timers_setup_start)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(StartButtonSize),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedVisibility(
+            visible = !entry.isEmpty,
+            enter = fadeIn() + scaleIn(),
+            exit = fadeOut() + scaleOut(),
+            modifier = Modifier.offset(x = -(StartButtonSize / 2 + ClearButtonGap + ClearButtonSize / 2)),
+        ) {
+            FilledTonalIconButton(
+                onClick = onClear,
+                modifier = Modifier.size(ClearButtonSize),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = stringResource(R.string.timers_setup_clear),
+                )
+            }
+        }
+        FilledIconButton(
+            onClick = onStart,
+            // Nothing outside 1 s…24 h is startable, which is `ClockPrefs`'
+            // own clamp — so nothing the user can choose is clamped away on
+            // the next read (M5 D16).
+            enabled = entry.canStart,
+            modifier = Modifier
+                .size(StartButtonSize)
+                .semantics { contentDescription = start },
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = null,
+                modifier = Modifier.size(StartButtonSize * 0.45f),
+            )
+        }
+    }
+}
+
+/** Comfortably past a normal icon button: the one unambiguous action gets the emphasis. */
+private val StartButtonSize = 96.dp
+private val ClearButtonSize = StartButtonSize * 0.6f
+private val ClearButtonGap = 20.dp

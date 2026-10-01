@@ -2,11 +2,14 @@ package de.jeanlucmakiola.clockula.ui.alarms
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -19,10 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,6 +34,7 @@ import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedRow
+import de.jeanlucmakiola.floret.components.GroupedSectionHeader
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.InlineTextField
 import de.jeanlucmakiola.floret.components.Position
@@ -49,11 +50,14 @@ private enum class OpenPicker { VIBRATE, VOLUME_RAMP, SNOOZE_LENGTH, SNOOZE_LIMI
 @Composable
 fun AlarmEditorScreen(
     onBack: () -> Unit,
+    openTimePicker: Boolean = false,
     modifier: Modifier = Modifier,
     viewModel: AlarmEditorViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picker by viewModel.ringtonePicker.collectAsStateWithLifecycle()
+    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
+    val formatTime = rememberAlarmTimeFormatter()
 
     // Registered unconditionally, and deliberately **not** inside the
     // `picker?.let` below: the picker's open flag is ViewModel state that does
@@ -79,9 +83,35 @@ fun AlarmEditorScreen(
         onBack = onBack,
         modifier = modifier,
         predictiveBack = true,
+        actions = {
+            if (state is AlarmEditorUiState.Editing) {
+                IconButton(onClick = { confirmingDelete = true }) {
+                    Icon(
+                        Icons.Rounded.Delete,
+                        contentDescription = stringResource(R.string.editor_delete),
+                    )
+                }
+            }
+        },
     ) {
         val editing = state as? AlarmEditorUiState.Editing ?: return@CollapsingScaffold
-        AlarmEditorContent(editing = editing, viewModel = viewModel)
+        AlarmEditorContent(
+            editing = editing,
+            viewModel = viewModel,
+            openTimePicker = openTimePicker,
+        )
+    }
+
+    val editing = state as? AlarmEditorUiState.Editing
+    if (confirmingDelete && editing != null) {
+        DeleteConfirmation(
+            time = formatTime(editing.time),
+            onConfirm = {
+                confirmingDelete = false
+                viewModel.onDelete()
+            },
+            onDismiss = { confirmingDelete = false },
+        )
     }
 
     picker?.let { pickerState ->
@@ -103,6 +133,7 @@ private const val AUDIO_MIME = "audio/*"
 private fun AlarmEditorContent(
     editing: AlarmEditorUiState.Editing,
     viewModel: AlarmEditorViewModel,
+    openTimePicker: Boolean,
 ) {
     // Saveable, not remembered: a dialog open across a rotation must still be
     // open afterwards — `AlarmTimePickerDialog` already saves its own display
@@ -110,20 +141,23 @@ private fun AlarmEditorContent(
     // and keep the mode (M5 D22's "back is just back" is about writes, not
     // about losing a half-entered time).
     var openPicker by rememberSaveable { mutableStateOf<OpenPicker?>(null) }
-    var pickingTime by rememberSaveable { mutableStateOf(false) }
-    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
-    val formatTime = rememberAlarmTimeFormatter()
+    var pickingTime by rememberSaveable { mutableStateOf(openTimePicker) }
 
     TimeCard(time = editing.time, onClick = { pickingTime = true })
+    Spacer(Modifier.height(16.dp))
     LabelField(label = editing.label, onLabelTyped = viewModel::onLabelTyped)
 
-    SectionHeader(stringResource(R.string.editor_repeat))
-    RepeatDaySelector(repeatDays = editing.repeatDays, onDayToggled = viewModel::onDayToggled)
+    GroupedSectionHeader(stringResource(R.string.editor_repeat))
+    RepeatDaySelector(
+        repeatDays = editing.repeatDays,
+        onDayToggled = viewModel::onDayToggled,
+        position = if (editing.canSkipNext) Position.Top else Position.Alone,
+    )
     if (editing.canSkipNext) {
         GroupedRow(
             title = stringResource(R.string.editor_skip_next),
             summary = stringResource(R.string.editor_skip_next_summary),
-            position = Position.Alone,
+            position = Position.Bottom,
             trailing = {
                 Switch(
                     checked = editing.skipNextOccurrence,
@@ -134,7 +168,7 @@ private fun AlarmEditorContent(
         )
     }
 
-    SectionHeader(stringResource(R.string.editor_section_sound))
+    GroupedSectionHeader(stringResource(R.string.editor_section_sound))
     SoundRow(editing = editing, position = positionOf(0, 3), onClick = viewModel::onOpenRingtonePicker)
     GroupedRow(
         title = stringResource(R.string.editor_vibrate),
@@ -152,7 +186,7 @@ private fun AlarmEditorContent(
         onClick = { openPicker = OpenPicker.VOLUME_RAMP },
     )
 
-    SectionHeader(stringResource(R.string.editor_section_snooze))
+    GroupedSectionHeader(stringResource(R.string.editor_section_snooze))
     GroupedRow(
         title = stringResource(R.string.editor_snooze_length),
         summary = overrideSummary(
@@ -181,8 +215,6 @@ private fun AlarmEditorContent(
         onClick = { openPicker = OpenPicker.CHALLENGE },
     )
 
-    Spacer(Modifier.height(16.dp))
-    DeleteRow(onClick = { confirmingDelete = true })
     Spacer(Modifier.height(LocalLivePillInset.current))
 
     if (pickingTime) {
@@ -193,16 +225,6 @@ private fun AlarmEditorContent(
                 pickingTime = false
             },
             onDismiss = { pickingTime = false },
-        )
-    }
-    if (confirmingDelete) {
-        DeleteConfirmation(
-            time = formatTime(editing.time),
-            onConfirm = {
-                confirmingDelete = false
-                viewModel.onDelete()
-            },
-            onDismiss = { confirmingDelete = false },
         )
     }
     when (openPicker) {
@@ -252,6 +274,7 @@ private fun TimeCard(time: TimeOfDay, onClick: () -> Unit, modifier: Modifier = 
         Text(
             text = formatTime(time),
             style = MaterialTheme.typography.displayMedium,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
         )
@@ -301,17 +324,6 @@ private fun SoundRow(
     )
 }
 
-/** Tinted through the AnnotatedString overload, so no literal colour is written. */
-@Composable
-private fun DeleteRow(onClick: () -> Unit) {
-    val error = MaterialTheme.colorScheme.error
-    val label = stringResource(R.string.editor_delete)
-    val title: AnnotatedString = buildAnnotatedString {
-        withStyle(SpanStyle(color = error)) { append(label) }
-    }
-    GroupedRow(title = title, position = Position.Alone, onClick = onClick)
-}
-
 /**
  * A confirmation that names the alarm, deliberately instead of an undo chip:
  * an accidentally deleted alarm is discovered at 07:00, not now, so the cheap
@@ -330,18 +342,4 @@ private fun DeleteConfirmation(time: String, onConfirm: () -> Unit, onDismiss: (
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
-}
-
-/** A run's header, on the same edge as the cards it belongs to. */
-@Composable
-private fun SectionHeader(text: String) {
-    Column {
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = GroupedListInset, vertical = 8.dp),
-        )
-    }
 }

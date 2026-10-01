@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.ui.shell
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchIntents
 import de.jeanlucmakiola.clockula.timer.TimerIntents
+import de.jeanlucmakiola.clockula.ui.alarms.AlarmRoutes
 import de.jeanlucmakiola.clockula.ui.timers.TimerRoutes
 import org.junit.jupiter.api.Test
 
@@ -148,6 +149,14 @@ class ShellNavigationTest {
     @Test
     fun `the timer editor is no tab, so the timers tab stays selected`() {
         assertThat(ShellNavigation.destinationOf(TimerRoutes.editor(7L))).isNull()
+    }
+
+    @Test
+    fun `editors highlight their parent tab`() {
+        assertThat(ShellNavigation.selectedDestinationOf(AlarmRoutes.EDITOR_PATTERN))
+            .isEqualTo(ClockulaDestination.ALARMS)
+        assertThat(ShellNavigation.selectedDestinationOf(TimerRoutes.EDITOR_PATTERN))
+            .isEqualTo(ClockulaDestination.TIMERS)
     }
 
     /** §5.15 #2 */

@@ -14,6 +14,7 @@ import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.domain.ring.RingFallbackPolicy
 import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationState
+import de.jeanlucmakiola.clockula.domain.timer.TimerMode
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
 import de.jeanlucmakiola.clockula.ring.RingAudioPlayer
 import de.jeanlucmakiola.clockula.ring.RingVibrator
@@ -81,6 +82,7 @@ class TimerService : Service() {
     /** The two independent delays the engine hands down (D20). */
     private var expiry: Job? = null
     private var silence: Job? = null
+    private var progressRefresh: Job? = null
 
     /** Which timer the audio is currently sounding for, so an unchanged decision does nothing. */
     private var sounding: Long? = null
@@ -140,6 +142,7 @@ class TimerService : Service() {
     }
 
     override fun onDestroy() {
+        progressRefresh?.cancel()
         releaseRing()
         scope.cancel()
         super.onDestroy()
@@ -169,6 +172,15 @@ class TimerService : Service() {
         applyRing(state.ring)
         post(notification)
         scheduleDelays(state)
+        progressRefresh?.cancel()
+        progressRefresh = if (notification.mode == TimerMode.RUNNING) {
+            scope.launch {
+                // The system animates the chip's chronometer itself. Refresh
+                // the shade's determinate bar less often to limit work.
+                delay(15_000L)
+                refresh.tryEmit(Unit)
+            }
+        } else null
     }
 
     /**
@@ -289,6 +301,7 @@ class TimerService : Service() {
     private fun stop() {
         expiry?.cancel()
         silence?.cancel()
+        progressRefresh?.cancel()
         releaseRing()
         stopForeground(STOP_FOREGROUND_REMOVE)
         // The placeholder is posted before anything is read, so a service that

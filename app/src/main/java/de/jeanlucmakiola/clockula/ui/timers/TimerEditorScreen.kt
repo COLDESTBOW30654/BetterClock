@@ -6,7 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,10 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,6 +53,7 @@ fun TimerEditorScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picker by viewModel.ringtonePicker.collectAsStateWithLifecycle()
+    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
 
     // Registered unconditionally, and deliberately not inside the `picker?.let`
     // below: the picker's open flag is ViewModel state that does not survive
@@ -76,9 +78,29 @@ fun TimerEditorScreen(
         onBack = onBack,
         modifier = modifier,
         predictiveBack = true,
+        actions = {
+            if (state is TimerEditorUiState.Editing) {
+                IconButton(onClick = { confirmingDelete = true }) {
+                    Icon(
+                        Icons.Rounded.Delete,
+                        contentDescription = stringResource(R.string.timer_editor_delete),
+                    )
+                }
+            }
+        },
     ) {
         val editing = state as? TimerEditorUiState.Editing ?: return@CollapsingScaffold
         TimerEditorContent(editing = editing, viewModel = viewModel)
+    }
+
+    if (confirmingDelete && state is TimerEditorUiState.Editing) {
+        DeleteConfirmation(
+            onConfirm = {
+                confirmingDelete = false
+                viewModel.onDelete()
+            },
+            onDismiss = { confirmingDelete = false },
+        )
     }
 
     picker?.let { pickerState ->
@@ -103,13 +125,13 @@ private fun TimerEditorContent(
 ) {
     // Saveable, not remembered: a dialog open across a rotation must still be
     // open afterwards (M5's lesson).
-    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     var editingLength by rememberSaveable { mutableStateOf(false) }
     var digits by rememberSaveable { mutableStateOf("") }
     val entry = TimerDurationEntry(digits)
 
     LengthCard(
         editing = editing,
+        position = Position.Top,
         onClick = {
             if (editing.canEditDuration) {
                 digits = ""
@@ -117,12 +139,10 @@ private fun TimerEditorContent(
             }
         },
     )
-    LabelField(label = editing.label, onLabelTyped = viewModel::onLabelTyped)
+    LabelField(label = editing.label, onLabelTyped = viewModel::onLabelTyped, position = Position.Middle)
 
-    SoundRow(editing = editing, onClick = viewModel::onOpenRingtonePicker)
+    SoundRow(editing = editing, onClick = viewModel::onOpenRingtonePicker, position = Position.Bottom)
 
-    Spacer(Modifier.height(16.dp))
-    DeleteRow(onClick = { confirmingDelete = true })
     Spacer(Modifier.height(LocalLivePillInset.current))
 
     if (editingLength) {
@@ -133,14 +153,11 @@ private fun TimerEditorContent(
             title = { Text(stringResource(R.string.timer_editor_duration)) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = entry.display,
-                        style = MaterialTheme.typography.displayMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                    TimerDurationReadout(entry = entry)
                     Spacer(Modifier.height(16.dp))
                     TimerKeypad(
                         onDigit = { digits = entry.plusDigit(it).digits },
+                        onDoubleZero = { digits = entry.plusDoubleZero().digits },
                         onBackspace = { digits = entry.backspace().digits },
                     )
                 }
@@ -163,15 +180,6 @@ private fun TimerEditorContent(
             },
         )
     }
-    if (confirmingDelete) {
-        DeleteConfirmation(
-            onConfirm = {
-                confirmingDelete = false
-                viewModel.onDelete()
-            },
-            onDismiss = { confirmingDelete = false },
-        )
-    }
 }
 
 /** The configured length, at display size — the one thing this page is about. */
@@ -179,10 +187,11 @@ private fun TimerEditorContent(
 private fun LengthCard(
     editing: TimerEditorUiState.Editing,
     onClick: () -> Unit,
+    position: Position,
     modifier: Modifier = Modifier,
 ) {
     GroupedSurface(
-        position = Position.Alone,
+        position = position,
         modifier = modifier.padding(horizontal = GroupedListInset),
         onClick = onClick,
     ) {
@@ -190,6 +199,7 @@ private fun LengthCard(
             Text(
                 text = ClockFormat.countdown(editing.duration),
                 style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (!editing.canEditDuration) {
@@ -207,9 +217,14 @@ private fun LengthCard(
 }
 
 @Composable
-private fun LabelField(label: String, onLabelTyped: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun LabelField(
+    label: String,
+    onLabelTyped: (String) -> Unit,
+    position: Position,
+    modifier: Modifier = Modifier,
+) {
     GroupedSurface(
-        position = Position.Alone,
+        position = position,
         modifier = modifier.padding(horizontal = GroupedListInset),
     ) {
         InlineTextField(
@@ -223,7 +238,7 @@ private fun LabelField(label: String, onLabelTyped: (String) -> Unit, modifier: 
 
 /** M5's picker, so every one of its behaviours arrives here for free (D27). */
 @Composable
-private fun SoundRow(editing: TimerEditorUiState.Editing, onClick: () -> Unit) {
+private fun SoundRow(editing: TimerEditorUiState.Editing, onClick: () -> Unit, position: Position) {
     val silent = stringResource(R.string.ringtone_silent)
     val unknown = stringResource(R.string.ringtone_unknown)
     val deviceDefault = stringResource(R.string.ringtone_device_default)
@@ -242,20 +257,9 @@ private fun SoundRow(editing: TimerEditorUiState.Editing, onClick: () -> Unit) {
     GroupedRow(
         title = stringResource(R.string.timer_editor_sound),
         summary = summary.joinToString("\n"),
-        position = Position.Alone,
+        position = position,
         onClick = onClick,
     )
-}
-
-/** Tinted through the AnnotatedString overload, so no literal colour is written. */
-@Composable
-private fun DeleteRow(onClick: () -> Unit) {
-    val error = MaterialTheme.colorScheme.error
-    val label = stringResource(R.string.timer_editor_delete)
-    val title: AnnotatedString = buildAnnotatedString {
-        withStyle(SpanStyle(color = error)) { append(label) }
-    }
-    GroupedRow(title = title, position = Position.Alone, onClick = onClick)
 }
 
 /**

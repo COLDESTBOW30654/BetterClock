@@ -13,7 +13,6 @@
     <string name="alarm_snoozed_until">Snoozed until %1$s</string>
 
     <!-- Crash reporting (floret-kit core-crash) -->
-    <string name="crash_report_issue_title">Crash report</string>
     <string name="report_issue_url" translatable="false">https://codeberg.org/jlmakiola/clockula/issues/new</string>
 
     <!-- M4: the app shell's four tabs -->
@@ -35,12 +34,20 @@
     <string name="timers_preset_remove">Remove preset</string>
     <string name="timer_keypad_backspace">Delete a digit</string>
     <string name="timer_keypad_digit">Type %1$s</string>
+    <string name="timer_keypad_double_zero">Type 00</string>
+    <string name="timers_setup_clear">Clear</string>
+    <string name="timer_unit_hours">h</string>
+    <string name="timer_unit_minutes">m</string>
+    <string name="timer_unit_seconds">s</string>
     <string name="timer_start">Start</string>
     <string name="timer_pause">Pause</string>
     <string name="timer_resume">Resume</string>
     <string name="timer_reset">Reset</string>
     <string name="timer_stop">Stop</string>
     <string name="timer_add_minute">+1 min</string>
+    <string name="timer_subtract_minute">−1 min</string>
+    <string name="timer_adjustment_added">+%1$d min</string>
+    <string name="timer_adjustment_removed">−%1$d min</string>
     <string name="timer_finished">Finished</string>
     <string name="timer_paused_at">Paused \u00b7 %1$s</string>
     <string name="timer_untitled">Timer</string>
@@ -48,7 +55,7 @@
     <string name="timer_row_open">Timer settings</string>
 
     <!-- M6: the timer editor -->
-    <string name="timer_editor_title">Timer</string>
+    <string name="timer_editor_title">Countdown</string>
     <string name="timer_editor_label">Label</string>
     <string name="timer_editor_duration">Length</string>
     <string name="timer_editor_duration_locked">Reset the timer to change its length</string>

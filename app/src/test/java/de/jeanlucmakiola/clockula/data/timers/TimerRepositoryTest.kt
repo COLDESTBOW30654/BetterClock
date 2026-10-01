@@ -167,6 +167,44 @@ class TimerRepositoryTest {
     }
 
     @Test
+    fun `subtracting a minute rebases a running timer and preserves its configured duration`() = runTest {
+        val id = startedTimer()
+        elapsed.value = 1_100.seconds
+
+        repository.addTime(id, -1.minutes)
+
+        val timer = repository.find(id)!!
+        assertThat(timer.state).isEqualTo(TimerState.RUNNING)
+        assertThat(timer.snapshotAt(1_100.seconds, T0).remaining).isEqualTo(140.seconds)
+        assertThat(timer.endsAtElapsedRealtime).isEqualTo(1_240.seconds)
+        assertThat(timer.duration).isEqualTo(5.minutes)
+    }
+
+    @Test
+    fun `subtracting at or below a minute leaves the timer unchanged`() = runTest {
+        val id = startedTimer()
+        elapsed.value = 1_250.seconds
+        val before = dao.stored.single()
+
+        repository.addTime(id, -1.minutes)
+
+        assertThat(dao.stored.single()).isEqualTo(before)
+    }
+
+    @Test
+    fun `subtracting from paused timer keeps it paused`() = runTest {
+        val id = startedTimer()
+        elapsed.value = 1_100.seconds
+        repository.pause(id)
+
+        repository.addTime(id, -1.minutes)
+
+        val timer = repository.find(id)!!
+        assertThat(timer.state).isEqualTo(TimerState.PAUSED)
+        assertThat(timer.remaining).isEqualTo(140.seconds)
+    }
+
+    @Test
     fun `adding time to a running timer whose end anchor has passed grants the whole extra`() = runTest {
         val id = startedTimer()
         elapsed.value = 1_400.seconds // 100 s past the 1_300 s end anchor

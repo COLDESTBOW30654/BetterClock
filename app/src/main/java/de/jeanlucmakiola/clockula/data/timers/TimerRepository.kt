@@ -21,9 +21,10 @@ interface TimerRepository {
     suspend fun reset(id: Long)
 
     /**
-     * "+1 min", measured from the tap: a RUNNING timer is rebased on what is
+     * A signed adjustment measured from the tap: a RUNNING timer is rebased on what is
      * actually left, a PAUSED one keeps its pause, an **EXPIRED one resumes with
-     * exactly [extra] left**, and an IDLE one is a silent no-op.
+     * exactly [extra] left** for a positive adjustment, and an IDLE one is a silent no-op.
+     * Subtraction that would leave zero or less is a no-op.
      * [Timer.duration] is untouched on every branch, so [reset] still returns
      * the timer to the length the user configured (M6 D12).
      */
