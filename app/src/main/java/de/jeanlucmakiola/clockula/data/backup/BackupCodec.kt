@@ -1,0 +1,194 @@
+package de.jeanlucmakiola.clockula.data.backup
+
+import de.jeanlucmakiola.clockula.domain.ClockDefaults
+import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.RepeatDays
+import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.Zones
+import de.jeanlucmakiola.clockula.domain.backup.BackupAlarm
+import de.jeanlucmakiola.clockula.domain.backup.BackupContent
+import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
+import de.jeanlucmakiola.clockula.domain.backup.BackupTimer
+import de.jeanlucmakiola.clockula.domain.backup.BackupWorldClock
+import de.jeanlucmakiola.floret.prefs.ThemeMode
+import de.jeanlucmakiola.floret.prefs.toEnum
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
+
+/** The result of [BackupCodec.decode]: either a validated [BackupContent], or why not. */
+sealed interface BackupResult {
+    data class Success(val content: BackupContent) : BackupResult
+    data class Failure(val reason: String) : BackupResult
+}
+
+/**
+ * The JSON wire format ↔ [BackupContent]. Pure Kotlin — no Android import —
+ * so the round trip and every rejection path are JVM-unit-testable.
+ * See `docs/BACKUP.md` for the schema this implements, including exactly
+ * which fields are tolerant of being unknown/malformed and which reject the
+ * whole file.
+ */
+object BackupCodec {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        prettyPrint = true
+    }
+
+    fun encode(content: BackupContent): String =
+        json.encodeToString(BackupDocument.serializer(), content.toDocument())
+
+    fun decode(text: String): BackupResult {
+        val document = try {
+            json.decodeFromString(BackupDocument.serializer(), text)
+        } catch (e: SerializationException) {
+            return BackupResult.Failure("not a valid backup file: ${e.message}")
+        } catch (e: IllegalArgumentException) {
+            return BackupResult.Failure("not a valid backup file: ${e.message}")
+        }
+        return document.toContent()
+    }
+
+    // --- encode ---
+
+    private fun BackupContent.toDocument(): BackupDocument = BackupDocument(
+        format = BACKUP_FORMAT,
+        version = BACKUP_VERSION,
+        exportedAtMillis = exportedAt.toEpochMilliseconds(),
+        alarms = alarms.map { it.toDto() },
+        timers = timers.map { it.toDto() },
+        worldClocks = worldClocks.map { it.toDto() },
+        settings = settings.toDto(),
+    )
+
+    private fun BackupAlarm.toDto() = AlarmDto(
+        hour = time.hour,
+        minute = time.minute,
+        label = label,
+        enabled = enabled,
+        repeatDays = repeatDays.mask,
+        skipNextOccurrence = skipNextOccurrence,
+        ringtoneUri = ringtoneUri,
+        vibrate = vibrate,
+        snoozeMinutes = snoozeMinutes,
+        snoozeLimit = snoozeLimit,
+        volumeRampSeconds = volumeRampSeconds,
+        dismissChallenge = dismissChallenge?.name,
+        deleteAfterUse = deleteAfterUse,
+    )
+
+    private fun BackupTimer.toDto() = TimerDto(
+        label = label,
+        durationMillis = duration.inWholeMilliseconds,
+        ringtoneUri = ringtoneUri,
+        sortOrder = sortOrder,
+        deleteAfterUse = deleteAfterUse,
+    )
+
+    private fun BackupWorldClock.toDto() = WorldClockDto(
+        zoneId = zoneId,
+        label = label,
+        sortOrder = sortOrder,
+    )
+
+    private fun BackupSettings.toDto() = SettingsDto(
+        themeMode = themeMode.name,
+        dynamicColor = dynamicColor,
+        snoozeMinutes = defaults.snoozeMinutes,
+        snoozeLimit = defaults.snoozeLimit,
+        vibrate = defaults.vibrate,
+        volumeRampSeconds = defaults.volumeRampSeconds,
+        alarmRingtoneUri = defaults.alarmRingtoneUri,
+        timerRingtoneUri = defaults.timerRingtoneUri,
+        dismissChallenge = defaults.dismissChallenge.name,
+        timerDurationMillis = defaults.timerDuration.inWholeMilliseconds,
+        homeZoneId = defaults.homeZoneId,
+        timerPresets = timerPresets.map { it.inWholeMilliseconds },
+    )
+
+    // --- decode + validate ---
+
+    private fun BackupDocument.toContent(): BackupResult {
+        if (format != BACKUP_FORMAT) return BackupResult.Failure("unknown format: '$format'")
+        if (version != BACKUP_VERSION) return BackupResult.Failure("unsupported backup version: $version")
+
+        val alarms = mutableListOf<BackupAlarm>()
+        for ((index, dto) in this.alarms.withIndex()) {
+            if (dto.hour !in 0..23 || dto.minute !in 0..59) {
+                return BackupResult.Failure(
+                    "alarms[$index]: hour/minute out of range (${dto.hour}:${dto.minute})",
+                )
+            }
+            alarms += BackupAlarm(
+                time = TimeOfDay(dto.hour, dto.minute),
+                label = dto.label,
+                enabled = dto.enabled,
+                repeatDays = RepeatDays.fromMask(dto.repeatDays),
+                skipNextOccurrence = dto.skipNextOccurrence,
+                ringtoneUri = dto.ringtoneUri?.takeIf { it.isNotBlank() },
+                vibrate = dto.vibrate,
+                snoozeMinutes = dto.snoozeMinutes,
+                snoozeLimit = dto.snoozeLimit,
+                volumeRampSeconds = dto.volumeRampSeconds,
+                dismissChallenge = dto.dismissChallenge?.toEnum(DismissChallenge.NONE),
+                deleteAfterUse = dto.deleteAfterUse,
+            )
+        }
+
+        val timers = mutableListOf<BackupTimer>()
+        for ((index, dto) in this.timers.withIndex()) {
+            if (dto.durationMillis < 0) {
+                return BackupResult.Failure("timers[$index]: negative duration")
+            }
+            timers += BackupTimer(
+                label = dto.label,
+                duration = dto.durationMillis.milliseconds,
+                ringtoneUri = dto.ringtoneUri?.takeIf { it.isNotBlank() },
+                sortOrder = dto.sortOrder,
+                deleteAfterUse = dto.deleteAfterUse,
+            )
+        }
+
+        val worldClocks = mutableListOf<BackupWorldClock>()
+        for ((index, dto) in this.worldClocks.withIndex()) {
+            if (!Zones.isValid(dto.zoneId)) {
+                return BackupResult.Failure("worldClocks[$index]: not an IANA zone id: '${dto.zoneId}'")
+            }
+            worldClocks += BackupWorldClock(
+                zoneId = dto.zoneId,
+                label = dto.label?.takeIf { it.isNotBlank() },
+                sortOrder = dto.sortOrder,
+            )
+        }
+
+        val settingsDto = settings
+        val settingsContent = BackupSettings(
+            themeMode = settingsDto.themeMode.toEnum(ThemeMode.SYSTEM),
+            dynamicColor = settingsDto.dynamicColor,
+            defaults = ClockDefaults(
+                snoozeMinutes = settingsDto.snoozeMinutes,
+                snoozeLimit = settingsDto.snoozeLimit,
+                vibrate = settingsDto.vibrate,
+                volumeRampSeconds = settingsDto.volumeRampSeconds,
+                alarmRingtoneUri = settingsDto.alarmRingtoneUri?.takeIf { it.isNotBlank() },
+                timerRingtoneUri = settingsDto.timerRingtoneUri?.takeIf { it.isNotBlank() },
+                dismissChallenge = settingsDto.dismissChallenge.toEnum(DismissChallenge.NONE),
+                timerDuration = settingsDto.timerDurationMillis.milliseconds,
+                homeZoneId = settingsDto.homeZoneId?.let(Zones::normalise),
+            ),
+            timerPresets = settingsDto.timerPresets.map { it.milliseconds },
+        )
+
+        return BackupResult.Success(
+            BackupContent(
+                exportedAt = Instant.fromEpochMilliseconds(exportedAtMillis),
+                alarms = alarms,
+                timers = timers,
+                worldClocks = worldClocks,
+                settings = settingsContent,
+            ),
+        )
+    }
+}

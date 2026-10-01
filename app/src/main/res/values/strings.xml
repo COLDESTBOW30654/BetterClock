@@ -280,4 +280,18 @@
     <string name="settings_version">Version</string>
     <string name="settings_version_value" translatable="false">%1$s</string>
     <string name="settings_ringtone_custom">Custom sound</string>
+
+    <!-- M10: backup -->
+    <string name="settings_backup_section">Back up &amp; restore</string>
+    <string name="settings_backup_export">Export backup</string>
+    <string name="settings_backup_export_summary">Choose a folder to save clockula-backup-v1.json in</string>
+    <string name="settings_backup_import">Import backup</string>
+    <string name="settings_backup_import_summary">Replaces all your alarms, timers and world clocks</string>
+    <string name="settings_backup_export_succeeded">Backup saved</string>
+    <string name="settings_backup_export_failed">Couldn\'t save the backup</string>
+    <string name="settings_backup_import_succeeded">Backup restored</string>
+    <string name="settings_backup_import_failed">Couldn\'t restore the backup</string>
+    <string name="settings_backup_import_confirm_title">Replace everything?</string>
+    <string name="settings_backup_import_confirm_message">This replaces all your current alarms, timers, world clocks and settings with what\'s in the backup file. This can\'t be undone.</string>
+    <string name="settings_backup_import_confirm_action">Replace</string>
 </resources>

@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import de.jeanlucmakiola.clockula.data.alarms.AlarmDao
 import de.jeanlucmakiola.clockula.data.alarms.AlarmStateDao
+import de.jeanlucmakiola.clockula.data.backup.BackupDao
 import de.jeanlucmakiola.clockula.data.db.ClockulaDatabase
 import de.jeanlucmakiola.clockula.data.db.Migrations
 import de.jeanlucmakiola.clockula.data.stopwatch.LapDao
@@ -46,4 +47,7 @@ object DatabaseModule {
 
     @Provides
     fun provideLapDao(database: ClockulaDatabase): LapDao = database.lapDao()
+
+    @Provides
+    fun provideBackupDao(database: ClockulaDatabase): BackupDao = database.backupDao()
 }

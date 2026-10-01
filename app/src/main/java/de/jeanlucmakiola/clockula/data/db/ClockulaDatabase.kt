@@ -6,6 +6,7 @@ import de.jeanlucmakiola.clockula.data.alarms.AlarmDao
 import de.jeanlucmakiola.clockula.data.alarms.AlarmEntity
 import de.jeanlucmakiola.clockula.data.alarms.AlarmStateDao
 import de.jeanlucmakiola.clockula.data.alarms.AlarmStateEntity
+import de.jeanlucmakiola.clockula.data.backup.BackupDao
 import de.jeanlucmakiola.clockula.data.stopwatch.LapDao
 import de.jeanlucmakiola.clockula.data.stopwatch.LapEntity
 import de.jeanlucmakiola.clockula.data.timers.TimerDao
@@ -38,6 +39,8 @@ abstract class ClockulaDatabase : RoomDatabase() {
     abstract fun timerDao(): TimerDao
     abstract fun worldClockDao(): WorldClockDao
     abstract fun lapDao(): LapDao
+    /** M10's backup import: no schema change, only new queries over existing tables. */
+    abstract fun backupDao(): BackupDao
 
     companion object {
         const val NAME: String = "clockula.db"

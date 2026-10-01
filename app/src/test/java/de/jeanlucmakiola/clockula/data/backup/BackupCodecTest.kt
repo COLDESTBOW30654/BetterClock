@@ -1,0 +1,232 @@
+package de.jeanlucmakiola.clockula.data.backup
+
+import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.domain.ClockDefaults
+import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.RepeatDays
+import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.backup.BackupAlarm
+import de.jeanlucmakiola.clockula.domain.backup.BackupContent
+import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
+import de.jeanlucmakiola.clockula.domain.backup.BackupTimer
+import de.jeanlucmakiola.clockula.domain.backup.BackupWorldClock
+import de.jeanlucmakiola.floret.prefs.ThemeMode
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+class BackupCodecTest {
+
+    private fun sampleContent(): BackupContent = BackupContent(
+        exportedAt = Instant.fromEpochMilliseconds(1_700_000_000_000L),
+        alarms = listOf(
+            BackupAlarm(
+                time = TimeOfDay(7, 30),
+                label = "Gym",
+                enabled = true,
+                repeatDays = RepeatDays.WEEKDAYS,
+                skipNextOccurrence = true,
+                ringtoneUri = "content://media/42",
+                vibrate = false,
+                snoozeMinutes = 7,
+                snoozeLimit = 2,
+                volumeRampSeconds = 30,
+                dismissChallenge = DismissChallenge.MATH,
+                deleteAfterUse = false,
+            ),
+        ),
+        timers = listOf(
+            BackupTimer(
+                label = "Pasta",
+                duration = 5.minutes,
+                ringtoneUri = "content://media/7",
+                sortOrder = 3,
+                deleteAfterUse = false,
+            ),
+        ),
+        worldClocks = listOf(
+            BackupWorldClock(zoneId = "Europe/Berlin", label = "Home", sortOrder = 2),
+        ),
+        settings = BackupSettings(
+            themeMode = ThemeMode.DARK,
+            dynamicColor = false,
+            defaults = ClockDefaults(
+                snoozeMinutes = 9,
+                snoozeLimit = 4,
+                vibrate = false,
+                volumeRampSeconds = 20,
+                alarmRingtoneUri = "content://media/1",
+                timerRingtoneUri = "content://media/2",
+                dismissChallenge = DismissChallenge.HOLD,
+                timerDuration = 10.minutes,
+                homeZoneId = "America/New_York",
+            ),
+            timerPresets = listOf(1.minutes, 2.minutes, 10.minutes),
+        ),
+    )
+
+    @Test
+    fun `round trip is identical`() {
+        val original = sampleContent()
+        val decoded = BackupCodec.decode(BackupCodec.encode(original))
+        assertThat(decoded).isEqualTo(BackupResult.Success(original))
+    }
+
+    @Test
+    fun `round trip of an empty backup is identical`() {
+        val original = BackupContent(
+            exportedAt = Instant.fromEpochMilliseconds(0L),
+            alarms = emptyList(),
+            timers = emptyList(),
+            worldClocks = emptyList(),
+            settings = BackupSettings(
+                themeMode = ThemeMode.SYSTEM,
+                dynamicColor = true,
+                defaults = ClockDefaults(),
+                timerPresets = emptyList(),
+            ),
+        )
+        val decoded = BackupCodec.decode(BackupCodec.encode(original))
+        assertThat(decoded).isEqualTo(BackupResult.Success(original))
+    }
+
+    @Test
+    fun `an unknown top-level field is ignored`() {
+        val decoded = BackupCodec.decode(minimalDocument("""  "unknownTopLevelField": 123,"""))
+        assertThat(decoded).isInstanceOf(BackupResult.Success::class.java)
+    }
+
+    @Test
+    fun `an unknown nested field is ignored`() {
+        val json = """
+            {
+              "format": "clockula-backup",
+              "version": 1,
+              "exportedAt": 0,
+              "alarms": [ { "hour": 7, "minute": 0, "somethingElse": true } ],
+              "timers": [],
+              "worldClocks": [],
+              "settings": { "someFutureSetting": "x" }
+            }
+        """.trimIndent()
+        val decoded = BackupCodec.decode(json)
+        assertThat(decoded).isInstanceOf(BackupResult.Success::class.java)
+    }
+
+    @Test
+    fun `wrong format rejects the whole file`() {
+        val decoded = BackupCodec.decode(minimalDocument(format = "something-else"))
+        assertThat(decoded).isInstanceOf(BackupResult.Failure::class.java)
+    }
+
+    @Test
+    fun `a future version rejects the whole file`() {
+        val decoded = BackupCodec.decode(minimalDocument(version = 2))
+        assertThat(decoded).isInstanceOf(BackupResult.Failure::class.java)
+    }
+
+    @Test
+    fun `an out-of-range hour rejects the whole file`() {
+        val json = """
+            {
+              "format": "clockula-backup",
+              "version": 1,
+              "exportedAt": 0,
+              "alarms": [ { "hour": 25, "minute": 0 } ],
+              "timers": [],
+              "worldClocks": [],
+              "settings": {}
+            }
+        """.trimIndent()
+        assertThat(BackupCodec.decode(json)).isInstanceOf(BackupResult.Failure::class.java)
+    }
+
+    @Test
+    fun `an out-of-range minute rejects the whole file`() {
+        val json = """
+            {
+              "format": "clockula-backup",
+              "version": 1,
+              "exportedAt": 0,
+              "alarms": [ { "hour": 7, "minute": 60 } ],
+              "timers": [],
+              "worldClocks": [],
+              "settings": {}
+            }
+        """.trimIndent()
+        assertThat(BackupCodec.decode(json)).isInstanceOf(BackupResult.Failure::class.java)
+    }
+
+    @Test
+    fun `a non-IANA zone id rejects the whole file`() {
+        val json = """
+            {
+              "format": "clockula-backup",
+              "version": 1,
+              "exportedAt": 0,
+              "alarms": [],
+              "timers": [],
+              "worldClocks": [ { "zone_id": "Not/AZone" } ],
+              "settings": {}
+            }
+        """.trimIndent()
+        assertThat(BackupCodec.decode(json)).isInstanceOf(BackupResult.Failure::class.java)
+    }
+
+    @Test
+    fun `a negative timer duration rejects the whole file`() {
+        val json = """
+            {
+              "format": "clockula-backup",
+              "version": 1,
+              "exportedAt": 0,
+              "alarms": [],
+              "timers": [ { "duration_millis": -1 } ],
+              "worldClocks": [],
+              "settings": {}
+            }
+        """.trimIndent()
+        assertThat(BackupCodec.decode(json)).isInstanceOf(BackupResult.Failure::class.java)
+    }
+
+    @Test
+    fun `an unrecognised dismiss challenge degrades rather than rejecting`() {
+        val json = """
+            {
+              "format": "clockula-backup",
+              "version": 1,
+              "exportedAt": 0,
+              "alarms": [ { "hour": 7, "minute": 0, "dismiss_challenge": "SOME_FUTURE_CHALLENGE" } ],
+              "timers": [],
+              "worldClocks": [],
+              "settings": {}
+            }
+        """.trimIndent()
+        val result = BackupCodec.decode(json)
+        assertThat(result).isInstanceOf(BackupResult.Success::class.java)
+        val content = (result as BackupResult.Success).content
+        assertThat(content.alarms.single().dismissChallenge).isEqualTo(DismissChallenge.NONE)
+    }
+
+    @Test
+    fun `garbage text fails rather than throwing`() {
+        assertThat(BackupCodec.decode("not json at all")).isInstanceOf(BackupResult.Failure::class.java)
+    }
+
+    private fun minimalDocument(
+        extraTopLevel: String = "",
+        format: String = "clockula-backup",
+        version: Int = 1,
+    ): String = """
+        {
+          "format": "$format",
+          "version": $version,
+        $extraTopLevel
+          "exportedAt": 0,
+          "alarms": [],
+          "timers": [],
+          "worldClocks": [],
+          "settings": {}
+        }
+    """.trimIndent()
+}

@@ -4,6 +4,7 @@ import de.jeanlucmakiola.clockula.data.alarms.AlarmDao
 import de.jeanlucmakiola.clockula.data.alarms.AlarmEntity
 import de.jeanlucmakiola.clockula.data.alarms.AlarmStateDao
 import de.jeanlucmakiola.clockula.data.alarms.AlarmStateEntity
+import de.jeanlucmakiola.clockula.data.backup.BackupDao
 import de.jeanlucmakiola.clockula.data.stopwatch.LapDao
 import de.jeanlucmakiola.clockula.data.stopwatch.LapEntity
 import de.jeanlucmakiola.clockula.data.timers.TimerDao
@@ -235,4 +236,43 @@ class FakeAlarmStateDao(
     }
 
     private fun sorted(rows: List<AlarmStateEntity>): List<AlarmStateEntity> = rows.sortedBy { it.alarmId }
+}
+
+/**
+ * Delegates to the real [FakeAlarmDao]/[FakeTimerDao]/[FakeWorldClockDao]
+ * instances it is given, rather than holding its own storage — so a backup
+ * test can read the same tables through [FakeAlarmDao.stored] etc. Deletes go
+ * through each dao's own `deleteById`, so [FakeAlarmDao]'s `onDeleted` cascade
+ * hook (wired to the state dao, exactly as [InteropHarness] wires it) still
+ * fires for every alarm a replace removes.
+ */
+class FakeBackupDao(
+    private val alarmDao: FakeAlarmDao,
+    private val timerDao: FakeTimerDao,
+    private val worldClockDao: FakeWorldClockDao,
+) : BackupDao() {
+
+    override suspend fun deleteAllAlarms() {
+        for (row in alarmDao.stored) alarmDao.deleteById(row.id)
+    }
+
+    override suspend fun deleteAllTimers() {
+        for (row in timerDao.stored) timerDao.deleteById(row.id)
+    }
+
+    override suspend fun deleteAllWorldClocks() {
+        for (row in worldClockDao.stored) worldClockDao.deleteById(row.id)
+    }
+
+    override suspend fun insertAlarms(alarms: List<AlarmEntity>) {
+        for (alarm in alarms) alarmDao.insert(alarm)
+    }
+
+    override suspend fun insertTimers(timers: List<TimerEntity>) {
+        for (timer in timers) timerDao.insert(timer)
+    }
+
+    override suspend fun insertWorldClocks(worldClocks: List<WorldClockEntity>) {
+        for (clock in worldClocks) worldClockDao.insert(clock)
+    }
 }
