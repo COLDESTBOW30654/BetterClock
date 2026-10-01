@@ -10,20 +10,19 @@ Status legend: ✅ done · 🚧 in progress · ⬜ not started
 
 ## Current state (one line)
 
-✅ **M9 done.** Every app on the device — an assistant, an automation app, a
-watch companion, a shell script — can now drive Clockula through
-`android.provider.AlarmClock`, and no extra it sends can make Clockula write
-something the user did not ask for. All **seven** of the contract's actions are
-answered through **one** exported, permission-guarded, window-less door, behind
-which everything that decides is pure Kotlin: an hour of 25 is dropped rather
-than clamped to 23, a snooze of 1 000 minutes is clamped rather than refused, a
-`file://` ringtone inherits the default instead of blocking the alarm, and an
-intent hostile in every extra at once still leaves exactly one alarm and the
-user looking at it. A voice-set alarm is **transient** — the schema went to v3
-for it — so "wake me at 6:30" every morning no longer leaves a graveyard of dead
-06:30 rows. And the status-bar alarm icon finally opens the alarms list instead
-of a ring screen for an alarm that is not ringing. **M10** (settings, JSON
-backup and the self-check screen) is next.
+✅ **M10 done.** Clockula now has a settings hub (theme, dynamic colour,
+language, the alarm/timer/clock defaults every new alarm or timer inherits,
+help), a documented, versioned JSON backup (`docs/BACKUP.md`) that exports and
+restores alarms/timers/world clocks and settings through SAF — configuration
+only, never ring state, never a timer's running anchors — as a whole-state
+replace the screen is explicit about before the user confirms, a "why might my
+alarm not ring?" self-check that reads real device state (exact-alarm and
+notification permissions, full-screen intent, battery optimisation, DND, alarm
+volume, a known aggressive-OEM allowlist, and the system's own next alarm
+compared against what Clockula computed) and deep-links to the exact settings
+page for each, and three Glance home-screen widgets — next alarm, timer,
+clock — that mirror existing state and redraw event-driven, on every write,
+with no ticker of their own. **M11** (release readiness) is next.
 
 ---
 
@@ -586,7 +585,7 @@ next-alarm publishing. Hostile-input validation at the intent boundary.
   hardware**, as no device was attached — the same caveat M5's seven, M6's four,
   M7's four and M8's four carry.
 
-### ⬜ M10 — Settings, backup, the self-check, and widgets
+### ✅ M10 — Settings, backup, the self-check, and widgets
 - Settings composed from kit components: theme, dynamic colour, language,
   alarm/timer/clock defaults, about + crash reporting.
 - JSON backup export/import via SAF (`PLAN.md` §7), schema documented in

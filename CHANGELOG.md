@@ -181,6 +181,23 @@ Tag sections feed the release notes — see [`docs/RELEASING.md`](docs/RELEASING
 - An alarm or timer set by voice without showing you a screen removes itself
   once it has been dismissed, so talking to your assistant every morning no
   longer leaves a list of dead 06:30 alarms behind.
+- A settings screen, reachable from a gear icon on every tab: theme, dynamic
+  colour and language, the alarm/timer/clock defaults every new alarm or timer
+  inherits, help, and the app version.
+- Back up your alarms, timers and world clocks to a JSON file in a folder you
+  choose, and restore them on this device or another one. Restoring replaces
+  everything currently on the device — the app says so before you confirm.
+  Nothing about a ringing alarm or a running timer's live state travels with
+  the backup, only the configuration.
+- A "why might my alarm not ring?" screen that checks the actual state of your
+  device — exact-alarm and notification permissions, full-screen alerts,
+  battery optimisation, Do Not Disturb, your alarm volume, and whether the
+  system has actually scheduled Clockula's next alarm — and links straight to
+  whichever settings page would fix each one.
+- Three home-screen widgets: your next alarm, a running or paused timer (with
+  pause, resume and reset right on the widget), and a clock that grows to show
+  your world clocks at larger sizes. Each one updates the moment something
+  changes — no polling, no stale numbers.
 
 ### Changed
 - Tapping the alarm icon in the status bar, or the next-alarm line on the lock
