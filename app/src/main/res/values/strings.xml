@@ -341,4 +341,13 @@
     <string name="selfcheck_next_alarm_title">Next alarm, as the system sees it</string>
     <string name="selfcheck_next_alarm_ok">Matches what Clockula scheduled</string>
     <string name="selfcheck_next_alarm_problem">Doesn\'t match what Clockula scheduled — open the app to re-check</string>
+
+    <!-- M10: widgets -->
+    <string name="widget_next_alarm_description">Next alarm</string>
+    <string name="widget_next_alarm_empty">No alarms set</string>
+    <string name="widget_next_alarm_today">Today</string>
+    <string name="widget_timer_description">Timer</string>
+    <string name="widget_timer_new">New timer</string>
+    <string name="widget_timer_expired">Time\'s up</string>
+    <string name="widget_clock_description">Clock</string>
 </resources>

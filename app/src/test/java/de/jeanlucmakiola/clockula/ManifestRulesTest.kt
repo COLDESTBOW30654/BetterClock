@@ -31,7 +31,7 @@ class ManifestRulesTest {
     }
 
     @Test
-    fun `exactly two components are exported`() {
+    fun `exactly the launcher, the door and the three widget receivers are exported`() {
         val exported = Regex("<(activity|service|receiver|provider)\\b[\\s\\S]*?(?:/>|</\\1>)")
             .findAll(text)
             .map { it.value }
@@ -39,7 +39,18 @@ class ManifestRulesTest {
             .map { Regex("android:name=\"([^\"]+)\"").find(it)!!.groupValues[1] }
             .toList()
 
-        assertThat(exported).containsExactly(".MainActivity", ".interop.AlarmClockActivity")
+        // M10 adds exactly three: a GlanceAppWidgetReceiver must be exported
+        // for the platform to pick it as a widget provider at all, and
+        // `the three widget receivers answer only APPWIDGET_UPDATE` pins that
+        // each one is guarded to that one platform-delivered broadcast and
+        // nothing wider.
+        assertThat(exported).containsExactly(
+            ".MainActivity",
+            ".interop.AlarmClockActivity",
+            ".widget.NextAlarmWidgetReceiver",
+            ".widget.TimerWidgetReceiver",
+            ".widget.ClockWidgetReceiver",
+        )
     }
 
     @Test
@@ -85,14 +96,48 @@ class ManifestRulesTest {
     }
 
     @Test
-    fun `every receiver is still unexported`() {
+    fun `every receiver but the three widget providers is still unexported`() {
+        val widgetReceivers = setOf(
+            ".widget.NextAlarmWidgetReceiver",
+            ".widget.TimerWidgetReceiver",
+            ".widget.ClockWidgetReceiver",
+        )
         val exportedReceivers = Regex("<receiver\\b[\\s\\S]*?(?:/>|</receiver>)")
             .findAll(text)
             .map { it.value }
             .filterNot { it.contains("android:exported=\"false\"") }
+            .map { Regex("android:name=\"([^\"]+)\"").find(it)!!.groupValues[1] }
             .toList()
 
-        assertThat(exportedReceivers).isEmpty()
+        assertThat(exportedReceivers).containsExactlyElementsIn(widgetReceivers)
+    }
+
+    /**
+     * M10: a `GlanceAppWidgetReceiver` must be exported for the platform to
+     * offer it as a widget provider, but that is the *only* door it may open —
+     * each one answers `APPWIDGET_UPDATE` and nothing else, so being exported
+     * cannot be widened into a second, wider surface by accident.
+     */
+    @Test
+    fun `the three widget receivers answer only APPWIDGET_UPDATE`() {
+        val widgetReceivers = listOf(
+            ".widget.NextAlarmWidgetReceiver",
+            ".widget.TimerWidgetReceiver",
+            ".widget.ClockWidgetReceiver",
+        )
+        for (name in widgetReceivers) {
+            val block = Regex("<receiver\\b[\\s\\S]*?(?:/>|</receiver>)")
+                .findAll(text)
+                .map { it.value }
+                .first { it.contains("android:name=\"$name\"") }
+
+            val actions = Regex("<action\\s+android:name=\"([^\"]+)\"").findAll(block)
+                .map { it.groupValues[1] }
+                .toList()
+
+            assertThat(actions).containsExactly("android.appwidget.action.APPWIDGET_UPDATE")
+            assertThat(block).doesNotContain("android:permission")
+        }
     }
 
     @Test

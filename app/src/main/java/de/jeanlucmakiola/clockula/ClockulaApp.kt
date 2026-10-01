@@ -8,6 +8,7 @@ import de.jeanlucmakiola.clockula.stopwatch.StopwatchEngine
 import de.jeanlucmakiola.clockula.stopwatch.service.StopwatchNotifications
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.clockula.timer.service.TimerNotifications
+import de.jeanlucmakiola.clockula.widget.WidgetSync
 import de.jeanlucmakiola.floret.crash.CrashConfig
 import de.jeanlucmakiola.floret.crash.CrashReporter
 import de.jeanlucmakiola.floret.di.ApplicationScope
@@ -36,6 +37,9 @@ class ClockulaApp : Application() {
 
     @Inject
     lateinit var stopwatchEngine: StopwatchEngine
+
+    @Inject
+    lateinit var widgetSync: WidgetSync
 
     @Inject
     @ApplicationScope
@@ -77,5 +81,9 @@ class ClockulaApp : Application() {
             // run, leaving it paused at what it banked (M7 D17).
             stopwatchEngine.onBootCompleted()
         }
+
+        // Never completes on its own — it is the widgets' one refresh trigger
+        // for as long as the process lives (M10, docs/PLAN.md §9).
+        scope.launch { widgetSync.run() }
     }
 }

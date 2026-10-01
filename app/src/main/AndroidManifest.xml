@@ -232,6 +232,48 @@
                 android:name="autoStoreLocales"
                 android:value="true" />
         </service>
+
+        <!-- The three M10 home-screen widgets (docs/PLAN.md §9). Each is a
+             GlanceAppWidgetReceiver, and each must be exported with only the
+             APPWIDGET_UPDATE filter — that is how the launcher delivers a
+             widget update, and the platform requires exported="true" for a
+             widget provider to be pickable at all. No permission guards it,
+             same as any other app's widget: APPWIDGET_UPDATE is a
+             platform-delivered broadcast, never a door another app can open by
+             naming the action itself. updatePeriodMillis is 0 in every
+             provider-info XML — WidgetSync is the one refresh trigger. -->
+        <receiver
+            android:name=".widget.NextAlarmWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_next_alarm_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TimerWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_timer_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ClockWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_clock_info" />
+        </receiver>
     </application>
 
 </manifest>

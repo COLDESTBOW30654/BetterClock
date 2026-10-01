@@ -38,6 +38,15 @@ sealed interface ShellBackAction {
 /** The shell's navigation policy, as pure functions over routes. */
 object ShellNavigation {
 
+    /**
+     * Internal only, like [de.jeanlucmakiola.clockula.interop.InteropIntents]'
+     * actions: nothing outside the app sends this. It exists because the clock
+     * widget (M10) needs to open the World clock tab the same way a
+     * notification opens its tab, and no `AlarmClock`-contract action covers a
+     * world clock.
+     */
+    const val ACTION_SHOW_WORLD_CLOCK: String = "de.jeanlucmakiola.clockula.action.SHOW_WORLD_CLOCK"
+
     val start: ClockulaDestination = ClockulaDestination.ALARMS
 
     val topLevel: List<ClockulaDestination> = ClockulaDestination.entries.toList()
@@ -90,6 +99,7 @@ object ShellNavigation {
         AlarmIntents.ACTION_SHOW_ALARMS -> ClockulaDestination.ALARMS
         TimerIntents.ACTION_SHOW_TIMERS -> ClockulaDestination.TIMERS
         StopwatchIntents.ACTION_SHOW_STOPWATCH -> ClockulaDestination.STOPWATCH
+        ACTION_SHOW_WORLD_CLOCK -> ClockulaDestination.WORLD_CLOCK
         else -> null
     }
 
