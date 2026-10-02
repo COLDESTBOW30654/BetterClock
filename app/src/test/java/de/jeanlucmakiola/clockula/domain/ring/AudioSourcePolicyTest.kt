@@ -2,6 +2,9 @@ package de.jeanlucmakiola.clockula.domain.ring
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import de.jeanlucmakiola.clockula.domain.MediaApp
+import de.jeanlucmakiola.clockula.domain.MediaSourceRef
+import de.jeanlucmakiola.clockula.domain.MediaSources
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import org.junit.jupiter.api.Test
 
@@ -36,6 +39,19 @@ class AudioSourcePolicyTest {
 
         assertThat(sources).containsExactly(
             RingtoneSourceKind.ALARM_OWN,
+            RingtoneSourceKind.DEVICE_DEFAULT,
+            RingtoneSourceKind.BUILT_IN_DEFAULT,
+        ).inOrder()
+    }
+
+    @Test
+    fun `a music app's sound is tried first, with the defaults behind it`() {
+        val uri = MediaSources.encode(
+            MediaSourceRef(MediaApp("org.example.player", "org.example.player.Library", "Player"), "id", "Song"),
+        )
+
+        assertThat(AudioSourcePolicy.sourcesFor(uri)).containsExactly(
+            RingtoneSourceKind.MEDIA_APP,
             RingtoneSourceKind.DEVICE_DEFAULT,
             RingtoneSourceKind.BUILT_IN_DEFAULT,
         ).inOrder()

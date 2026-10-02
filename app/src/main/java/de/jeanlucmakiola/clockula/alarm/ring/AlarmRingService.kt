@@ -87,14 +87,23 @@ class AlarmRingService : Service() {
         super.onDestroy()
     }
 
-    private suspend fun ring(session: RingSession) {
+    private fun ring(session: RingSession) {
         startForeground(session)
         acquireWakeLock()
 
-        val audible = audio.start(scope, session.settings.ringtoneUri, session.settings.volumeRampSeconds)
-        // Silence is not one of the outcomes: with no audio source at all the
-        // alarm vibrates even when the user switched vibration off.
-        if (RingFallbackPolicy.vibrationRequired(audible, session.settings.vibrate)) vibrator.start()
+        // Vibration first: the sound may take seconds to open when another app
+        // plays it, and the ring must not be still until then.
+        if (RingFallbackPolicy.vibrationRequired(audioAvailable = true, vibrateSetting = session.settings.vibrate)) {
+            vibrator.start()
+        }
+        audio.start(
+            scope = scope,
+            ringtoneUri = session.settings.ringtoneUri,
+            rampSeconds = session.settings.volumeRampSeconds,
+            // Silence is not one of the outcomes: with no audio source at all
+            // the alarm vibrates even when the user switched vibration off.
+            onSilenced = vibrator::start,
+        )
     }
 
     /**

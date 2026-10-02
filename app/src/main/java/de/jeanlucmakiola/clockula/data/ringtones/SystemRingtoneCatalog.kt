@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.data.ringtones
 
+import android.content.ComponentName
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
@@ -7,6 +8,8 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import dagger.hilt.android.qualifiers.ApplicationContext
+import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.MediaSources
 import de.jeanlucmakiola.clockula.domain.RingtoneOption
 import de.jeanlucmakiola.floret.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
@@ -52,6 +55,14 @@ class SystemRingtoneCatalog @Inject constructor(
     }
 
     override suspend fun titleOf(uri: String): String? = withContext(io) {
+        // A sound another app plays carries its own title: naming it would
+        // otherwise mean connecting to that app on every editor render.
+        MediaSources.decode(uri)?.let { ref ->
+            if (ref.mediaId == null) return@withContext context.getString(R.string.media_resume_title, ref.app.label)
+            return@withContext listOf(ref.title, ref.app.label).filter { it.isNotBlank() }
+                .joinToString(" · ")
+                .ifEmpty { null }
+        }
         val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return@withContext null
         // The ringtone's own title first; a SAF document has none, so its
         // display name answers instead.
@@ -60,6 +71,17 @@ class SystemRingtoneCatalog @Inject constructor(
     }
 
     override suspend fun isPlayable(uri: String): Boolean = withContext(io) {
+        // Installed and still sharing its library is as much as can be known
+        // without asking the app to play; the ring falls back on the rest.
+        MediaSources.decode(uri)?.let { ref ->
+            return@withContext runCatching {
+                context.packageManager.getServiceInfo(
+                    ComponentName(ref.app.packageName, ref.app.serviceClass),
+                    0,
+                )
+                true
+            }.getOrDefault(false)
+        }
         val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return@withContext false
         runCatching {
             context.contentResolver.openInputStream(parsed)?.use { true } ?: false

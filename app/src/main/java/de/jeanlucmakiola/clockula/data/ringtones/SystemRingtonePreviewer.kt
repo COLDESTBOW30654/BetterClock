@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
+import de.jeanlucmakiola.clockula.domain.MediaSources
 import de.jeanlucmakiola.floret.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
@@ -51,6 +52,12 @@ class SystemRingtonePreviewer @Inject constructor(
 
     /** Plays [uri] once over USAGE_ALARM, stopping anything already playing. */
     override suspend fun play(uri: String) {
+        // Another app's track is not something to audition at alarm volume
+        // from a settings screen; the picker offers no preview for one.
+        if (MediaSources.isMediaSource(uri)) {
+            stop()
+            return
+        }
         val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return
         // Stop *before* taking the lock: what is sounding now stops now, and an
         // in-flight `prepare` is told its preview has been superseded.

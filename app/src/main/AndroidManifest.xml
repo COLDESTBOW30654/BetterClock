@@ -50,6 +50,16 @@
     <!-- The alarm vibrates, and vibrates on its own when no audio source opens. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- "Choose from a music app…": package visibility for the apps that share
+         a library through Android's standard MediaBrowserService, and for
+         nothing else. A visibility declaration, not a permission — and no
+         network: the music app streams with its own. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+    </queries>
+
     <application
         android:name=".ClockulaApp"
         android:allowBackup="true"

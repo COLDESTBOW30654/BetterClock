@@ -198,6 +198,14 @@ Tag sections feed the release notes — see [`docs/RELEASING.md`](docs/RELEASING
   pause, resume and reset right on the widget), and a clock that grows to show
   your world clocks at larger sizes. Each one updates the moment something
   changes — no polling, no stale numbers.
+- Wake up to your own music: "Choose from a music app…" in the sound picker
+  lets any app that shares its library (VLC, AntennaPod and many others) play
+  your alarm or timer — a playlist, an album, a single track, or just whatever
+  it played last. The music app does the playing, so Clockula still has no
+  internet permission. If the app can't play — uninstalled, logged out,
+  offline, or stops partway — your alarm rings with the default sound instead.
+  It does the same when the music might not be heard: headphones or a
+  Bluetooth device connected, or Do Not Disturb muting media.
 
 ### Changed
 - Tapping the alarm icon in the status bar, or the next-alarm line on the lock

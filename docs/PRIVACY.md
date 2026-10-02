@@ -80,6 +80,15 @@ own audio file through Android's system file picker. Clockula can then read
 exactly that file, so it can play it when the alarm rings. It has no access to
 your other files.
 
+You can also let a music app on your device play the alarm. Clockula then sees
+which installed apps share their music library through Android's standard media
+interface, and nothing else about your installed apps. When you browse one,
+Clockula reads the folder and track names that app chooses to share and stores
+the item you pick. When the alarm rings, Clockula asks that app to play it. The
+music app plays it with its own permissions and under its own privacy policy.
+If it streams the music, the music app opens that connection, not Clockula.
+Clockula still has no internet access.
+
 ### Notifications and the lock screen
 
 Alarms, timers and the running stopwatch appear as local notifications, and a

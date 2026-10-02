@@ -7,7 +7,9 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
+import de.jeanlucmakiola.clockula.domain.MediaSources
 import de.jeanlucmakiola.clockula.domain.ring.AudioSourcePolicy
+import de.jeanlucmakiola.clockula.domain.ring.MediaRingPolicy
 import de.jeanlucmakiola.clockula.domain.ring.RingAudio
 import de.jeanlucmakiola.clockula.domain.ring.RingtoneSourceKind
 import de.jeanlucmakiola.clockula.domain.ring.VolumeRamp
@@ -24,15 +26,20 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * `MediaPlayer` over `USAGE_ALARM`, plus the ramp loop. The ramp is stepped into
  * [MediaPlayer.setVolume] and **never** into `AudioManager.setStreamVolume`,
- * which would edit the user's own alarm volume and leave it edited.
+ * which would edit the user's own alarm volume and leave it edited. (A ring
+ * another app plays is the one exception — see [MediaAppRing].)
  *
- * [start] returns false when no audio source could be opened at all — which is
- * what turns forced vibration on (`RingFallbackPolicy`), so neither an alarm
- * nor a timer is ever silent.
+ * [start] does not wait for the sound: opening one can take seconds when
+ * another app plays it, and the caller has a notification to post and a
+ * vibration to start meanwhile. When no audio source could be opened at all it
+ * calls `onSilenced` — which is what turns forced vibration on
+ * (`RingFallbackPolicy`), so neither an alarm nor a timer is ever silent.
  */
 class RingAudioPlayer(private val context: Context) {
 
     private val audioManager: AudioManager = context.getSystemService(AudioManager::class.java)
+
+    private val routes by lazy { MediaRouteCheck(context) }
 
     private val attributes: AudioAttributes = AudioAttributes.Builder()
         // USAGE_ALARM is what makes Do Not Disturb's alarm exemption apply.
@@ -44,56 +51,156 @@ class RingAudioPlayer(private val context: Context) {
     private var focusRequest: AudioFocusRequest? = null
     private var ramp: Job? = null
 
-    /** Set by [stop], so a player that finished preparing after it is released too. */
-    private var stopped: Boolean = false
+    /** Set while another app plays the ring ([MediaAppRing]). */
+    private var mediaRing: MediaAppRing? = null
+    private var watchdog: Job? = null
 
     /**
-     * Tries the ringing thing's own ringtone, then the device default, then the
-     * built-in default. Suspending, because [MediaPlayer.prepare] is blocking I/O and the
+     * Which ring is live. [start] and [stop] both move it on, so work a ring
+     * left in flight — a `prepare`, a music app that answers late — sees it is
+     * no longer wanted and releases what it opened rather than starting it.
+     */
+    private var generation: Int = 0
+
+    /**
+     * Starts the ring: the ringing thing's own sound, then the device default,
+     * then the built-in default. A sound another app plays ([MediaSources]) is
+     * tried first and falls back to the same chain — at the start when the app
+     * will not play or would not be heard, and mid-ring when it stops.
+     *
+     * [onSilenced] is called, at most once, when that chain found no sound at
+     * all; never after [stop].
+     */
+    fun start(
+        scope: CoroutineScope,
+        ringtoneUri: String?,
+        rampSeconds: Int,
+        onSilenced: () -> Unit,
+    ) {
+        stop()
+        val ring = generation
+        val rampFor = rampSeconds.coerceAtLeast(0).seconds
+        scope.launch {
+            val audible = startMedia(ring, scope, ringtoneUri, rampFor, onSilenced) ||
+                startPlayer(ring, scope, ringtoneUri, rampFor)
+            if (!audible && ring == generation) onSilenced()
+        }
+    }
+
+    fun stop() {
+        generation++
+        watchdog?.cancel()
+        watchdog = null
+        ramp?.cancel()
+        ramp = null
+        mediaRing?.stop()
+        mediaRing = null
+        player?.let(::release)
+        player = null
+        abandonFocus()
+    }
+
+    /** False when there is no media source, or it would not be heard, or the app would not play. */
+    private suspend fun startMedia(
+        ring: Int,
+        scope: CoroutineScope,
+        ringtoneUri: String?,
+        rampFor: Duration,
+        onSilenced: () -> Unit,
+    ): Boolean {
+        val ref = MediaSources.decode(ringtoneUri) ?: return false
+        // Media plays where media is routed and as Do Not Disturb treats media:
+        // into headphones nobody is wearing, or muted. The app reports
+        // "playing" either way, so this is asked before rather than after.
+        if (!routes.mediaAudible()) return false
+        val media = MediaAppRing(context, ref)
+        mediaRing = media
+        if (media.start() && ring == generation) {
+            watchMedia(ring, scope, media, ringtoneUri, rampFor, onSilenced)
+            return true
+        }
+        media.stop()
+        if (mediaRing === media) mediaRing = null
+        return false
+    }
+
+    /**
+     * Prepares on IO, because [MediaPlayer.prepare] is blocking I/O and the
      * moment the alarm rings is the worst possible moment to block the main
      * thread with it.
      */
-    suspend fun start(scope: CoroutineScope, ringtoneUri: String?, rampSeconds: Int): Boolean {
-        stopped = false
+    private suspend fun startPlayer(
+        ring: Int,
+        scope: CoroutineScope,
+        ringtoneUri: String?,
+        rampFor: Duration,
+    ): Boolean {
+        if (ring != generation) return false
         val prepared = withContext(Dispatchers.IO) {
             sources(ringtoneUri).firstNotNullOfOrNull { prepare(it) }
         } ?: return false
 
         // Stopped while we were preparing: release rather than start, or the ring
         // would outlive the dismissal that asked for it.
-        if (stopped) {
+        if (ring != generation) {
             release(prepared)
             return false
         }
         player = prepared
 
         requestFocus()
-        val rampFor = rampSeconds.coerceAtLeast(0).seconds
-        val initial = VolumeRamp.levelAt(Duration.ZERO, rampFor)
         // The level is set before the first sample plays, so a ramp from silence
         // does not begin with a burst at full volume.
+        val initial = VolumeRamp.levelAt(Duration.ZERO, rampFor)
         runCatching { prepared.setVolume(initial, initial) }
         runCatching { prepared.start() }
-        ramp = scope.launch {
+        ramp = launchRamp(scope, rampFor) { level -> runCatching { player?.setVolume(level, level) } }
+        return true
+    }
+
+    /**
+     * Ramps the media stream and watches the other app keep playing — and keep
+     * being heard. A stall ([MediaRingPolicy.shouldFallBack]: the app crashed,
+     * lost its stream, reached the end of the playlist, someone paused it) or a
+     * route change (headphones connected, Do Not Disturb switched on) hands the
+     * ring to the ordinary chain, unramped: the user has been woken gently already.
+     */
+    private fun watchMedia(
+        ring: Int,
+        scope: CoroutineScope,
+        media: MediaAppRing,
+        ringtoneUri: String?,
+        rampFor: Duration,
+        onSilenced: () -> Unit,
+    ) {
+        media.setLevel(VolumeRamp.levelAt(Duration.ZERO, rampFor))
+        ramp = launchRamp(scope, rampFor, media::setLevel)
+        watchdog = scope.launch {
+            var stall = MediaRingPolicy.Stall()
+            while (isActive && ring == generation) {
+                delay(MediaRingPolicy.WATCH_TICK)
+                stall = MediaRingPolicy.advance(stall, media.playback(), MediaRingPolicy.WATCH_TICK)
+                if (MediaRingPolicy.shouldFallBack(stall) || !routes.mediaAudible()) break
+            }
+            if (!isActive || ring != generation) return@launch
+            ramp?.cancel()
+            ramp = null
+            media.stop()
+            mediaRing = null
+            if (!startPlayer(ring, scope, ringtoneUri, Duration.ZERO) && ring == generation) onSilenced()
+        }
+    }
+
+    /** Steps [setLevel] along [VolumeRamp] every [RingAudio.RAMP_TICK] until [rampFor] has passed. */
+    private fun launchRamp(scope: CoroutineScope, rampFor: Duration, setLevel: (Float) -> Unit): Job =
+        scope.launch {
             var elapsed = Duration.ZERO
             while (isActive && elapsed < rampFor) {
                 delay(RingAudio.RAMP_TICK)
                 elapsed += RingAudio.RAMP_TICK
-                val level = VolumeRamp.levelAt(elapsed, rampFor)
-                runCatching { player?.setVolume(level, level) }
+                setLevel(VolumeRamp.levelAt(elapsed, rampFor))
             }
         }
-        return true
-    }
-
-    fun stop() {
-        stopped = true
-        ramp?.cancel()
-        ramp = null
-        player?.let(::release)
-        player = null
-        abandonFocus()
-    }
 
     /**
      * The order is [AudioSourcePolicy]'s, so the decision — including the silent
@@ -104,6 +211,8 @@ class RingAudioPlayer(private val context: Context) {
         AudioSourcePolicy.sourcesFor(ringtoneUri).mapNotNull { kind ->
             when (kind) {
                 RingtoneSourceKind.ALARM_OWN -> ringtoneUri?.let(Uri::parse)
+                // Not a URI a player can open: [start] has already tried it.
+                RingtoneSourceKind.MEDIA_APP -> null
                 RingtoneSourceKind.DEVICE_DEFAULT ->
                     RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM)
                 RingtoneSourceKind.BUILT_IN_DEFAULT ->

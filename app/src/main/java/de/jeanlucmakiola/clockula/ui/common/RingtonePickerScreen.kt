@@ -13,10 +13,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.MediaSources
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.floret.components.FullScreenPicker
 import de.jeanlucmakiola.floret.components.GroupedListInset
@@ -30,9 +35,9 @@ import de.jeanlucmakiola.floret.components.positionOf
  * device does not list it, and the device's own alarm tones — over a
  * `LazyColumn`, because a device's tone list can be hundreds of rows (M5 D17).
  *
- * "Choose from files…" is an action row rather than an option, so the option
- * list stays a list of selectable states. Each unselected row can be
- * auditioned through the play button; taking a row stops the preview and
+ * "Choose from files…" and "Choose from a music app…" are action rows rather
+ * than options, so the option list stays a list of selectable states. Each
+ * unselected row can be auditioned through the play button; taking a row stops the preview and
  * closes the picker (D21).
  *
  * The SAF launcher is **not** registered here: this screen only exists while
@@ -60,7 +65,19 @@ internal fun RingtonePickerScreen(
         onDismiss = onDismiss,
         scrollable = false,
     ) {
-        val rows = state.options.size + 1
+        val rows = state.options.size + 2
+        // Saveable, so a rotation does not drop the user out of a library
+        // they have browsed into.
+        var choosingFromApp by rememberSaveable { mutableStateOf(false) }
+        if (choosingFromApp) {
+            MediaAppPickerScreen(
+                onChoose = { uri ->
+                    choosingFromApp = false
+                    onChoose(uri)
+                },
+                onClose = { choosingFromApp = false },
+            )
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(vertical = 8.dp),
@@ -89,8 +106,16 @@ internal fun RingtonePickerScreen(
             item {
                 GroupedRow(
                     title = stringResource(R.string.ringtone_pick_file),
-                    position = positionOf(rows - 1, rows),
+                    position = positionOf(rows - 2, rows),
                     onClick = onPickFile,
+                )
+            }
+            item {
+                GroupedRow(
+                    title = stringResource(R.string.ringtone_pick_media_app),
+                    summary = stringResource(R.string.ringtone_pick_media_app_summary),
+                    position = positionOf(rows - 1, rows),
+                    onClick = { choosingFromApp = true },
                 )
             }
         }
@@ -163,7 +188,7 @@ private fun RingtoneOptionRow(
         RingtoneChoice.AppDefault -> defaultUri
         RingtoneChoice.Silent -> null
         is RingtoneChoice.Sound -> option.uri
-    }
+    }?.takeUnless(MediaSources::isMediaSource) // another app's track has no preview
     val chosenUri = when (option) {
         RingtoneChoice.AppDefault -> null
         RingtoneChoice.Silent -> Ringtones.SILENT_URI

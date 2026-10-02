@@ -171,6 +171,17 @@
     <string name="ringtone_unavailable">Unavailable \u2014 the default alarm sound will be used</string>
     <string name="ringtone_unknown">Unknown sound</string>
     <string name="ringtone_access_may_lapse">Clockula may lose access to this file later</string>
+    <string name="ringtone_pick_media_app">Choose from a music app\u2026</string>
+    <string name="ringtone_pick_media_app_summary">The app plays your alarm</string>
+    <string name="media_picker_title">Music apps</string>
+    <string name="media_picker_explainer">The chosen app plays the alarm itself. If it can\u2019t \u2014 not installed, logged out or offline \u2014 or if headphones or a Bluetooth device are connected, Clockula rings with the default alarm sound instead.</string>
+    <string name="media_picker_no_apps">No app on this device shares its music library with other apps.</string>
+    <string name="media_picker_refused">%1$s doesn\u2019t share its library with other apps.</string>
+    <string name="media_picker_empty">Nothing here.</string>
+    <string name="media_picker_resume">Resume where you left off</string>
+    <string name="media_picker_resume_summary">Whatever %1$s played last</string>
+    <string name="media_picker_use">Use %1$s</string>
+    <string name="media_resume_title">Resume in %1$s</string>
     <!-- M7: the stopwatch tab -->
     <string name="stopwatch_start">Start</string>
     <string name="stopwatch_pause">Pause</string>

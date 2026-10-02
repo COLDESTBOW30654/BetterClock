@@ -202,7 +202,7 @@ class TimerService : Service() {
         return engine.serviceState(alreadyAlerted)
     }
 
-    private suspend fun applyRing(decision: TimerRingDecision) {
+    private fun applyRing(decision: TimerRingDecision) {
         when (decision) {
             is TimerRingDecision.Sound -> {
                 // An unchanged decision does nothing: restarting the player on
@@ -211,12 +211,20 @@ class TimerService : Service() {
                 releaseRing()
                 sounding = decision.subjectId
                 acquireWakeLock()
-                val audible = audio.start(scope, decision.settings.ringtoneUri, decision.settings.rampSeconds)
-                // Silence is not one of the outcomes: with no audio source at
-                // all the timer vibrates even when vibration is switched off.
-                if (RingFallbackPolicy.vibrationRequired(audible, decision.settings.vibrate)) {
+                // Vibration first, and the sound without waiting for it: a sound
+                // another app plays can take seconds to open, and this runs
+                // inside the collector that posts the notification and its Stop.
+                if (RingFallbackPolicy.vibrationRequired(audioAvailable = true, vibrateSetting = decision.settings.vibrate)) {
                     vibrator.start()
                 }
+                audio.start(
+                    scope = scope,
+                    ringtoneUri = decision.settings.ringtoneUri,
+                    rampSeconds = decision.settings.rampSeconds,
+                    // Silence is not one of the outcomes: with no audio source at
+                    // all the timer vibrates even when vibration is switched off.
+                    onSilenced = vibrator::start,
+                )
             }
 
             // Suppressed by a ringing alarm, auto-silenced, or nothing expired:
