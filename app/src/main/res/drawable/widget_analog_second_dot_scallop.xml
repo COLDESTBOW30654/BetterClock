@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scallop's seconds dot: the dated faces' dot, moved in to radius 34 so
+     it keeps clear of Cookie6Sided's notches (41). The date opposite it is
+     unchanged; see `widget_analog_second_dot_dated.xml`. See
+     `widget_analog_hour_hand.xml` for the pivot convention and the 480dp
+     intrinsic size. Seconds hands exist on API 31+ only. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="480dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M50,16m-3.6,0a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0"
+        android:fillColor="@color/widget_analog_second" />
+</vector>

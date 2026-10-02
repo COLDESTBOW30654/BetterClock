@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain analog face. Every analog layout is the same stack: the dial
+     `ImageView` (its shape drawable is set per style by
+     `ui/widget/AnalogClockWidgetContent.kt`, and fitCenter scales it up or
+     down to the widget), then any overlays, then an `AnalogClock` with an
+     invisible dial that only draws the hands. `AnalogClock` alone never
+     scales its drawables up — see `widget_analog_hour_hand.xml`. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_analog_dial"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_analog_dial_round" />
+
+    <!-- The date that orbits opposite the seconds dot on dated faces. Its own
+         invisible clock — every drawable transparent except the seconds hand,
+         which is the date — because one hand can carry only one tint, and
+         the date (neutral) and the dot (accent) need two. Under the main
+         clock so the hands sweep over it; gone unless a face shows it. -->
+    <AnalogClock
+        android:id="@+id/widget_clock_analog_date"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:dial="@drawable/widget_analog_dial_none"
+        android:hand_hour="@drawable/widget_analog_dial_none"
+        android:hand_minute="@drawable/widget_analog_dial_none" />
+
+    <AnalogClock
+        android:id="@+id/widget_clock_analog"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:dial="@drawable/widget_analog_dial_none"
+        android:hand_hour="@drawable/widget_analog_hour_hand"
+        android:hand_minute="@drawable/widget_analog_minute_hand" />
+
+</FrameLayout>

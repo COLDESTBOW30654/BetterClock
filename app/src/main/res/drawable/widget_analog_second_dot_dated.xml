@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The seconds dot of the dated faces, at radius 37 — inside Cookie's
+     notches (42). The date opposite it rides on a second,
+     invisible `AnalogClock`; see `widget_analog_plain.xml`. See
+     `widget_analog_hour_hand.xml` for the pivot convention and the 480dp
+     intrinsic size. Seconds hands exist on API 31+ only. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="480dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M50,13m-3.6,0a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0"
+        android:fillColor="@color/widget_analog_second" />
+</vector>

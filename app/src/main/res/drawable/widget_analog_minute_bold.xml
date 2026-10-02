@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bold minute hand: a wide capsule. See `widget_analog_hour_hand.xml` for
+     the pivot convention and the 480dp intrinsic size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="480dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M45,21 A5,5 0 0,1 55,21 L55,50 A5,5 0 0,1 45,50 Z"
+        android:fillColor="@color/widget_analog_hand_minute" />
+</vector>

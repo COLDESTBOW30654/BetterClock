@@ -9,5 +9,7 @@
     android:updatePeriodMillis="0"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:previewImage="@mipmap/ic_launcher"
-    android:description="@string/widget_clock_description" />
+    android:description="@string/widget_clock_description"
+    android:configure="de.jeanlucmakiola.clockula.ui.widget.config.ClockWidgetConfigActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:previewLayout="@layout/widget_digital_classic" />

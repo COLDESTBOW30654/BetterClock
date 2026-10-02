@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Pill digital face's date pill. Its colour is baked in rather than tinted: these
+     sit in plain `RemoteViews` layouts, where a runtime tint would resolve in
+     the app's process instead of the launcher's (`values/colors.xml`). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/widget_tertiary_container" />
+    <corners android:radius="1000dp" />
+</shape>

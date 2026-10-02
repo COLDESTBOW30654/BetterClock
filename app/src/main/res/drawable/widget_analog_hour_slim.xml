@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Slim hour hand: a narrow capsule, fully rounded at both ends. See
+     `widget_analog_hour_hand.xml` for the pivot convention and the 480dp
+     intrinsic size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="480dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M47.75,30 A2.25,2.25 0 0,1 52.25,30 L52.25,50 A2.25,2.25 0 0,1 47.75,50 Z"
+        android:fillColor="@color/widget_analog_hand_hour" />
+</vector>

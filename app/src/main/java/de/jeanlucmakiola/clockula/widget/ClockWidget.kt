@@ -4,27 +4,38 @@ import android.content.Context
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
-import de.jeanlucmakiola.clockula.domain.widget.ClockWidgetPresenter
-import de.jeanlucmakiola.clockula.ui.widget.ClockWidgetCity
-import de.jeanlucmakiola.clockula.ui.widget.ClockWidgetContent
+import de.jeanlucmakiola.clockula.ui.widget.ClockWidgetRoot
 import de.jeanlucmakiola.clockula.widget.di.widgetEntryPoint
-import kotlinx.coroutines.flow.first
 
-/** The clock widget. City names are resolved through the ICU seam (`ZoneNames`) here, before composing — `ui/widget/` never names `android.icu` itself. */
+/**
+ * The digital clock widget. Per-instance face and settings are
+ * read reactively inside [ClockWidgetRoot] (`ui/widget/ClockWidgetContent.kt`)
+ * from this instance's own Glance state (`widget/ClockWidgetState.kt`),
+ * written by `ClockWidgetConfigActivity`; an instance placed with
+ * configuration skipped has none set, which [parseStoredClockWidgetState]
+ * resolves to the defaults that reproduce the pre-M11 layout.
+ *
+ * Reading that state via `currentState()` *inside* the composition — rather
+ * than once up front here — matters: `GlanceAppWidget.update()` reuses a
+ * still-live session (one lives ~45s) by recomposing in place rather than
+ * re-running [provideGlance], so a `val` read here before `provideContent`
+ * would keep showing whatever was true when the session started, no matter
+ * how many times the config screen saves afterwards.
+ */
 class ClockWidget : GlanceAppWidget() {
+
+    // The default SizeMode.Single would give every session a fixed, one-time
+    // LocalSize, so `DigitalFaces.kt`'s sizing would never react to an
+    // actual resize.
+    override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val entryPoint = widgetEntryPoint(context)
-        val selected = ClockWidgetPresenter.present(entryPoint.worldClockRepository().worldClocks().first())
-        val zoneNames = entryPoint.zoneNames()
-        val cities = selected.map { clock ->
-            ClockWidgetCity(
-                zoneId = clock.zoneId,
-                cityName = clock.label?.takeIf(String::isNotBlank) ?: zoneNames.cityOf(clock.zoneId) ?: clock.zoneId,
-            )
+        provideContent {
+            ClockWidgetRoot(entryPoint)
         }
-        provideContent { ClockWidgetContent(cities) }
     }
 }
 

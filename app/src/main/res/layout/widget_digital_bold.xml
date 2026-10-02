@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bold digital face: a black-weight time on a primary-container card. Every digital face is one of these `RemoteViews` layouts,
+     filled in and sized to the widget by `ui/widget/DigitalFaces.kt` — the
+     same builder the config picker's previews inflate. The time and date are
+     `TextClock`s, so they tick in the launcher with no app-side updates. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_digital_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_digital_card_primary"
+    android:gravity="center"
+    android:orientation="vertical">
+
+    <TextClock
+        android:id="@+id/widget_digital_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-black"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_on_primary_container"
+        android:textSize="48sp" />
+
+    <TextClock
+        android:id="@+id/widget_digital_date"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_on_primary_container"
+        android:textSize="14sp" />
+
+    <!-- World-clock rows (`widget_digital_city*.xml`), added at runtime. -->
+    <LinearLayout
+        android:id="@+id/widget_digital_cities"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone" />
+
+</LinearLayout>

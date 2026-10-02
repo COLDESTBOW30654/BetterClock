@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- `AnalogClock` centres a hand drawable's own bounds on the dial's centre
+     and rotates around that point — so the pivot is always (50,50) in this
+     100x100 viewport, and everything below it is the hand's short tail. The
+     platform's own default hand drawables render as oversized, mismatched
+     blobs on current devices, so every analog style sets its own via
+     `android:hand_hour`/`android:hand_minute` (confirmed working attrs; the
+     camelCase `hourHand`/`minuteHand` names do not exist).
+
+     480dp intrinsic size on purpose: `AnalogClock` only ever scales its
+     drawables *down* to fit the view, never up, so dial and hands must be at
+     least as large as the biggest widget for the clock to fill it. Dial and
+     hands share the same intrinsic size so they scale by the same factor. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="480dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M46.5,29.5 A3.5,3.5 0 0,1 53.5,29.5 L53.5,52 A3.5,3.5 0 0,1 46.5,52 Z"
+        android:fillColor="@color/widget_analog_hand_hour" />
+</vector>

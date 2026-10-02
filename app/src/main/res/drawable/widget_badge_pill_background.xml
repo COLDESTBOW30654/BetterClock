@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Badge analog face's day-of-week pill — resource-qualified colour, not
+     `?android:attr/colorAccent`; see `values/colors.xml`'s comment. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/widget_analog_badge_pill" />
+    <corners android:radius="20dp" />
+</shape>

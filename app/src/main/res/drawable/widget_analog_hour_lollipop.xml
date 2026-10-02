@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lollipop hour hand: a thin stick ending in a disc. See
+     `widget_analog_hour_hand.xml` for the pivot convention and the 480dp
+     intrinsic size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="480dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M48,34 L52,34 L52,51 A2,2 0 0,1 48,51 Z"
+        android:fillColor="@color/widget_analog_hand_hour" />
+    <path
+        android:pathData="M50,33m-5,0a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"
+        android:fillColor="@color/widget_analog_hand_hour" />
+</vector>

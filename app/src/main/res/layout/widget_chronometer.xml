@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Embedded inside a Glance layout via AndroidRemoteViews (widget/TimerWidget.kt):
-    Glance has no chronometer composable, and RemoteViews.setChronometer +
-    setChronometerCountDown is exactly the mechanism TimerNotifications.kt
-    already uses for the same reason — the platform ticks it, not the app.
+    A running timer's or stopwatch's readout, embedded in their Glance layouts
+    via AndroidRemoteViews (ui/widget/WidgetKit.kt): Glance has no chronometer
+    composable, and RemoteViews.setChronometer is exactly the mechanism
+    TimerNotifications.kt already uses for the same reason — the platform
+    ticks it, not the app. Its text size is set to fit the widget at runtime.
 -->
 <Chronometer xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_chronometer"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:textColor="?android:attr/textColorPrimary"
+    android:fontFamily="sans-serif-medium"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:textColor="@color/widget_on_surface"
     android:textSize="28sp" />

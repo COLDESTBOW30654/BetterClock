@@ -348,6 +348,40 @@
     <string name="widget_next_alarm_today">Today</string>
     <string name="widget_timer_description">Timer</string>
     <string name="widget_timer_new">New timer</string>
-    <string name="widget_timer_expired">Time\'s up</string>
+    <string name="widget_timer_expired">Done</string>
     <string name="widget_clock_description">Clock</string>
+
+    <!-- M11: digital clock widget faces + per-instance config -->
+    <string name="widget_config_title">Digital clock</string>
+    <string name="widget_config_style">Style</string>
+    <string name="clock_face_regular">Classic</string>
+    <string name="clock_face_bold">Bold</string>
+    <string name="clock_face_light">Thin</string>
+    <string name="clock_face_pill">Pill</string>
+    <string name="clock_face_stacked">Stacked</string>
+    <string name="widget_config_show_date">Show date</string>
+    <string name="widget_config_show_world_clocks">World clocks</string>
+    <string name="widget_config_show_world_clocks_hint">Up to three cities from your World clock tab</string>
+
+    <!-- M11: analog clock widget -->
+    <string name="widget_analog_description">Analog clock</string>
+    <string name="widget_analog_config_title">Analog clock</string>
+    <string name="analog_style_round">Round</string>
+    <string name="analog_style_numeral">Numeral</string>
+    <string name="analog_style_badge">Day</string>
+    <string name="analog_style_cookie">Cookie</string>
+    <string name="analog_style_clover">Clover</string>
+    <string name="analog_style_petal">Petal</string>
+    <string name="analog_style_sunny">Sunny</string>
+    <string name="analog_style_square">Square</string>
+    <string name="analog_style_scallop">Scallop</string>
+
+    <!-- M11: stopwatch widget -->
+    <string name="widget_stopwatch_description">Stopwatch</string>
+    <string name="widget_stopwatch_laps">Laps: %1$d</string>
+
+    <!-- M11: quick-timer widget -->
+    <string name="widget_quick_timer_description">Quick timer</string>
+    <string name="widget_quick_timer_config_title">Quick timer</string>
+    <string name="widget_quick_timer_start">Start %1$s</string>
 </resources>

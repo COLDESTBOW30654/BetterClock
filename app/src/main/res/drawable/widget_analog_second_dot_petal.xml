@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Petal's seconds dot, at radius 32 — well inside Clover8Leaf's notches
+     (41), where the dated faces' radius-37 dot sat too close to the edge.
+     See `widget_analog_hour_hand.xml` for the pivot convention and the
+     480dp intrinsic size. Seconds hands exist on API 31+ only. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="480dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M50,18m-3.4,0a3.4,3.4 0 1,0 6.8,0a3.4,3.4 0 1,0 -6.8,0"
+        android:fillColor="@color/widget_analog_second" />
+</vector>

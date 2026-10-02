@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scallop dial: `MaterialShapes.Cookie6Sided`'s cubics, normalized and laid into this
+     100x100 viewport at 2..98 (generated once from the library's own polygon,
+     so it is the real M3 Expressive shape, not a lookalike). Drawn by the
+     dial `ImageView` of `widget_analog_*.xml`; see
+     `widget_analog_hour_hand.xml` for the 480dp intrinsic size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="480dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="@string/widget_shape_path_scallop"
+        android:fillColor="@color/widget_analog_dial_fill" />
+</vector>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pill digital face: the time in a primary-container pill and the date in
+     a smaller tertiary one under it, floating on the home screen with no card
+     — see `widget_digital_classic.xml` for how every digital face is built. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="vertical">
+
+    <TextClock
+        android:id="@+id/widget_digital_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_on_primary_container"
+        android:textSize="48sp"
+        android:background="@drawable/widget_digital_pill_primary"
+        android:textStyle="bold" />
+
+    <!-- Wrapper only so its top padding can space the pills in proportion to
+         the widget (`setViewPadding` works on every API level, layout
+         margins only from 31). -->
+    <FrameLayout
+        android:id="@+id/widget_digital_date_frame"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content">
+
+        <TextClock
+            android:id="@+id/widget_digital_date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_on_tertiary_container"
+            android:textSize="14sp"
+            android:background="@drawable/widget_digital_pill_tertiary" />
+
+    </FrameLayout>
+
+</LinearLayout>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- See `widget_analog_hour_hand.xml` for the pivot convention and the 480dp
+     intrinsic size. Longer and narrower than the hour hand, and its own
+     colour, same as a real clock's two hands reading differently at a
+     glance. The centre dot is drawn here so it sits on top of the hour hand. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="480dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M47.5,15.5 A2.5,2.5 0 0,1 52.5,15.5 L52.5,52 A2.5,2.5 0 0,1 47.5,52 Z"
+        android:fillColor="@color/widget_analog_hand_minute" />
+    <path
+        android:pathData="M50,50m-3.5,0a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0"
+        android:fillColor="@color/widget_analog_hand_minute" />
+</vector>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A heavier seconds dot near the rim (Square: radius 40, its edge is 48).
+     See `widget_analog_hour_hand.xml` for the pivot convention and the 480dp
+     intrinsic size. Seconds hands exist on API 31+ only. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="480dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M50,10m-4.2,0a4.2,4.2 0 1,0 8.4,0a4.2,4.2 0 1,0 -8.4,0"
+        android:fillColor="@color/widget_analog_second" />
+</vector>

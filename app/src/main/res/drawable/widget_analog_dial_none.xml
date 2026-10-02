@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Invisible stand-in dial for every analog widget's `AnalogClock`. The
+     visible dial is drawn by an `ImageView` underneath, so numerals and badges
+     can sit between dial and hands. `AnalogClock` still needs a dial because it
+     derives the hands' scale from the dial's intrinsic size, so this matches
+     the hands' 480dp (see `widget_analog_hour_hand.xml`). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="480dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M0,0 L100,0 L100,100 L0,100 Z"
+        android:fillColor="#00000000" />
+</vector>

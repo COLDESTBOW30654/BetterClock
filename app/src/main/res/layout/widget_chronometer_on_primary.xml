@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The quick-timer widget's countdown (ui/widget/QuickTimerWidgetContent.kt):
+    `widget_chronometer.xml` in the colour that reads on its primary-container
+    shape.
+-->
+<Chronometer xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_chronometer_on_primary"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:fontFamily="sans-serif-medium"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:textColor="@color/widget_on_primary_container"
+    android:textSize="28sp" />

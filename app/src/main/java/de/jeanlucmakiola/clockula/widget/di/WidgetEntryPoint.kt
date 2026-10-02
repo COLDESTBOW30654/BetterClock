@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
+import de.jeanlucmakiola.clockula.data.stopwatch.StopwatchRepository
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockRepository
 import de.jeanlucmakiola.clockula.data.zones.ZoneNames
@@ -25,6 +26,7 @@ import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
 interface WidgetEntryPoint {
     fun alarmEngine(): AlarmEngine
     fun timerRepository(): TimerRepository
+    fun stopwatchRepository(): StopwatchRepository
     fun worldClockRepository(): WorldClockRepository
     fun zoneNames(): ZoneNames
     fun wallClock(): WallClock

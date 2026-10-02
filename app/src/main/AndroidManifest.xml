@@ -233,15 +233,59 @@
                 android:value="true" />
         </service>
 
-        <!-- The three M10 home-screen widgets (docs/PLAN.md §9). Each is a
-             GlanceAppWidgetReceiver, and each must be exported with only the
-             APPWIDGET_UPDATE filter — that is how the launcher delivers a
-             widget update, and the platform requires exported="true" for a
-             widget provider to be pickable at all. No permission guards it,
-             same as any other app's widget: APPWIDGET_UPDATE is a
-             platform-delivered broadcast, never a door another app can open by
-             naming the action itself. updatePeriodMillis is 0 in every
-             provider-info XML — WidgetSync is the one refresh trigger. -->
+        <!-- The digital clock widget's per-instance style/date/world-clocks
+             picker (M11). Exported with only the APPWIDGET_CONFIGURE filter,
+             as the launcher requires to open it on placement and on "Edit
+             widget"; carries no extra data of its own beyond the app widget
+             id the launcher passes in. -->
+        <activity
+            android:name=".ui.widget.config.ClockWidgetConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Clockula">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- The analog clock widget's per-instance style picker (M11): the
+             same APPWIDGET_CONFIGURE contract as the digital widget's above. -->
+        <activity
+            android:name=".ui.widget.config.AnalogClockConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Clockula">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- The quick-timer widget's per-instance duration picker (M11): the
+             same APPWIDGET_CONFIGURE contract as the two above. -->
+        <activity
+            android:name=".ui.widget.config.QuickTimerConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Clockula">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- The quick-timer widget's one tap: creates and starts a timer at
+             its configured duration. A broadcast, not a service start or an
+             activity, for the same reason as `TimerActionReceiver` (M11 D16). -->
+        <receiver
+            android:name=".timer.receiver.QuickTimerReceiver"
+            android:exported="false" />
+
+        <!-- The six home-screen widgets. Each is a GlanceAppWidgetReceiver,
+             and each must be exported with only the APPWIDGET_UPDATE filter —
+             that is how the launcher delivers a widget update, and the
+             platform requires exported="true" for a widget provider to be
+             pickable at all. No permission guards it, same as any other
+             app's widget: APPWIDGET_UPDATE is a platform-delivered broadcast,
+             never a door another app can open by naming the action itself.
+             updatePeriodMillis is 0 in every provider-info XML — WidgetSync
+             is the one refresh trigger (the quick-timer widget has no live
+             state, so it is refreshed only by its own config save). -->
         <receiver
             android:name=".widget.NextAlarmWidgetReceiver"
             android:exported="true">
@@ -273,6 +317,39 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_clock_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.AnalogClockWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_analog_clock_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.StopwatchWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_stopwatch_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.QuickTimerWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_timer_info" />
         </receiver>
     </application>
 

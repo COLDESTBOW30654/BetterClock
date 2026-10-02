@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    A stopped timer's or stopwatch's readout: a plain TextView styled exactly
+    like `widget_chronometer.xml` (no font padding), so a readout measures the
+    same running or not and the layout around it doesn't jump or overflow
+    when it switches. Text, size and colour are set at runtime
+    (ui/widget/WidgetKit.kt).
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_readout"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:fontFamily="sans-serif-medium"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:textColor="@color/widget_on_surface"
+    android:textSize="28sp" />

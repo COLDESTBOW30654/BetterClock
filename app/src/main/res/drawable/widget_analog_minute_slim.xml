@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Slim minute hand: a narrow capsule over a ringed centre cap — a
+     ring in the minute colour around a dot in the hour colour. See
+     `widget_analog_hour_hand.xml` for the pivot convention and the 480dp
+     intrinsic size. Its tip stops at radius 30: Clover's notches reach in to
+     34, so a longer hand would poke out of that dial at :08, :23, :38, :53. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="480dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M48.5,21.5 A1.5,1.5 0 0,1 51.5,21.5 L51.5,50 A1.5,1.5 0 0,1 48.5,50 Z"
+        android:fillColor="@color/widget_analog_hand_minute" />
+    <path
+        android:pathData="M50,50m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0"
+        android:fillColor="@color/widget_analog_hand_minute" />
+    <path
+        android:pathData="M50,50m-1.8,0a1.8,1.8 0 1,0 3.6,0a1.8,1.8 0 1,0 -3.6,0"
+        android:fillColor="@color/widget_analog_hand_hour" />
+</vector>

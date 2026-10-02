@@ -4,4 +4,37 @@
     <color name="seed">#FF6B7A5C</color>
     <!-- Adaptive icon background -->
     <color name="ic_launcher_background">#FF6B7A5C</color>
+
+    <!-- Analog widget dial/hands/badge (light). `?android:attr/colorControlHighlight`
+         was tried first and dropped: it is a low-contrast pressed-state overlay
+         colour, not meant to stand alone as an opaque fill, and read as a
+         near-black smudge regardless of the launcher's day/night. These are
+         resolved against the host process's own configuration (`values-night/`
+         below), the same mechanism the platform itself uses for day/night —
+         not a `?android:attr`, which proved unreliable here. -->
+    <color name="widget_analog_dial_fill">#FFE8EAE1</color>
+    <color name="widget_analog_dial_primary">#FFD7E8C6</color>
+    <color name="widget_analog_dial_tertiary">#FFCCE8E3</color>
+    <color name="widget_analog_hand_hour">#FF44483E</color>
+    <color name="widget_analog_hand_minute">#FF6B7A5C</color>
+    <color name="widget_analog_numeral">#FF4E5C40</color>
+    <color name="widget_analog_second">#FF3D6660</color>
+    <color name="widget_analog_date">#FF1A1C18</color>
+    <color name="widget_analog_badge_pill">#FF6B7A5C</color>
+    <color name="widget_analog_badge_pill_text">#FFFFFFFF</color>
+
+    <!-- Every other widget's palette (light), named after the M3 roles they
+         stand in for. Like the analog colours above, resource-qualified
+         rather than `?android:attr/...` or a Glance theme, so the launcher
+         resolves them against its own day/night (`values-night/`), and on
+         API 31+ against the wallpaper (`values-v31/`). -->
+    <color name="widget_surface">#FFE8EAE1</color>
+    <color name="widget_on_surface">#FF1C1F1A</color>
+    <color name="widget_on_surface_variant">#FF44483E</color>
+    <color name="widget_primary">#FF5C6A4E</color>
+    <color name="widget_primary_container">#FFD7E8C6</color>
+    <color name="widget_on_primary_container">#FF1D2A10</color>
+    <color name="widget_tertiary">#FF3D6660</color>
+    <color name="widget_tertiary_container">#FFCCE8E3</color>
+    <color name="widget_on_tertiary_container">#FF05201C</color>
 </resources>

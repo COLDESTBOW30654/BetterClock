@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Day face: the numeral face with a day-of-week pill in place of the 3 —
+     the same stack as `widget_analog_plain.xml`. The pill is a plain
+     `TextClock` holding only a day pattern, set by
+     `ui/widget/AnalogClockWidgetContent.kt` (which also sizes everything to
+     the widget), so it re-renders at midnight with no app-side ticking. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_analog_dial"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_analog_dial_round" />
+
+    <TextView
+        android:id="@+id/widget_analog_numeral_12"
+        style="@style/WidgetAnalogNumeral"
+        android:layout_gravity="top|center_horizontal"
+        android:text="12" />
+
+    <TextView
+        android:id="@+id/widget_analog_numeral_6"
+        style="@style/WidgetAnalogNumeral"
+        android:layout_gravity="bottom|center_horizontal"
+        android:text="6" />
+
+    <TextView
+        android:id="@+id/widget_analog_numeral_9"
+        style="@style/WidgetAnalogNumeral"
+        android:layout_gravity="start|center_vertical"
+        android:text="9" />
+
+    <!-- Wrapper only so its end padding can inset the pill from the dial's
+         edge in proportion to the widget (`setViewPadding` works on every
+         API level, layout margins only from 31). -->
+    <FrameLayout
+        android:id="@+id/widget_analog_badge_frame"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <TextClock
+            android:id="@+id/widget_analog_badge_day"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical|end"
+            android:background="@drawable/widget_badge_pill_background"
+            android:includeFontPadding="false"
+            android:textColor="@color/widget_analog_badge_pill_text"
+            android:textStyle="bold"
+            android:textSize="12sp" />
+
+    </FrameLayout>
+
+    <AnalogClock
+        android:id="@+id/widget_clock_analog"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:dial="@drawable/widget_analog_dial_none"
+        android:hand_hour="@drawable/widget_analog_hour_hand"
+        android:hand_minute="@drawable/widget_analog_minute_hand" />
+
+</FrameLayout>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Clover dial: `MaterialShapes.Clover4Leaf`'s cubics, normalized and laid
+     into this 100x100 viewport at 2..98 (generated once from the library's
+     own polygon, so it is the real M3 Expressive shape, not a lookalike).
+     Turned 45° so the lobes sit at 12/3/6/9 under the numerals, and scaled
+     to 0.88 so the turned lobes stay inside the viewport. Drawn by the dial
+     `ImageView` of `widget_analog_*.xml`; see `widget_analog_hour_hand.xml`
+     for the 480dp intrinsic size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="480dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <group android:pivotX="50" android:pivotY="50" android:rotation="45" android:scaleX="0.88" android:scaleY="0.88">
+        <path
+            android:pathData="@string/widget_shape_path_clover"
+            android:fillColor="@color/widget_analog_dial_primary" />
+    </group>
+</vector>
