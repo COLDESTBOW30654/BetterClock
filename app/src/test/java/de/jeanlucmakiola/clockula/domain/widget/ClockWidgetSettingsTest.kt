@@ -59,6 +59,17 @@ class ClockWidgetSettingsTest {
     }
 
     @Test
+    fun `a quick-timer duration past 59 59 parses to the default`() {
+        assertThat(parseQuickTimerDuration(3_600_000L)).isEqualTo(QuickTimerWidgetSettings.DEFAULT)
+    }
+
+    @Test
+    fun `the quick-timer options stop at 59 59`() {
+        assertThat(QuickTimerWidgetSettings.OPTIONS).isNotEmpty()
+        assertThat(QuickTimerWidgetSettings.OPTIONS.all { it <= QuickTimerWidgetSettings.MAX }).isTrue()
+    }
+
+    @Test
     fun `an in-range quick-timer duration round-trips`() {
         assertThat(parseQuickTimerDuration(600_000L).inWholeMilliseconds).isEqualTo(600_000L)
     }

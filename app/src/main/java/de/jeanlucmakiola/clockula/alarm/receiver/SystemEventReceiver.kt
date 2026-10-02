@@ -2,10 +2,13 @@ package de.jeanlucmakiola.clockula.alarm.receiver
 
 import android.content.Context
 import android.content.Intent
+import androidx.glance.appwidget.updateAll
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchEngine
 import de.jeanlucmakiola.clockula.timer.TimerEngine
+import de.jeanlucmakiola.clockula.widget.AnalogClockWidget
+import de.jeanlucmakiola.clockula.widget.AnalogDateRefresh
 import de.jeanlucmakiola.floret.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -79,6 +82,10 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
                         // the notification re-posts with a freshly derived
                         // chronometer base (M7 D4, D17).
                         stopwatchEngine.onSystemTimeChanged()
+                        // The analog faces' date is drawn for the old day or
+                        // zone, and the midnight redraw armed for the old one.
+                        AnalogClockWidget().updateAll(context)
+                        AnalogDateRefresh.schedule(context)
                     }
                 }
             } finally {

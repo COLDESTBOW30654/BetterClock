@@ -28,7 +28,6 @@ import de.jeanlucmakiola.clockula.domain.format.ClockFormat
 import de.jeanlucmakiola.clockula.domain.widget.StopwatchWidgetModel
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchIntents
 import de.jeanlucmakiola.clockula.stopwatch.receiver.StopwatchActionReceiver
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.map
 import de.jeanlucmakiola.clockula.widget.di.WidgetEntryPoint
 import de.jeanlucmakiola.clockula.domain.widget.StopwatchWidgetPresenter
@@ -36,7 +35,6 @@ import de.jeanlucmakiola.clockula.domain.StopwatchRun
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
-import android.os.SystemClock
 
 /**
  * Reads the stopwatch run and its laps reactively, then renders [StopwatchWidgetContent].
@@ -52,9 +50,9 @@ fun StopwatchWidgetRoot(entryPoint: WidgetEntryPoint, initialRun: StopwatchRun, 
     val lapCount by remember { repository.laps().map { it.size } }.collectAsState(initial = initialLapCount)
     // The same instant the model is resolved at, so the chronometer's base
     // is exactly `now - elapsed`.
-    val elapsedRealtime = remember(run, lapCount) { SystemClock.elapsedRealtime() }
-    val model = remember(run, lapCount) { StopwatchWidgetPresenter.present(run, elapsedRealtime.milliseconds, lapCount) }
-    StopwatchWidgetContent(model, elapsedRealtime)
+    val elapsedRealtime = remember(run, lapCount) { entryPoint.elapsedRealtimeClock().elapsedRealtime() }
+    val model = remember(run, lapCount) { StopwatchWidgetPresenter.present(run, elapsedRealtime, lapCount) }
+    StopwatchWidgetContent(model, elapsedRealtime.inWholeMilliseconds)
 }
 
 /**
@@ -117,7 +115,7 @@ fun StopwatchWidgetContent(model: StopwatchWidgetModel, elapsedRealtimeNow: Long
     }
 }
 
-/** Under this height (one launcher row, give or take) the controls sit beside the readout. */
+/** Under this height the controls sit beside the readout. */
 private const val WIDE_BELOW_HEIGHT = 120f
 
 @Composable

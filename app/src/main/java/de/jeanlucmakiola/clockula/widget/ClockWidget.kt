@@ -7,6 +7,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import de.jeanlucmakiola.clockula.ui.widget.ClockWidgetRoot
+import de.jeanlucmakiola.clockula.ui.widget.widgetCities
 import de.jeanlucmakiola.clockula.widget.di.widgetEntryPoint
 
 /**
@@ -14,7 +15,7 @@ import de.jeanlucmakiola.clockula.widget.di.widgetEntryPoint
  * read reactively inside [ClockWidgetRoot] (`ui/widget/ClockWidgetContent.kt`)
  * from this instance's own Glance state (`widget/ClockWidgetState.kt`),
  * written by `ClockWidgetConfigActivity`; an instance placed with
- * configuration skipped has none set, which [parseStoredClockWidgetState]
+ * configuration skipped has none set, which `parseDigitalClockSettings`
  * resolves to the defaults that reproduce the pre-M11 layout.
  *
  * Reading that state via `currentState()` *inside* the composition — rather
@@ -33,8 +34,9 @@ class ClockWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val entryPoint = widgetEntryPoint(context)
+        val initialCities = widgetCities(entryPoint.worldClockRepository(), entryPoint.zoneNames())
         provideContent {
-            ClockWidgetRoot(entryPoint)
+            ClockWidgetRoot(entryPoint, initialCities)
         }
     }
 }

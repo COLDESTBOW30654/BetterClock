@@ -1,7 +1,6 @@
 package de.jeanlucmakiola.clockula.ui.widget
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -26,11 +25,9 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.size
-import de.jeanlucmakiola.clockula.MainActivity
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.widget.AnalogClockStyle
 import de.jeanlucmakiola.clockula.domain.widget.parseAnalogClockStyle
-import de.jeanlucmakiola.clockula.ui.shell.ShellNavigation
 import de.jeanlucmakiola.clockula.widget.WIDGET_ANALOG_STYLE_KEY
 
 /** Reads this instance's own [AnalogClockStyle] reactively, then renders [AnalogClockWidgetContent]. */
@@ -211,8 +208,8 @@ internal fun analogClockViews(context: Context, style: AnalogClockStyle, sideDp:
  * opposite the seconds dot, on the layout's separate date clock. Text cannot
  * live in a vector drawable, so this hand is a bitmap — an alpha mask, tinted by
  * `setSecondHandTintList` in the launcher so it still follows day/night.
- * The date goes stale at midnight until the next update; the provider's 30
- * minute `updatePeriodMillis` bounds that.
+ * It is redrawn at midnight and on a clock or zone change
+ * (`widget/AnalogDateRefresh.kt`).
  */
 private fun dateHand(context: Context): Bitmap {
     val px = 360
@@ -239,8 +236,3 @@ private fun dateHand(context: Context): Bitmap {
     canvas.drawText(date, 50 * unit, dateY - (metrics.ascent + metrics.descent) / 2, paint)
     return bitmap
 }
-
-private fun showWorldClockIntent(context: Context): Intent =
-    Intent(context, MainActivity::class.java)
-        .setAction(ShellNavigation.ACTION_SHOW_WORLD_CLOCK)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

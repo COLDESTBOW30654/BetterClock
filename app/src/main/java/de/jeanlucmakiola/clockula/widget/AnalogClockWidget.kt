@@ -1,6 +1,8 @@
 package de.jeanlucmakiola.clockula.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.Intent
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -34,4 +36,24 @@ class AnalogClockWidget : GlanceAppWidget() {
 
 class AnalogClockWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = AnalogClockWidget()
+
+    override fun onReceive(context: Context, intent: Intent) {
+        // Midnight: redraw every analog widget, as the platform's own update
+        // would, which re-arms the next one in `onUpdate`.
+        if (intent.action == AnalogDateRefresh.ACTION_REFRESH) {
+            onUpdate(context, AppWidgetManager.getInstance(context), AnalogDateRefresh.placedIds(context))
+            return
+        }
+        super.onReceive(context, intent)
+    }
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        AnalogDateRefresh.schedule(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        AnalogDateRefresh.cancel(context)
+    }
 }

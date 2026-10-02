@@ -1,10 +1,9 @@
 package de.jeanlucmakiola.clockula.ui.widget
 
-import android.content.Context
-import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
@@ -15,51 +14,56 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.currentState
 import androidx.glance.layout.Box
 import androidx.glance.layout.fillMaxSize
-import de.jeanlucmakiola.clockula.MainActivity
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockRepository
 import de.jeanlucmakiola.clockula.data.zones.ZoneNames
 import de.jeanlucmakiola.clockula.domain.widget.ClockWidgetPresenter
 import de.jeanlucmakiola.clockula.domain.widget.DigitalClockSettings
-import de.jeanlucmakiola.clockula.ui.shell.ShellNavigation
 import de.jeanlucmakiola.clockula.widget.WIDGET_DIGITAL_STYLE_KEY
 import de.jeanlucmakiola.clockula.widget.WIDGET_SHOW_DATE_KEY
 import de.jeanlucmakiola.clockula.widget.WIDGET_SHOW_WORLD_CLOCKS_KEY
 import de.jeanlucmakiola.clockula.widget.di.WidgetEntryPoint
 import de.jeanlucmakiola.clockula.widget.parseDigitalClockSettings
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** One resolved world clock for the digital widget: the zone id a `TextClock` ticks against, with its already-resolved city name. */
 data class ClockWidgetCity(val zoneId: String, val cityName: String)
 
-/** The world clocks the digital widget shows, resolved to city names — shared by the widget and its config preview. */
-internal suspend fun widgetCities(worldClocks: WorldClockRepository, zoneNames: ZoneNames): List<ClockWidgetCity> =
-    ClockWidgetPresenter.present(worldClocks.worldClocks().first()).map { clock ->
-        ClockWidgetCity(
-            zoneId = clock.zoneId,
-            cityName = clock.label?.takeIf(String::isNotBlank) ?: zoneNames.cityOf(clock.zoneId) ?: clock.zoneId,
-        )
+/** The world clocks the digital widget shows, resolved to city names, as they change. */
+internal fun widgetCitiesFlow(worldClocks: WorldClockRepository, zoneNames: ZoneNames): Flow<List<ClockWidgetCity>> =
+    worldClocks.worldClocks().map { clocks ->
+        ClockWidgetPresenter.present(clocks).map { clock ->
+            ClockWidgetCity(
+                zoneId = clock.zoneId,
+                cityName = clock.label?.takeIf(String::isNotBlank) ?: zoneNames.cityOf(clock.zoneId) ?: clock.zoneId,
+            )
+        }
     }
 
+/** [widgetCitiesFlow]'s current value — for the config preview and a session's first frame. */
+internal suspend fun widgetCities(worldClocks: WorldClockRepository, zoneNames: ZoneNames): List<ClockWidgetCity> =
+    widgetCitiesFlow(worldClocks, zoneNames).first()
+
 /**
- * Reads this widget instance's own state — reactively, so a config-screen
- * save that lands on a still-live Glance session (see `widget/ClockWidget.kt`)
- * recomposes with the new values instead of the ones the session started
- * with — then renders [ClockWidgetContent].
+ * Reads this widget instance's own state and the world clocks — both
+ * reactively, so a config-screen save or a world-clock edit that lands on a
+ * still-live Glance session (see `widget/ClockWidget.kt`) recomposes with the
+ * new values instead of the ones the session started with — then renders
+ * [ClockWidgetContent]. [initialCities] only makes the first frame right.
  */
 @Composable
-fun ClockWidgetRoot(entryPoint: WidgetEntryPoint) {
+fun ClockWidgetRoot(entryPoint: WidgetEntryPoint, initialCities: List<ClockWidgetCity>) {
     val prefs = currentState<Preferences>()
     val settings = parseDigitalClockSettings(
         style = prefs[WIDGET_DIGITAL_STYLE_KEY],
         showDate = prefs[WIDGET_SHOW_DATE_KEY],
         showWorldClocks = prefs[WIDGET_SHOW_WORLD_CLOCKS_KEY],
     )
-    val showWorldClocks = settings.showWorldClocks
-    val cities by produceState(initialValue = emptyList<ClockWidgetCity>(), showWorldClocks) {
-        value = if (showWorldClocks) widgetCities(entryPoint.worldClockRepository(), entryPoint.zoneNames()) else emptyList()
-    }
+    val cities by remember { widgetCitiesFlow(entryPoint.worldClockRepository(), entryPoint.zoneNames()) }
+        .collectAsState(initial = initialCities)
 
-    ClockWidgetContent(cities = cities, settings = settings)
+    ClockWidgetContent(cities = if (settings.showWorldClocks) cities else emptyList(), settings = settings)
 }
 
 /**
@@ -80,8 +84,3 @@ fun ClockWidgetContent(cities: List<ClockWidgetCity>, settings: DigitalClockSett
         )
     }
 }
-
-private fun showWorldClockIntent(context: Context): Intent =
-    Intent(context, MainActivity::class.java)
-        .setAction(ShellNavigation.ACTION_SHOW_WORLD_CLOCK)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

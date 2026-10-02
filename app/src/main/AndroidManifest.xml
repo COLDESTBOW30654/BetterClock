@@ -284,8 +284,9 @@
              app's widget: APPWIDGET_UPDATE is a platform-delivered broadcast,
              never a door another app can open by naming the action itself.
              updatePeriodMillis is 0 in every provider-info XML — WidgetSync
-             is the one refresh trigger (the quick-timer widget has no live
-             state, so it is refreshed only by its own config save). -->
+             is the one refresh trigger for the data widgets, and the analog
+             widget's date is redrawn at midnight and on a clock or zone
+             change (widget/AnalogDateRefresh.kt). -->
         <receiver
             android:name=".widget.NextAlarmWidgetReceiver"
             android:exported="true">

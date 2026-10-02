@@ -6,10 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import de.jeanlucmakiola.clockula.domain.widget.AnalogClockStyle
 import de.jeanlucmakiola.clockula.domain.widget.DigitalClockSettings
 import de.jeanlucmakiola.clockula.domain.widget.DigitalClockStyle
-import de.jeanlucmakiola.clockula.domain.widget.QuickTimerWidgetSettings
-import de.jeanlucmakiola.clockula.domain.widget.parseAnalogClockStyle
 import de.jeanlucmakiola.clockula.domain.widget.parseDigitalClockStyle
-import de.jeanlucmakiola.clockula.domain.widget.parseQuickTimerDuration
 
 /** Per-instance Glance state key holding the digital widget's [DigitalClockStyle] ([name]). */
 internal val WIDGET_DIGITAL_STYLE_KEY = stringPreferencesKey("digital_style")
@@ -35,9 +32,3 @@ internal fun parseDigitalClockSettings(style: String?, showDate: Boolean?, showW
         showDate = showDate ?: true,
         showWorldClocks = showWorldClocks ?: false,
     )
-
-internal fun quickTimerSettings(durationMillis: Long?): QuickTimerWidgetSettings =
-    QuickTimerWidgetSettings(duration = parseQuickTimerDuration(durationMillis))
-
-internal val QuickTimerWidgetSettings.durationMillis: Long
-    get() = duration.inWholeMilliseconds

@@ -6,10 +6,15 @@ import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.data.stopwatch.StopwatchRepository
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockRepository
+import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.updateAll
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,8 +29,11 @@ import kotlin.time.Duration.Companion.milliseconds
  * because the process is alive whenever those run — it touches no engine
  * itself, only re-renders.
  *
- * The quick-timer widget follows the timers too: it shows the countdown of
- * the timer it started (`widget/QuickTimerWidget.kt`).
+ * Each flow re-renders only the widgets that read it: a stopwatch lap redraws
+ * the stopwatch, not the clocks. The quick-timer widget follows the timers,
+ * since it shows the countdown of the timer it started
+ * (`widget/QuickTimerWidget.kt`). The analog clock reads none of them; its
+ * date is kept current by [AnalogDateRefresh].
  *
  * Started once, from [de.jeanlucmakiola.clockula.ClockulaApp.onCreate], in the
  * app's `@ApplicationScope` — never driven by a `Ticker`, so an idle home
@@ -40,37 +48,25 @@ class WidgetSync @Inject constructor(
     private val worldClocks: WorldClockRepository,
 ) {
 
+    suspend fun run(): Unit = coroutineScope {
+        sync(alarmEngine.upcoming(), NextAlarmWidget())
+        sync(timers.timers(), TimerWidget(), QuickTimerWidget())
+        // A lap leaves the run untouched, so the lap count is watched too.
+        sync(combine(stopwatch.run(), stopwatch.laps()) { run, laps -> run to laps.size }, StopwatchWidget())
+        sync(worldClocks.worldClocks(), ClockWidget())
+    }
+
     @OptIn(FlowPreview::class)
-    suspend fun run() {
-        combine(
-            alarmEngine.upcoming(),
-            timers.timers(),
-            // A lap leaves the run untouched, so the lap count is watched too.
-            combine(stopwatch.run(), stopwatch.laps()) { run, laps -> run to laps.size },
-            worldClocks.worldClocks(),
-        ) { upcoming, timerRows, stopwatchRun, clocks ->
-            WidgetSyncState(upcoming, timerRows, stopwatchRun, clocks)
-        }
+    private fun CoroutineScope.sync(source: Flow<*>, vararg widgets: GlanceAppWidget) = launch {
+        source
             .distinctUntilChanged()
             // A burst of writes (an import's replace-all, a reorder) collapses
             // to one redraw rather than one per row.
             .debounce(DEBOUNCE)
-            .collect { updateAll() }
-    }
-
-    private suspend fun updateAll() {
-        NextAlarmWidget().updateAll(context)
-        TimerWidget().updateAll(context)
-        StopwatchWidget().updateAll(context)
-        ClockWidget().updateAll(context)
-        AnalogClockWidget().updateAll(context)
-        QuickTimerWidget().updateAll(context)
+            .collect { widgets.forEach { it.updateAll(context) } }
     }
 
     private companion object {
         val DEBOUNCE = 150.milliseconds
     }
 }
-
-/** `combine` has no tuple wider than a `Triple`; this is the four-flow one. */
-private data class WidgetSyncState<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)

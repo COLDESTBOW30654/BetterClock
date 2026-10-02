@@ -5,19 +5,27 @@ import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-/** One quick-timer widget instance's own pick: the duration it starts on tap. */
-data class QuickTimerWidgetSettings(val duration: Duration = DEFAULT) {
-    companion object {
-        val DEFAULT: Duration = 5.minutes
-    }
+/** The quick-timer widget's one setting: the duration it starts on tap. */
+object QuickTimerWidgetSettings {
+    val DEFAULT: Duration = 5.minutes
+
+    /**
+     * 59:59 — the Scallop's readout is sized for "MM:SS", so the widget never
+     * offers (or reads back) anything that would format as "H:MM:SS".
+     */
+    val MAX: Duration = 59.minutes + 59.seconds
+
+    /** What the config screen offers: the Timers screen's own built-in quick starts, up to [MAX]. */
+    val OPTIONS: List<Duration> = TimerPresets.BUILT_IN.filter { it <= MAX }
 }
 
-/** Anything unreadable, or out of [TimerPresets]' own sane range, falls back to [QuickTimerWidgetSettings.DEFAULT]. */
+/** Anything unreadable, or outside [TimerPresets.MIN]..[QuickTimerWidgetSettings.MAX], falls back to [QuickTimerWidgetSettings.DEFAULT]. */
 fun parseQuickTimerDuration(raw: Long?): Duration {
     val duration = raw?.milliseconds
-    return duration?.takeIf { it in TimerPresets.MIN..TimerPresets.MAX } ?: QuickTimerWidgetSettings.DEFAULT
+    return duration?.takeIf { it in TimerPresets.MIN..QuickTimerWidgetSettings.MAX } ?: QuickTimerWidgetSettings.DEFAULT
 }
 
 /**

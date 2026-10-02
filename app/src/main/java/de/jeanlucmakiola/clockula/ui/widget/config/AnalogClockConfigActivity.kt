@@ -1,20 +1,9 @@
 package de.jeanlucmakiola.clockula.ui.widget.config
 
-import android.appwidget.AppWidgetManager
-import android.content.Intent
-import android.os.Bundle
 import android.widget.FrameLayout
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,24 +13,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
-import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.R
-import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.domain.widget.AnalogClockStyle
 import de.jeanlucmakiola.clockula.domain.widget.parseAnalogClockStyle
-import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 import de.jeanlucmakiola.clockula.ui.widget.analogClockViews
 import de.jeanlucmakiola.clockula.widget.AnalogClockWidget
 import de.jeanlucmakiola.clockula.widget.WIDGET_ANALOG_STYLE_KEY
-import de.jeanlucmakiola.floret.prefs.Appearance
-import de.jeanlucmakiola.floret.prefs.isDark
-import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * The analog widget's entire configuration: a style pick, nothing else — this
@@ -49,63 +30,33 @@ import javax.inject.Inject
  * straight away, as the reference picker does (no separate "Save" step).
  */
 @AndroidEntryPoint
-class AnalogClockConfigActivity : ComponentActivity() {
+class AnalogClockConfigActivity : WidgetConfigActivity() {
 
-    @Inject lateinit var settingsPrefs: SettingsPrefs
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val appWidgetId = intent?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-            ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        setResult(RESULT_CANCELED, resultIntent(appWidgetId))
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
-            finish()
-            return
+    @Composable
+    override fun Content() {
+        var style by remember { mutableStateOf(AnalogClockStyle.ROUND) }
+        LaunchedEffect(glanceId) {
+            val state = getAppWidgetState(this@AnalogClockConfigActivity, PreferencesGlanceStateDefinition, glanceId)
+            style = parseAnalogClockStyle(state[WIDGET_ANALOG_STYLE_KEY])
         }
-        // A stale id (the widget removed meanwhile) or one that isn't ours
-        // throws here; there is nothing to configure, so just close.
-        val glanceId = runCatching { GlanceAppWidgetManager(this).getGlanceIdBy(appWidgetId) }.getOrNull()
-        if (glanceId == null) {
-            finish()
-            return
-        }
-        enableEdgeToEdge()
-
-        setContent {
-            val appearance by settingsPrefs.appearance.collectAsState(initial = Appearance())
-            var style by remember { mutableStateOf(AnalogClockStyle.ROUND) }
-            LaunchedEffect(glanceId) {
-                val state = getAppWidgetState(this@AnalogClockConfigActivity, PreferencesGlanceStateDefinition, glanceId)
-                style = parseAnalogClockStyle(state[WIDGET_ANALOG_STYLE_KEY])
-            }
-            val darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())
-            ClockulaTheme(darkTheme = darkTheme, dynamicColor = appearance.dynamicColor) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}
-                WidgetStylePicker(
-                    title = stringResource(R.string.widget_analog_config_title),
-                    options = AnalogClockStyle.entries,
-                    selected = style,
-                    label = { stringResource(analogStyleLabel(it)) },
-                    preview = { AnalogStylePreview(it) },
-                    onSelect = { picked ->
-                        style = picked
-                        lifecycleScope.launch {
-                            updateAppWidgetState(this@AnalogClockConfigActivity, glanceId) { prefs ->
-                                prefs[WIDGET_ANALOG_STYLE_KEY] = picked.name
-                            }
-                            AnalogClockWidget().update(this@AnalogClockConfigActivity, glanceId)
-                            setResult(RESULT_OK, resultIntent(appWidgetId))
-                            finish()
-                        }
-                    },
-                    onDismiss = { finish() },
-                )
-            }
-        }
+        WidgetStylePicker(
+            title = stringResource(R.string.widget_analog_config_title),
+            options = AnalogClockStyle.entries,
+            selected = style,
+            label = { stringResource(analogStyleLabel(it)) },
+            preview = { AnalogStylePreview(it) },
+            onSelect = { picked ->
+                style = picked
+                save {
+                    updateAppWidgetState(this@AnalogClockConfigActivity, glanceId) { prefs ->
+                        prefs[WIDGET_ANALOG_STYLE_KEY] = picked.name
+                    }
+                    AnalogClockWidget().update(this@AnalogClockConfigActivity, glanceId)
+                }
+            },
+            onDismiss = ::dismiss,
+        )
     }
-
-    private fun resultIntent(appWidgetId: Int) =
-        Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
 }
 
 internal fun analogStyleLabel(style: AnalogClockStyle): Int = when (style) {

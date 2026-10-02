@@ -142,7 +142,9 @@ private fun Running(context: Context, item: TimerWidgetItem, elapsedRealtimeNow:
 /**
  * The one layout both states share: [icon] over a time readout, sized for
  * five characters ("01:02", what a running chronometer shows) so the readout
- * keeps its size from rest to running and fits the shape's inner ~60%.
+ * keeps its size from rest to running and fits the shape's inner ~60%. The
+ * duration is capped at 59:59 (`QuickTimerWidgetSettings.MAX`), so a time
+ * never needs more.
  */
 @Composable
 private fun GlyphOverTime(

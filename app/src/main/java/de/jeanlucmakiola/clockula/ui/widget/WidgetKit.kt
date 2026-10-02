@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.ui.widget
 
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.util.TypedValue
 import android.widget.RemoteViews
@@ -30,9 +31,11 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.size
 import androidx.glance.layout.wrapContentSize
 import androidx.glance.unit.ColorProvider
+import de.jeanlucmakiola.clockula.MainActivity
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaDarkFallback
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaLightFallback
+import de.jeanlucmakiola.clockula.ui.shell.ShellNavigation
 import de.jeanlucmakiola.floret.glance.FloretGlanceTheme
 import de.jeanlucmakiola.floret.glance.WidgetThemeMode
 import java.util.Locale
@@ -180,6 +183,12 @@ internal fun CenteredSquare(side: Dp, onClick: Action, content: @Composable () -
         }
     }
 }
+
+/** Opens the app on World clock — where both clock widgets lead. */
+internal fun showWorldClockIntent(context: Context): Intent =
+    Intent(context, MainActivity::class.java)
+        .setAction(ShellNavigation.ACTION_SHOW_WORLD_CLOCK)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 internal fun currentLocale(context: Context): Locale =
     ConfigurationCompat.getLocales(context.resources.configuration).get(0) ?: Locale.getDefault()

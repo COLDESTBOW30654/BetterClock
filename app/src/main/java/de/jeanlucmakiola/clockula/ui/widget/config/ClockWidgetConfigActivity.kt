@@ -1,28 +1,17 @@
 package de.jeanlucmakiola.clockula.ui.widget.config
 
-import android.appwidget.AppWidgetManager
-import android.content.Intent
-import android.os.Bundle
 import android.widget.FrameLayout
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -34,20 +23,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
-import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.R
-import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockRepository
 import de.jeanlucmakiola.clockula.data.zones.ZoneNames
 import de.jeanlucmakiola.clockula.domain.widget.DigitalClockSettings
 import de.jeanlucmakiola.clockula.domain.widget.DigitalClockStyle
 import de.jeanlucmakiola.clockula.domain.widget.showsWorldClocks
-import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 import de.jeanlucmakiola.clockula.ui.widget.ClockWidgetCity
 import de.jeanlucmakiola.clockula.ui.widget.digitalClockViews
 import de.jeanlucmakiola.clockula.ui.widget.widgetCities
@@ -59,83 +44,50 @@ import de.jeanlucmakiola.clockula.widget.parseDigitalClockSettings
 import de.jeanlucmakiola.floret.components.FullScreenPicker
 import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
-import de.jeanlucmakiola.floret.prefs.Appearance
-import de.jeanlucmakiola.floret.prefs.isDark
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/**
- * Picks the digital widget instance's style and the two switches. Runs when
- * the widget is placed (below API 31, or whenever the launcher doesn't honour
- * `configuration_optional`) and again from "Edit widget".
- */
+/** Picks the digital widget instance's style and the two switches. */
 @AndroidEntryPoint
-class ClockWidgetConfigActivity : ComponentActivity() {
+class ClockWidgetConfigActivity : WidgetConfigActivity() {
 
-    @Inject lateinit var settingsPrefs: SettingsPrefs
     @Inject lateinit var worldClockRepository: WorldClockRepository
     @Inject lateinit var zoneNames: ZoneNames
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val appWidgetId = intent?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-            ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        // Backing out cancels the placement, as the framework expects.
-        setResult(RESULT_CANCELED, resultIntent(appWidgetId))
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
-            finish()
-            return
+    @Composable
+    override fun Content() {
+        // `null` until this instance's stored settings are read: the screen
+        // (and its OK) only appears then, so neither an early save nor a
+        // late load can write defaults over what the user has.
+        var settings by remember { mutableStateOf<DigitalClockSettings?>(null) }
+        val cities by produceState(initialValue = emptyList<ClockWidgetCity>()) {
+            value = widgetCities(worldClockRepository, zoneNames)
         }
-        // A stale id (the widget removed meanwhile) or one that isn't ours
-        // throws here; there is nothing to configure, so just close.
-        val glanceId = runCatching { GlanceAppWidgetManager(this).getGlanceIdBy(appWidgetId) }.getOrNull()
-        if (glanceId == null) {
-            finish()
-            return
+        LaunchedEffect(glanceId) {
+            val state = getAppWidgetState(this@ClockWidgetConfigActivity, PreferencesGlanceStateDefinition, glanceId)
+            settings = parseDigitalClockSettings(
+                style = state[WIDGET_DIGITAL_STYLE_KEY],
+                showDate = state[WIDGET_SHOW_DATE_KEY],
+                showWorldClocks = state[WIDGET_SHOW_WORLD_CLOCKS_KEY],
+            )
         }
-        enableEdgeToEdge()
-
-        setContent {
-            val appearance by settingsPrefs.appearance.collectAsState(initial = Appearance())
-            var settings by remember { mutableStateOf(DigitalClockSettings()) }
-            val cities by produceState(initialValue = emptyList<ClockWidgetCity>()) {
-                value = widgetCities(worldClockRepository, zoneNames)
-            }
-            LaunchedEffect(glanceId) {
-                val state = getAppWidgetState(this@ClockWidgetConfigActivity, PreferencesGlanceStateDefinition, glanceId)
-                settings = parseDigitalClockSettings(
-                    style = state[WIDGET_DIGITAL_STYLE_KEY],
-                    showDate = state[WIDGET_SHOW_DATE_KEY],
-                    showWorldClocks = state[WIDGET_SHOW_WORLD_CLOCKS_KEY],
-                )
-            }
-            val darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())
-            ClockulaTheme(darkTheme = darkTheme, dynamicColor = appearance.dynamicColor) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}
-                ClockWidgetConfigScreen(
-                    settings = settings,
-                    cities = cities,
-                    onSettingsChange = { settings = it },
-                    onSave = {
-                        lifecycleScope.launch {
-                            updateAppWidgetState(this@ClockWidgetConfigActivity, glanceId) { prefs ->
-                                prefs[WIDGET_DIGITAL_STYLE_KEY] = settings.style.name
-                                prefs[WIDGET_SHOW_DATE_KEY] = settings.showDate
-                                prefs[WIDGET_SHOW_WORLD_CLOCKS_KEY] = settings.showWorldClocks
-                            }
-                            ClockWidget().update(this@ClockWidgetConfigActivity, glanceId)
-                            setResult(RESULT_OK, resultIntent(appWidgetId))
-                            finish()
-                        }
-                    },
-                    onDismiss = { finish() },
-                )
-            }
-        }
+        val current = settings ?: return
+        ClockWidgetConfigScreen(
+            settings = current,
+            cities = cities,
+            onSettingsChange = { settings = it },
+            onSave = {
+                save {
+                    updateAppWidgetState(this@ClockWidgetConfigActivity, glanceId) { prefs ->
+                        prefs[WIDGET_DIGITAL_STYLE_KEY] = current.style.name
+                        prefs[WIDGET_SHOW_DATE_KEY] = current.showDate
+                        prefs[WIDGET_SHOW_WORLD_CLOCKS_KEY] = current.showWorldClocks
+                    }
+                    ClockWidget().update(this@ClockWidgetConfigActivity, glanceId)
+                }
+            },
+            onDismiss = ::dismiss,
+        )
     }
-
-    private fun resultIntent(appWidgetId: Int) =
-        Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
 }
 
 @Composable
