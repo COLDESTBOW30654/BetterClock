@@ -4,7 +4,11 @@
      Circle face, running — the shape with its readout, the circular pause
      against its lower-left edge, lap and reset in the pill at its upper
      right. Fixed at a size that fits two cells. -->
+<!-- android:tint, not app:tint: the launcher inflates this as RemoteViews,
+     where AppCompat attributes never apply. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UseAppTint"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 

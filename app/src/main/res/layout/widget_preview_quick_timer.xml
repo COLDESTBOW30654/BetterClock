@@ -2,7 +2,11 @@
 <!-- The widget picker's preview of the quick-timer widget (`previewLayout`,
      API 31+): a static stand-in for `ui/widget/QuickTimerWidgetContent.kt`
      at rest — the Scallop with a play glyph over its default 05:00. -->
+<!-- android:tint, not app:tint: the launcher inflates this as RemoteViews,
+     where AppCompat attributes never apply. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UseAppTint"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
