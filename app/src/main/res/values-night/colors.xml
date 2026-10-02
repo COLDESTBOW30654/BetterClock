@@ -20,6 +20,9 @@
     <color name="widget_primary">#FFCEE2BA</color>
     <color name="widget_primary_container">#FF4A583B</color>
     <color name="widget_on_primary_container">#FFE8F6D9</color>
+    <color name="widget_on_primary">#FF213510</color>
+    <color name="widget_secondary_container">#FF3D4A35</color>
+    <color name="widget_on_secondary_container">#FFD8E7CB</color>
     <color name="widget_tertiary">#FFA5CEC7</color>
     <color name="widget_tertiary_container">#FF244D48</color>
     <color name="widget_on_tertiary_container">#FFC1ECE4</color>

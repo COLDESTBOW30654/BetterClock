@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget picker's preview of the next-alarm widget (`previewLayout`,
+     API 31+): a static stand-in for `ui/widget/NextAlarmWidgetContent.kt` —
+     the Cookie alarm badge, a day, a time and a label on the surface card. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_card"
+    android:backgroundTint="@color/widget_surface"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="14dp">
+
+    <ImageView
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:background="@drawable/widget_shape_cookie"
+        android:backgroundTint="@color/widget_primary_container"
+        android:importantForAccessibility="no"
+        android:padding="13dp"
+        android:src="@drawable/widget_ic_alarm"
+        android:tint="@color/widget_on_primary_container" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="@string/widget_next_alarm_today"
+            android:textColor="@color/widget_primary"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/widget_preview_alarm_time"
+            android:textColor="@color/widget_on_surface"
+            android:textSize="30sp" />
+
+    </LinearLayout>
+
+</LinearLayout>

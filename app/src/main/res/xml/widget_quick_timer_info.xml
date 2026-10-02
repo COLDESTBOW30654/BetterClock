@@ -10,6 +10,7 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:previewImage="@mipmap/ic_launcher"
+    android:previewLayout="@layout/widget_preview_quick_timer"
     android:description="@string/widget_quick_timer_description"
     android:configure="de.jeanlucmakiola.clockula.ui.widget.config.QuickTimerConfigActivity"
     android:widgetFeatures="reconfigurable|configuration_optional" />

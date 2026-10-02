@@ -34,6 +34,9 @@
     <color name="widget_primary">#FF5C6A4E</color>
     <color name="widget_primary_container">#FFD7E8C6</color>
     <color name="widget_on_primary_container">#FF1D2A10</color>
+    <color name="widget_on_primary">#FFFFFFFF</color>
+    <color name="widget_secondary_container">#FFDCE7D0</color>
+    <color name="widget_on_secondary_container">#FF161E10</color>
     <color name="widget_tertiary">#FF3D6660</color>
     <color name="widget_tertiary_container">#FFCCE8E3</color>
     <color name="widget_on_tertiary_container">#FF05201C</color>

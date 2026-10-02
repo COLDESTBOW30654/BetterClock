@@ -20,6 +20,9 @@ internal val WIDGET_SHOW_WORLD_CLOCKS_KEY = booleanPreferencesKey("show_world_cl
 /** Per-instance Glance state key holding the analog widget's [AnalogClockStyle] ([name]). */
 internal val WIDGET_ANALOG_STYLE_KEY = stringPreferencesKey("analog_style")
 
+/** Per-instance Glance state key holding the stopwatch widget's `StopwatchWidgetStyle` ([name]). */
+internal val WIDGET_STOPWATCH_STYLE_KEY = stringPreferencesKey("stopwatch_style")
+
 /** Per-instance Glance state key holding the quick-timer widget's configured duration, in millis. */
 internal val WIDGET_QUICK_TIMER_DURATION_KEY = longPreferencesKey("quick_timer_duration_millis")
 

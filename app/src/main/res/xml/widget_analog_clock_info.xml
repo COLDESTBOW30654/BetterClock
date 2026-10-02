@@ -9,7 +9,6 @@
     android:updatePeriodMillis="0"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:description="@string/widget_analog_description"
     android:configure="de.jeanlucmakiola.clockula.ui.widget.config.AnalogClockConfigActivity"
-    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:widgetFeatures="reconfigurable"
     android:previewLayout="@layout/widget_analog_plain" />

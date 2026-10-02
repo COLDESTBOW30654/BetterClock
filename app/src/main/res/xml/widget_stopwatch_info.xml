@@ -10,4 +10,6 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:previewImage="@mipmap/ic_launcher"
-    android:description="@string/widget_stopwatch_description" />
+    android:previewLayout="@layout/widget_preview_stopwatch"
+    android:configure="de.jeanlucmakiola.clockula.ui.widget.config.StopwatchConfigActivity"
+    android:widgetFeatures="reconfigurable" />

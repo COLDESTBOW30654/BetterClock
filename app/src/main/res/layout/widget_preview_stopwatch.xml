@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget picker's preview of the stopwatch widget (`previewLayout`,
+     API 31+): a static stand-in for `ui/widget/StopwatchWidgetContent.kt`'s
+     Circle face, running — the shape with its readout, the circular pause
+     against its lower-left edge, lap and reset in the pill at its upper
+     right. Fixed at a size that fits two cells. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <FrameLayout
+        android:layout_width="112dp"
+        android:layout_height="112dp"
+        android:layout_gravity="center">
+
+        <TextView
+            android:layout_width="94dp"
+            android:layout_height="94dp"
+            android:layout_gravity="center"
+            android:background="@drawable/widget_bg_circle"
+            android:backgroundTint="@color/widget_primary_container"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/widget_preview_stopwatch_time"
+            android:textColor="@color/widget_on_primary_container"
+            android:textSize="19sp" />
+
+        <ImageView
+            android:layout_width="31dp"
+            android:layout_height="31dp"
+            android:layout_gravity="bottom|start"
+            android:layout_margin="7dp"
+            android:background="@drawable/widget_bg_circle"
+            android:backgroundTint="@color/widget_primary"
+            android:importantForAccessibility="no"
+            android:padding="9dp"
+            android:src="@drawable/widget_ic_pause"
+            android:tint="@color/widget_on_primary" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="22dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="7dp"
+            android:background="@drawable/widget_bg_pill"
+            android:backgroundTint="@color/widget_tertiary_container"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:importantForAccessibility="no"
+                android:padding="5dp"
+                android:src="@drawable/widget_ic_flag"
+                android:tint="@color/widget_on_tertiary_container" />
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:importantForAccessibility="no"
+                android:padding="5dp"
+                android:src="@drawable/widget_ic_replay"
+                android:tint="@color/widget_on_tertiary_container" />
+
+        </LinearLayout>
+
+    </FrameLayout>
+
+</FrameLayout>

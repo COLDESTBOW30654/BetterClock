@@ -31,7 +31,7 @@ class ManifestRulesTest {
     }
 
     @Test
-    fun `exactly the launcher, the door, the three widget configurators and the six widget receivers are exported`() {
+    fun `exactly the launcher, the door, the four widget configurators and the six widget receivers are exported`() {
         val exported = Regex("<(activity|service|receiver|provider)\\b[\\s\\S]*?(?:/>|</\\1>)")
             .findAll(text)
             .map { it.value }
@@ -43,15 +43,16 @@ class ManifestRulesTest {
         // it as a widget provider at all, and `the six widget receivers
         // answer only APPWIDGET_UPDATE` pins that each one is guarded to
         // that one platform-delivered broadcast and nothing wider. M11 adds
-        // three widget config activities: exported for the same reason —
+        // four widget config activities: exported for the same reason —
         // only the launcher can start an `APPWIDGET_CONFIGURE` activity
-        // cross-package — and guarded to that one action by `the three
+        // cross-package — and guarded to that one action by `the four
         // widget configurators answer only APPWIDGET_CONFIGURE` below.
         assertThat(exported).containsExactly(
             ".MainActivity",
             ".interop.AlarmClockActivity",
             ".ui.widget.config.ClockWidgetConfigActivity",
             ".ui.widget.config.AnalogClockConfigActivity",
+            ".ui.widget.config.StopwatchConfigActivity",
             ".ui.widget.config.QuickTimerConfigActivity",
             ".widget.NextAlarmWidgetReceiver",
             ".widget.TimerWidgetReceiver",
@@ -64,14 +65,15 @@ class ManifestRulesTest {
 
     /**
      * M11: the mirror of `the six widget receivers answer only
-     * APPWIDGET_UPDATE` for the three widget config activities — being
+     * APPWIDGET_UPDATE` for the four widget config activities — being
      * exported cannot be widened into a second, wider surface by accident.
      */
     @Test
-    fun `the three widget configurators answer only APPWIDGET_CONFIGURE`() {
+    fun `the four widget configurators answer only APPWIDGET_CONFIGURE`() {
         val configurators = listOf(
             ".ui.widget.config.ClockWidgetConfigActivity",
             ".ui.widget.config.AnalogClockConfigActivity",
+            ".ui.widget.config.StopwatchConfigActivity",
             ".ui.widget.config.QuickTimerConfigActivity",
         )
         for (name in configurators) {

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- `MaterialShapes.Sunny` (`values/widget_shapes.xml`), white so its user
+     tints it — see `widget_bg_card.xml`. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="@string/widget_shape_path_sunny"
+        android:fillColor="#FFFFFFFF" />
+</vector>
