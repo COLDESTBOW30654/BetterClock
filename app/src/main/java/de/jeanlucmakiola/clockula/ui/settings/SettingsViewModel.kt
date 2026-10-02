@@ -96,6 +96,9 @@ class SettingsViewModel @Inject internal constructor(
     internal val ringtonePicker: StateFlow<Pair<DefaultRingtoneKind, RingtonePickerUiState>?> =
         _ringtonePicker.asStateFlow()
 
+    /** The sound the picker is auditioning, so its row can offer to stop it. */
+    val previewPlaying: StateFlow<String?> = preview.playing
+
     /** What the previewer is sounding, so the next preview knows to stop it first. */
     private var previewing: String? = null
 

@@ -56,6 +56,7 @@ fun AlarmEditorScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picker by viewModel.ringtonePicker.collectAsStateWithLifecycle()
+    val previewPlaying by viewModel.previewPlaying.collectAsStateWithLifecycle()
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     val formatTime = rememberAlarmTimeFormatter()
 
@@ -120,6 +121,7 @@ fun AlarmEditorScreen(
             state = pickerState,
             defaultUri = editing?.defaults?.alarmRingtoneUri,
             onChoose = viewModel::onRingtoneChosen,
+            playingUri = previewPlaying,
             onPreview = viewModel::onPreview,
             onPickFile = { pickDocument.launch(arrayOf(AUDIO_MIME)) },
             onDismiss = viewModel::onCloseRingtonePicker,

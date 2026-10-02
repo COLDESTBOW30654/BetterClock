@@ -83,6 +83,7 @@ fun SettingsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val ringtonePicker by viewModel.ringtonePicker.collectAsStateWithLifecycle()
+    val previewPlaying by viewModel.previewPlaying.collectAsStateWithLifecycle()
     val zonePicker by viewModel.zonePicker.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
 
@@ -134,6 +135,7 @@ fun SettingsScreen(
             defaultUri = null,
             appDefaultLabel = stringResource(R.string.ringtone_device_default),
             onChoose = viewModel::onRingtoneChosen,
+            playingUri = previewPlaying,
             onPreview = viewModel::onPreview,
             onPickFile = { pickDocument.launch(arrayOf(AUDIO_MIME)) },
             onDismiss = viewModel::onCloseRingtonePicker,

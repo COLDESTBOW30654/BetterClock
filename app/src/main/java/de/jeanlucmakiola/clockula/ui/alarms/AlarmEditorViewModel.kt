@@ -68,6 +68,9 @@ class AlarmEditorViewModel @Inject internal constructor(
     /** Null while the picker is closed. */
     val ringtonePicker: StateFlow<RingtonePickerUiState?> = _ringtonePicker.asStateFlow()
 
+    /** The sound the picker is auditioning, so its row can offer to stop it. */
+    val previewPlaying: StateFlow<String?> = preview.playing
+
     /** What the previewer is sounding, so the next preview knows to stop it. */
     private var previewing: String? = null
 

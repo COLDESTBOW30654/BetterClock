@@ -8,6 +8,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import de.jeanlucmakiola.clockula.domain.MediaSources
 import de.jeanlucmakiola.floret.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -37,6 +40,10 @@ class SystemRingtonePreviewer @Inject constructor(
 
     @Volatile
     private var player: MediaPlayer? = null
+
+    private val _playing = MutableStateFlow<String?>(null)
+
+    override val playing: StateFlow<String?> = _playing.asStateFlow()
 
     /** Set by [stop], so a player that finished preparing after it is released too. */
     @Volatile
@@ -74,9 +81,13 @@ class SystemRingtonePreviewer @Inject constructor(
                 return
             }
             player = prepared
+            _playing.value = uri
             prepared.setOnCompletionListener { finished ->
                 release(finished)
-                if (player === finished) player = null
+                if (player === finished) {
+                    player = null
+                    _playing.value = null
+                }
             }
             runCatching { prepared.start() }
         }
@@ -87,6 +98,7 @@ class SystemRingtonePreviewer @Inject constructor(
         stopped = true
         player?.let(::release)
         player = null
+        _playing.value = null
     }
 
     private fun prepare(uri: Uri): MediaPlayer? {

@@ -53,6 +53,7 @@ fun TimerEditorScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picker by viewModel.ringtonePicker.collectAsStateWithLifecycle()
+    val previewPlaying by viewModel.previewPlaying.collectAsStateWithLifecycle()
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
 
     // Registered unconditionally, and deliberately not inside the `picker?.let`
@@ -109,6 +110,7 @@ fun TimerEditorScreen(
             state = pickerState,
             defaultUri = editing?.defaults?.timerRingtoneUri,
             onChoose = viewModel::onRingtoneChosen,
+            playingUri = previewPlaying,
             onPreview = viewModel::onPreview,
             onPickFile = { pickDocument.launch(arrayOf(AUDIO_MIME)) },
             onDismiss = viewModel::onCloseRingtonePicker,

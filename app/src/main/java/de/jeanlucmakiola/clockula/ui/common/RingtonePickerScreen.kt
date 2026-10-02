@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,7 +38,8 @@ import de.jeanlucmakiola.floret.components.positionOf
  *
  * "Choose from files…" and "Choose from a music app…" are action rows rather
  * than options, so the option list stays a list of selectable states. Each
- * unselected row can be auditioned through the play button; taking a row stops the preview and
+ * unselected row can be auditioned through the play button, which turns into a
+ * stop button while that row is sounding; taking a row stops the preview and
  * closes the picker (D21).
  *
  * The SAF launcher is **not** registered here: this screen only exists while
@@ -49,6 +51,8 @@ import de.jeanlucmakiola.floret.components.positionOf
 internal fun RingtonePickerScreen(
     state: RingtonePickerUiState,
     defaultUri: String?,
+    /** What the previewer is sounding right now, or null. */
+    playingUri: String?,
     onChoose: (String?) -> Unit,
     onPreview: (String?) -> Unit,
     onPickFile: () -> Unit,
@@ -102,7 +106,7 @@ internal fun RingtonePickerScreen(
                     )
                 }
             }
-            ringtoneOptions(state, rows, onChoose, onPreview, defaultUri, appDefaultLabel)
+            ringtoneOptions(state, rows, playingUri, onChoose, onPreview, defaultUri, appDefaultLabel)
             item {
                 GroupedRow(
                     title = stringResource(R.string.ringtone_pick_file),
@@ -125,6 +129,7 @@ internal fun RingtonePickerScreen(
 private fun LazyListScope.ringtoneOptions(
     state: RingtonePickerUiState,
     rows: Int,
+    playingUri: String?,
     onChoose: (String?) -> Unit,
     onPreview: (String?) -> Unit,
     defaultUri: String?,
@@ -139,6 +144,7 @@ private fun LazyListScope.ringtoneOptions(
                 defaultUri = defaultUri,
                 defaultTitle = state.defaultTitle,
                 appDefaultLabel = appDefaultLabel,
+                playingUri = playingUri,
                 onChoose = onChoose,
                 onPreview = onPreview,
             )
@@ -160,6 +166,7 @@ private fun RingtoneOptionRow(
     defaultUri: String?,
     defaultTitle: String?,
     appDefaultLabel: String,
+    playingUri: String?,
     onChoose: (String?) -> Unit,
     onPreview: (String?) -> Unit,
 ) {
@@ -203,6 +210,17 @@ private fun RingtoneOptionRow(
         trailing = when {
             selected -> {
                 { SelectedCheck() }
+            }
+            // Stop is onPreview(null): the ViewModels treat a null preview as stop.
+            previewUri != null && previewUri == playingUri -> {
+                {
+                    IconButton(onClick = { onPreview(null) }) {
+                        Icon(
+                            Icons.Rounded.Stop,
+                            contentDescription = stringResource(R.string.ringtone_preview_stop, title),
+                        )
+                    }
+                }
             }
             previewUri != null -> {
                 {

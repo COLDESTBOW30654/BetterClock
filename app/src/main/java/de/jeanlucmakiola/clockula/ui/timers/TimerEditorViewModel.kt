@@ -67,6 +67,9 @@ class TimerEditorViewModel @Inject internal constructor(
     /** Null while closed. M5's type. */
     val ringtonePicker: StateFlow<RingtonePickerUiState?> = _ringtonePicker.asStateFlow()
 
+    /** The sound the picker is auditioning, so its row can offer to stop it. */
+    val previewPlaying: StateFlow<String?> = preview.playing
+
     /** What the previewer is sounding, so the next preview knows to stop it. */
     private var previewing: String? = null
 
