@@ -23,5 +23,11 @@
 # the host, and every widget shows "Can't load widget".
 -keep class * extends androidx.work.InputMerger { <init>(); }
 
+# Glance finds a widget's placed instances by its GlanceAppWidget's class name
+# (`updateAll`, `getGlanceIds`). R8 merged the near-identical widget classes
+# into one, so every widget shared a name: starting a quick timer redrew the
+# timer widgets' content into the analog clock's slots, too.
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget
+
 # Compose Compiler may keep its own; defaults are fine
 -dontwarn org.jetbrains.annotations.**
