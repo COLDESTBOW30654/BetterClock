@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.jeanlucmakiola.clockula.alarm.DeviceStateReader
+import de.jeanlucmakiola.clockula.data.appicon.LauncherIcon
+import de.jeanlucmakiola.clockula.data.appicon.LauncherIconManager
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.ringtones.RingtoneCatalog
 import de.jeanlucmakiola.clockula.data.ringtones.RingtonePreviewer
@@ -18,7 +20,9 @@ import de.jeanlucmakiola.clockula.ui.common.RingtonePickerUiState
 import de.jeanlucmakiola.clockula.ui.worldclock.WorldClockSource
 import de.jeanlucmakiola.clockula.ui.worldclock.ZonePickerMode
 import de.jeanlucmakiola.clockula.ui.worldclock.ZonePickerUiState
+import de.jeanlucmakiola.floret.di.IoDispatcher
 import de.jeanlucmakiola.floret.prefs.ThemeMode
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,6 +33,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 import javax.inject.Inject
 
@@ -48,6 +53,8 @@ class SettingsViewModel @Inject internal constructor(
     private val preview: RingtonePreviewer,
     private val worldClocks: WorldClockSource,
     private val deviceState: DeviceStateReader,
+    private val launcherIcons: LauncherIconManager,
+    @param:IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
     /**
@@ -65,10 +72,21 @@ class SettingsViewModel @Inject internal constructor(
         SettingsUiState.Loaded(appearance, defaults, problemCount)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_GRACE_MS), SettingsUiState.Loading)
 
+    /**
+     * The launcher icon, backed by the manifest aliases' component-enabled
+     * state rather than a preference. Seeded with the manifest default and
+     * corrected off the main thread — each read is a binder round-trip.
+     */
+    private val _launcherIcon = MutableStateFlow(LauncherIcon.BLOOM)
+    internal val launcherIcon: StateFlow<LauncherIcon> = _launcherIcon.asStateFlow()
+
     init {
         viewModelScope.launch {
             val results = SelfCheck.evaluate(deviceState.read())
             selfCheckProblemCount.value = results.count { it.status == CheckStatus.PROBLEM }
+        }
+        viewModelScope.launch {
+            _launcherIcon.value = withContext(io) { launcherIcons.current() }
         }
     }
 
@@ -95,6 +113,17 @@ class SettingsViewModel @Inject internal constructor(
     fun onThemeModeSelected(mode: ThemeMode) = viewModelScope.launch { settings.setThemeMode(mode) }
 
     fun onDynamicColorChanged(enabled: Boolean) = viewModelScope.launch { settings.setDynamicColor(enabled) }
+
+    /** The card highlights at once, then settles on what the component state reports. */
+    internal fun onLauncherIconSelected(icon: LauncherIcon) {
+        _launcherIcon.value = icon
+        viewModelScope.launch {
+            _launcherIcon.value = withContext(io) {
+                launcherIcons.set(icon)
+                launcherIcons.current()
+            }
+        }
+    }
 
     fun onVibrateChanged(value: Boolean) = viewModelScope.launch { settings.setVibrate(value) }
 

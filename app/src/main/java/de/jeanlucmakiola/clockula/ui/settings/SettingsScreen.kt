@@ -278,7 +278,7 @@ private fun AboutCard() {
     // own logo and author. Support is the [SupportRow] joined below.
     AboutCard(
         logo = { AppLogo() },
-        appName = stringResource(R.string.app_name),
+        appName = stringResource(R.string.app_brand_name),
         author = stringResource(R.string.settings_about_author),
         primaryLinks = emptyList(),
         position = Position.Top,

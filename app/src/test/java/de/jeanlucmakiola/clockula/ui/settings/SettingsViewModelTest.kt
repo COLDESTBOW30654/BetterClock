@@ -1,8 +1,10 @@
 package de.jeanlucmakiola.clockula.ui.settings
 
 import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.data.appicon.LauncherIcon
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.testing.FakeDeviceStateReader
+import de.jeanlucmakiola.clockula.testing.FakeLauncherIconManager
 import de.jeanlucmakiola.clockula.testing.FakeRingtoneCatalog
 import de.jeanlucmakiola.clockula.testing.FakeRingtonePreviewer
 import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
@@ -34,7 +36,10 @@ class SettingsViewModelTest {
     @RegisterExtension
     val main = MainDispatcherExtension()
 
-    private fun TestScope.newViewModel(tempDir: Path): SettingsViewModel {
+    private fun TestScope.newViewModel(
+        tempDir: Path,
+        launcherIcons: FakeLauncherIconManager = FakeLauncherIconManager(),
+    ): SettingsViewModel {
         val harness = worldClockHarness(tempDir)
         return SettingsViewModel(
             settings = harness.settings,
@@ -42,6 +47,8 @@ class SettingsViewModelTest {
             preview = FakeRingtonePreviewer(),
             worldClocks = harness.source,
             deviceState = FakeDeviceStateReader(),
+            launcherIcons = launcherIcons,
+            io = main.dispatcher,
         )
     }
 
@@ -64,6 +71,21 @@ class SettingsViewModelTest {
         assertThat(loaded.appearance.themeMode).isEqualTo(ThemeMode.SYSTEM)
         assertThat(loaded.defaults.snoozeMinutes).isEqualTo(10)
     }
+
+    @Test
+    fun `the launcher icon reads the component state and writes through`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val icons = FakeLauncherIconManager(LauncherIcon.PLAIN)
+            val viewModel = newViewModel(tempDir, icons)
+            advanceUntilIdle()
+            assertThat(viewModel.launcherIcon.value).isEqualTo(LauncherIcon.PLAIN)
+
+            viewModel.onLauncherIconSelected(LauncherIcon.BLOOM)
+            advanceUntilIdle()
+
+            assertThat(icons.icon).isEqualTo(LauncherIcon.BLOOM)
+            assertThat(viewModel.launcherIcon.value).isEqualTo(LauncherIcon.BLOOM)
+        }
 
     @Test
     fun `the theme mode writes through`(@TempDir tempDir: Path) = runTest(main.dispatcher) {

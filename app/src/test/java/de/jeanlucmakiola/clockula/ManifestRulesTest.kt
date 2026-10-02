@@ -31,7 +31,7 @@ class ManifestRulesTest {
     }
 
     @Test
-    fun `exactly the launcher, the door, the four widget configurators and the six widget receivers are exported`() {
+    fun `exactly the launcher and its two icon aliases, the door, the four widget configurators and the six widget receivers are exported`() {
         val exported = Regex("<(activity|service|receiver|provider)\\b[\\s\\S]*?(?:/>|</\\1>)")
             .findAll(text)
             .map { it.value }
@@ -49,6 +49,8 @@ class ManifestRulesTest {
         // widget configurators answer only APPWIDGET_CONFIGURE` below.
         assertThat(exported).containsExactly(
             ".MainActivity",
+            ".BloomIconAlias",
+            ".PlainIconAlias",
             ".interop.AlarmClockActivity",
             ".ui.widget.config.ClockWidgetConfigActivity",
             ".ui.widget.config.AnalogClockConfigActivity",
@@ -97,6 +99,27 @@ class ManifestRulesTest {
     @Test
     fun `the launcher activity demands no permission`() {
         assertThat(activityBlock(".MainActivity")).doesNotContain("android:permission")
+    }
+
+    /**
+     * The launcher entry moved onto one alias per icon (LauncherIconManager).
+     * Exactly one may ship enabled, or a fresh install shows two icons or none.
+     */
+    @Test
+    fun `the launcher entry is two icon aliases, only the bloom enabled by default`() {
+        val aliases = Regex("<activity-alias\\b[\\s\\S]*?</activity-alias>").findAll(text)
+            .map { it.value }
+            .associateBy { Regex("android:name=\"([^\"]+)\"").find(it)!!.groupValues[1] }
+
+        assertThat(aliases.keys).containsExactly(".BloomIconAlias", ".PlainIconAlias")
+        for (block in aliases.values) {
+            assertThat(block).contains("android:targetActivity=\".MainActivity\"")
+            assertThat(block).contains("android.intent.category.LAUNCHER")
+            assertThat(block).doesNotContain("android:permission")
+        }
+        assertThat(aliases.getValue(".BloomIconAlias")).contains("android:enabled=\"true\"")
+        assertThat(aliases.getValue(".PlainIconAlias")).contains("android:enabled=\"false\"")
+        assertThat(activityBlock(".MainActivity")).doesNotContain("android.intent.category.LAUNCHER")
     }
 
     @Test

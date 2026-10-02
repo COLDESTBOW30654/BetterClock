@@ -1,5 +1,8 @@
 <resources>
-    <string name="app_name">Clockula</string>
+    <!-- The launcher and system label: a plain, translatable "Clock". The
+         brand name below stays Clockula in every language. -->
+    <string name="app_name">Clock</string>
+    <string name="app_brand_name" translatable="false">Clockula</string>
     <string name="app_tagline">A modern Material 3 Expressive clock app.\nComing into bloom.</string>
 
     <!-- Alarms (M3): the notification channels and the ring actions -->
@@ -272,7 +275,7 @@
     <string name="settings_group_app">App</string>
     <string name="settings_group_about">About</string>
     <string name="settings_section_appearance">Appearance</string>
-    <string name="settings_appearance_subtitle">Theme and colour</string>
+    <string name="settings_appearance_subtitle">Theme, colour and app icon</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_system">Follow system</string>
     <string name="settings_theme_light">Light</string>
@@ -280,6 +283,10 @@
     <string name="settings_dynamic_color">Dynamic colour</string>
     <string name="settings_dynamic_color_hint">Use colours from your wallpaper</string>
     <string name="settings_dynamic_color_unavailable">Needs Android 12 or newer</string>
+    <string name="settings_app_icon">App icon</string>
+    <string name="settings_app_icon_hint">The icon your launcher shows. After switching, the icon may move to a new spot on your home screen.</string>
+    <string name="settings_app_icon_bloom">Bloom</string>
+    <string name="settings_app_icon_plain">Plain</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_auto">Follow system</string>
     <string name="settings_section_alarms">Alarms</string>
