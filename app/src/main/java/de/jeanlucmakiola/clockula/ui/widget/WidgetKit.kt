@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Build
 import android.util.TypedValue
 import android.widget.RemoteViews
-import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.LayoutRes
 import androidx.compose.runtime.Composable
@@ -35,6 +34,8 @@ import de.jeanlucmakiola.clockula.MainActivity
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.widget.ClockWidgetTapTarget
 import de.jeanlucmakiola.clockula.ui.shell.ClockulaDestination
+import de.jeanlucmakiola.clockula.domain.widget.WidgetColorTheme
+import de.jeanlucmakiola.clockula.domain.widget.WidgetColors
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaDarkFallback
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaLightFallback
 import de.jeanlucmakiola.clockula.ui.shell.ShellNavigation
@@ -46,7 +47,8 @@ import java.util.Locale
  * The pieces every widget but the analog one is built from — the same
  * patterns `AnalogClockWidgetContent.kt` set:
  *  - colour follows the launcher's day/night and, on API 31+, the wallpaper
- *    by itself ([WidgetTheme]) — no app-side theme pinning;
+ *    by itself ([WidgetTheme]) — unless the instance's own [WidgetColors]
+ *    pin a tone or switch the wallpaper's colours off (`WidgetPalette.kt`);
  *  - containers are M3 shapes (`widget_bg_*`, `widget_shape_*`), white
  *    drawables tinted here;
  *  - every size is a fraction of the widget's live `LocalSize` (`SizeMode.Exact`
@@ -55,18 +57,25 @@ import java.util.Locale
  */
 
 /**
- * The widgets' colours: on API 31+ Glance's own dynamic scheme — resource
- * colours the launcher resolves against its day/night and the wallpaper, the
- * same system tones as the `widget_*` palette the plain-`RemoteViews` faces
- * use — and the app's own fallback schemes below that.
+ * The widgets' colours, per the instance's [LocalWidgetColors]. By default,
+ * on API 31+ Glance's own dynamic scheme — resource colours the launcher
+ * resolves against its day/night and the wallpaper, the same system tones as
+ * the `widget_*` palette the plain-`RemoteViews` faces use — and the app's
+ * own fallback schemes below that, or always with wallpaper colours off.
+ * Light or Dark pins that one scheme whatever the launcher's day/night.
  */
 @Composable
 internal fun WidgetTheme(content: @Composable () -> Unit) {
+    val colors = LocalWidgetColors.current
     FloretGlanceTheme(
         lightScheme = ClockulaLightFallback,
         darkScheme = ClockulaDarkFallback,
-        dynamicColor = true,
-        mode = WidgetThemeMode.SYSTEM,
+        dynamicColor = colors.wallpaperColors,
+        mode = when (colors.theme) {
+            WidgetColorTheme.SYSTEM -> WidgetThemeMode.SYSTEM
+            WidgetColorTheme.LIGHT -> WidgetThemeMode.LIGHT
+            WidgetColorTheme.DARK -> WidgetThemeMode.DARK
+        },
         content = content,
     )
 }
@@ -128,16 +137,20 @@ internal fun ShapedIcon(
 
 /**
  * A platform `Chronometer` ([layoutRes], ticking in the launcher, not the
- * app) at a proportional [textSizeDp]. [base] is in
- * `SystemClock.elapsedRealtime()` time, as `RemoteViews.setChronometer` wants.
+ * app) at a proportional [textSizeDp], in [role] — the colour [layoutRes]
+ * already sets, which only needs repeating when the instance's colours
+ * aren't the launcher's. [base] is in `SystemClock.elapsedRealtime()` time,
+ * as `RemoteViews.setChronometer` wants.
  */
 @Composable
-internal fun WidgetChronometer(@LayoutRes layoutRes: Int, viewId: Int, base: Long, countDown: Boolean, textSizeDp: Float) {
+internal fun WidgetChronometer(@LayoutRes layoutRes: Int, viewId: Int, base: Long, countDown: Boolean, textSizeDp: Float, role: WidgetRole) {
     val context = LocalContext.current
+    val palette = WidgetPalette(context, LocalWidgetColors.current)
     val views = RemoteViews(context.packageName, layoutRes).apply {
         setChronometer(viewId, base, null, true)
         setChronometerCountDown(viewId, countDown)
         setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_DIP, textSizeDp)
+        if (!palette.followsLauncher) setWidgetColor(context, viewId, "setTextColor", palette.color(role))
     }
     // Without an explicit wrap, Glance lets embedded views fill their
     // parent, and the readout pushes everything after it out of the widget.
@@ -145,23 +158,20 @@ internal fun WidgetChronometer(@LayoutRes layoutRes: Int, viewId: Int, base: Lon
 }
 
 /**
- * A stopped readout ([text] at [textSizeDp], in palette colour [colorRes]):
+ * A stopped readout ([text] at [textSizeDp], in palette colour [role]):
  * the same padding-free view as [WidgetChronometer]'s, unlike a Glance
  * `Text`, so a readout takes the same height whether it is ticking or not.
  */
 @Composable
-internal fun WidgetReadout(text: String, textSizeDp: Float, @ColorRes colorRes: Int) {
+internal fun WidgetReadout(text: String, textSizeDp: Float, role: WidgetRole) {
     val context = LocalContext.current
+    val palette = WidgetPalette(context, LocalWidgetColors.current)
     val views = RemoteViews(context.packageName, R.layout.widget_readout).apply {
         setTextViewText(R.id.widget_readout, text)
         setTextViewTextSize(R.id.widget_readout, TypedValue.COMPLEX_UNIT_DIP, textSizeDp)
-        // From API 31 the launcher resolves the colour against its own
-        // day/night; before that it can only be resolved here.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            setColorStateList(R.id.widget_readout, "setTextColor", colorRes)
-        } else {
-            setTextColor(R.id.widget_readout, context.getColor(colorRes))
-        }
+        // By default, from API 31 the launcher resolves the colour against
+        // its own day/night; before that it can only be resolved here.
+        setWidgetColor(context, R.id.widget_readout, "setTextColor", palette.color(role))
     }
     AndroidRemoteViews(remoteViews = views, modifier = GlanceModifier.wrapContentSize())
 }

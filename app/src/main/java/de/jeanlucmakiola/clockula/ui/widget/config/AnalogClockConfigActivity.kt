@@ -1,21 +1,15 @@
 package de.jeanlucmakiola.clockula.ui.widget.config
 
 import android.widget.FrameLayout
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -28,21 +22,24 @@ import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.widget.AnalogClockStyle
 import de.jeanlucmakiola.clockula.domain.widget.ClockWidgetTapTarget
+import de.jeanlucmakiola.clockula.domain.widget.WidgetColors
 import de.jeanlucmakiola.clockula.domain.widget.parseAnalogClockStyle
 import de.jeanlucmakiola.clockula.domain.widget.parseClockWidgetTapTarget
 import de.jeanlucmakiola.clockula.ui.widget.analogClockViews
 import de.jeanlucmakiola.clockula.widget.AnalogClockWidget
 import de.jeanlucmakiola.clockula.widget.WIDGET_ANALOG_STYLE_KEY
 import de.jeanlucmakiola.clockula.widget.WIDGET_TAP_TARGET_KEY
-import de.jeanlucmakiola.floret.components.FullScreenPicker
+import de.jeanlucmakiola.clockula.widget.setWidgetColors
+import de.jeanlucmakiola.clockula.widget.widgetColors
 import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 
 /**
- * The analog widget's configuration: its style and the tab a tap opens (#8).
- * Laid out like the digital widget's — the live face above the settings, the
- * style behind a row that opens [WidgetStylePicker], saved with OK — since a
- * second setting means a tap on a style can no longer be the whole answer.
+ * The analog widget's configuration: its style, the tab a tap opens (#8) and,
+ * on API 31+, its colours ([WidgetColorsSection]). Laid out like the digital
+ * widget's — the live face above the settings, the style behind a row that
+ * opens [WidgetStylePicker], saved with OK — since more than one setting
+ * means a tap on a style can no longer be the whole answer.
  */
 @AndroidEntryPoint
 class AnalogClockConfigActivity : WidgetConfigActivity() {
@@ -54,22 +51,28 @@ class AnalogClockConfigActivity : WidgetConfigActivity() {
         // defaults over what the user has.
         var style by remember { mutableStateOf<AnalogClockStyle?>(null) }
         var tapTarget by remember { mutableStateOf(ClockWidgetTapTarget.ALARMS) }
+        var colors by remember { mutableStateOf<WidgetColors?>(null) }
         LaunchedEffect(glanceId) {
             val state = getAppWidgetState(this@AnalogClockConfigActivity, PreferencesGlanceStateDefinition, glanceId)
             tapTarget = parseClockWidgetTapTarget(state[WIDGET_TAP_TARGET_KEY])
             style = parseAnalogClockStyle(state[WIDGET_ANALOG_STYLE_KEY])
+            colors = state.widgetColors()
         }
         val current = style ?: return
+        val currentColors = colors ?: return
         AnalogClockConfigScreen(
             style = current,
             onStyleChange = { style = it },
             tapTarget = tapTarget,
             onTapTargetChange = { tapTarget = it },
+            colors = currentColors,
+            onColorsChange = { colors = it },
             onSave = {
                 save {
                     updateAppWidgetState(this@AnalogClockConfigActivity, glanceId) { prefs ->
                         prefs[WIDGET_ANALOG_STYLE_KEY] = current.name
                         prefs[WIDGET_TAP_TARGET_KEY] = tapTarget.name
+                        prefs.setWidgetColors(currentColors)
                     }
                     AnalogClockWidget().update(this@AnalogClockConfigActivity, glanceId)
                 }
@@ -85,22 +88,19 @@ private fun AnalogClockConfigScreen(
     onStyleChange: (AnalogClockStyle) -> Unit,
     tapTarget: ClockWidgetTapTarget,
     onTapTargetChange: (ClockWidgetTapTarget) -> Unit,
+    colors: WidgetColors,
+    onColorsChange: (WidgetColors) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var showStylePicker by remember { mutableStateOf(false) }
 
-    FullScreenPicker(
+    WidgetSettingsScreen(
         title = stringResource(R.string.widget_analog_config_title),
+        onSave = onSave,
         onDismiss = onDismiss,
-        actions = {
-            TextButton(onClick = onSave) { Text(stringResource(android.R.string.ok)) }
-        },
+        preview = { AnalogStylePreview(style, colors) },
     ) {
-        // The widget as it will look, live, above the settings that change it.
-        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-            AnalogStylePreview(style)
-        }
         GroupedRow(
             title = stringResource(R.string.widget_config_style),
             summary = stringResource(analogStyleLabel(style)),
@@ -109,7 +109,7 @@ private fun AnalogClockConfigScreen(
         )
         Spacer(Modifier.height(8.dp))
         TapTargetRow(target = tapTarget, position = Position.Alone, onTargetChange = onTapTargetChange)
-        Spacer(Modifier.height(24.dp))
+        WidgetColorsSection(colors = colors, onColorsChange = onColorsChange, available = WidgetDynamicColorAvailable)
     }
 
     if (showStylePicker) {
@@ -118,7 +118,7 @@ private fun AnalogClockConfigScreen(
             options = AnalogClockStyle.entries,
             selected = style,
             label = { stringResource(analogStyleLabel(it)) },
-            preview = { AnalogStylePreview(it) },
+            preview = { AnalogStylePreview(it, colors) },
             onSelect = onStyleChange,
             onDismiss = { showStylePicker = false },
         )
@@ -143,9 +143,9 @@ internal fun analogStyleLabel(style: AnalogClockStyle): Int = when (style) {
  * ticks and the dial, numerals and colours match exactly.
  */
 @Composable
-private fun AnalogStylePreview(style: AnalogClockStyle) {
+private fun AnalogStylePreview(style: AnalogClockStyle, colors: WidgetColors) {
     val context = LocalContext.current
-    val views = remember(style) { analogClockViews(context, style, PreviewSize.value) }
+    val views = remember(style, colors) { analogClockViews(context, style, PreviewSize.value, colors) }
     AndroidView(
         factory = { FrameLayout(it) },
         update = { frame ->

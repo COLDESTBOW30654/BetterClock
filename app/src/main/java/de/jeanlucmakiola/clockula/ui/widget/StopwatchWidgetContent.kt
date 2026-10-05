@@ -265,15 +265,16 @@ private fun Readout(context: Context, model: StopwatchWidgetModel, elapsedRealti
             base = elapsedRealtimeNow - model.elapsed.inWholeMilliseconds,
             countDown = false,
             textSizeDp = sizeDp,
+            role = if (onShape) WidgetRole.ON_PRIMARY_CONTAINER else WidgetRole.ON_SURFACE,
         )
     } else {
         WidgetReadout(
             text = ClockFormat.elapsed(model.elapsed),
             textSizeDp = sizeDp,
-            colorRes = when {
-                onShape -> R.color.widget_on_primary_container
-                model.mode == StopwatchState.IDLE -> R.color.widget_on_surface_variant
-                else -> R.color.widget_on_surface
+            role = when {
+                onShape -> WidgetRole.ON_PRIMARY_CONTAINER
+                model.mode == StopwatchState.IDLE -> WidgetRole.ON_SURFACE_VARIANT
+                else -> WidgetRole.ON_SURFACE
             },
         )
     }

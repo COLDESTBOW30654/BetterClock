@@ -318,6 +318,25 @@
             </intent-filter>
         </activity>
 
+        <!-- The next-alarm and timer widgets' per-instance colours: the same
+             APPWIDGET_CONFIGURE contract as the four above. -->
+        <activity
+            android:name=".ui.widget.config.NextAlarmConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Clockula">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".ui.widget.config.TimerConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Clockula">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- The quick-timer widget's one tap: creates and starts a timer at
              its configured duration. A broadcast, not a service start or an
              activity, for the same reason as `TimerActionReceiver` (M11 D16). -->

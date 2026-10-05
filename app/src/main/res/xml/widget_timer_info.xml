@@ -11,4 +11,6 @@
     android:widgetCategory="home_screen"
     android:previewImage="@mipmap/ic_launcher"
     android:previewLayout="@layout/widget_preview_timer"
-    android:description="@string/widget_timer_description" />
+    android:description="@string/widget_timer_description"
+    android:configure="de.jeanlucmakiola.clockula.ui.widget.config.TimerConfigActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

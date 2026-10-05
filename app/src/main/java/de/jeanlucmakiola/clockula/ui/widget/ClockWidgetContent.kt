@@ -78,7 +78,8 @@ fun ClockWidgetRoot(entryPoint: WidgetEntryPoint, initialCities: List<ClockWidge
  * the widget's live size. Like the analog widget, the face draws its own
  * container (a card, pills, or a shape) and takes its colours from the
  * `widget_*` palette resources, so it follows the launcher's day/night and
- * the wallpaper by itself. A tap opens [tapTarget]'s tab.
+ * the wallpaper by itself — unless the instance's [LocalWidgetColors] say
+ * otherwise. A tap opens [tapTarget]'s tab.
  */
 @Composable
 fun ClockWidgetContent(cities: List<ClockWidgetCity>, settings: DigitalClockSettings, tapTarget: ClockWidgetTapTarget) {
@@ -86,7 +87,7 @@ fun ClockWidgetContent(cities: List<ClockWidgetCity>, settings: DigitalClockSett
     val size = LocalSize.current
     Box(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(clockTapIntent(context, tapTarget)))) {
         AndroidRemoteViews(
-            remoteViews = digitalClockViews(context, settings, cities, size.width.value, size.height.value),
+            remoteViews = digitalClockViews(context, settings, cities, size.width.value, size.height.value, LocalWidgetColors.current),
             modifier = GlanceModifier.fillMaxSize(),
         )
     }

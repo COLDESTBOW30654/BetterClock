@@ -12,32 +12,60 @@
          resolved against the host process's own configuration (`values-night/`
          below), the same mechanism the platform itself uses for day/night —
          not a `?android:attr`, which proved unreliable here. -->
-    <color name="widget_analog_dial_fill">#FFE8EAE1</color>
-    <color name="widget_analog_dial_primary">#FFD7E8C6</color>
-    <color name="widget_analog_dial_tertiary">#FFCCE8E3</color>
-    <color name="widget_analog_hand_hour">#FF44483E</color>
-    <color name="widget_analog_hand_minute">#FF6B7A5C</color>
-    <color name="widget_analog_numeral">#FF4E5C40</color>
-    <color name="widget_analog_second">#FF3D6660</color>
-    <color name="widget_analog_date">#FF1A1C18</color>
-    <color name="widget_analog_badge_pill">#FF6B7A5C</color>
-    <color name="widget_analog_badge_pill_text">#FFFFFFFF</color>
+    <color name="widget_app_analog_dial_fill">#FFE8EAE1</color>
+    <color name="widget_app_analog_dial_primary">#FFD7E8C6</color>
+    <color name="widget_app_analog_dial_tertiary">#FFCCE8E3</color>
+    <color name="widget_app_analog_hand_hour">#FF44483E</color>
+    <color name="widget_app_analog_hand_minute">#FF6B7A5C</color>
+    <color name="widget_app_analog_numeral">#FF4E5C40</color>
+    <color name="widget_app_analog_second">#FF3D6660</color>
+    <color name="widget_app_analog_date">#FF1A1C18</color>
+    <color name="widget_app_analog_badge_pill">#FF6B7A5C</color>
+    <color name="widget_app_analog_badge_pill_text">#FFFFFFFF</color>
 
     <!-- Every other widget's palette (light), named after the M3 roles they
          stand in for. Like the analog colours above, resource-qualified
          rather than `?android:attr/...` or a Glance theme, so the launcher
          resolves them against its own day/night (`values-night/`), and on
          API 31+ against the wallpaper (`values-v31/`). -->
-    <color name="widget_surface">#FFE8EAE1</color>
-    <color name="widget_on_surface">#FF1C1F1A</color>
-    <color name="widget_on_surface_variant">#FF44483E</color>
-    <color name="widget_primary">#FF5C6A4E</color>
-    <color name="widget_primary_container">#FFD7E8C6</color>
-    <color name="widget_on_primary_container">#FF1D2A10</color>
-    <color name="widget_on_primary">#FFFFFFFF</color>
-    <color name="widget_secondary_container">#FFDCE7D0</color>
-    <color name="widget_on_secondary_container">#FF161E10</color>
-    <color name="widget_tertiary">#FF3D6660</color>
-    <color name="widget_tertiary_container">#FFCCE8E3</color>
-    <color name="widget_on_tertiary_container">#FF05201C</color>
+    <color name="widget_app_surface">#FFE8EAE1</color>
+    <color name="widget_app_on_surface">#FF1C1F1A</color>
+    <color name="widget_app_on_surface_variant">#FF44483E</color>
+    <color name="widget_app_primary">#FF5C6A4E</color>
+    <color name="widget_app_primary_container">#FFD7E8C6</color>
+    <color name="widget_app_on_primary_container">#FF1D2A10</color>
+    <color name="widget_app_on_primary">#FFFFFFFF</color>
+    <color name="widget_app_secondary_container">#FFDCE7D0</color>
+    <color name="widget_app_on_secondary_container">#FF161E10</color>
+    <color name="widget_app_tertiary">#FF3D6660</color>
+    <color name="widget_app_tertiary_container">#FFCCE8E3</color>
+    <color name="widget_app_on_tertiary_container">#FF05201C</color>
+
+    <!-- What the widgets' layouts and drawables actually reference. Below
+         API 31 these are just the app palette above; `values-v31/` points
+         them at the wallpaper's tones instead. The `widget_app_*` tones stay
+         reachable on every API level, so a widget whose wallpaper colours are
+         switched off can still resolve them (`ui/widget/WidgetPalette.kt`). -->
+    <color name="widget_analog_dial_fill">@color/widget_app_analog_dial_fill</color>
+    <color name="widget_analog_dial_primary">@color/widget_app_analog_dial_primary</color>
+    <color name="widget_analog_dial_tertiary">@color/widget_app_analog_dial_tertiary</color>
+    <color name="widget_analog_hand_hour">@color/widget_app_analog_hand_hour</color>
+    <color name="widget_analog_hand_minute">@color/widget_app_analog_hand_minute</color>
+    <color name="widget_analog_numeral">@color/widget_app_analog_numeral</color>
+    <color name="widget_analog_second">@color/widget_app_analog_second</color>
+    <color name="widget_analog_date">@color/widget_app_analog_date</color>
+    <color name="widget_analog_badge_pill">@color/widget_app_analog_badge_pill</color>
+    <color name="widget_analog_badge_pill_text">@color/widget_app_analog_badge_pill_text</color>
+    <color name="widget_surface">@color/widget_app_surface</color>
+    <color name="widget_on_surface">@color/widget_app_on_surface</color>
+    <color name="widget_on_surface_variant">@color/widget_app_on_surface_variant</color>
+    <color name="widget_primary">@color/widget_app_primary</color>
+    <color name="widget_primary_container">@color/widget_app_primary_container</color>
+    <color name="widget_on_primary_container">@color/widget_app_on_primary_container</color>
+    <color name="widget_on_primary">@color/widget_app_on_primary</color>
+    <color name="widget_secondary_container">@color/widget_app_secondary_container</color>
+    <color name="widget_on_secondary_container">@color/widget_app_on_secondary_container</color>
+    <color name="widget_tertiary">@color/widget_app_tertiary</color>
+    <color name="widget_tertiary_container">@color/widget_app_tertiary_container</color>
+    <color name="widget_on_tertiary_container">@color/widget_app_on_tertiary_container</color>
 </resources>

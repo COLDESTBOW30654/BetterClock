@@ -15,46 +15,72 @@ import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.format.ClockFormat
 import de.jeanlucmakiola.clockula.domain.widget.QuickTimerWidgetSettings
+import de.jeanlucmakiola.clockula.domain.widget.WidgetColors
 import de.jeanlucmakiola.clockula.domain.widget.parseQuickTimerDuration
 import de.jeanlucmakiola.clockula.ui.timers.TimerDurationDialog
 import de.jeanlucmakiola.clockula.widget.QuickTimerWidget
 import de.jeanlucmakiola.clockula.widget.WIDGET_QUICK_TIMER_DURATION_KEY
+import de.jeanlucmakiola.clockula.widget.setWidgetColors
+import de.jeanlucmakiola.clockula.widget.widgetColors
 import de.jeanlucmakiola.floret.components.FullScreenPicker
 import de.jeanlucmakiola.floret.components.GroupedRow
+import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.components.SelectedCheck
 import de.jeanlucmakiola.floret.components.positionOf
 import kotlin.time.Duration
 
 /**
- * The quick-timer widget's entire configuration: which duration it starts on
- * tap — one of [QuickTimerWidgetSettings.OPTIONS], the Timers screen's own
- * built-in quick-start durations up to the widget's 59:59 cap, or a custom
- * one typed on the timer keypad. Like [AnalogClockConfigActivity], picking a
- * duration saves and finishes immediately.
+ * The quick-timer widget's configuration: which duration it starts on tap —
+ * one of [QuickTimerWidgetSettings.OPTIONS], the Timers screen's own built-in
+ * quick-start durations up to the widget's 59:59 cap, or a custom one typed
+ * on the timer keypad — and its colours ([WidgetColorsSection]), saved
+ * together on OK.
  */
 @AndroidEntryPoint
 class QuickTimerConfigActivity : WidgetConfigActivity() {
 
     @Composable
     override fun Content() {
-        var duration by remember { mutableStateOf(QuickTimerWidgetSettings.DEFAULT) }
+        // `null` until read: see `ClockWidgetConfigActivity`.
+        var duration by remember { mutableStateOf<Duration?>(null) }
+        var colors by remember { mutableStateOf<WidgetColors?>(null) }
+        var showDurationPicker by rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(glanceId) {
             val state = getAppWidgetState(this@QuickTimerConfigActivity, PreferencesGlanceStateDefinition, glanceId)
             duration = parseQuickTimerDuration(state[WIDGET_QUICK_TIMER_DURATION_KEY])
+            colors = state.widgetColors()
         }
-        QuickTimerPicker(
-            selected = duration,
-            onSelect = { picked ->
-                duration = picked
+        val currentDuration = duration ?: return
+        val currentColors = colors ?: return
+        WidgetSettingsScreen(
+            title = stringResource(R.string.widget_quick_timer_config_title),
+            onSave = {
                 save {
                     updateAppWidgetState(this@QuickTimerConfigActivity, glanceId) { prefs ->
-                        prefs[WIDGET_QUICK_TIMER_DURATION_KEY] = picked.inWholeMilliseconds
+                        prefs[WIDGET_QUICK_TIMER_DURATION_KEY] = currentDuration.inWholeMilliseconds
+                        prefs.setWidgetColors(currentColors)
                     }
                     QuickTimerWidget().update(this@QuickTimerConfigActivity, glanceId)
                 }
             },
             onDismiss = ::dismiss,
-        )
+        ) {
+            GroupedRow(
+                title = stringResource(R.string.timer_editor_duration),
+                summary = ClockFormat.countdown(currentDuration),
+                position = Position.Alone,
+                onClick = { showDurationPicker = true },
+            )
+            WidgetColorsSection(colors = currentColors, onColorsChange = { colors = it })
+        }
+
+        if (showDurationPicker) {
+            QuickTimerPicker(
+                selected = currentDuration,
+                onSelect = { duration = it },
+                onDismiss = { showDurationPicker = false },
+            )
+        }
     }
 }
 
@@ -62,6 +88,7 @@ class QuickTimerConfigActivity : WidgetConfigActivity() {
  * The listed durations, then "Custom…", which opens the timer keypad. A
  * stored duration that isn't listed marks the Custom row instead, with the
  * value as its summary, so the picker always shows what the widget starts.
+ * Picking either closes it.
  */
 @Composable
 private fun QuickTimerPicker(selected: Duration, onSelect: (Duration) -> Unit, onDismiss: () -> Unit) {
@@ -69,7 +96,7 @@ private fun QuickTimerPicker(selected: Duration, onSelect: (Duration) -> Unit, o
     val options = QuickTimerWidgetSettings.OPTIONS
     val count = options.size + 1
 
-    FullScreenPicker(title = stringResource(R.string.widget_quick_timer_config_title), onDismiss = onDismiss) {
+    FullScreenPicker(title = stringResource(R.string.timer_editor_duration), onDismiss = onDismiss) {
         options.forEachIndexed { index, option ->
             val isSelected = option == selected
             GroupedRow(
@@ -81,7 +108,10 @@ private fun QuickTimerPicker(selected: Duration, onSelect: (Duration) -> Unit, o
                 } else {
                     null
                 },
-                onClick = { onSelect(option) },
+                onClick = {
+                    onSelect(option)
+                    onDismiss()
+                },
             )
         }
         val custom = QuickTimerWidgetSettings.isCustom(selected)
@@ -107,6 +137,7 @@ private fun QuickTimerPicker(selected: Duration, onSelect: (Duration) -> Unit, o
             onConfirm = {
                 typing = false
                 onSelect(it)
+                onDismiss()
             },
             onDismiss = { typing = false },
         )

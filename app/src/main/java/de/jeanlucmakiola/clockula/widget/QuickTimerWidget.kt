@@ -6,6 +6,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
+import de.jeanlucmakiola.clockula.ui.widget.ProvideWidgetColors
 import de.jeanlucmakiola.clockula.ui.widget.QuickTimerWidgetRoot
 import de.jeanlucmakiola.clockula.widget.di.widgetEntryPoint
 import kotlinx.coroutines.flow.first
@@ -27,7 +28,7 @@ class QuickTimerWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val entryPoint = widgetEntryPoint(context)
         val initial = entryPoint.timerRepository().timers().first()
-        provideContent { QuickTimerWidgetRoot(entryPoint, initial) }
+        provideContent { ProvideWidgetColors { QuickTimerWidgetRoot(entryPoint, initial) } }
     }
 }
 

@@ -1,29 +1,29 @@
 <resources>
-    <!-- Dark-mode counterparts of the analog widget's colours — see the light
-         `values/colors.xml` for why these are literal, resource-qualified
-         colours rather than `?android:attr/...`. -->
-    <color name="widget_analog_dial_fill">#FF2B2F26</color>
-    <color name="widget_analog_dial_primary">#FF3E4C32</color>
-    <color name="widget_analog_dial_tertiary">#FF334B47</color>
-    <color name="widget_analog_hand_hour">#FFE4E9E0</color>
-    <color name="widget_analog_hand_minute">#FFB4C7A4</color>
-    <color name="widget_analog_numeral">#FFC9D9B9</color>
-    <color name="widget_analog_second">#FFA5CEC7</color>
-    <color name="widget_analog_date">#FFE3E3DC</color>
-    <color name="widget_analog_badge_pill">#FFB4C7A4</color>
-    <color name="widget_analog_badge_pill_text">#FF22261C</color>
+    <!-- Dark-mode counterparts of the analog widget's app-palette colours —
+         see the light `values/colors.xml` for why these are literal,
+         resource-qualified colours rather than `?android:attr/...`. -->
+    <color name="widget_app_analog_dial_fill">#FF2B2F26</color>
+    <color name="widget_app_analog_dial_primary">#FF3E4C32</color>
+    <color name="widget_app_analog_dial_tertiary">#FF334B47</color>
+    <color name="widget_app_analog_hand_hour">#FFE4E9E0</color>
+    <color name="widget_app_analog_hand_minute">#FFB4C7A4</color>
+    <color name="widget_app_analog_numeral">#FFC9D9B9</color>
+    <color name="widget_app_analog_second">#FFA5CEC7</color>
+    <color name="widget_app_analog_date">#FFE3E3DC</color>
+    <color name="widget_app_analog_badge_pill">#FFB4C7A4</color>
+    <color name="widget_app_analog_badge_pill_text">#FF22261C</color>
 
     <!-- Dark tones of the shared widget palette in `values/colors.xml`. -->
-    <color name="widget_surface">#FF2B2F26</color>
-    <color name="widget_on_surface">#FFE4E9E0</color>
-    <color name="widget_on_surface_variant">#FFC4C8BA</color>
-    <color name="widget_primary">#FFCEE2BA</color>
-    <color name="widget_primary_container">#FF4A583B</color>
-    <color name="widget_on_primary_container">#FFE8F6D9</color>
-    <color name="widget_on_primary">#FF213510</color>
-    <color name="widget_secondary_container">#FF3D4A35</color>
-    <color name="widget_on_secondary_container">#FFD8E7CB</color>
-    <color name="widget_tertiary">#FFA5CEC7</color>
-    <color name="widget_tertiary_container">#FF244D48</color>
-    <color name="widget_on_tertiary_container">#FFC1ECE4</color>
+    <color name="widget_app_surface">#FF2B2F26</color>
+    <color name="widget_app_on_surface">#FFE4E9E0</color>
+    <color name="widget_app_on_surface_variant">#FFC4C8BA</color>
+    <color name="widget_app_primary">#FFCEE2BA</color>
+    <color name="widget_app_primary_container">#FF4A583B</color>
+    <color name="widget_app_on_primary_container">#FFE8F6D9</color>
+    <color name="widget_app_on_primary">#FF213510</color>
+    <color name="widget_app_secondary_container">#FF3D4A35</color>
+    <color name="widget_app_on_secondary_container">#FFD8E7CB</color>
+    <color name="widget_app_tertiary">#FFA5CEC7</color>
+    <color name="widget_app_tertiary_container">#FF244D48</color>
+    <color name="widget_app_on_tertiary_container">#FFC1ECE4</color>
 </resources>

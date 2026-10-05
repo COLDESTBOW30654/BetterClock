@@ -6,6 +6,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
+import de.jeanlucmakiola.clockula.ui.widget.ProvideWidgetColors
 import de.jeanlucmakiola.clockula.ui.widget.StopwatchWidgetRoot
 import de.jeanlucmakiola.clockula.widget.di.widgetEntryPoint
 import kotlinx.coroutines.flow.first
@@ -22,7 +23,7 @@ class StopwatchWidget : GlanceAppWidget() {
         val repository = entryPoint.stopwatchRepository()
         val initialRun = repository.run().first()
         val initialLaps = repository.laps().first()
-        provideContent { StopwatchWidgetRoot(entryPoint, initialRun, initialLaps.size) }
+        provideContent { ProvideWidgetColors { StopwatchWidgetRoot(entryPoint, initialRun, initialLaps.size) } }
     }
 }
 

@@ -6,6 +6,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
+import de.jeanlucmakiola.clockula.ui.widget.ProvideWidgetColors
 import de.jeanlucmakiola.clockula.ui.widget.TimerWidgetRoot
 import de.jeanlucmakiola.clockula.widget.di.widgetEntryPoint
 import kotlinx.coroutines.flow.first
@@ -21,7 +22,7 @@ class TimerWidget : GlanceAppWidget() {
         val entryPoint = widgetEntryPoint(context)
         val repository = entryPoint.timerRepository()
         val initial = repository.timers().first()
-        provideContent { TimerWidgetRoot(entryPoint, initial) }
+        provideContent { ProvideWidgetColors { TimerWidgetRoot(entryPoint, initial) } }
     }
 }
 

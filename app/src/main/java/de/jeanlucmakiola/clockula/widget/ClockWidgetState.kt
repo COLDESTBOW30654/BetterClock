@@ -1,12 +1,17 @@
 package de.jeanlucmakiola.clockula.widget
 
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import de.jeanlucmakiola.clockula.domain.widget.AnalogClockStyle
 import de.jeanlucmakiola.clockula.domain.widget.DigitalClockSettings
 import de.jeanlucmakiola.clockula.domain.widget.DigitalClockStyle
+import de.jeanlucmakiola.clockula.domain.widget.WidgetColorTheme
+import de.jeanlucmakiola.clockula.domain.widget.WidgetColors
 import de.jeanlucmakiola.clockula.domain.widget.parseDigitalClockStyle
+import de.jeanlucmakiola.clockula.domain.widget.parseWidgetColors
 
 /** Per-instance Glance state key holding the digital widget's [DigitalClockStyle] ([name]). */
 internal val WIDGET_DIGITAL_STYLE_KEY = stringPreferencesKey("digital_style")
@@ -41,3 +46,17 @@ internal fun parseDigitalClockSettings(style: String?, showDate: Boolean?, showW
         showDate = showDate ?: true,
         showWorldClocks = showWorldClocks ?: false,
     )
+
+/** Per-instance Glance state key holding any widget's [WidgetColorTheme] ([name]); every widget has its colours. */
+internal val WIDGET_THEME_KEY = stringPreferencesKey("widget_theme")
+
+/** Per-instance Glance state key: use the wallpaper's colours (Android 12+) rather than the app's own. */
+internal val WIDGET_WALLPAPER_COLORS_KEY = booleanPreferencesKey("widget_wallpaper_colors")
+
+/** This instance's [WidgetColors]; an instance that never saved any gets the defaults, i.e. the look from before they existed. */
+internal fun Preferences.widgetColors(): WidgetColors = parseWidgetColors(this[WIDGET_THEME_KEY], this[WIDGET_WALLPAPER_COLORS_KEY])
+
+internal fun MutablePreferences.setWidgetColors(colors: WidgetColors) {
+    this[WIDGET_THEME_KEY] = colors.theme.name
+    this[WIDGET_WALLPAPER_COLORS_KEY] = colors.wallpaperColors
+}

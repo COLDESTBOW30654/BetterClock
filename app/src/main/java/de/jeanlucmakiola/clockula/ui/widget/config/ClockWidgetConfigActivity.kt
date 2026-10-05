@@ -34,6 +34,7 @@ import de.jeanlucmakiola.clockula.domain.widget.ClockWidgetTapTarget
 import de.jeanlucmakiola.clockula.domain.widget.DigitalClockSettings
 import de.jeanlucmakiola.clockula.domain.widget.DigitalClockStyle
 import de.jeanlucmakiola.clockula.domain.widget.parseClockWidgetTapTarget
+import de.jeanlucmakiola.clockula.domain.widget.WidgetColors
 import de.jeanlucmakiola.clockula.domain.widget.showsWorldClocks
 import de.jeanlucmakiola.clockula.ui.widget.ClockWidgetCity
 import de.jeanlucmakiola.clockula.ui.widget.digitalClockViews
@@ -44,12 +45,14 @@ import de.jeanlucmakiola.clockula.widget.WIDGET_SHOW_DATE_KEY
 import de.jeanlucmakiola.clockula.widget.WIDGET_SHOW_WORLD_CLOCKS_KEY
 import de.jeanlucmakiola.clockula.widget.WIDGET_TAP_TARGET_KEY
 import de.jeanlucmakiola.clockula.widget.parseDigitalClockSettings
+import de.jeanlucmakiola.clockula.widget.setWidgetColors
+import de.jeanlucmakiola.clockula.widget.widgetColors
 import de.jeanlucmakiola.floret.components.FullScreenPicker
 import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 import javax.inject.Inject
 
-/** Picks the digital widget instance's style, the two switches, and the tab a tap opens. */
+/** Picks the digital widget instance's style, the two switches, the tab a tap opens, and its colours. */
 @AndroidEntryPoint
 class ClockWidgetConfigActivity : WidgetConfigActivity() {
 
@@ -63,6 +66,7 @@ class ClockWidgetConfigActivity : WidgetConfigActivity() {
         // late load can write defaults over what the user has.
         var settings by remember { mutableStateOf<DigitalClockSettings?>(null) }
         var tapTarget by remember { mutableStateOf(ClockWidgetTapTarget.ALARMS) }
+        var colors by remember { mutableStateOf<WidgetColors?>(null) }
         val cities by produceState(initialValue = emptyList<ClockWidgetCity>()) {
             value = widgetCities(worldClockRepository, zoneNames)
         }
@@ -74,14 +78,18 @@ class ClockWidgetConfigActivity : WidgetConfigActivity() {
                 showDate = state[WIDGET_SHOW_DATE_KEY],
                 showWorldClocks = state[WIDGET_SHOW_WORLD_CLOCKS_KEY],
             )
+            colors = state.widgetColors()
         }
         val current = settings ?: return
+        val currentColors = colors ?: return
         ClockWidgetConfigScreen(
             settings = current,
             cities = cities,
             onSettingsChange = { settings = it },
             tapTarget = tapTarget,
             onTapTargetChange = { tapTarget = it },
+            colors = currentColors,
+            onColorsChange = { colors = it },
             onSave = {
                 save {
                     updateAppWidgetState(this@ClockWidgetConfigActivity, glanceId) { prefs ->
@@ -89,6 +97,7 @@ class ClockWidgetConfigActivity : WidgetConfigActivity() {
                         prefs[WIDGET_SHOW_DATE_KEY] = current.showDate
                         prefs[WIDGET_SHOW_WORLD_CLOCKS_KEY] = current.showWorldClocks
                         prefs[WIDGET_TAP_TARGET_KEY] = tapTarget.name
+                        prefs.setWidgetColors(currentColors)
                     }
                     ClockWidget().update(this@ClockWidgetConfigActivity, glanceId)
                 }
@@ -105,6 +114,8 @@ private fun ClockWidgetConfigScreen(
     onSettingsChange: (DigitalClockSettings) -> Unit,
     tapTarget: ClockWidgetTapTarget,
     onTapTargetChange: (ClockWidgetTapTarget) -> Unit,
+    colors: WidgetColors,
+    onColorsChange: (WidgetColors) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -120,7 +131,7 @@ private fun ClockWidgetConfigScreen(
     ) {
         // The widget as it will look, live, above the settings that change it.
         Box(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-            DigitalStylePreview(settings, cities)
+            DigitalStylePreview(settings, cities, colors)
         }
         GroupedRow(
             title = stringResource(R.string.widget_config_style),
@@ -146,6 +157,7 @@ private fun ClockWidgetConfigScreen(
         }
         Spacer(Modifier.height(8.dp))
         TapTargetRow(target = tapTarget, position = Position.Alone, onTargetChange = onTapTargetChange)
+        WidgetColorsSection(colors = colors, onColorsChange = onColorsChange, available = WidgetDynamicColorAvailable)
         Spacer(Modifier.height(24.dp))
     }
 
@@ -155,7 +167,7 @@ private fun ClockWidgetConfigScreen(
             options = DigitalClockStyle.entries,
             selected = settings.style,
             label = { stringResource(digitalStyleLabel(it)) },
-            preview = { style -> DigitalStylePreview(settings.copy(style = style), cities) },
+            preview = { style -> DigitalStylePreview(settings.copy(style = style), cities, colors) },
             onSelect = { onSettingsChange(settings.copy(style = it)) },
             onDismiss = { showStylePicker = false },
         )
@@ -176,10 +188,10 @@ internal fun digitalStyleLabel(style: DigitalClockStyle): Int = when (style) {
  * tick and the layout, sizes and colours match exactly.
  */
 @Composable
-private fun DigitalStylePreview(settings: DigitalClockSettings, cities: List<ClockWidgetCity>) {
+private fun DigitalStylePreview(settings: DigitalClockSettings, cities: List<ClockWidgetCity>, colors: WidgetColors) {
     val context = LocalContext.current
-    val views = remember(settings, cities) {
-        digitalClockViews(context, settings, cities, PreviewWidth.value, PreviewHeight.value)
+    val views = remember(settings, cities, colors) {
+        digitalClockViews(context, settings, cities, PreviewWidth.value, PreviewHeight.value, colors)
     }
     AndroidView(
         factory = { FrameLayout(it) },

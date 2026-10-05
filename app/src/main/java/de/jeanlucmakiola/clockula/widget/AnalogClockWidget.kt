@@ -8,6 +8,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
+import de.jeanlucmakiola.clockula.ui.widget.ProvideWidgetColors
 import de.jeanlucmakiola.clockula.ui.widget.AnalogClockWidgetRoot
 
 /**
@@ -29,7 +30,7 @@ class AnalogClockWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
-            AnalogClockWidgetRoot()
+            ProvideWidgetColors { AnalogClockWidgetRoot() }
         }
     }
 }

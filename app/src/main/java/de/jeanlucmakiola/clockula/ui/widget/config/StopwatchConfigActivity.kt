@@ -6,6 +6,7 @@ import android.widget.FrameLayout
 import android.widget.RemoteViews
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,42 +29,92 @@ import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.StopwatchState
 import de.jeanlucmakiola.clockula.domain.widget.StopwatchWidgetModel
 import de.jeanlucmakiola.clockula.domain.widget.StopwatchWidgetStyle
+import de.jeanlucmakiola.clockula.domain.widget.WidgetColors
 import de.jeanlucmakiola.clockula.domain.widget.parseStopwatchWidgetStyle
+import de.jeanlucmakiola.clockula.ui.widget.LocalWidgetColors
 import de.jeanlucmakiola.clockula.ui.widget.StopwatchWidgetContent
 import de.jeanlucmakiola.clockula.widget.StopwatchWidget
 import de.jeanlucmakiola.clockula.widget.WIDGET_STOPWATCH_STYLE_KEY
+import de.jeanlucmakiola.clockula.widget.setWidgetColors
+import de.jeanlucmakiola.clockula.widget.widgetColors
+import de.jeanlucmakiola.floret.components.GroupedRow
+import de.jeanlucmakiola.floret.components.Position
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The stopwatch widget's entire configuration: a style pick. Tapping an
- * option saves and finishes immediately.
+ * The stopwatch widget's configuration: its style and its colours
+ * ([WidgetColorsSection]), under a live preview, saved together on OK — the
+ * shape of [ClockWidgetConfigActivity].
  */
 @AndroidEntryPoint
 class StopwatchConfigActivity : WidgetConfigActivity() {
 
     @Composable
     override fun Content() {
-        var style by remember { mutableStateOf(StopwatchWidgetStyle.CARD) }
+        // `null` until read: see `ClockWidgetConfigActivity`.
+        var style by remember { mutableStateOf<StopwatchWidgetStyle?>(null) }
+        var colors by remember { mutableStateOf<WidgetColors?>(null) }
         LaunchedEffect(glanceId) {
             val state = getAppWidgetState(this@StopwatchConfigActivity, PreferencesGlanceStateDefinition, glanceId)
             style = parseStopwatchWidgetStyle(state[WIDGET_STOPWATCH_STYLE_KEY])
+            colors = state.widgetColors()
         }
-        WidgetStylePicker(
-            title = stringResource(R.string.widget_stopwatch_config_title),
-            options = StopwatchWidgetStyle.entries,
-            selected = style,
-            label = { stringResource(stopwatchStyleLabel(it)) },
-            preview = { StopwatchStylePreview(it) },
-            onSelect = { picked ->
-                style = picked
+        val currentStyle = style ?: return
+        val currentColors = colors ?: return
+        StopwatchConfigScreen(
+            style = currentStyle,
+            onStyleChange = { style = it },
+            colors = currentColors,
+            onColorsChange = { colors = it },
+            onSave = {
                 save {
                     updateAppWidgetState(this@StopwatchConfigActivity, glanceId) { prefs ->
-                        prefs[WIDGET_STOPWATCH_STYLE_KEY] = picked.name
+                        prefs[WIDGET_STOPWATCH_STYLE_KEY] = currentStyle.name
+                        prefs.setWidgetColors(currentColors)
                     }
                     StopwatchWidget().update(this@StopwatchConfigActivity, glanceId)
                 }
             },
             onDismiss = ::dismiss,
+        )
+    }
+}
+
+@Composable
+private fun StopwatchConfigScreen(
+    style: StopwatchWidgetStyle,
+    onStyleChange: (StopwatchWidgetStyle) -> Unit,
+    colors: WidgetColors,
+    onColorsChange: (WidgetColors) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var showStylePicker by remember { mutableStateOf(false) }
+
+    WidgetSettingsScreen(
+        title = stringResource(R.string.widget_stopwatch_config_title),
+        onSave = onSave,
+        onDismiss = onDismiss,
+        preview = { StopwatchStylePreview(style, colors) },
+    ) {
+        GroupedRow(
+            title = stringResource(R.string.widget_config_style),
+            summary = stringResource(stopwatchStyleLabel(style)),
+            position = Position.Alone,
+            onClick = { showStylePicker = true },
+        )
+        WidgetColorsSection(colors = colors, onColorsChange = onColorsChange)
+    }
+
+    if (showStylePicker) {
+        WidgetStylePicker(
+            title = stringResource(R.string.widget_config_style),
+            options = StopwatchWidgetStyle.entries,
+            selected = style,
+            label = { stringResource(stopwatchStyleLabel(it)) },
+            preview = { StopwatchStylePreview(it, colors) },
+            onSelect = onStyleChange,
+            onDismiss = { showStylePicker = false },
         )
     }
 }
@@ -84,13 +135,15 @@ internal fun stopwatchStyleLabel(style: StopwatchWidgetStyle): Int = when (style
  */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 @Composable
-private fun StopwatchStylePreview(style: StopwatchWidgetStyle) {
+private fun StopwatchStylePreview(style: StopwatchWidgetStyle, colors: WidgetColors) {
     val context = LocalContext.current
     val size = if (style == StopwatchWidgetStyle.CARD) CardPreviewSize else ShapePreviewSize
-    val views by produceState<RemoteViews?>(initialValue = null, style) {
+    val views by produceState<RemoteViews?>(initialValue = null, style, colors) {
         val now = SystemClock.elapsedRealtime()
         value = GlanceRemoteViews().compose(context, size) {
-            StopwatchWidgetContent(PreviewModel, now, style)
+            CompositionLocalProvider(LocalWidgetColors provides colors) {
+                StopwatchWidgetContent(PreviewModel, now, style)
+            }
         }.remoteViews
     }
     AndroidView(

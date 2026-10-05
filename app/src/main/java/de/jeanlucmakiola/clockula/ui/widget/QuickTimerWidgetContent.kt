@@ -107,7 +107,7 @@ private fun AtRest(context: Context, model: QuickTimerWidgetModel, s: Float, sha
         description = context.getString(R.string.widget_quick_timer_start, label),
         s = s,
         shape = shape,
-    ) { size -> WidgetReadout(label, size, R.color.widget_on_primary_container) }
+    ) { size -> WidgetReadout(label, size, WidgetRole.ON_PRIMARY_CONTAINER) }
 }
 
 /**
@@ -130,11 +130,12 @@ private fun Running(context: Context, item: TimerWidgetItem, elapsedRealtimeNow:
                 base = elapsedRealtimeNow + item.remaining.inWholeMilliseconds,
                 countDown = true,
                 textSizeDp = size,
+                role = WidgetRole.ON_PRIMARY_CONTAINER,
             )
         } else {
             val text = if (expired) context.getString(R.string.widget_timer_expired) else ClockFormat.countdown(item.remaining)
             // Shrunk to the same width should the word be longer than a time.
-            WidgetReadout(text, size * minOf(1f, 5f / text.length), R.color.widget_on_primary_container)
+            WidgetReadout(text, size * minOf(1f, 5f / text.length), WidgetRole.ON_PRIMARY_CONTAINER)
         }
     }
 }

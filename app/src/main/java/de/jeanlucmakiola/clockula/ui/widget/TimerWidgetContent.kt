@@ -199,12 +199,13 @@ private fun Readout(context: Context, item: TimerWidgetItem, elapsedRealtimeNow:
             base = elapsedRealtimeNow + item.remaining.inWholeMilliseconds,
             countDown = true,
             textSizeDp = timeSize,
+            role = WidgetRole.ON_SURFACE,
         )
     } else {
         WidgetReadout(
             text = staticReadout(context, item),
             textSizeDp = timeSize,
-            colorRes = if (item.mode == TimerMode.EXPIRED) R.color.widget_tertiary else R.color.widget_on_surface,
+            role = if (item.mode == TimerMode.EXPIRED) WidgetRole.TERTIARY else WidgetRole.ON_SURFACE,
         )
     }
 }

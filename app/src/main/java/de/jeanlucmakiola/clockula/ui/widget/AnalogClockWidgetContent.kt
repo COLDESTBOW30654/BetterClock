@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.os.Build
 import androidx.annotation.DrawableRes
+import androidx.annotation.RequiresApi
 import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.View
@@ -28,6 +29,7 @@ import androidx.glance.layout.size
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.widget.AnalogClockStyle
 import de.jeanlucmakiola.clockula.domain.widget.ClockWidgetTapTarget
+import de.jeanlucmakiola.clockula.domain.widget.WidgetColors
 import de.jeanlucmakiola.clockula.domain.widget.parseAnalogClockStyle
 import de.jeanlucmakiola.clockula.domain.widget.parseClockWidgetTapTarget
 import de.jeanlucmakiola.clockula.widget.WIDGET_ANALOG_STYLE_KEY
@@ -48,7 +50,8 @@ fun AnalogClockWidgetRoot() {
  * floating directly on the home screen, not on a card, the way a platform
  * clock widget looks. Its colours are the analog palette resources
  * (`res/values/colors.xml` and its night/v31 variants), so it follows the launcher's day/night and, on
- * API 31+, the wallpaper by itself. A tap opens [tapTarget]'s tab.
+ * API 31+, the wallpaper by itself — unless the instance's [LocalWidgetColors]
+ * say otherwise. A tap opens [tapTarget]'s tab.
  */
 @Composable
 fun AnalogClockWidgetContent(style: AnalogClockStyle, tapTarget: ClockWidgetTapTarget) {
@@ -73,7 +76,7 @@ private fun AnalogFace(style: AnalogClockStyle) {
     val side = minOf(size.width, size.height)
     Box(modifier = GlanceModifier.size(side)) {
         AndroidRemoteViews(
-            remoteViews = analogClockViews(context, style, side.value),
+            remoteViews = analogClockViews(context, style, side.value, LocalWidgetColors.current),
             modifier = GlanceModifier.fillMaxSize(),
         )
     }
@@ -132,6 +135,14 @@ private fun AnalogClockStyle.seconds(): AnalogSeconds = when (this) {
     AnalogClockStyle.SCALLOP -> AnalogSeconds.DotAndDate(R.drawable.widget_analog_second_dot_scallop)
 }
 
+/** The palette role a style's dial drawable is filled with (`res/drawable/widget_analog_dial_*`). */
+private fun AnalogClockStyle.dialRole(): WidgetRole = when (this) {
+    AnalogClockStyle.ROUND, AnalogClockStyle.NUMERAL, AnalogClockStyle.BADGE,
+    AnalogClockStyle.SCALLOP -> WidgetRole.ANALOG_DIAL_FILL
+    AnalogClockStyle.COOKIE, AnalogClockStyle.CLOVER -> WidgetRole.ANALOG_DIAL_PRIMARY
+    AnalogClockStyle.PETAL, AnalogClockStyle.SUNNY, AnalogClockStyle.SQUARE -> WidgetRole.ANALOG_DIAL_TERTIARY
+}
+
 private fun AnalogClockStyle.overlay(): AnalogOverlay = when (this) {
     AnalogClockStyle.NUMERAL, AnalogClockStyle.CLOVER -> AnalogOverlay.NUMERALS
     AnalogClockStyle.BADGE -> AnalogOverlay.DAY
@@ -146,8 +157,19 @@ private fun AnalogClockStyle.overlay(): AnalogOverlay = when (this) {
  * inflate these same views in-app), so a preview is the real widget.
  * Numerals, badge and their insets are fractions of [sideDp], so they grow
  * and shrink with the dial instead of staying at a fixed sp/dp.
+ *
+ * [colors] other than the defaults re-colour the face ([recolor]) on API
+ * 31+ only: below that `AnalogClock`'s hands can be neither swapped nor
+ * tinted, so a pinned tone would leave them in the launcher's, and the
+ * config screen doesn't offer it.
  */
-internal fun analogClockViews(context: Context, style: AnalogClockStyle, sideDp: Float): RemoteViews {
+internal fun analogClockViews(
+    context: Context,
+    style: AnalogClockStyle,
+    sideDp: Float,
+    colors: WidgetColors = WidgetColors(),
+): RemoteViews {
+    val palette = WidgetPalette(context, colors)
     val overlay = style.overlay()
     val layoutRes = when (overlay) {
         AnalogOverlay.NONE -> R.layout.widget_analog_plain
@@ -175,9 +197,10 @@ internal fun analogClockViews(context: Context, style: AnalogClockStyle, sideDp:
                     // plain faces are dated.
                     setViewVisibility(R.id.widget_clock_analog_date, View.VISIBLE)
                     setIcon(R.id.widget_clock_analog_date, "setSecondHand", Icon.createWithBitmap(dateHand(context)))
-                    setColorStateList(R.id.widget_clock_analog_date, "setSecondHandTintList", R.color.widget_analog_date)
+                    setWidgetTint(R.id.widget_clock_analog_date, "setSecondHandTintList", palette.color(WidgetRole.ANALOG_DATE))
                 }
             }
+            if (!palette.followsLauncher) recolor(context, style, overlay, palette)
         }
         if (overlay == AnalogOverlay.NONE) return@apply
         val inset = frac(0.07f)
@@ -206,6 +229,32 @@ internal fun analogClockViews(context: Context, style: AnalogClockStyle, sideDp:
             val edgeInset = if (overlay == AnalogOverlay.DAY) 0.06f else 0.1f
             setViewPadding(R.id.widget_analog_badge_frame, 0, 0, frac(edgeInset), 0)
         }
+    }
+}
+
+/**
+ * [style]'s face in [palette]'s colours: the dial, each hand and the
+ * overlay, in the same roles their drawables and layouts name. A hand takes
+ * one tint, so the slim minute hand's two-tone cap comes out in the minute
+ * colour throughout.
+ */
+@RequiresApi(Build.VERSION_CODES.S)
+private fun RemoteViews.recolor(context: Context, style: AnalogClockStyle, overlay: AnalogOverlay, palette: WidgetPalette) {
+    setWidgetColor(context, R.id.widget_analog_dial, "setColorFilter", palette.color(style.dialRole()))
+    setWidgetTint(R.id.widget_clock_analog, "setHourHandTintList", palette.color(WidgetRole.ANALOG_HAND_HOUR))
+    setWidgetTint(R.id.widget_clock_analog, "setMinuteHandTintList", palette.color(WidgetRole.ANALOG_HAND_MINUTE))
+    if (style.seconds() != AnalogSeconds.None) {
+        setWidgetTint(R.id.widget_clock_analog, "setSecondHandTintList", palette.color(WidgetRole.ANALOG_SECOND))
+    }
+    val numerals = when (overlay) {
+        AnalogOverlay.NONE, AnalogOverlay.DATE_PILL -> emptyList()
+        AnalogOverlay.NUMERALS -> listOf(R.id.widget_analog_numeral_12, R.id.widget_analog_numeral_3, R.id.widget_analog_numeral_6, R.id.widget_analog_numeral_9)
+        AnalogOverlay.DAY -> listOf(R.id.widget_analog_numeral_12, R.id.widget_analog_numeral_6, R.id.widget_analog_numeral_9)
+    }
+    numerals.forEach { setWidgetColor(context, it, "setTextColor", palette.color(WidgetRole.ANALOG_NUMERAL)) }
+    if (overlay == AnalogOverlay.DAY || overlay == AnalogOverlay.DATE_PILL) {
+        setWidgetTint(R.id.widget_analog_badge_day, "setBackgroundTintList", palette.color(WidgetRole.ANALOG_BADGE_PILL))
+        setWidgetColor(context, R.id.widget_analog_badge_day, "setTextColor", palette.color(WidgetRole.ANALOG_BADGE_PILL_TEXT))
     }
 }
 

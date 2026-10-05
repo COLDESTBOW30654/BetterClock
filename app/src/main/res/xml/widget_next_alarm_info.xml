@@ -10,4 +10,6 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:previewImage="@mipmap/ic_launcher"
-    android:previewLayout="@layout/widget_preview_next_alarm" />
+    android:previewLayout="@layout/widget_preview_next_alarm"
+    android:configure="de.jeanlucmakiola.clockula.ui.widget.config.NextAlarmConfigActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

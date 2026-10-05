@@ -6,6 +6,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
+import de.jeanlucmakiola.clockula.ui.widget.ProvideWidgetColors
 import de.jeanlucmakiola.clockula.ui.widget.ClockWidgetRoot
 import de.jeanlucmakiola.clockula.ui.widget.widgetCities
 import de.jeanlucmakiola.clockula.widget.di.widgetEntryPoint
@@ -36,7 +37,7 @@ class ClockWidget : GlanceAppWidget() {
         val entryPoint = widgetEntryPoint(context)
         val initialCities = widgetCities(entryPoint.worldClockRepository(), entryPoint.zoneNames())
         provideContent {
-            ClockWidgetRoot(entryPoint, initialCities)
+            ProvideWidgetColors { ClockWidgetRoot(entryPoint, initialCities) }
         }
     }
 }
