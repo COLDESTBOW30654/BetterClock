@@ -1,12 +1,8 @@
 package de.jeanlucmakiola.clockula.ui.timers
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -86,37 +81,45 @@ fun TimersScreen(
             }
         },
     ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            // Disconnected cards, exactly as the Alarms tab's own list is: each
-            // timer is its own object, not a row of a table.
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(
-                top = TimersDefaults.ListBottomPadding,
-                bottom = TimersDefaults.ListBottomPadding + TimersDefaults.FabBand + pillInset,
-            ),
-        ) {
-            if (rows != null && rows.isEmpty()) {
-                item { InlineTimerSetup(onStartNew = viewModel::onStartNew) }
-            }
-            items(rows.orEmpty(), key = { row -> row.id }) { row ->
-                TimerRow(
-                    row = row,
-                    onOpen = { onEditTimer(row.id) },
-                    onStart = { viewModel.onStart(row.id) },
-                    onPause = { viewModel.onPause(row.id) },
-                    onReset = { viewModel.onReset(row.id) },
-                    onAddMinute = { viewModel.onAddMinute(row.id) },
-                    onSubtractMinute = { viewModel.onSubtractMinute(row.id) },
-                    // No confirmation: re-creating a timer costs one tap and a
-                    // Start, faster than reading a dialog would be (D2's delete
-                    // still routes through the engine, so a ringing timer is
-                    // stopped cleanly rather than deleted into a stuck ring).
-                    onDelete = { viewModel.onDelete(row.id) },
-                    // A timer that finishes stays where it is (D22); the motion
-                    // is for a row arriving or leaving.
-                    modifier = animateItemMotion(),
-                )
+        if (rows != null && rows.isEmpty()) {
+            // Outside the list, not an item of it: a lazy item has unbounded
+            // height, and the keypad needs the real height to fit itself into.
+            InlineTimerSetup(
+                onStartNew = viewModel::onStartNew,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = pillInset),
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                // Disconnected cards, exactly as the Alarms tab's own list is: each
+                // timer is its own object, not a row of a table.
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(
+                    top = TimersDefaults.ListBottomPadding,
+                    bottom = TimersDefaults.ListBottomPadding + TimersDefaults.FabBand + pillInset,
+                ),
+            ) {
+                items(rows.orEmpty(), key = { row -> row.id }) { row ->
+                    TimerRow(
+                        row = row,
+                        onOpen = { onEditTimer(row.id) },
+                        onStart = { viewModel.onStart(row.id) },
+                        onPause = { viewModel.onPause(row.id) },
+                        onReset = { viewModel.onReset(row.id) },
+                        onAddMinute = { viewModel.onAddMinute(row.id) },
+                        onSubtractMinute = { viewModel.onSubtractMinute(row.id) },
+                        // No confirmation: re-creating a timer costs one tap and a
+                        // Start, faster than reading a dialog would be (D2's delete
+                        // still routes through the engine, so a ringing timer is
+                        // stopped cleanly rather than deleted into a stuck ring).
+                        onDelete = { viewModel.onDelete(row.id) },
+                        // A timer that finishes stays where it is (D22); the motion
+                        // is for a row arriving or leaving.
+                        modifier = animateItemMotion(),
+                    )
+                }
             }
         }
     }
@@ -126,7 +129,8 @@ fun TimersScreen(
  * The empty state: the same readout, keypad and Start [TimerSetupScreen]
  * uses, stacked inline rather than anchored to the thumb zone of a dedicated
  * screen — there is no screen's worth of empty space above it to leave for
- * reach, just the top of a list.
+ * reach, just the top of a list. The keypad still shrinks to fit the tab
+ * ([TimerInputPanel]).
  */
 @Composable
 private fun InlineTimerSetup(onStartNew: (kotlin.time.Duration) -> Unit, modifier: Modifier = Modifier) {
@@ -135,33 +139,14 @@ private fun InlineTimerSetup(onStartNew: (kotlin.time.Duration) -> Unit, modifie
     var digits by rememberSaveable { mutableStateOf("") }
     val entry = TimerDurationEntry(digits)
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Readout(entry = entry)
-
-        Spacer(Modifier.height(24.dp))
-
-        TimerKeypad(
-            onDigit = { digits = entry.plusDigit(it).digits },
-            onDoubleZero = { digits = entry.plusDoubleZero().digits },
-            onBackspace = { digits = entry.backspace().digits },
-            keySize = TimersDefaults.KeypadKeySizeLarge,
-            keyGap = TimersDefaults.KeypadKeyGapLarge,
-        )
-
-        Spacer(Modifier.height(24.dp))
-
-        StartRow(
-            entry = entry,
-            onClear = { digits = entry.cleared().digits },
-            onStart = {
-                onStartNew(entry.duration)
-                digits = ""
-            },
-        )
-    }
+    TimerInputPanel(
+        entry = entry,
+        onEntryChange = { digits = it.digits },
+        onStart = {
+            onStartNew(entry.duration)
+            digits = ""
+        },
+        keypadInThumbZone = false,
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+    )
 }

@@ -27,4 +27,10 @@ internal object TimersDefaults {
      */
     val KeypadKeySizeLarge: Dp = 92.dp
     val KeypadKeyGapLarge: Dp = 14.dp
+
+    /**
+     * The smallest a large keypad shrinks to when the screen is short
+     * ([keypadSizing]): the 48 dp touch-target minimum.
+     */
+    val KeypadKeySizeMin: Dp = 48.dp
 }

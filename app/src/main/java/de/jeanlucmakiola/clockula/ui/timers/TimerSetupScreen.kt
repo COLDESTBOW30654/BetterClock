@@ -6,14 +6,20 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -72,44 +78,126 @@ fun TimerSetupScreen(
         modifier = modifier,
         largeTopBar = false,
         predictiveBack = true,
-        // The content owns its own layout below: a thumb-zone keypad wants a
-        // flexible spacer above it, which a `verticalScroll` column — the
-        // scaffold's default — gives an unbounded height and no weight to
-        // divide (M5's lesson, applied here).
+        // The content owns its own layout below: a keypad sized to the
+        // height that is left needs a bounded height to measure, which a
+        // `verticalScroll` column — the scaffold's default — never gives
+        // (M5's lesson, applied here).
         scrollable = false,
     ) {
-        Column(
+        TimerInputPanel(
+            entry = entry,
+            onEntryChange = { digits = it.digits },
+            onStart = ::start,
+            // The lower half of the screen is the thumb zone on a one-handed
+            // phone grip; centring the keypad would leave the heaviest,
+            // most-tapped surface at the hardest reach.
+            keypadInThumbZone = true,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(24.dp))
-            Readout(entry = entry)
+                .padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 32.dp),
+        )
+    }
+}
 
-            // Pushes the keypad into the lower half of the screen — the thumb
-            // zone on a one-handed phone grip — rather than centring it, which
-            // leaves the heaviest, most-tapped surface at the hardest reach.
-            Spacer(Modifier.weight(1f))
+/**
+ * The readout, keypad and Start row, laid out so all three always fit on one
+ * screen: the keypad takes whatever height the readout and Start row leave and
+ * shrinks its keys to fit ([keypadSizing]), down to the 48 dp touch-target
+ * minimum. A landscape box puts the keypad beside the other two instead, since
+ * stacking them would leave the keypad almost no height at all.
+ *
+ * [keypadInThumbZone] anchors the keypad to the bottom of its space rather than
+ * stacking it right under the readout. Shared with the Timers tab's empty-state
+ * inline input, which stacks.
+ */
+@Composable
+internal fun TimerInputPanel(
+    entry: TimerDurationEntry,
+    onEntryChange: (TimerDurationEntry) -> Unit,
+    onStart: () -> Unit,
+    keypadInThumbZone: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val keypad = @Composable { keypadModifier: Modifier, alignment: Alignment ->
+        FittedTimerKeypad(
+            onDigit = { onEntryChange(entry.plusDigit(it)) },
+            onDoubleZero = { onEntryChange(entry.plusDoubleZero()) },
+            onBackspace = { onEntryChange(entry.backspace()) },
+            alignment = alignment,
+            modifier = keypadModifier,
+        )
+    }
+    val startRow = @Composable {
+        StartRow(
+            entry = entry,
+            onClear = { onEntryChange(entry.cleared()) },
+            onStart = onStart,
+        )
+    }
 
-            TimerKeypad(
-                onDigit = { digits = entry.plusDigit(it).digits },
-                onDoubleZero = { digits = entry.plusDoubleZero().digits },
-                onBackspace = { digits = entry.backspace().digits },
-                keySize = TimersDefaults.KeypadKeySizeLarge,
-                keyGap = TimersDefaults.KeypadKeyGapLarge,
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            StartRow(
-                entry = entry,
-                onClear = { digits = entry.cleared().digits },
-                onStart = ::start,
-            )
-
-            Spacer(Modifier.height(32.dp))
+    BoxWithConstraints(modifier = modifier) {
+        if (maxWidth > maxHeight) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Readout(entry = entry)
+                    Spacer(Modifier.height(PanelGap))
+                    startRow()
+                }
+                Spacer(Modifier.width(PanelGap))
+                keypad(Modifier.weight(1f).fillMaxHeight(), Alignment.Center)
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Readout(entry = entry)
+                Spacer(Modifier.height(PanelGap))
+                // Weighted, so it is measured last and gets exactly the
+                // height the readout and Start row leave over.
+                keypad(
+                    Modifier
+                        .weight(1f, fill = keypadInThumbZone)
+                        .fillMaxWidth(),
+                    if (keypadInThumbZone) Alignment.BottomCenter else Alignment.TopCenter,
+                )
+                Spacer(Modifier.height(PanelGap))
+                startRow()
+            }
         }
+    }
+}
+
+/**
+ * A [TimerKeypad] at the largest size its box allows. In the rare box too
+ * short for even minimum-size keys (split screen at a large display size),
+ * the keypad scrolls within its own slot rather than pushing the readout or
+ * Start off screen.
+ */
+@Composable
+private fun FittedTimerKeypad(
+    onDigit: (Char) -> Unit,
+    onDoubleZero: () -> Unit,
+    onBackspace: () -> Unit,
+    alignment: Alignment,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier, contentAlignment = alignment) {
+        val sizing = keypadSizing(maxWidth = maxWidth, maxHeight = maxHeight)
+        TimerKeypad(
+            onDigit = onDigit,
+            onDoubleZero = onDoubleZero,
+            onBackspace = onBackspace,
+            keySize = sizing.keySize,
+            keyGap = sizing.keyGap,
+            modifier = if (sizing.fits) Modifier else Modifier.verticalScroll(rememberScrollState()),
+        )
     }
 }
 
@@ -187,6 +275,9 @@ internal fun StartRow(
         }
     }
 }
+
+/** Between the readout, the keypad and the Start row. */
+private val PanelGap = 24.dp
 
 /** Comfortably past a normal icon button: the one unambiguous action gets the emphasis. */
 private val StartButtonSize = 96.dp
