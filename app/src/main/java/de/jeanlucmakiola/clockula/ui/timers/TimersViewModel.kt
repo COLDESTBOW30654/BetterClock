@@ -52,7 +52,7 @@ class TimersViewModel @Inject internal constructor(
     /** Creates a timer of [duration] and starts it. Re-entrant taps create one timer (D23). */
     fun onStartNew(duration: Duration) {
         if (creating) return
-        // Outside `ClockPrefs`' own clamp there is nothing honest to create: the
+        // Outside `TimerPresets.MIN..MAX` there is nothing honest to create: the
         // panel's Start is disabled there, so this is the stale-caller guard.
         if (duration !in TimerPresets.MIN..TimerPresets.MAX) return
         creating = true

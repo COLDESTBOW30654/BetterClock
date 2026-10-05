@@ -62,13 +62,11 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
         },
         store.flow(ClockPrefs.alarmRingtoneUri),
         store.flow(ClockPrefs.timerRingtoneUri),
-        store.flow(ClockPrefs.timerDurationMillis),
         store.flow(ClockPrefs.homeZoneId),
-    ) { partial, alarmRingtoneUri, timerRingtoneUri, timerDuration, homeZoneId ->
+    ) { partial, alarmRingtoneUri, timerRingtoneUri, homeZoneId ->
         partial.copy(
             alarmRingtoneUri = alarmRingtoneUri,
             timerRingtoneUri = timerRingtoneUri,
-            timerDuration = timerDuration,
             homeZoneId = homeZoneId,
         )
     }.distinctUntilChanged()
@@ -89,8 +87,6 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
 
     suspend fun setDismissChallenge(challenge: DismissChallenge) =
         store.set(ClockPrefs.dismissChallenge, challenge)
-
-    suspend fun setTimerDuration(duration: Duration) = store.set(ClockPrefs.timerDurationMillis, duration)
 
     suspend fun setHomeZoneId(zoneId: String?) = store.set(ClockPrefs.homeZoneId, zoneId)
 

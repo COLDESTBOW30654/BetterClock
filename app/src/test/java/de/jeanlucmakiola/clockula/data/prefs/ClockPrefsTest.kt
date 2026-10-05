@@ -20,7 +20,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * The clock defaults every alarm and timer inherits. A value the user could
@@ -53,7 +52,6 @@ class ClockPrefsTest {
         prefs.setAlarmRingtoneUri("content://a")
         prefs.setTimerRingtoneUri("content://t")
         prefs.setDismissChallenge(DismissChallenge.HOLD)
-        prefs.setTimerDuration(90.seconds)
         prefs.setHomeZoneId("Europe/Berlin")
 
         assertThat(prefs.defaults.first()).isEqualTo(
@@ -65,7 +63,6 @@ class ClockPrefsTest {
                 alarmRingtoneUri = "content://a",
                 timerRingtoneUri = "content://t",
                 dismissChallenge = DismissChallenge.HOLD,
-                timerDuration = 90.seconds,
                 homeZoneId = "Europe/Berlin",
             ),
         )

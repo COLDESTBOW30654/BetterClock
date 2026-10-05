@@ -12,7 +12,7 @@ object TimerPresets {
     val BUILT_IN: List<Duration> =
         listOf(1.minutes, 2.minutes, 3.minutes, 5.minutes, 10.minutes, 15.minutes, 30.minutes, 1.hours)
 
-    /** `ClockPrefs`' own clamp, so nothing the user can choose is clamped away on the next read. */
+    /** The range a timer can run for: what the keypad can start and what a preset can hold. */
     val MIN: Duration = 1.seconds
 
     val MAX: Duration = 24.hours

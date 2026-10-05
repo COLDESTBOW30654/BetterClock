@@ -76,7 +76,6 @@ class BackupEngine @Inject constructor(
         settings.setAlarmRingtoneUri(backup.defaults.alarmRingtoneUri)
         settings.setTimerRingtoneUri(backup.defaults.timerRingtoneUri)
         settings.setDismissChallenge(backup.defaults.dismissChallenge)
-        settings.setTimerDuration(backup.defaults.timerDuration)
         settings.setHomeZoneId(backup.defaults.homeZoneId)
         settings.setTimerPresets(backup.timerPresets)
     }

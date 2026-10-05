@@ -54,7 +54,11 @@ data class WorldClockDto(
     @SerialName("sort_order") val sortOrder: Int = 0,
 )
 
-/** Field names mirror `ClockPrefs`'/`SettingsPrefs`' on-disk keys. */
+/**
+ * Field names mirror `ClockPrefs`'/`SettingsPrefs`' on-disk keys. Older files
+ * may still carry `default_timer_duration_millis`, a setting that no longer
+ * exists; the codec ignores unknown keys, so they still import.
+ */
 @Serializable
 data class SettingsDto(
     @SerialName("theme_mode") val themeMode: String = "SYSTEM",
@@ -66,7 +70,6 @@ data class SettingsDto(
     @SerialName("default_alarm_ringtone_uri") val alarmRingtoneUri: String? = null,
     @SerialName("default_timer_ringtone_uri") val timerRingtoneUri: String? = null,
     @SerialName("default_dismiss_challenge") val dismissChallenge: String = "NONE",
-    @SerialName("default_timer_duration_millis") val timerDurationMillis: Long = 300_000L,
     @SerialName("home_zone_id") val homeZoneId: String? = null,
     @SerialName("timer_presets") val timerPresets: List<Long> = emptyList(),
 )

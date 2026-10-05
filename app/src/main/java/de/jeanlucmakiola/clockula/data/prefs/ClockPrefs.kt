@@ -6,13 +6,7 @@ import de.jeanlucmakiola.floret.prefs.Pref
 import de.jeanlucmakiola.floret.prefs.booleanPref
 import de.jeanlucmakiola.floret.prefs.enumPref
 import de.jeanlucmakiola.floret.prefs.intPref
-import de.jeanlucmakiola.floret.prefs.longPref
 import de.jeanlucmakiola.floret.prefs.nullableStringPref
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * The clock defaults' on-disk keys. Reads and writes both clamp through
@@ -20,9 +14,6 @@ import kotlin.time.Duration.Companion.seconds
  * restored backup from a future version — cannot come back out of the store.
  */
 object ClockPrefs {
-
-    private val MIN_TIMER_DURATION = 1.seconds
-    private val MAX_TIMER_DURATION = 24.hours
 
     val snoozeMinutes: Pref<Int> = intPref("default_snooze_minutes", 10).clampedTo(1..60)
 
@@ -38,14 +29,6 @@ object ClockPrefs {
 
     val dismissChallenge: Pref<DismissChallenge> =
         enumPref("default_dismiss_challenge", DismissChallenge.NONE)
-
-    val timerDurationMillis: Pref<Duration> = longPref(
-        "default_timer_duration_millis",
-        5.minutes.inWholeMilliseconds,
-    ).map(
-        decode = { it.milliseconds.coerceIn(MIN_TIMER_DURATION, MAX_TIMER_DURATION) },
-        encode = { it.coerceIn(MIN_TIMER_DURATION, MAX_TIMER_DURATION).inWholeMilliseconds },
-    )
 
     /** Normalised through [Zones] both ways, so a zone the device dropped reads as absent. */
     val homeZoneId: Pref<String?> = nullableStringPref("home_zone_id")

@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * The real [SettingsViewModel] over the real [de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs]
@@ -120,7 +119,6 @@ class SettingsViewModelTest {
         viewModel.onSnoozeLimitChanged(2)
         viewModel.onVolumeRampChanged(30)
         viewModel.onDismissChallengeChanged(DismissChallenge.MATH)
-        viewModel.onTimerDurationChanged(20.minutes)
         advanceUntilIdle()
 
         val defaults = (viewModel.state.value as SettingsUiState.Loaded).defaults
@@ -129,7 +127,6 @@ class SettingsViewModelTest {
         assertThat(defaults.snoozeLimit).isEqualTo(2)
         assertThat(defaults.volumeRampSeconds).isEqualTo(30)
         assertThat(defaults.dismissChallenge).isEqualTo(DismissChallenge.MATH)
-        assertThat(defaults.timerDuration).isEqualTo(20.minutes)
     }
 
     @Test

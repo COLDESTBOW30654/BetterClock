@@ -173,9 +173,7 @@ internal fun StartRow(
         }
         FilledIconButton(
             onClick = onStart,
-            // Nothing outside 1 s…24 h is startable, which is `ClockPrefs`'
-            // own clamp — so nothing the user can choose is clamped away on
-            // the next read (M5 D16).
+            // Nothing outside 1 s…24 h (`TimerPresets.MIN..MAX`) is startable.
             enabled = entry.canStart,
             modifier = Modifier
                 .size(StartButtonSize)

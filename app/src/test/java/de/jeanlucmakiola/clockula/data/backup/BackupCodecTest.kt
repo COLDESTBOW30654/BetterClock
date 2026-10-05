@@ -58,7 +58,6 @@ class BackupCodecTest {
                 alarmRingtoneUri = "content://media/1",
                 timerRingtoneUri = "content://media/2",
                 dismissChallenge = DismissChallenge.HOLD,
-                timerDuration = 10.minutes,
                 homeZoneId = "America/New_York",
             ),
             timerPresets = listOf(1.minutes, 2.minutes, 10.minutes),
@@ -111,6 +110,32 @@ class BackupCodecTest {
         """.trimIndent()
         val decoded = BackupCodec.decode(json)
         assertThat(decoded).isInstanceOf(BackupResult.Success::class.java)
+    }
+
+    @Test
+    fun `an older file with the retired default timer duration still imports`() {
+        val json = """
+            {
+              "format": "clockula-backup",
+              "version": 1,
+              "exportedAt": 0,
+              "alarms": [],
+              "timers": [],
+              "worldClocks": [],
+              "settings": { "default_snooze_minutes": 7, "default_timer_duration_millis": 600000 }
+            }
+        """.trimIndent()
+
+        val decoded = BackupCodec.decode(json)
+
+        assertThat(decoded).isInstanceOf(BackupResult.Success::class.java)
+        val defaults = (decoded as BackupResult.Success).content.settings.defaults
+        assertThat(defaults).isEqualTo(ClockDefaults(snoozeMinutes = 7))
+    }
+
+    @Test
+    fun `the retired default timer duration is no longer written`() {
+        assertThat(BackupCodec.encode(sampleContent())).doesNotContain("default_timer_duration_millis")
     }
 
     @Test
