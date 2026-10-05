@@ -33,6 +33,8 @@ import androidx.glance.layout.wrapContentSize
 import androidx.glance.unit.ColorProvider
 import de.jeanlucmakiola.clockula.MainActivity
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.widget.ClockWidgetTapTarget
+import de.jeanlucmakiola.clockula.ui.shell.ClockulaDestination
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaDarkFallback
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaLightFallback
 import de.jeanlucmakiola.clockula.ui.shell.ShellNavigation
@@ -184,11 +186,37 @@ internal fun CenteredSquare(side: Dp, onClick: Action, content: @Composable () -
     }
 }
 
-/** Opens the app on World clock — where both clock widgets lead. */
-internal fun showWorldClockIntent(context: Context): Intent =
+/**
+ * Opens the app for [action] — one of the internal actions `MainActivity`
+ * answers — from a widget tap. Every widget that opens the app goes through
+ * here, so every one lands where it says, whatever the app was showing.
+ *
+ * `CLEAR_TOP` + `SINGLE_TOP`, not `NEW_TASK` alone: with `NEW_TASK` alone an
+ * existing task is only brought forward, and if anything sits on top of
+ * `MainActivity` in it — a ringtone or file picker the editor opened, a
+ * system settings page — the intent is never delivered (or stacks a second
+ * `MainActivity` on it), and the user is shown whatever they left open.
+ * These finish anything above `MainActivity` and hand the intent to the
+ * running instance's `onNewIntent`, where the shell pops any nested screen
+ * back to the asked-for tab (`ShellNavigation.onTabRequested`, #8).
+ */
+internal fun openAppIntent(context: Context, action: String): Intent =
     Intent(context, MainActivity::class.java)
-        .setAction(ShellNavigation.ACTION_SHOW_WORLD_CLOCK)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        .setAction(action)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+/** Opens the app on [target] — the tab a clock widget instance was set to open (#8). */
+internal fun clockTapIntent(context: Context, target: ClockWidgetTapTarget): Intent =
+    openAppIntent(context, ShellNavigation.showActionOf(target.destination))
+
+/** The shell tab [this] opens. */
+internal val ClockWidgetTapTarget.destination: ClockulaDestination
+    get() = when (this) {
+        ClockWidgetTapTarget.ALARMS -> ClockulaDestination.ALARMS
+        ClockWidgetTapTarget.TIMERS -> ClockulaDestination.TIMERS
+        ClockWidgetTapTarget.STOPWATCH -> ClockulaDestination.STOPWATCH
+        ClockWidgetTapTarget.WORLD_CLOCK -> ClockulaDestination.WORLD_CLOCK
+    }
 
 internal fun currentLocale(context: Context): Locale =
     ConfigurationCompat.getLocales(context.resources.configuration).get(0) ?: Locale.getDefault()

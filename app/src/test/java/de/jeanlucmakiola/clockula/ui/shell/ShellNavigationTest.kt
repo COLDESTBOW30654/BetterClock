@@ -238,4 +238,24 @@ class ShellNavigationTest {
 
         assertThat(answers).containsExactly(ClockulaDestination.TIMERS, null, null).inOrder()
     }
+
+    // --- #8: a widget picks the tab it opens ---
+
+    @Test
+    fun `every tab's show action asks for that tab`() {
+        val resolved = ClockulaDestination.entries.map {
+            ShellNavigation.tabForAction(ShellNavigation.showActionOf(it))
+        }
+
+        assertThat(resolved).isEqualTo(ClockulaDestination.entries.toList())
+    }
+
+    @Test
+    fun `every tab's show action opens it as a plain tab request`() {
+        val requests = ClockulaDestination.entries.map {
+            ShellNavigation.requestFor(ShellNavigation.showActionOf(it), null, emptyList())
+        }
+
+        assertThat(requests).isEqualTo(ClockulaDestination.entries.map(ShellRequest::OpenTab))
+    }
 }

@@ -17,10 +17,13 @@ import androidx.glance.layout.fillMaxSize
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockRepository
 import de.jeanlucmakiola.clockula.data.zones.ZoneNames
 import de.jeanlucmakiola.clockula.domain.widget.ClockWidgetPresenter
+import de.jeanlucmakiola.clockula.domain.widget.ClockWidgetTapTarget
 import de.jeanlucmakiola.clockula.domain.widget.DigitalClockSettings
+import de.jeanlucmakiola.clockula.domain.widget.parseClockWidgetTapTarget
 import de.jeanlucmakiola.clockula.widget.WIDGET_DIGITAL_STYLE_KEY
 import de.jeanlucmakiola.clockula.widget.WIDGET_SHOW_DATE_KEY
 import de.jeanlucmakiola.clockula.widget.WIDGET_SHOW_WORLD_CLOCKS_KEY
+import de.jeanlucmakiola.clockula.widget.WIDGET_TAP_TARGET_KEY
 import de.jeanlucmakiola.clockula.widget.di.WidgetEntryPoint
 import de.jeanlucmakiola.clockula.widget.parseDigitalClockSettings
 import kotlinx.coroutines.flow.Flow
@@ -63,7 +66,11 @@ fun ClockWidgetRoot(entryPoint: WidgetEntryPoint, initialCities: List<ClockWidge
     val cities by remember { widgetCitiesFlow(entryPoint.worldClockRepository(), entryPoint.zoneNames()) }
         .collectAsState(initial = initialCities)
 
-    ClockWidgetContent(cities = if (settings.showWorldClocks) cities else emptyList(), settings = settings)
+    ClockWidgetContent(
+        cities = if (settings.showWorldClocks) cities else emptyList(),
+        settings = settings,
+        tapTarget = parseClockWidgetTapTarget(prefs[WIDGET_TAP_TARGET_KEY]),
+    )
 }
 
 /**
@@ -71,13 +78,13 @@ fun ClockWidgetRoot(entryPoint: WidgetEntryPoint, initialCities: List<ClockWidge
  * the widget's live size. Like the analog widget, the face draws its own
  * container (a card, pills, or a shape) and takes its colours from the
  * `widget_*` palette resources, so it follows the launcher's day/night and
- * the wallpaper by itself.
+ * the wallpaper by itself. A tap opens [tapTarget]'s tab.
  */
 @Composable
-fun ClockWidgetContent(cities: List<ClockWidgetCity>, settings: DigitalClockSettings) {
+fun ClockWidgetContent(cities: List<ClockWidgetCity>, settings: DigitalClockSettings, tapTarget: ClockWidgetTapTarget) {
     val context = LocalContext.current
     val size = LocalSize.current
-    Box(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(showWorldClockIntent(context)))) {
+    Box(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(clockTapIntent(context, tapTarget)))) {
         AndroidRemoteViews(
             remoteViews = digitalClockViews(context, settings, cities, size.width.value, size.height.value),
             modifier = GlanceModifier.fillMaxSize(),

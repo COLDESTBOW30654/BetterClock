@@ -27,14 +27,20 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.size
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.widget.AnalogClockStyle
+import de.jeanlucmakiola.clockula.domain.widget.ClockWidgetTapTarget
 import de.jeanlucmakiola.clockula.domain.widget.parseAnalogClockStyle
+import de.jeanlucmakiola.clockula.domain.widget.parseClockWidgetTapTarget
 import de.jeanlucmakiola.clockula.widget.WIDGET_ANALOG_STYLE_KEY
+import de.jeanlucmakiola.clockula.widget.WIDGET_TAP_TARGET_KEY
 
-/** Reads this instance's own [AnalogClockStyle] reactively, then renders [AnalogClockWidgetContent]. */
+/** Reads this instance's own [AnalogClockStyle] and tap target reactively, then renders [AnalogClockWidgetContent]. */
 @Composable
 fun AnalogClockWidgetRoot() {
     val prefs = currentState<Preferences>()
-    AnalogClockWidgetContent(style = parseAnalogClockStyle(prefs[WIDGET_ANALOG_STYLE_KEY]))
+    AnalogClockWidgetContent(
+        style = parseAnalogClockStyle(prefs[WIDGET_ANALOG_STYLE_KEY]),
+        tapTarget = parseClockWidgetTapTarget(prefs[WIDGET_TAP_TARGET_KEY]),
+    )
 }
 
 /**
@@ -42,13 +48,13 @@ fun AnalogClockWidgetRoot() {
  * floating directly on the home screen, not on a card, the way a platform
  * clock widget looks. Its colours are the analog palette resources
  * (`res/values/colors.xml` and its night/v31 variants), so it follows the launcher's day/night and, on
- * API 31+, the wallpaper by itself.
+ * API 31+, the wallpaper by itself. A tap opens [tapTarget]'s tab.
  */
 @Composable
-fun AnalogClockWidgetContent(style: AnalogClockStyle) {
+fun AnalogClockWidgetContent(style: AnalogClockStyle, tapTarget: ClockWidgetTapTarget) {
     val context = LocalContext.current
     Box(
-        modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(showWorldClockIntent(context))),
+        modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(clockTapIntent(context, tapTarget))),
         contentAlignment = Alignment.Center,
     ) {
         AnalogFace(style)

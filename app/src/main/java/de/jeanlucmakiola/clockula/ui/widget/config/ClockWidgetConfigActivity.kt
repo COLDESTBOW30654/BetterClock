@@ -30,8 +30,10 @@ import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockRepository
 import de.jeanlucmakiola.clockula.data.zones.ZoneNames
+import de.jeanlucmakiola.clockula.domain.widget.ClockWidgetTapTarget
 import de.jeanlucmakiola.clockula.domain.widget.DigitalClockSettings
 import de.jeanlucmakiola.clockula.domain.widget.DigitalClockStyle
+import de.jeanlucmakiola.clockula.domain.widget.parseClockWidgetTapTarget
 import de.jeanlucmakiola.clockula.domain.widget.showsWorldClocks
 import de.jeanlucmakiola.clockula.ui.widget.ClockWidgetCity
 import de.jeanlucmakiola.clockula.ui.widget.digitalClockViews
@@ -40,13 +42,14 @@ import de.jeanlucmakiola.clockula.widget.ClockWidget
 import de.jeanlucmakiola.clockula.widget.WIDGET_DIGITAL_STYLE_KEY
 import de.jeanlucmakiola.clockula.widget.WIDGET_SHOW_DATE_KEY
 import de.jeanlucmakiola.clockula.widget.WIDGET_SHOW_WORLD_CLOCKS_KEY
+import de.jeanlucmakiola.clockula.widget.WIDGET_TAP_TARGET_KEY
 import de.jeanlucmakiola.clockula.widget.parseDigitalClockSettings
 import de.jeanlucmakiola.floret.components.FullScreenPicker
 import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 import javax.inject.Inject
 
-/** Picks the digital widget instance's style and the two switches. */
+/** Picks the digital widget instance's style, the two switches, and the tab a tap opens. */
 @AndroidEntryPoint
 class ClockWidgetConfigActivity : WidgetConfigActivity() {
 
@@ -59,11 +62,13 @@ class ClockWidgetConfigActivity : WidgetConfigActivity() {
         // (and its OK) only appears then, so neither an early save nor a
         // late load can write defaults over what the user has.
         var settings by remember { mutableStateOf<DigitalClockSettings?>(null) }
+        var tapTarget by remember { mutableStateOf(ClockWidgetTapTarget.ALARMS) }
         val cities by produceState(initialValue = emptyList<ClockWidgetCity>()) {
             value = widgetCities(worldClockRepository, zoneNames)
         }
         LaunchedEffect(glanceId) {
             val state = getAppWidgetState(this@ClockWidgetConfigActivity, PreferencesGlanceStateDefinition, glanceId)
+            tapTarget = parseClockWidgetTapTarget(state[WIDGET_TAP_TARGET_KEY])
             settings = parseDigitalClockSettings(
                 style = state[WIDGET_DIGITAL_STYLE_KEY],
                 showDate = state[WIDGET_SHOW_DATE_KEY],
@@ -75,12 +80,15 @@ class ClockWidgetConfigActivity : WidgetConfigActivity() {
             settings = current,
             cities = cities,
             onSettingsChange = { settings = it },
+            tapTarget = tapTarget,
+            onTapTargetChange = { tapTarget = it },
             onSave = {
                 save {
                     updateAppWidgetState(this@ClockWidgetConfigActivity, glanceId) { prefs ->
                         prefs[WIDGET_DIGITAL_STYLE_KEY] = current.style.name
                         prefs[WIDGET_SHOW_DATE_KEY] = current.showDate
                         prefs[WIDGET_SHOW_WORLD_CLOCKS_KEY] = current.showWorldClocks
+                        prefs[WIDGET_TAP_TARGET_KEY] = tapTarget.name
                     }
                     ClockWidget().update(this@ClockWidgetConfigActivity, glanceId)
                 }
@@ -95,6 +103,8 @@ private fun ClockWidgetConfigScreen(
     settings: DigitalClockSettings,
     cities: List<ClockWidgetCity>,
     onSettingsChange: (DigitalClockSettings) -> Unit,
+    tapTarget: ClockWidgetTapTarget,
+    onTapTargetChange: (ClockWidgetTapTarget) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -134,6 +144,8 @@ private fun ClockWidgetConfigScreen(
                 onClick = { onSettingsChange(settings.copy(showWorldClocks = !settings.showWorldClocks)) },
             )
         }
+        Spacer(Modifier.height(8.dp))
+        TapTargetRow(target = tapTarget, position = Position.Alone, onTargetChange = onTapTargetChange)
         Spacer(Modifier.height(24.dp))
     }
 

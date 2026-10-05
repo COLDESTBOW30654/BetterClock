@@ -46,9 +46,10 @@ object ShellNavigation {
     /**
      * Internal only, like [de.jeanlucmakiola.clockula.interop.InteropIntents]'
      * actions: nothing outside the app sends this. It exists because the clock
-     * widget (M10) needs to open the World clock tab the same way a
+     * widgets (M10) need to open the World clock tab the same way a
      * notification opens its tab, and no `AlarmClock`-contract action covers a
-     * world clock.
+     * world clock. Since #8 that is one of four tabs a clock widget can open,
+     * and Alarms is the default.
      */
     const val ACTION_SHOW_WORLD_CLOCK: String = "de.jeanlucmakiola.clockula.action.SHOW_WORLD_CLOCK"
 
@@ -126,6 +127,17 @@ object ShellNavigation {
         StopwatchIntents.ACTION_SHOW_STOPWATCH -> ClockulaDestination.STOPWATCH
         ACTION_SHOW_WORLD_CLOCK -> ClockulaDestination.WORLD_CLOCK
         else -> null
+    }
+
+    /**
+     * The internal action that opens [destination] — [tabForAction]'s inverse,
+     * for a surface that lets the user pick the tab (the clock widgets, #8).
+     */
+    fun showActionOf(destination: ClockulaDestination): String = when (destination) {
+        ClockulaDestination.ALARMS -> AlarmIntents.ACTION_SHOW_ALARMS
+        ClockulaDestination.TIMERS -> TimerIntents.ACTION_SHOW_TIMERS
+        ClockulaDestination.STOPWATCH -> StopwatchIntents.ACTION_SHOW_STOPWATCH
+        ClockulaDestination.WORLD_CLOCK -> ACTION_SHOW_WORLD_CLOCK
     }
 
     /**

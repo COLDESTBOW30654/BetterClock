@@ -35,9 +35,8 @@ import de.jeanlucmakiola.clockula.widget.WIDGET_STOPWATCH_STYLE_KEY
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The stopwatch widget's entire configuration: a style pick. Like
- * [AnalogClockConfigActivity], tapping an option saves and finishes
- * immediately.
+ * The stopwatch widget's entire configuration: a style pick. Tapping an
+ * option saves and finishes immediately.
  */
 @AndroidEntryPoint
 class StopwatchConfigActivity : WidgetConfigActivity() {

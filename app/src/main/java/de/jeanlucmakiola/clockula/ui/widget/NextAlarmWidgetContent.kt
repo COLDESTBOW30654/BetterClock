@@ -19,7 +19,6 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import de.jeanlucmakiola.clockula.MainActivity
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
 import de.jeanlucmakiola.clockula.domain.widget.NextAlarmWidgetModel
@@ -126,10 +125,7 @@ fun NextAlarmWidgetContent(model: NextAlarmWidgetModel) {
     }
 }
 
-private fun showAlarmsIntent(context: Context): Intent =
-    Intent(context, MainActivity::class.java)
-        .setAction(AlarmIntents.ACTION_SHOW_ALARMS)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+private fun showAlarmsIntent(context: Context): Intent = openAppIntent(context, AlarmIntents.ACTION_SHOW_ALARMS)
 
 private fun timeLabel(context: Context, model: NextAlarmWidgetModel): String {
     val time = LocalTime.of(model.hour, model.minute)

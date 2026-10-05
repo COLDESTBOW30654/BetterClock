@@ -1334,7 +1334,13 @@ The policy the shell follows is a pure function, `ShellNavigation`:
   one loses nothing;
 - a tab an intent asks for (a notification, a widget, the exported door) is the
   same pop and a jump — it always lands on the tab itself, never on whatever
-  nested screen was last open there;
+  nested screen was last open there. Widgets build that intent in one place,
+  `openAppIntent`, with `CLEAR_TOP` + `SINGLE_TOP` beside `NEW_TASK`, so an
+  activity left on top of `MainActivity` in its task (a picker the editor
+  opened) is finished and the intent reaches `onNewIntent` rather than the
+  task merely being brought forward. The two clock widgets open the tab picked
+  per instance in their config screen (`ClockWidgetTapTarget`, stored next to
+  the style; Alarms when unset — #8);
 - back from any of the other three tabs returns to **Alarms**; back from Alarms
   and from a null route leaves the app, and a nested screen's back belongs to
   the `NavController`, not to us.

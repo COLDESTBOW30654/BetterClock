@@ -31,7 +31,6 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import de.jeanlucmakiola.clockula.MainActivity
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.StopwatchState
 import de.jeanlucmakiola.clockula.domain.format.ClockFormat
@@ -323,7 +322,4 @@ private fun Controls(context: Context, model: StopwatchWidgetModel, button: Floa
 private fun actionIntent(context: Context, action: String): Intent =
     Intent(context, StopwatchActionReceiver::class.java).setAction(action)
 
-private fun showStopwatchIntent(context: Context): Intent =
-    Intent(context, MainActivity::class.java)
-        .setAction(StopwatchIntents.ACTION_SHOW_STOPWATCH)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+private fun showStopwatchIntent(context: Context): Intent = openAppIntent(context, StopwatchIntents.ACTION_SHOW_STOPWATCH)

@@ -398,6 +398,9 @@
     <string name="widget_config_show_world_clocks">World clocks</string>
     <string name="widget_config_show_world_clocks_hint">Up to three cities from your World clock tab</string>
 
+    <!-- #8: the tab a clock widget opens when tapped; its options are the tab names -->
+    <string name="widget_config_on_tap">On tap</string>
+
     <!-- M11: analog clock widget -->
     <string name="widget_analog_label">Analog clock</string>
     <string name="widget_analog_config_title">Analog clock</string>

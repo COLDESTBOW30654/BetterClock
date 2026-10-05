@@ -22,7 +22,6 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import de.jeanlucmakiola.clockula.MainActivity
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.format.ClockFormat
 import de.jeanlucmakiola.clockula.domain.timer.TimerMode
@@ -265,7 +264,5 @@ internal fun timerActionIntent(context: Context, action: String, timerId: Long):
 
 private fun showTimersOrComposeIntent(context: Context, model: TimerWidgetModel): Intent {
     val action = if (model.items.isEmpty()) InteropIntents.ACTION_COMPOSE_TIMER else TimerIntents.ACTION_SHOW_TIMERS
-    return Intent(context, MainActivity::class.java)
-        .setAction(action)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return openAppIntent(context, action)
 }

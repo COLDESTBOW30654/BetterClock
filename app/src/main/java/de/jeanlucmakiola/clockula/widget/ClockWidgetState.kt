@@ -20,6 +20,12 @@ internal val WIDGET_SHOW_WORLD_CLOCKS_KEY = booleanPreferencesKey("show_world_cl
 /** Per-instance Glance state key holding the analog widget's [AnalogClockStyle] ([name]). */
 internal val WIDGET_ANALOG_STYLE_KEY = stringPreferencesKey("analog_style")
 
+/**
+ * Per-instance Glance state key holding the tab a clock widget — digital or
+ * analog — opens on tap: a `ClockWidgetTapTarget` ([name]).
+ */
+internal val WIDGET_TAP_TARGET_KEY = stringPreferencesKey("tap_target")
+
 /** Per-instance Glance state key holding the stopwatch widget's `StopwatchWidgetStyle` ([name]). */
 internal val WIDGET_STOPWATCH_STYLE_KEY = stringPreferencesKey("stopwatch_style")
 
