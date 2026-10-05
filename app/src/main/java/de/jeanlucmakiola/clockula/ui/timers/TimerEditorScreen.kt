@@ -20,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -29,7 +28,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.format.ClockFormat
-import de.jeanlucmakiola.clockula.domain.timer.TimerDurationEntry
 import de.jeanlucmakiola.clockula.ui.common.RingtonePickerScreen
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
@@ -128,18 +126,11 @@ private fun TimerEditorContent(
     // Saveable, not remembered: a dialog open across a rotation must still be
     // open afterwards (M5's lesson).
     var editingLength by rememberSaveable { mutableStateOf(false) }
-    var digits by rememberSaveable { mutableStateOf("") }
-    val entry = TimerDurationEntry(digits)
 
     LengthCard(
         editing = editing,
         position = Position.Top,
-        onClick = {
-            if (editing.canEditDuration) {
-                digits = ""
-                editingLength = true
-            }
-        },
+        onClick = { if (editing.canEditDuration) editingLength = true },
     )
     LabelField(label = editing.label, onLabelTyped = viewModel::onLabelTyped, position = Position.Middle)
 
@@ -150,36 +141,13 @@ private fun TimerEditorContent(
     if (editingLength) {
         // The same keypad the setup panel uses, over the same pure state
         // machine: one answer to "type a duration" in the whole app (D23).
-        AlertDialog(
-            onDismissRequest = { editingLength = false },
-            title = { Text(stringResource(R.string.timer_editor_duration)) },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    TimerDurationReadout(entry = entry)
-                    Spacer(Modifier.height(16.dp))
-                    TimerKeypad(
-                        onDigit = { digits = entry.plusDigit(it).digits },
-                        onDoubleZero = { digits = entry.plusDoubleZero().digits },
-                        onBackspace = { digits = entry.backspace().digits },
-                    )
-                }
+        TimerDurationDialog(
+            title = stringResource(R.string.timer_editor_duration),
+            onConfirm = {
+                viewModel.onDurationCommitted(it)
+                editingLength = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.onDurationCommitted(entry.duration)
-                        editingLength = false
-                    },
-                    enabled = entry.canStart,
-                ) {
-                    Text(stringResource(R.string.action_ok))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingLength = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
+            onDismiss = { editingLength = false },
         )
     }
 }

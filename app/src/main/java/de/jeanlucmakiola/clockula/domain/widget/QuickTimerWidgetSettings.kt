@@ -18,14 +18,24 @@ object QuickTimerWidgetSettings {
      */
     val MAX: Duration = 59.minutes + 59.seconds
 
-    /** What the config screen offers: the Timers screen's own built-in quick starts, up to [MAX]. */
+    /**
+     * What the config screen lists: the Timers screen's own built-in quick
+     * starts, up to [MAX]. Anything else in range is typed in as a custom
+     * duration.
+     */
     val OPTIONS: List<Duration> = TimerPresets.BUILT_IN.filter { it <= MAX }
+
+    /** Whether the widget can start [duration]: [TimerPresets.MIN]..[MAX], whether listed or typed. */
+    fun accepts(duration: Duration): Boolean = duration in TimerPresets.MIN..MAX
+
+    /** A stored [duration] that isn't one of [OPTIONS] — the config screen's "Custom" row. */
+    fun isCustom(duration: Duration): Boolean = duration !in OPTIONS
 }
 
-/** Anything unreadable, or outside [TimerPresets.MIN]..[QuickTimerWidgetSettings.MAX], falls back to [QuickTimerWidgetSettings.DEFAULT]. */
+/** Anything unreadable, or one [QuickTimerWidgetSettings.accepts] refuses, falls back to [QuickTimerWidgetSettings.DEFAULT]. */
 fun parseQuickTimerDuration(raw: Long?): Duration {
     val duration = raw?.milliseconds
-    return duration?.takeIf { it in TimerPresets.MIN..QuickTimerWidgetSettings.MAX } ?: QuickTimerWidgetSettings.DEFAULT
+    return duration?.takeIf(QuickTimerWidgetSettings::accepts) ?: QuickTimerWidgetSettings.DEFAULT
 }
 
 /**

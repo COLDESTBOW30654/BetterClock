@@ -1,7 +1,12 @@
 package de.jeanlucmakiola.clockula.domain.widget
 
 import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.domain.timer.TimerDurationEntry
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class ClockWidgetSettingsTest {
 
@@ -72,5 +77,35 @@ class ClockWidgetSettingsTest {
     @Test
     fun `an in-range quick-timer duration round-trips`() {
         assertThat(parseQuickTimerDuration(600_000L).inWholeMilliseconds).isEqualTo(600_000L)
+    }
+
+    @Test
+    fun `a custom quick-timer duration round-trips`() {
+        val custom = 7.minutes + 30.seconds
+        assertThat(QuickTimerWidgetSettings.isCustom(custom)).isTrue()
+        assertThat(parseQuickTimerDuration(custom.inWholeMilliseconds)).isEqualTo(custom)
+    }
+
+    @Test
+    fun `the quick-timer range is one second to 59 59 inclusive`() {
+        assertThat(QuickTimerWidgetSettings.accepts(1.seconds)).isTrue()
+        assertThat(QuickTimerWidgetSettings.accepts(59.minutes + 59.seconds)).isTrue()
+        assertThat(QuickTimerWidgetSettings.accepts(Duration.ZERO)).isFalse()
+        assertThat(QuickTimerWidgetSettings.accepts(1.hours)).isFalse()
+    }
+
+    @Test
+    fun `a listed quick-timer duration is not custom`() {
+        QuickTimerWidgetSettings.OPTIONS.forEach { assertThat(QuickTimerWidgetSettings.isCustom(it)).isFalse() }
+    }
+
+    @Test
+    fun `typed minutes past 59 that overflow an hour are refused`() {
+        // The keypad doesn't clamp minutes: "9999" is 0:99:99, i.e. 1:40:39.
+        val entry = TimerDurationEntry("9999")
+        assertThat(QuickTimerWidgetSettings.accepts(entry.duration)).isFalse()
+        assertThat(QuickTimerWidgetSettings.accepts(TimerDurationEntry("5959").duration)).isTrue()
+        // "90" is 0:00:90 — seconds past 59 are fine while the total fits.
+        assertThat(QuickTimerWidgetSettings.accepts(TimerDurationEntry("90").duration)).isTrue()
     }
 }

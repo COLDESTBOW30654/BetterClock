@@ -426,4 +426,7 @@
     <string name="widget_quick_timer_description">Starts a timer with one tap</string>
     <string name="widget_quick_timer_config_title">Quick timer</string>
     <string name="widget_quick_timer_start">Start %1$s</string>
+    <string name="widget_quick_timer_custom">Custom…</string>
+    <string name="widget_quick_timer_custom_title">Custom duration</string>
+    <string name="widget_quick_timer_range_hint">Between 1 second and 59:59</string>
 </resources>
