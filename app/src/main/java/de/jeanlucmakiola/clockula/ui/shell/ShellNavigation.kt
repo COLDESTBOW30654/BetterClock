@@ -1,20 +1,25 @@
 package de.jeanlucmakiola.clockula.ui.shell
 
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
 import de.jeanlucmakiola.clockula.interop.InteropIntents
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchIntents
 import de.jeanlucmakiola.clockula.timer.TimerIntents
-import de.jeanlucmakiola.clockula.ui.alarms.AlarmRoutes
-import de.jeanlucmakiola.clockula.ui.timers.TimerRoutes
 
-/** What a tab tap does to the back stack. Pure data; the composable replays it. */
-data class TabNavCommand(
-    val route: String,
-    val popUpTo: String,
-    val popUpToInclusive: Boolean,
-    val saveState: Boolean,
-    val restoreState: Boolean,
-    val launchSingleTop: Boolean,
+/**
+ * What selecting a tab does. Pure data; the shell replays it onto the
+ * `NavController` and the pager.
+ */
+data class TabSelection(
+    val destination: ClockulaDestination,
+    /** Pop whatever is open over the tabs — an editor, Settings — back to them first. */
+    val popToTabs: Boolean,
+    /**
+     * Slide the pager there. False jumps instead: over a nested screen the
+     * `NavHost`'s own fade carries the change, and a slide would play unseen
+     * underneath it.
+     */
+    val animate: Boolean,
 )
 
 /**
@@ -47,45 +52,65 @@ object ShellNavigation {
      */
     const val ACTION_SHOW_WORLD_CLOCK: String = "de.jeanlucmakiola.clockula.action.SHOW_WORLD_CLOCK"
 
+    /**
+     * The one `NavHost` route the four tabs share: a pager holds them, and the
+     * pager — not the back stack — says which one is showing. Everything else in
+     * the host (the editors, the timer setup page, Settings) is a nested screen
+     * pushed over it.
+     */
+    const val TABS_ROUTE: String = "tabs"
+
     val start: ClockulaDestination = ClockulaDestination.ALARMS
 
     val topLevel: List<ClockulaDestination> = ClockulaDestination.entries.toList()
 
-    private val byRoute: Map<String, ClockulaDestination> = topLevel.associateBy { it.route }
+    /** The tab on pager page [page]; out of range clamps rather than throws. */
+    fun destinationAt(page: Int): ClockulaDestination = topLevel[page.coerceIn(0, topLevel.lastIndex)]
 
-    /** Exact match only: a nested route is not a tab. */
-    fun destinationOf(route: String?): ClockulaDestination? = byRoute[route]
+    /** The pager page [destination] lives on. */
+    fun pageOf(destination: ClockulaDestination): Int = topLevel.indexOf(destination)
 
     /**
-     * Keep the parent tab highlighted while its editor — or setup page — is open.
-     *
-     * Settings (M10) deliberately has **no** entry here: it opens from a gear on
-     * every tab, not from one owning tab, so there is no single parent to
-     * highlight. It falls through to [destinationOf], which returns null for it,
-     * and the caller's `selected ?: start` then leaves Alarms highlighted
-     * underneath — the same fallback an unrecognised route already gets.
+     * Whether [route] is a screen pushed over the tabs. Null — before the host
+     * has its first destination — is not: there is nothing to pop yet.
      */
-    fun selectedDestinationOf(route: String?): ClockulaDestination? = when (route) {
-        AlarmRoutes.EDITOR_PATTERN -> ClockulaDestination.ALARMS
-        TimerRoutes.EDITOR_PATTERN, TimerRoutes.NEW -> ClockulaDestination.TIMERS
-        else -> destinationOf(route)
+    fun isNested(route: String?): Boolean = route != null && route != TABS_ROUTE
+
+    /**
+     * A tab tap. Over a nested screen it pops back to the tabs first, so
+     * re-selecting the tab underneath an editor closes the editor — the
+     * standard behaviour, and the contract M5's editor relies on. Every nested
+     * screen writes as the user goes (M5 D22), so popping one loses nothing.
+     */
+    fun onTabSelected(currentRoute: String?, target: ClockulaDestination): TabSelection {
+        val nested = isNested(currentRoute)
+        return TabSelection(target, popToTabs = nested, animate = !nested)
     }
 
     /**
-     * The canonical multi-back-stack command. Re-selecting the tab the user is
-     * already on does *not* restore its saved stack, which pops that tab back
-     * to its own root — the standard behaviour, and the contract M5's editor
-     * will rely on.
+     * A tab an intent asks for — a notification, a widget, the exported door.
+     * The same pop as a tap, so it lands on the tab itself whatever was open,
+     * but a jump rather than a slide: the user did not come from the
+     * neighbouring tab, they came from outside the app.
      */
-    fun onTabSelected(currentRoute: String?, target: ClockulaDestination): TabNavCommand =
-        TabNavCommand(
-            route = target.route,
-            popUpTo = start.route,
-            popUpToInclusive = false,
-            saveState = true,
-            restoreState = currentRoute != target.route,
-            launchSingleTop = true,
-        )
+    fun onTabRequested(currentRoute: String?, target: ClockulaDestination): TabSelection =
+        onTabSelected(currentRoute, target).copy(animate = false)
+
+    /**
+     * Whether a horizontal swipe pages between the tabs, given the navigation
+     * component the window gets.
+     *
+     * Only under a navigation **bar**. A bar is a horizontal row of the same
+     * four tabs, so a sideways swipe maps onto it one to one. A rail stacks them
+     * vertically down the side of a tablet or an unfolded foldable, where a
+     * sideways swipe has no counterpart in the navigation the user can see —
+     * and a wide window's content is where a horizontal gesture is most likely
+     * meant for the content itself. There, tabs change by tapping the rail.
+     */
+    fun swipesBetweenTabs(type: NavigationSuiteType): Boolean =
+        type == NavigationSuiteType.ShortNavigationBarCompact ||
+            type == NavigationSuiteType.ShortNavigationBarMedium ||
+            type == NavigationSuiteType.NavigationBar
 
     /**
      * The tab an incoming intent action asks for. Null for null and for
@@ -131,11 +156,13 @@ object ShellNavigation {
 
     /**
      * Alarms is the shell's root: back from any other tab returns to it, and
-     * back from Alarms leaves the app. An unrecognised route is a nested
-     * destination the `NavController` pops itself, so the shell stands aside.
+     * back from Alarms leaves the app. A nested screen is the `NavController`'s
+     * to pop, and a null route has nothing under it, so the shell stands aside.
      */
-    fun onBack(currentRoute: String?): ShellBackAction = when (destinationOf(currentRoute)) {
-        null, start -> ShellBackAction.Exit
-        else -> ShellBackAction.GoTo(start)
-    }
+    fun onBack(currentRoute: String?, current: ClockulaDestination): ShellBackAction =
+        if (currentRoute != TABS_ROUTE || current == start) {
+            ShellBackAction.Exit
+        } else {
+            ShellBackAction.GoTo(start)
+        }
 }

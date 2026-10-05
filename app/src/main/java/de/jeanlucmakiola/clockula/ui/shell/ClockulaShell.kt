@@ -8,15 +8,22 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +54,10 @@ import de.jeanlucmakiola.clockula.ui.timers.TimersScreen
 import de.jeanlucmakiola.clockula.ui.worldclock.WorldClockScreen
 import de.jeanlucmakiola.floret.identity.fadeThrough
 import de.jeanlucmakiola.floret.identity.predictiveBack
+import de.jeanlucmakiola.floret.identity.rememberReduceMotion
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sign
 
 /**
  * The adaptive navigation shell: four tabs, the live pill, predictive back.
@@ -55,10 +66,16 @@ import de.jeanlucmakiola.floret.identity.predictiveBack
  * size — a short navigation bar on a phone, a wide rail on a tablet — because
  * `NavigationSuiteScaffold`'s default already answers the tabletop posture and
  * the compact-*height* case that an `if (compact) bar else rail` would miss.
+ * The shell computes that default itself, with the scaffold's own function, so
+ * the pager can ask the same answer whether it may swipe.
  *
- * The `NavHost` is the single source of truth for the selected tab: Navigation
- * Compose already saves its back stack through a `SavedStateHandle`, so the
- * selection survives rotation and process death with no mirror of our own.
+ * The four tabs are the pages of one [HorizontalPager] on a single `NavHost`
+ * route, [ShellNavigation.TABS_ROUTE], so they can be swiped between under a
+ * navigation bar ([ShellNavigation.swipesBetweenTabs] says why not under a
+ * rail). The pager is the single source of truth for the selected tab — its
+ * state is saveable, so the tab survives rotation and process death with no
+ * mirror of ours to drift — and the `NavHost` holds only what is pushed over
+ * the tabs: the editors, the timer setup page, Settings.
  */
 @Composable
 fun ClockulaShell(
@@ -71,11 +88,24 @@ fun ClockulaShell(
     val pill by viewModel.livePill.collectAsStateWithLifecycle()
     val entry by navController.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val selected = ShellNavigation.selectedDestinationOf(route) ?: ShellNavigation.start
-    val back = ShellNavigation.onBack(route)
+    val scope = rememberCoroutineScope()
+    val reduceMotion = rememberReduceMotion()
 
-    // Peer destinations have no spatial relationship, so tabs fade through
-    // rather than sliding: a slide would claim a hierarchy that is not there.
+    // Hoisted above the NavHost, so it outlives the tabs route while a nested
+    // screen covers it, and a tab tap from an editor can still move it.
+    val pagerState = rememberPagerState(initialPage = ShellNavigation.pageOf(ShellNavigation.start)) {
+        ShellNavigation.topLevel.size
+    }
+    // A tapped tab is selected from the tap on, not from whichever page the
+    // slide happens to pass through on its way there.
+    var tabInFlight by remember { mutableStateOf<ClockulaDestination?>(null) }
+    val selected = tabInFlight ?: ShellNavigation.destinationAt(pagerState.targetPage)
+    val back = ShellNavigation.onBack(route, selected)
+
+    val navigationSuiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfo())
+
+    // A nested screen is no peer of the tabs and has no spatial relationship
+    // to them, so it fades through rather than sliding.
     val fade = fadeThrough()
 
     // The `AlarmClock` contract's chooser, held across a rotation but not a
@@ -83,35 +113,49 @@ fun ClockulaShell(
     // would be a dialog with no provenance (M9 D13).
     var dismissCandidates by rememberSaveable { mutableStateOf(LongArray(0)) }
 
-    // A notification's deep link — or the exported door's outcome — replayed as
-    // exactly the command a tab tap produces, which is what the user expects,
-    // and it leaves M4's asserted back policy alone: the start destination is
-    // still Alarms (M6 D24, M9 D23).
+    // Replays a TabSelection — the policy's decision — onto the controller
+    // and the pager.
+    fun select(selection: TabSelection) {
+        if (selection.popToTabs) navController.popBackStack(ShellNavigation.TABS_ROUTE, inclusive = false)
+        val page = ShellNavigation.pageOf(selection.destination)
+        if (!selection.animate || reduceMotion) {
+            // Safe while the pager is not composed: the request is read on its
+            // next measure, which is when the tabs route comes back.
+            pagerState.requestScrollToPage(page)
+            return
+        }
+        scope.launch {
+            tabInFlight = selection.destination
+            try {
+                pagerState.slideTo(page)
+            } finally {
+                tabInFlight = null
+            }
+        }
+    }
+
+    // A notification's or widget's deep link — or the exported door's
+    // outcome — lands on its tab whatever was open there: a nested screen is
+    // popped rather than resumed. The start tab is still Alarms, so M4's
+    // asserted back policy is left alone (M6 D24, M9 D23).
     LaunchedEffect(openRequest) {
         when (val request = openRequest) {
             null -> return@LaunchedEffect
-            is ShellRequest.OpenTab ->
-                navController.replay(ShellNavigation.onTabSelected(route, request.destination))
+            is ShellRequest.OpenTab -> select(ShellNavigation.onTabRequested(route, request.destination))
             is ShellRequest.OpenAlarmEditor -> {
                 // The same two steps the FAB takes, so the back stack is the one
                 // M5 asserted: the tab, then the editor on top of it.
-                navController.replay(
-                    ShellNavigation.onTabSelected(route, ClockulaDestination.ALARMS),
-                )
+                select(ShellNavigation.onTabRequested(route, ClockulaDestination.ALARMS))
                 navController.navigate(AlarmRoutes.editor(request.alarmId))
             }
             ShellRequest.ComposeTimer -> {
                 // The same two steps the FAB takes: the tab, then the
                 // full-screen setup page on top of it (M9 D7).
-                navController.replay(
-                    ShellNavigation.onTabSelected(route, ClockulaDestination.TIMERS),
-                )
+                select(ShellNavigation.onTabRequested(route, ClockulaDestination.TIMERS))
                 navController.navigate(TimerRoutes.NEW)
             }
             is ShellRequest.ChooseAlarmToDismiss -> {
-                navController.replay(
-                    ShellNavigation.onTabSelected(route, ClockulaDestination.ALARMS),
-                )
+                select(ShellNavigation.onTabRequested(route, ClockulaDestination.ALARMS))
                 dismissCandidates = request.alarmIds.toLongArray()
             }
         }
@@ -124,9 +168,7 @@ fun ClockulaShell(
                 val current = destination == selected
                 NavigationSuiteItem(
                     selected = current,
-                    onClick = {
-                        navController.replay(ShellNavigation.onTabSelected(route, destination))
-                    },
+                    onClick = { select(ShellNavigation.onTabSelected(route, destination)) },
                     // The label is right there beside it; announcing the glyph
                     // too would only say everything twice.
                     icon = { Icon(destination.icon(current), contentDescription = null) },
@@ -136,14 +178,13 @@ fun ClockulaShell(
         },
         modifier = modifier.predictiveBack(
             onBack = {
-                if (back is ShellBackAction.GoTo) {
-                    navController.replay(ShellNavigation.onTabSelected(route, back.destination))
-                }
+                if (back is ShellBackAction.GoTo) select(ShellNavigation.onTabSelected(route, back.destination))
             },
             // On Alarms the handler stands aside, so the gesture previews
             // *leaving the app* — which is what it is about to do.
             enabled = back is ShellBackAction.GoTo,
         ),
+        navigationSuiteType = navigationSuiteType,
     ) {
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(
@@ -151,24 +192,36 @@ fun ClockulaShell(
             ) {
                 NavHost(
                     navController = navController,
-                    startDestination = ShellNavigation.start.route,
+                    startDestination = ShellNavigation.TABS_ROUTE,
                     enterTransition = { fade.targetContentEnter },
                     exitTransition = { fade.initialContentExit },
                     popEnterTransition = { fade.targetContentEnter },
                     popExitTransition = { fade.initialContentExit },
                 ) {
-                    composable(ClockulaDestination.ALARMS.route) {
-                        AlarmsScreen(
-                            onEditAlarm = { navController.navigate(AlarmRoutes.editor(it)) },
-                            onCreateAlarm = { navController.navigate(AlarmRoutes.newEditor(it)) },
-                            onOpenSettings = { navController.navigate(SettingsRoutes.MAIN) },
-                            dismissCandidates = dismissCandidates,
-                            onDismissCandidatesConsumed = { dismissCandidates = LongArray(0) },
-                        )
+                    composable(ShellNavigation.TABS_ROUTE) {
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxSize(),
+                            // beyondViewportPageCount stays 0: a tab is composed
+                            // only while it is on screen, so the stopwatch's
+                            // ~60 Hz readout costs nothing from next door. An
+                            // off-screen tab keeps its saveable state (scroll
+                            // position and the like) under its key, and its
+                            // ViewModel in this route's store.
+                            key = { ShellNavigation.destinationAt(it).key },
+                            userScrollEnabled = ShellNavigation.swipesBetweenTabs(navigationSuiteType),
+                        ) { page ->
+                            Tab(
+                                destination = ShellNavigation.destinationAt(page),
+                                navController = navController,
+                                dismissCandidates = dismissCandidates,
+                                onDismissCandidatesConsumed = { dismissCandidates = LongArray(0) },
+                            )
+                        }
                     }
-                    // A sibling route in the same flat host, not a nested one:
-                    // it is no tab, so the Alarms tab stays selected and the
-                    // shell stands aside on back (M5 D1).
+                    // Nested screens in the same flat host: none is a tab, so
+                    // the pager keeps the tab underneath selected and the shell
+                    // stands aside on back (M5 D1).
                     composable(
                         route = AlarmRoutes.EDITOR_PATTERN,
                         arguments = listOf(
@@ -184,16 +237,6 @@ fun ClockulaShell(
                             openTimePicker = entry.arguments?.getBoolean(AlarmRoutes.ARG_PICK_TIME) == true,
                         )
                     }
-                    composable(ClockulaDestination.TIMERS.route) {
-                        TimersScreen(
-                            onEditTimer = { navController.navigate(TimerRoutes.editor(it)) },
-                            onAddTimer = { navController.navigate(TimerRoutes.NEW) },
-                            onOpenSettings = { navController.navigate(SettingsRoutes.MAIN) },
-                        )
-                    }
-                    // Sibling routes in the same flat host, exactly as the
-                    // alarm editor is: neither is a tab, so the Timers tab
-                    // stays selected and the shell stands aside on back (M5 D1).
                     composable(
                         route = TimerRoutes.EDITOR_PATTERN,
                         arguments = listOf(
@@ -205,19 +248,8 @@ fun ClockulaShell(
                     composable(TimerRoutes.NEW) {
                         TimerSetupScreen(onBack = { navController.popBackStack() })
                     }
-                    composable(ClockulaDestination.STOPWATCH.route) {
-                        StopwatchScreen(
-                            onOpenSettings = { navController.navigate(SettingsRoutes.MAIN) },
-                        )
-                    }
-                    composable(ClockulaDestination.WORLD_CLOCK.route) {
-                        WorldClockScreen(
-                            onOpenSettings = { navController.navigate(SettingsRoutes.MAIN) },
-                        )
-                    }
-                    // Sibling routes, reachable from any tab via the gear — no
-                    // single tab owns Settings, which is why ShellNavigation
-                    // deliberately maps none of these to a parent destination.
+                    // Reachable from any tab via the gear — no single tab owns
+                    // Settings, and the tab it was opened from stays selected.
                     composable(SettingsRoutes.MAIN) {
                         SettingsScreen(
                             onBack = { navController.popBackStack() },
@@ -255,14 +287,39 @@ fun ClockulaShell(
     }
 }
 
-/** Replays a [TabNavCommand] — the policy's decision — onto the controller. */
-private fun NavHostController.replay(command: TabNavCommand) {
-    navigate(command.route) {
-        popUpTo(command.popUpTo) {
-            inclusive = command.popUpToInclusive
-            saveState = command.saveState
-        }
-        launchSingleTop = command.launchSingleTop
-        restoreState = command.restoreState
+/** One tab's screen, as a page of the shell's pager. */
+@Composable
+private fun Tab(
+    destination: ClockulaDestination,
+    navController: NavHostController,
+    dismissCandidates: LongArray,
+    onDismissCandidatesConsumed: () -> Unit,
+) {
+    val openSettings = { navController.navigate(SettingsRoutes.MAIN) }
+    when (destination) {
+        ClockulaDestination.ALARMS -> AlarmsScreen(
+            onEditAlarm = { navController.navigate(AlarmRoutes.editor(it)) },
+            onCreateAlarm = { navController.navigate(AlarmRoutes.newEditor(it)) },
+            onOpenSettings = openSettings,
+            dismissCandidates = dismissCandidates,
+            onDismissCandidatesConsumed = onDismissCandidatesConsumed,
+        )
+        ClockulaDestination.TIMERS -> TimersScreen(
+            onEditTimer = { navController.navigate(TimerRoutes.editor(it)) },
+            onAddTimer = { navController.navigate(TimerRoutes.NEW) },
+            onOpenSettings = openSettings,
+        )
+        ClockulaDestination.STOPWATCH -> StopwatchScreen(onOpenSettings = openSettings)
+        ClockulaDestination.WORLD_CLOCK -> WorldClockScreen(onOpenSettings = openSettings)
     }
+}
+
+/**
+ * Slides to [page] from its neighbour: a tap two or three tabs away would
+ * otherwise compose — and flash past — every tab in between.
+ */
+private suspend fun PagerState.slideTo(page: Int) {
+    val distance = page - currentPage
+    if (abs(distance) > 1) scrollToPage(page - distance.sign)
+    animateScrollToPage(page)
 }
