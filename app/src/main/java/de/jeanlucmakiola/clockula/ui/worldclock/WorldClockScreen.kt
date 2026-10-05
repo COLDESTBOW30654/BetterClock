@@ -46,10 +46,13 @@ import java.time.LocalTime
  * The World clock tab: a hero analog face for **home**, then the cities, each
  * with its offset and day relative to home.
  *
- * The face is the home readout and the digital time is deliberately not
- * repeated under it — an analog face that also prints its own time is a face
- * nobody looks at (D11). The caption is where the ICU long zone name is shown,
- * which is the one place it earns its length.
+ * Under the face, the home time is repeated as a digital readout in the app's
+ * 12/24-hour format. This reverses D11, which left it out because an analog
+ * face that also prints its own time is a face nobody looks at: reading the
+ * exact minute off a dial is slower than reading it off digits, and that
+ * minute is what most visits to the tab are for. The face still carries what
+ * digits cannot: day or night at home, at a glance. The caption is where the
+ * ICU long zone name is shown, which is the one place it earns its length.
  *
  * `scrollable` stays true: `ReorderableColumn` is not lazy and cannot live
  * inside a `LazyColumn`, and a list capped at twenty-four rows is exactly the
@@ -187,40 +190,52 @@ private fun HomeFace(home: HomeFaceState, formatTime: (LocalTime) -> String) {
             .fillMaxWidth()
             .padding(horizontal = GroupedListInset, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        // Hidden from TalkBack: the readout below says the same time.
         WorldClockFace(
             time = home.time,
             dayFraction = home.dayFraction,
-            contentDescription = stringResource(
-                R.string.world_clock_face_description,
-                home.city,
-                formatTime(home.time),
-            ),
             modifier = Modifier.padding(bottom = 12.dp),
         )
-        // The face has no other label saying whose time it is, and a city here
-        // is otherwise indistinguishable from a city in the list below.
-        Text(
-            text = stringResource(R.string.world_clock_home),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = home.city,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-        // The one place the ICU long zone name earns its length.
-        home.zoneName?.let { name ->
+        // One TalkBack stop for the time and whose time it is ("14:05, Home,
+        // Berlin, Central European Standard Time") rather than four. Not a
+        // live region: it would recite the clock every minute for as long as
+        // the tab was open, the mistake M4 already refused for the live pill.
+        Column(
+            modifier = Modifier.semantics(mergeDescendants = true) {},
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Text(
-                text = name,
-                style = MaterialTheme.typography.bodyMedium,
+                text = formatTime(home.time),
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            // The face has no other label saying whose time it is, and a city
+            // here is otherwise indistinguishable from a city in the list below.
+            Text(
+                text = stringResource(R.string.world_clock_home),
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            Text(
+                text = home.city,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            // The one place the ICU long zone name earns its length.
+            home.zoneName?.let { name ->
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

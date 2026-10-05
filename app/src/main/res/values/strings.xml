@@ -227,7 +227,6 @@
     <string name="world_clock_day_today">Today</string>
     <string name="world_clock_day_tomorrow">Tomorrow</string>
     <string name="world_clock_unknown_zone">This time zone is no longer on your device</string>
-    <string name="world_clock_face_description">%1$s, %2$s</string>
     <string name="world_clock_row_description">%1$s, %2$s, %3$s</string>
     <!-- A row whose zone the device no longer knows has no time to read out. -->
     <string name="world_clock_row_description_unknown">%1$s, %2$s</string>

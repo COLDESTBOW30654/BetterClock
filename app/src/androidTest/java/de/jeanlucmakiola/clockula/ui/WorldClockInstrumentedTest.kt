@@ -5,7 +5,6 @@ import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -94,7 +93,9 @@ class WorldClockInstrumentedTest {
 
         val home = java.time.ZoneId.systemDefault().id.substringAfterLast('/')
 
-        composeTestRule.onNodeWithContentDescription(home, substring = true).assertExists()
+        // The face itself is hidden from TalkBack; the readout and caption
+        // under it are one merged node that names the city.
+        composeTestRule.onNodeWithText(home, substring = true).assertExists()
     }
 
     /** §5.11 #2 */

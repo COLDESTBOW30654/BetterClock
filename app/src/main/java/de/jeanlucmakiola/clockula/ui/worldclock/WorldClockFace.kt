@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import de.jeanlucmakiola.clockula.domain.worldclock.AnalogFace
@@ -40,17 +39,15 @@ import java.time.LocalTime
  * colour, space and motion" means. M7 refused a decorative arc on the stopwatch
  * for the mirror-image reason: there, there was nothing to be a fraction of.
  *
- * Scheme tokens only, no literal colour. The semantics are set outright — an
- * analog face has nothing a screen reader can read off it — and deliberately
- * **not** a live region: at 1 Hz it would recite the clock for as long as the
- * tab was open, the mistake M4 already refused for the live pill.
+ * Scheme tokens only, no literal colour. The face is hidden from screen
+ * readers: the time readout under it says the same time as text, so
+ * describing the face as well would read the time twice.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun WorldClockFace(
     time: LocalTime,
     dayFraction: Float,
-    contentDescription: String,
     modifier: Modifier = Modifier,
 ) {
     val dialColor = MaterialTheme.colorScheme.secondaryContainer
@@ -81,7 +78,7 @@ internal fun WorldClockFace(
     Canvas(
         modifier = modifier
             .size(WorldClockDefaults.HeroFaceSize)
-            .clearAndSetSemantics { this.contentDescription = contentDescription },
+            .clearAndSetSemantics {},
     ) {
         drawDial(morph, progress, dialPath, dialMatrix, dialColor)
         drawTicks(markColor)
