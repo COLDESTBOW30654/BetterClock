@@ -4,7 +4,7 @@ It is the third app in the Floret family, after Calendula (calendar) and Agendul
 
 <b>Alarms that actually ring</b>
 
-An alarm app is only worth having if you can trust it. Clockula schedules alarms the way Android intends — as real alarm clocks, exempt from battery saving, visible to the system lock screen and status bar. When something on your device would stop an alarm from ringing, Clockula tells you which setting it is and takes you there, instead of failing silently at 7am.
+Clockula schedules alarms the way Android intends: as real alarm clocks, exempt from battery saving and visible on the lock screen and status bar. When something on your device would stop an alarm from ringing, Clockula tells you which setting it is and takes you there, instead of failing silently at 7am.
 
 <b>Everything you expect</b>
 
@@ -17,6 +17,6 @@ A running timer or stopwatch stays reachable from every tab, so you never lose t
 
 <b>Open, and yours</b>
 
-Clockula speaks Android's standard alarm intents, so your assistant and your automation apps can set alarms and timers in it like any other clock app. Your alarms, timers and clocks export to a documented JSON file whenever you want them, because data you cannot take with you is not really yours.
+Clockula speaks Android's standard alarm intents, so your assistant and your automation apps can set alarms and timers in it like any other clock app. Your alarms, timers and clocks export to a documented JSON file whenever you want them.
 
-No account. No tracking. No ads. Free software under the MIT licence.
+No account, no tracking, no ads. Free software under the MIT licence.

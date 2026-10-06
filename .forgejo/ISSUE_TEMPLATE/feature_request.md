@@ -9,7 +9,7 @@ labels:
 ### What would you like Clockula to do?
 
 
-### Why — what problem does it solve?
+### What problem would it solve?
 
 
 ### Anything else

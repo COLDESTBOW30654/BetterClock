@@ -6,8 +6,8 @@ contact_links:
   - name: Translate Clockula
     url: https://weblate.dev.jeanlucmakiola.de/engage/clockula/
     about: >-
-      Translations are managed on Weblate, not here — it owns every values-*
-      file, so a hand-edited translation gets overwritten on the next sync.
+      Translations are managed on Weblate, which owns every values-* file, so
+      a translation edited by hand here gets overwritten on the next sync.
       No coding needed: pick or request a language and translate in the browser.
 
   - name: Contributing guide
@@ -20,13 +20,12 @@ contact_links:
     url: https://codeberg.org/jlmakiola/clockula/src/branch/main/README.md
     about: >-
       Open the app's own self-check first (Settings → Why might my alarm not
-      ring?). It reports what your device is actually doing — battery
-      optimisation, notification and full-screen-intent permissions, the next
-      alarm as the system sees it — and that report is what makes such an issue
-      actionable.
+      ring?). It reports what your device is doing (battery optimisation,
+      notification and full-screen-intent permissions, the next alarm as the
+      system sees it). Include that report so the issue can be acted on.
 
   - name: Scope and roadmap
     url: https://codeberg.org/jlmakiola/clockula/src/branch/main/docs/ROADMAP.md
     about: >-
-      What's built, what's planned, and what's deliberately out of scope —
-      check here before requesting a feature.
+      What's built, what's planned, and what's deliberately out of scope.
+      Check here before requesting a feature.

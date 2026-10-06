@@ -1,6 +1,6 @@
 # Clockula backup format
 
-`clockula-backup-v1.json` — a documented, versioned JSON export of Clockula's
+`clockula-backup-v1.json` is a documented, versioned JSON export of Clockula's
 own data, written to (and read from) a user-chosen folder via SAF
 (`docs/PLAN.md` §7). This file is the schema's source of truth; the codec
 (`data/backup/BackupDto.kt`, `BackupCodec.kt`) implements exactly what is
@@ -20,18 +20,18 @@ written here.
 }
 ```
 
-- `format` — must be exactly `"clockula-backup"`.
-- `version` — must be exactly `1`. Any other value rejects the whole file:
+- `format`: must be exactly `"clockula-backup"`.
+- `version`: must be exactly `1`. Any other value rejects the whole file:
   Clockula does not guess at a schema it has not implemented.
-- `exportedAt` — epoch milliseconds, informational only (not re-imported).
+- `exportedAt`: epoch milliseconds, informational only (not re-imported).
 
 ## Parsing rules
 
 - **Tolerant of unknown fields, at any level.** An older or newer client's
   extra field is ignored, never an error.
 - **Strict about known fields.** A malformed value in a field this schema
-  defines — `format`, `version`, an alarm's `hour`/`minute`, a world clock's
-  `zone_id`, a timer's `duration_millis` — rejects the **whole file** with a
+  defines (`format`, `version`, an alarm's `hour`/`minute`, a world clock's
+  `zone_id`, a timer's `duration_millis`) rejects the **whole file** with a
   specific reason. Nothing is imported half-way.
 - Settings values (snooze minutes, volume ramp, …) are
   **not** range-checked at parse time; they pass through the same clamps
@@ -41,19 +41,19 @@ written here.
 - An enum field with a name this version does not recognise (a `dismiss_
   challenge` or `theme_mode` from a future version, say) degrades to that
   field's default, the same forgiving-read posture `AlarmMapper` already uses
-  for a corrupt Room row — it does not fail the import.
+  for a corrupt Room row. It does not fail the import.
 
 ## Import semantics
 
-Import **replaces all state** — alarms, timers and world clocks are deleted
+Import **replaces all state**: alarms, timers and world clocks are deleted
 and re-created from the file, and every setting the file carries is written
 over the current value. This is not a merge, and the backup screen says so
 before the user confirms. A ringing alarm is dismissed and any running timer
 is deleted *before* the replace, so the import never leaves an orphaned ring
 session; alarm/timer/stopwatch scheduling is re-resolved immediately after.
 
-Every imported alarm and timer gets a **fresh id and fresh timestamps** —
-the backup carries no id and no `created_at`/`updated_at`, since those are
+Every imported alarm and timer gets a **fresh id and fresh timestamps**.
+The backup carries no id and no `created_at`/`updated_at`, since those are
 local-database facts, not portable ones.
 
 ## Alarms
@@ -77,7 +77,7 @@ One object per row of `alarms`, config only:
 | `delete_after_use` | Boolean | A transient, contract-created alarm. |
 
 **Not exported:** the `alarm_states` ring-state table (snooze/ringing/handled-
-occurrence bookkeeping) — it is volatile, per-device state, not configuration,
+occurrence bookkeeping). It is volatile, per-device state, not configuration,
 and `docs/ARCHITECTURE.md` §4/§6 are explicit that it must never appear here.
 
 ## Timers
@@ -93,7 +93,7 @@ One object per row of `timers`, config only:
 | `delete_after_use` | Boolean | |
 
 **Not exported:** `state`, `remaining`, the elapsed-realtime anchors, or
-`ends_at_wall_clock` — a timer's running state is meaningless on another
+`ends_at_wall_clock`. A timer's running state is meaningless on another
 device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
 `IDLE`, with `remaining` equal to `duration`.
 
@@ -128,12 +128,12 @@ files may also carry `default_timer_duration_millis`, from a default timer
 length setting that has since been removed; it is ignored on import like any
 other unknown field. Every
 numeric/duration value is clamped on *apply*, through the existing pref
-setters — never on parse.
+setters, never on parse.
 
 ## Ringtone URIs
 
 Exported exactly as stored (a `content://` URI, typically). On import the
 URI is written back unchanged; if the *importing* device cannot resolve it
 at ring/preview time, the existing ringtone-resolution fallback already used
-elsewhere in the app applies (falls through to the device default) — this is
+elsewhere in the app applies (falls through to the device default). This is
 not special-cased in the backup path itself.
