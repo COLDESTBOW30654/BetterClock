@@ -154,6 +154,16 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// Compile against the library versions the APK actually ships. floret-kit's
+// `implementation` deps reach only the runtime classpath, so a newer material3
+// there once won at runtime while the app compiled against an older one, and
+// a removed ButtonGroup overload crashed every tab with NoSuchMethodError (#10).
+androidComponents {
+    onVariants { variant ->
+        variant.compileConfiguration.shouldResolveConsistentlyWith(variant.runtimeConfiguration)
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

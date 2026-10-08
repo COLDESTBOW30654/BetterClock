@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -180,7 +180,7 @@ private fun StopwatchControls(
 ) {
     val lapLimit = stringResource(R.string.stopwatch_lap_limit)
 
-    ButtonGroup(modifier = modifier) {
+    Row(modifier = modifier, horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
         val primaryInteraction = remember { MutableInteractionSource() }
         val primary = when (mode) {
             StopwatchState.RUNNING -> R.string.stopwatch_pause to onPause

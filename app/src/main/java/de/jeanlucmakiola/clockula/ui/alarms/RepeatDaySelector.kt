@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -59,7 +58,6 @@ internal fun RepeatDaySelector(
                 ToggleButton(
                     checked = day in repeatDays,
                     onCheckedChange = { onDayToggled(day) },
-                    shapes = ToggleButtonDefaults.shapes(),
                     modifier = Modifier
                         .weight(1f)
                         .semantics { contentDescription = full },

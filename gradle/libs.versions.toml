@@ -3,15 +3,15 @@ agp = "9.2.1"
 kotlin = "2.3.21"
 ksp = "2.3.9"
 hilt = "2.59.2"
-coreKtx = "1.19.0"
-appcompat = "1.7.1"
+coreKtx = "1.19.1"
+appcompat = "1.8.0"
 lifecycleRuntime = "2.10.0"
 activityCompose = "1.13.0"
-composeBom = "2026.05.01"
+composeBom = "2026.09.00"
 # Material 3 Expressive APIs currently live only in the 1.5 alpha line.
 # Pin explicitly to override the BOM (which ships stable 1.4.0).
 # Re-evaluate when 1.5.0 stable lands.
-material3 = "1.5.0-alpha21"
+material3 = "1.5.0-alpha29"
 datastore = "1.2.1"
 # SAF directory writing for export/backup (DocumentFile).
 documentfile = "1.1.0"

@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -248,7 +248,7 @@ private fun TimerControls(
         TimerMode.IDLE -> R.string.timer_add_minute to onAddMinute
     }
 
-    ButtonGroup(modifier = modifier) {
+    Row(modifier = modifier, horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
         val actions = buildList {
             add(primary)
             if (mode == TimerMode.RUNNING || mode == TimerMode.PAUSED) {
