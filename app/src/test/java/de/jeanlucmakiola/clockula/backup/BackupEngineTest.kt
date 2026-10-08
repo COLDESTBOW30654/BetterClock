@@ -159,4 +159,27 @@ class BackupEngineTest {
         assertThat(target.settings.timerPresets.first())
             .containsExactly(1.minutes, 3.minutes, 9.minutes).inOrder()
     }
+
+    @Test
+    fun `failed database replace restores settings and the previous ring`(@TempDir tempDir: Path) = runTest {
+        val harness = backupHarness(tempDir.resolve("failedReplace").also { it.toFile().mkdirs() })
+        harness.givenAlarm(alarmAt(id = 1L, hour = 7, minute = 0, repeatDays = RepeatDays.EVERY_DAY))
+        harness.givenRinging(1L, instantAt(BERLIN, "2026-06-10T07:00"))
+        harness.settings.setThemeMode(ThemeMode.DARK)
+        val replacement = harness.backupEngine.export().copy(
+            alarms = emptyList(),
+            settings = harness.backupEngine.export().settings.copy(themeMode = ThemeMode.LIGHT),
+        )
+        harness.backupDao.failureBeforeReplace = IllegalStateException("database unavailable")
+
+        val failure = runCatching { harness.backupEngine.import(replacement) }.exceptionOrNull()
+
+        assertThat(failure).isInstanceOf(IllegalStateException::class.java)
+        assertThat(harness.storedAlarms()).hasSize(1)
+        assertThat(harness.settings.themeMode.first()).isEqualTo(ThemeMode.DARK)
+        assertThat(harness.alarmEngine.ringSession()?.alarm?.id).isEqualTo(1L)
+        assertThat(harness.ring.events).contains(RingEvent.Stopped(1L))
+        assertThat(harness.ring.events.last()).isEqualTo(RingEvent.Started(1L))
+    }
+
 }

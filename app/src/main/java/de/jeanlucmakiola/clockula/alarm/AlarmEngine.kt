@@ -157,6 +157,13 @@ class AlarmEngine @Inject constructor(
         )
     }
 
+    /** Silence the current service without changing its persisted ring state. */
+    suspend fun suspendRingForImport(): Unit = lock.withLock {
+        val alarmId = states.ringing()?.alarmId ?: return@withLock
+        ring.stopRinging(alarmId)
+        scheduler.cancelAutoSilence()
+    }
+
     /**
      * Read-only. Never writes. Sorted by nextFire ascending, nulls last, then by id.
      *

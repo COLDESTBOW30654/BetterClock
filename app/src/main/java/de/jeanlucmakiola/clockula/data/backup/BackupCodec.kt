@@ -32,6 +32,13 @@ sealed interface BackupResult {
  */
 object BackupCodec {
 
+    private const val MAX_DOCUMENT_CHARS = 8 * 1024 * 1024
+    private const val MAX_ALARMS = 10_000
+    private const val MAX_TIMERS = 10_000
+    private const val MAX_WORLD_CLOCKS = 1_000
+    private const val MAX_LABEL_CHARS = 64 * 1_024
+    private const val MAX_URI_CHARS = 64 * 1_024
+
     private val json = Json {
         ignoreUnknownKeys = true
         prettyPrint = true
@@ -41,6 +48,7 @@ object BackupCodec {
         json.encodeToString(BackupDocument.serializer(), content.toDocument())
 
     fun decode(text: String): BackupResult {
+        if (text.length > MAX_DOCUMENT_CHARS) return BackupResult.Failure("backup exceeds the 8 MiB limit")
         val document = try {
             json.decodeFromString(BackupDocument.serializer(), text)
         } catch (e: SerializationException) {
@@ -112,6 +120,9 @@ object BackupCodec {
     private fun BackupDocument.toContent(): BackupResult {
         if (format != BACKUP_FORMAT) return BackupResult.Failure("unknown format: '$format'")
         if (version != BACKUP_VERSION) return BackupResult.Failure("unsupported backup version: $version")
+        if (alarms.size > MAX_ALARMS || timers.size > MAX_TIMERS || worldClocks.size > MAX_WORLD_CLOCKS) {
+            return BackupResult.Failure("backup contains too many records")
+        }
 
         val alarms = mutableListOf<BackupAlarm>()
         for ((index, dto) in this.alarms.withIndex()) {
@@ -119,6 +130,9 @@ object BackupCodec {
                 return BackupResult.Failure(
                     "alarms[$index]: hour/minute out of range (${dto.hour}:${dto.minute})",
                 )
+            }
+            if (dto.label.length > MAX_LABEL_CHARS || (dto.ringtoneUri?.length ?: 0) > MAX_URI_CHARS) {
+                return BackupResult.Failure("alarms[$index]: label or ringtone URI is too long")
             }
             alarms += BackupAlarm(
                 time = TimeOfDay(dto.hour, dto.minute),
@@ -141,6 +155,9 @@ object BackupCodec {
             if (dto.durationMillis < 0) {
                 return BackupResult.Failure("timers[$index]: negative duration")
             }
+            if (dto.label.length > MAX_LABEL_CHARS || (dto.ringtoneUri?.length ?: 0) > MAX_URI_CHARS) {
+                return BackupResult.Failure("timers[$index]: label or ringtone URI is too long")
+            }
             timers += BackupTimer(
                 label = dto.label,
                 duration = dto.durationMillis.milliseconds,
@@ -155,6 +172,9 @@ object BackupCodec {
             if (!Zones.isValid(dto.zoneId)) {
                 return BackupResult.Failure("worldClocks[$index]: not an IANA zone id: '${dto.zoneId}'")
             }
+            if ((dto.label?.length ?: 0) > MAX_LABEL_CHARS) {
+                return BackupResult.Failure("worldClocks[$index]: label is too long")
+            }
             worldClocks += BackupWorldClock(
                 zoneId = dto.zoneId,
                 label = dto.label?.takeIf { it.isNotBlank() },
@@ -163,6 +183,12 @@ object BackupCodec {
         }
 
         val settingsDto = settings
+        if ((settingsDto.alarmRingtoneUri?.length ?: 0) > MAX_URI_CHARS ||
+            (settingsDto.timerRingtoneUri?.length ?: 0) > MAX_URI_CHARS ||
+            settingsDto.timerPresets.size > 1_000
+        ) {
+            return BackupResult.Failure("settings contain oversized values")
+        }
         val settingsContent = BackupSettings(
             themeMode = settingsDto.themeMode.toEnum(ThemeMode.SYSTEM),
             dynamicColor = settingsDto.dynamicColor,

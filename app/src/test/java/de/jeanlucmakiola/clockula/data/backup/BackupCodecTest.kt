@@ -238,6 +238,21 @@ class BackupCodecTest {
         assertThat(BackupCodec.decode("not json at all")).isInstanceOf(BackupResult.Failure::class.java)
     }
 
+    @Test
+    fun `oversized document is rejected before parsing`() {
+        val result = BackupCodec.decode(" ".repeat(8 * 1024 * 1024 + 1))
+        assertThat(result).isInstanceOf(BackupResult.Failure::class.java)
+    }
+
+    @Test
+    fun `oversized alarm label is rejected`() {
+        val json = minimalDocument().replace(
+            "\"alarms\": []",
+            "\"alarms\": [{\"hour\":7,\"minute\":0,\"label\":\"${"x".repeat(64 * 1024 + 1)}\"}]",
+        )
+        assertThat(BackupCodec.decode(json)).isInstanceOf(BackupResult.Failure::class.java)
+    }
+
     private fun minimalDocument(
         extraTopLevel: String = "",
         format: String = "clockula-backup",

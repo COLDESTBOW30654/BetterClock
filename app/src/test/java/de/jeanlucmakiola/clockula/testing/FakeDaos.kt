@@ -252,6 +252,17 @@ class FakeBackupDao(
     private val worldClockDao: FakeWorldClockDao,
 ) : BackupDao() {
 
+    var failureBeforeReplace: RuntimeException? = null
+
+    override suspend fun replaceAll(
+        alarms: List<AlarmEntity>,
+        timers: List<TimerEntity>,
+        worldClocks: List<WorldClockEntity>,
+    ) {
+        failureBeforeReplace?.let { throw it }
+        super.replaceAll(alarms, timers, worldClocks)
+    }
+
     override suspend fun deleteAllAlarms() {
         for (row in alarmDao.stored) alarmDao.deleteById(row.id)
     }

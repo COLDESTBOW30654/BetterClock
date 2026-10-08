@@ -14,6 +14,7 @@ import de.jeanlucmakiola.clockula.domain.ring.RingAudio
 import de.jeanlucmakiola.clockula.domain.ring.RingtoneSourceKind
 import de.jeanlucmakiola.clockula.domain.ring.VolumeRamp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -115,7 +116,15 @@ class RingAudioPlayer(private val context: Context) {
         if (!routes.mediaAudible()) return false
         val media = MediaAppRing(context, ref)
         mediaRing = media
-        if (media.start() && ring == generation) {
+        val started = try {
+            media.start()
+        } catch (cancelled: CancellationException) {
+            media.stop()
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+        if (started && ring == generation) {
             watchMedia(ring, scope, media, ringtoneUri, rampFor, onSilenced)
             return true
         }
@@ -136,26 +145,29 @@ class RingAudioPlayer(private val context: Context) {
         rampFor: Duration,
     ): Boolean {
         if (ring != generation) return false
-        val prepared = withContext(Dispatchers.IO) {
-            sources(ringtoneUri).firstNotNullOfOrNull { prepare(it) }
-        } ?: return false
-
-        // Stopped while we were preparing: release rather than start, or the ring
-        // would outlive the dismissal that asked for it.
-        if (ring != generation) {
-            release(prepared)
-            return false
+        for (uri in sources(ringtoneUri)) {
+            val prepared = withContext(Dispatchers.IO) { prepare(uri) } ?: continue
+            // Stopped while preparing: never start an obsolete ring.
+            if (ring != generation) {
+                release(prepared)
+                return false
+            }
+            requestFocus()
+            val initial = VolumeRamp.levelAt(Duration.ZERO, rampFor)
+            val started = runCatching {
+                prepared.setVolume(initial, initial)
+                prepared.start()
+            }.isSuccess
+            if (!started) {
+                release(prepared)
+                abandonFocus()
+                continue
+            }
+            player = prepared
+            ramp = launchRamp(scope, rampFor) { level -> runCatching { player?.setVolume(level, level) } }
+            return true
         }
-        player = prepared
-
-        requestFocus()
-        // The level is set before the first sample plays, so a ramp from silence
-        // does not begin with a burst at full volume.
-        val initial = VolumeRamp.levelAt(Duration.ZERO, rampFor)
-        runCatching { prepared.setVolume(initial, initial) }
-        runCatching { prepared.start() }
-        ramp = launchRamp(scope, rampFor) { level -> runCatching { player?.setVolume(level, level) } }
-        return true
+        return false
     }
 
     /**

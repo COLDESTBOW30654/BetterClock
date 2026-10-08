@@ -102,7 +102,6 @@ class BackupHarness(
     val backupEngine: BackupEngine = BackupEngine(
         repository = backupRepository,
         settings = settings,
-        timers = timers,
         alarmEngine = alarmEngine,
         timerEngine = timerEngine,
         wallClock = wallClock,

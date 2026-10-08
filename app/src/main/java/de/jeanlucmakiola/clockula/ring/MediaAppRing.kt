@@ -37,9 +37,6 @@ internal class MediaAppRing(private val context: Context, private val ref: Media
     /** The fully ramped media index, fixed when the ring starts. */
     private var target: Int = 0
 
-    /** The index last written, so an unchanged ramp step writes nothing. */
-    private var lastIndex: Int? = null
-
     private var holding: Boolean = false
 
     /** The app's service went away mid-ring: nothing it reports any more is trustworthy. */
@@ -114,9 +111,7 @@ internal class MediaAppRing(private val context: Context, private val ref: Media
     fun setLevel(level: Float) {
         if (!holding) return
         val index = MediaRingPolicy.mediaVolumeIndex(level, target)
-        if (index == lastIndex) return
-        lastIndex = index
-        runCatching { audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0) }
+        MediaRingRegistry.setLevel(index, audioManager)
     }
 
     /** Pauses the app (unless another ring still uses it), disconnects, releases the volume. Idempotent. */

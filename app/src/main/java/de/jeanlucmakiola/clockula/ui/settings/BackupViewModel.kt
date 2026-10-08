@@ -8,6 +8,7 @@ import de.jeanlucmakiola.clockula.backup.BackupFiles
 import de.jeanlucmakiola.clockula.data.backup.BackupCodec
 import de.jeanlucmakiola.clockula.data.backup.BackupResult
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,30 +38,51 @@ class BackupViewModel @Inject internal constructor(
 
     /** `null` means the folder picker was cancelled — a silent no-op. */
     fun onExportFolderPicked(treeUri: String?) {
-        if (treeUri == null) return
+        if (treeUri == null || _busy.value) return
+        _busy.value = true
         viewModelScope.launch {
-            _busy.value = true
-            val json = BackupCodec.encode(engine.export())
-            val event = files.write(treeUri, json).fold(
-                onSuccess = { BackupEvent.ExportSucceeded },
-                onFailure = { BackupEvent.ExportFailed(it.message ?: "unknown error") },
-            )
-            _busy.value = false
-            _events.trySend(event)
+            try {
+                val json = BackupCodec.encode(engine.export())
+                val event = files.write(treeUri, json).fold(
+                    onSuccess = { BackupEvent.ExportSucceeded },
+                    onFailure = {
+                        if (it is CancellationException) throw it
+                        BackupEvent.ExportFailed(it.message ?: "unknown error")
+                    },
+                )
+                _events.trySend(event)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                _events.trySend(BackupEvent.ExportFailed(failure.message ?: "unknown error"))
+            } finally {
+                _busy.value = false
+            }
         }
     }
 
     /** `null` means the file picker was cancelled — a silent no-op. Call only after the user has confirmed the replace. */
     fun onImportFilePicked(documentUri: String?) {
-        if (documentUri == null) return
+        if (documentUri == null || _busy.value) return
+        _busy.value = true
         viewModelScope.launch {
-            _busy.value = true
-            val event = files.read(documentUri).fold(
-                onSuccess = { text -> applyImport(text) },
-                onFailure = { BackupEvent.ImportFailed(it.message ?: "unknown error") },
-            )
-            _busy.value = false
-            _events.trySend(event)
+            try {
+                val result = files.read(documentUri)
+                val event = if (result.isSuccess) {
+                    applyImport(result.getOrThrow())
+                } else {
+                    val failure = result.exceptionOrNull()
+                    if (failure is CancellationException) throw failure
+                    BackupEvent.ImportFailed(failure?.message ?: "unknown error")
+                }
+                _events.trySend(event)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                _events.trySend(BackupEvent.ImportFailed(failure.message ?: "unknown error"))
+            } finally {
+                _busy.value = false
+            }
         }
     }
 

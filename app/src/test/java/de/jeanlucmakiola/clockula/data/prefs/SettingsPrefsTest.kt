@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.domain.ClockDefaults
+import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.PrefStore
 import de.jeanlucmakiola.floret.prefs.ThemeMode
@@ -20,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Clockula's appearance preferences over a real DataStore, one temp file per
@@ -62,6 +65,25 @@ class SettingsPrefsTest {
         prefs.setThemeMode(ThemeMode.DARK)
 
         assertThat(prefs.themeMode.first()).isEqualTo(ThemeMode.DARK)
+    }
+
+    @Test
+    fun `backup settings are applied together using normal preference clamps`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+        prefs.applyBackup(
+            BackupSettings(
+                themeMode = ThemeMode.DARK,
+                dynamicColor = false,
+                defaults = ClockDefaults(snoozeMinutes = 99, volumeRampSeconds = 99),
+                timerPresets = listOf(5.minutes, 1.minutes, 5.minutes),
+            ),
+        )
+
+        assertThat(prefs.themeMode.first()).isEqualTo(ThemeMode.DARK)
+        assertThat(prefs.dynamicColor.first()).isFalse()
+        assertThat(prefs.currentDefaults().snoozeMinutes).isEqualTo(60)
+        assertThat(prefs.currentDefaults().volumeRampSeconds).isEqualTo(60)
+        assertThat(prefs.timerPresets.first()).containsExactly(1.minutes, 5.minutes).inOrder()
     }
 
     @Test

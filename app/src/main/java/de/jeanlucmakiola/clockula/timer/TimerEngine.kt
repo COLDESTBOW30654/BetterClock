@@ -69,6 +69,12 @@ class TimerEngine @Inject constructor(
     /** Sweep what is due, re-register the earliest deadline, match the service to "anything active". */
     suspend fun resync(): Duration? = lock.withLock { resyncLocked() }
 
+    /** Stop the current service and slot while a backup replaces its rows. */
+    suspend fun suspendForImport(): Unit = lock.withLock {
+        scheduler.cancelExpiry()
+        service.sync(false)
+    }
+
     /**
      * The slot arriving. The sweep is idempotent and carries no id (D5): a fire
      * delivered late expires everything that came due while it was delayed, and
