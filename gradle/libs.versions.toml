@@ -1,8 +1,8 @@
 [versions]
-agp = "9.2.1"
-kotlin = "2.3.21"
-ksp = "2.3.9"
-hilt = "2.59.2"
+agp = "9.4.1"
+kotlin = "2.4.20"
+ksp = "2.3.11"
+hilt = "2.60.1"
 coreKtx = "1.19.1"
 appcompat = "1.8.0"
 lifecycleRuntime = "2.10.0"
