@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -256,6 +257,12 @@ private fun SettingsHub(
             url = stringResource(R.string.about_source_url),
             icon = ImageVector.vectorResource(R.drawable.ic_codeberg),
             position = Position.Top,
+        )
+        AboutLinkRow(
+            label = stringResource(R.string.settings_translate),
+            url = stringResource(R.string.about_translate_url),
+            icon = Icons.Default.Translate,
+            position = Position.Middle,
         )
         AboutLinkRow(
             label = stringResource(R.string.settings_license),
