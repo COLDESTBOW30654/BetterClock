@@ -1718,7 +1718,9 @@ be a lie; the user who wants that has the enable switch.
 An alarm is deleted by swiping its card towards the end edge, by the card's
 **Delete** custom accessibility action (the same verb for TalkBack and switch
 access, where there is no swipe), or from the editor's top bar. None of them
-asks first. Each is followed by a snackbar on the list ("07:00 alarm deleted",
+asks first. A *ringing* card offers neither the swipe nor the action: it leads
+to the ring screen, and a swipe must not become a way round its dismiss
+challenge. Each is followed by a snackbar on the list ("07:00 alarm deleted",
 **Undo**), as in Google Clock. v1 asked before instead, on the argument that a
 mistaken delete is found at 07:00 rather than now. But a dialog catches no more
 than the snackbar does: both only catch the slip noticed in the moment, and a

@@ -153,11 +153,7 @@ class AlarmEngine @Inject constructor(
     private suspend fun deleteLocked(alarmId: Long): DeletedAlarm? {
         val alarm = alarms.find(alarmId) ?: return null
         val state = states.state(alarmId)
-        if (state.ringingSince != null) {
-            ring.stopRinging(alarmId)
-            scheduler.cancelAutoSilence()
-        }
-        notifier.clearSnoozed(alarmId)
+        silenceLocked(alarmId, state)
         alarms.delete(alarmId)
         rescheduleLocked()
         return AlarmDeletion.snapshot(alarm, state)
@@ -406,11 +402,7 @@ class AlarmEngine @Inject constructor(
      * with its backstop intact.
      */
     private suspend fun closeCycleLocked(alarmId: Long, state: AlarmRingState) {
-        if (state.ringingSince != null) {
-            ring.stopRinging(alarmId)
-            scheduler.cancelAutoSilence()
-        }
-        notifier.clearSnoozed(alarmId)
+        silenceLocked(alarmId, state)
 
         val closed = state.copy(ringingSince = null, snoozedUntil = null, snoozeCount = 0)
         if (closed != state) states.save(closed)
@@ -418,5 +410,18 @@ class AlarmEngine @Inject constructor(
         val alarm = alarms.find(alarmId)
         if (alarm != null && !alarm.repeatDays.isRepeating) disableOrDeleteLocked(alarm)
         rescheduleLocked()
+    }
+
+    /**
+     * Everything audible or visible an alarm's cycle holds: the ring service and
+     * its backstop if it is the one ringing, and its snooze notification. The
+     * one teardown, for closing a cycle and for deleting the alarm.
+     */
+    private fun silenceLocked(alarmId: Long, state: AlarmRingState) {
+        if (state.ringingSince != null) {
+            ring.stopRinging(alarmId)
+            scheduler.cancelAutoSilence()
+        }
+        notifier.clearSnoozed(alarmId)
     }
 }

@@ -61,6 +61,7 @@ internal fun SwipeToDelete(
     onDelete: () -> Unit,
     shape: Shape,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val currentOnDelete by rememberUpdatedState(onDelete)
@@ -80,7 +81,8 @@ internal fun SwipeToDelete(
     Box(
         modifier = modifier
             .onSizeChanged { width = it.width }
-            .pointerInput(direction, flingVelocity) {
+            .pointerInput(direction, flingVelocity, enabled) {
+                if (!enabled) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val velocity = VelocityTracker()
@@ -100,7 +102,7 @@ internal fun SwipeToDelete(
                     // launched, so the next delta can arrive before it lands.
                     var position = (travel.value + slopOvershoot).coerceIn(0f, width.toFloat())
                     var armed = position >= width * DeleteFraction
-                    horizontalDrag(start.id) { change ->
+                    val released = horizontalDrag(start.id) { change ->
                         velocity.addPointerInputChange(change)
                         position = (position + change.positionChange().x * direction)
                             .coerceIn(0f, width.toFloat())
@@ -118,6 +120,9 @@ internal fun SwipeToDelete(
                     // towards the start is kept however far it had gone.
                     val towardsEnd = velocity.calculateVelocity().x * direction
                     val delete = when {
+                        // Cancelled rather than let go (a ring screen opening
+                        // on top, the shade pulled): nothing was decided.
+                        !released -> false
                         towardsEnd >= flingVelocity -> position > 0f
                         towardsEnd <= -flingVelocity -> false
                         else -> armed

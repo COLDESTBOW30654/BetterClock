@@ -9,6 +9,8 @@ import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerDraft
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.clockula.timer.TimerEngine
+import de.jeanlucmakiola.floret.di.ApplicationScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +33,9 @@ class TimersViewModel @Inject internal constructor(
     private val engine: TimerEngine,
     private val settings: SettingsPrefs,
     source: TimerListSource,
+    // `@param:` — the qualifier has no explicit @Target, and K2 resolves a bare
+    // annotation on a constructor `val` to the property instead.
+    @param:ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     /** `WhileSubscribed(5_000)`, seeded [TimersUiState.Loading]. */
@@ -98,10 +103,14 @@ class TimersViewModel @Inject internal constructor(
         engine.delete(timerId)?.let { undoSlot.value = it }
     }
 
-    /** The snackbar's Undo. Claimed first, so a double tap restores once. */
+    /**
+     * The snackbar's Undo. Claimed first, so a double tap restores once, and
+     * restored on the application scope: once claimed there is no second
+     * chance, so a back press that clears this ViewModel must not drop it.
+     */
     fun onUndoDelete(timer: Timer) {
         if (!undoSlot.compareAndSet(timer, null)) return
-        launchOnEngine { engine.restore(timer) }
+        appScope.launch { engine.restore(timer) }
     }
 
     /** The snackbar timed out or was swiped away: the delete stands. */

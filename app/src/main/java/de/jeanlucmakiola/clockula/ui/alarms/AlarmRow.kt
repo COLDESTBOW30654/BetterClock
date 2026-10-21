@@ -48,7 +48,9 @@ import java.util.Locale
  *
  * Swiping it towards the end edge deletes it, and so does the card's "Delete"
  * custom action, which is the same verb for a screen reader or switch access,
- * where a swipe is not to be had. The list's snackbar offers the Undo.
+ * where a swipe is not to be had. The list's snackbar offers the Undo. Neither
+ * is offered while the alarm rings: the card leads to the ring screen then, and
+ * a swipe must not become a way round its dismiss challenge.
  */
 @Composable
 internal fun AlarmRow(
@@ -76,16 +78,19 @@ internal fun AlarmRow(
         onDelete = onDelete,
         shape = RoundedCornerShape(SwipeBackgroundCorner),
         modifier = modifier.padding(horizontal = GroupedListInset),
+        enabled = !row.ringing,
     ) {
         GroupedSurface(
             position = Position.Alone,
             modifier = Modifier.semantics {
-                customActions = listOf(
-                    CustomAccessibilityAction(deleteAction) {
-                        onDelete()
-                        true
-                    },
-                )
+                if (!row.ringing) {
+                    customActions = listOf(
+                        CustomAccessibilityAction(deleteAction) {
+                            onDelete()
+                            true
+                        },
+                    )
+                }
             },
             onClick = onClick,
             color = if (row.enabled) {

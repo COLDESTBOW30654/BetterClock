@@ -10,6 +10,8 @@ import de.jeanlucmakiola.clockula.domain.AlarmDraft
 import de.jeanlucmakiola.clockula.domain.alarm.DeletedAlarm
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
+import de.jeanlucmakiola.floret.di.ApplicationScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +32,8 @@ class AlarmsViewModel @Inject internal constructor(
     private val zones: ZoneProvider,
     private val source: AlarmListSource,
     private val undo: AlarmUndo,
+    // `@param:` — see AlarmEditorViewModel.
+    @param:ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     val state: StateFlow<AlarmsUiState> = source.rows()
@@ -90,10 +94,14 @@ class AlarmsViewModel @Inject internal constructor(
         viewModelScope.launch { engine.delete(alarmId)?.let(undo::offer) }
     }
 
-    /** The snackbar's Undo. Claimed first, so a double tap restores once. */
+    /**
+     * The snackbar's Undo. Claimed first, so a double tap restores once, and
+     * restored on the application scope: once claimed there is no second
+     * chance, so a back press that clears this ViewModel must not drop it.
+     */
     fun onUndoDelete(deleted: DeletedAlarm) {
         if (!undo.take(deleted)) return
-        viewModelScope.launch { engine.restore(deleted) }
+        appScope.launch { engine.restore(deleted) }
     }
 
     /** The snackbar timed out or was swiped away: the delete stands. */

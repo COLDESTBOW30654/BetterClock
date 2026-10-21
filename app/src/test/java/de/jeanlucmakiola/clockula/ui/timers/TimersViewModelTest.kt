@@ -50,6 +50,7 @@ class TimersViewModelTest {
         engine = harness.engine,
         settings = harness.settings,
         source = TimerListSource(harness.timers, harness.elapsed, harness.wallClock, harness.ticker),
+        appScope = this,
     ).also { viewModel -> backgroundScope.launch { viewModel.state.collect {} } }
 
     private fun TimersUiState.loaded(): TimersUiState.Loaded = this as TimersUiState.Loaded
