@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.ZoneId
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import javax.inject.Inject
@@ -188,37 +187,22 @@ class AlarmEngine @Inject constructor(
             val zone = zones.current()
             val byId = states.associateBy { it.alarmId }
             alarms
-                .map { alarm -> preview(alarm, byId[alarm.id] ?: AlarmRingState.initial(alarm.id), now, zone) }
+                .map { alarm ->
+                    // The resolver's state is deliberately discarded: a read must
+                    // not write, however much it resolved on the way past.
+                    val resolution = AlarmResolver.resolve(
+                        alarm,
+                        byId[alarm.id] ?: AlarmRingState.initial(alarm.id),
+                        now,
+                        zone,
+                    )
+                    UpcomingAlarm(alarm, resolution.nextFire, resolution.source)
+                }
                 .sortedWith(
                     compareBy<UpcomingAlarm, Instant?>(nullsLast()) { it.nextFire }
                         .thenBy { it.alarm.id },
                 )
         }
-
-    /**
-     * One alarm's [upcoming] entry, resolved against [now]. Read-only like
-     * [upcoming]; null for an id no alarm has. A caller that measures a
-     * countdown passes the `now` it measures from, so both ends of it are the
-     * same instant.
-     *
-     * It writes nothing, but it does take [lock]: the alarm and its ring state
-     * are two reads, and a fire landing between them would pair an alarm with
-     * a state that is not its own. `upcoming()` gets the same consistency from
-     * combining the two flows.
-     */
-    suspend fun upcomingFor(alarmId: Long, now: Instant = wallClock.now()): UpcomingAlarm? = lock.withLock {
-        val alarm = alarms.find(alarmId) ?: return@withLock null
-        preview(alarm, states.state(alarmId), now, zones.current())
-    }
-
-    /**
-     * The resolver in preview mode. Its state is deliberately discarded: a read
-     * must not write, however much it resolved on the way past.
-     */
-    private fun preview(alarm: Alarm, state: AlarmRingState, now: Instant, zone: ZoneId): UpcomingAlarm {
-        val resolution = AlarmResolver.resolve(alarm, state, now, zone)
-        return UpcomingAlarm(alarm, resolution.nextFire, resolution.source)
-    }
 
     private suspend fun rescheduleLocked(): ScheduledFire? {
         val now = wallClock.now()

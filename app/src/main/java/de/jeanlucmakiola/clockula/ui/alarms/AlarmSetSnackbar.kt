@@ -18,28 +18,29 @@ import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.floret.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** "Alarm set for … from now", about one alarm, until a screen has shown it (#19). */
+/** "Alarm set for … from now", about one alarm, as a screen should show it (#19). */
 data class AlarmSetNotice(
     val alarmId: Long,
     val countdown: NextFireLabel,
-    /** On the monotonic clock: a wall clock set back must not make an old notice fresh. */
-    val announcedAt: Duration,
+    /** Which announcement this is, so [AlarmSetAnnouncer.consumed] takes back only that one. */
+    val sequence: Long,
 )
 
 /**
@@ -50,12 +51,17 @@ data class AlarmSetNotice(
  * `AlarmClock` intents never announces itself: those already get the
  * status-bar icon.
  *
- * App-wide, and a **state** rather than an event: the notice stays until a
- * screen has shown it to the end ([consumed]). The usual way to set an alarm is
- * pick → OK → back, and back disposes the editor's snackbar a moment after it
- * appeared; the list underneath picks the same notice up. Announcing runs on
- * the application scope for the same reason — leaving the editor while its
- * repeat days settle must not lose them.
+ * It records only *which* alarm was set, and when. What to say is derived from
+ * the engine while a screen shows it, so it is never a stale or superseded
+ * value, and an alarm switched off or deleted by any path — the row's switch,
+ * the ring screen, a notification, an intent, a restore — says nothing.
+ *
+ * App-wide, and a **state** rather than an event: the announcement stands
+ * until a screen has shown it to the end ([consumed]). The usual way to set an
+ * alarm is pick → OK → back, and back disposes the editor's snackbar a moment
+ * after it appeared; the list underneath picks the same announcement up. The
+ * settle runs on the application scope for the same reason — leaving the
+ * editor while its repeat days settle must not lose them.
  */
 @Singleton
 internal class AlarmSetAnnouncer @Inject constructor(
@@ -66,99 +72,79 @@ internal class AlarmSetAnnouncer @Inject constructor(
     // annotation on a constructor `val` to the property instead.
     @param:ApplicationScope private val appScope: CoroutineScope,
 ) {
-    private val current = MutableStateFlow<AlarmSetNotice?>(null)
+    /** One user action's announcement. [at] is monotonic: a wall clock set back must not refresh it. */
+    private data class Announcement(val alarmId: Long, val at: Duration, val sequence: Long)
+
+    private val current = MutableStateFlow<Announcement?>(null)
+
+    /** The request still settling, and the alarm it is about. Guarded by `this`. */
+    private var pending: Job? = null
+    private var pendingFor: Long? = null
+    private var sequence = 0L
 
     /**
-     * Serialises the read-then-publish: two switch taps in quick succession
-     * must not let the earlier read land last — "set for 9 hours" about an
-     * alarm that is off.
-     */
-    private val lock = Mutex()
-
-    /**
-     * Requests still settling, one per alarm: a request about one alarm must
-     * not cancel another's — switching B off in the list would otherwise
-     * swallow the repeat days just set on A. Guarded by `this`.
-     */
-    private val pending = mutableMapOf<Long, Job>()
-
-    /**
-     * The notice to show, or null. Past [FRESH_FOR] it is dropped unshown: a
-     * countdown that surfaced when the user came back to the app a while later
-     * would be wrong, and about something they did long ago.
+     * The notice to show, or null.
      *
-     * Live against the engine: every alarm write re-reads it, so an alarm
-     * switched off or deleted by any path — the ring screen, a notification,
-     * an intent, a restore — takes a snackbar down even while it is showing,
-     * and one whose ring moved (a skip armed from the notification) says the
-     * new countdown rather than the one it was announced with.
+     * Freshness is judged once, when a screen picks the announcement up: past
+     * [FRESH_FOR] it is dropped unshown — a countdown surfacing when the user
+     * came back to the app a while later would be about something they did
+     * long ago — but one already showing is not cut off half-way. The engine
+     * is observed only while an announcement stands, and a new announcement
+     * re-subscribes, so its first read is from after the write that asked.
      */
-    val notice: Flow<AlarmSetNotice?> = combine(current, engine.upcoming()) { notice, upcoming ->
-        if (notice == null || !isFresh(notice)) return@combine null
-        val entry = upcoming.firstOrNull { it.alarm.id == notice.alarmId }
-        AlarmSetCountdown.of(entry, wall.now())?.let { notice.copy(countdown = it) }
-    }.distinctUntilChanged()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val notice: Flow<AlarmSetNotice?> = current
+        .flatMapLatest { announcement ->
+            if (announcement == null || elapsed.elapsedRealtime() - announcement.at >= FRESH_FOR) {
+                flowOf(null)
+            } else {
+                engine.upcoming().map { upcoming ->
+                    val entry = upcoming.firstOrNull { it.alarm.id == announcement.alarmId }
+                    AlarmSetCountdown.of(entry, wall.now())
+                        ?.let { AlarmSetNotice(announcement.alarmId, it, announcement.sequence) }
+                }
+            }
+        }
+        .distinctUntilChanged()
 
     /**
      * Call once the write is stored. Announces [alarmId] after [settle], unless
-     * a newer request replaces this one first — latest wins, so a burst of
-     * changes is one snackbar. It reads the alarm as it is then, so it is never
-     * about a superseded value; an alarm that will not ring takes back a notice
-     * still standing about it, and otherwise says nothing.
+     * a newer request replaces this one first. Latest wins, across alarms too:
+     * the snackbar names no alarm, so a settling announcement about one must
+     * never land on top of the user's newer action on another and read as
+     * that one's countdown.
      */
     fun announce(alarmId: Long, settle: Duration = Duration.ZERO) {
         synchronized(this) {
-            pending.remove(alarmId)?.cancel()
-            val job = appScope.launch {
+            pending?.cancel()
+            pendingFor = alarmId
+            pending = appScope.launch {
                 delay(settle)
-                publish(alarmId)
+                synchronized(this@AlarmSetAnnouncer) {
+                    current.value = Announcement(alarmId, elapsed.elapsedRealtime(), ++sequence)
+                }
             }
-            pending[alarmId] = job
-            job.invokeOnCompletion { synchronized(this) { pending.remove(alarmId, job) } }
         }
     }
 
     /**
-     * Takes back anything said or about to be said about [alarmId]: it was
-     * deleted or dismissed. Under the same lock as [publish], so a publish
-     * already past its read cannot put the notice back afterwards.
+     * Takes back anything said or about to be said about [alarmId]. For a
+     * change of state the engine would read as "still rings" — a dismissal
+     * that skips the occurrence being counted down to.
      */
-    suspend fun retract(alarmId: Long) {
-        synchronized(this) { pending.remove(alarmId)?.cancel() }
-        lock.withLock {
-            current.update { notice -> notice?.takeUnless { it.alarmId == alarmId } }
+    fun retract(alarmId: Long) {
+        synchronized(this) {
+            if (pendingFor == alarmId) {
+                pending?.cancel()
+                pendingFor = null
+            }
+            current.update { standing -> standing?.takeUnless { it.alarmId == alarmId } }
         }
     }
 
-    /**
-     * [notice] was shown until it timed out or was swiped away. Matched on the
-     * announcement, not the words: the countdown shown may be a re-read one.
-     */
+    /** [notice] was shown until it timed out or was swiped away. */
     fun consumed(notice: AlarmSetNotice) {
-        current.update { standing ->
-            standing?.takeUnless { it.alarmId == notice.alarmId && it.announcedAt == notice.announcedAt }
-        }
-    }
-
-    private suspend fun publish(alarmId: Long) = lock.withLock {
-        val countdown = countdownOf(alarmId)
-        current.update { standing ->
-            when {
-                countdown != null -> AlarmSetNotice(alarmId, countdown, elapsed.elapsedRealtime())
-                standing?.alarmId == alarmId -> null
-                else -> standing
-            }
-        }
-    }
-
-    private fun isFresh(notice: AlarmSetNotice): Boolean =
-        elapsed.elapsedRealtime() - notice.announcedAt < FRESH_FOR
-
-    private suspend fun countdownOf(alarmId: Long): NextFireLabel? {
-        // One `now` for both ends of the countdown, or a resolve that lands a
-        // hair past the occurrence would read as a day and an hour.
-        val now = wall.now()
-        return AlarmSetCountdown.of(engine.upcomingFor(alarmId, now), now)
+        current.update { standing -> standing?.takeUnless { it.sequence == notice.sequence } }
     }
 
     private companion object {
