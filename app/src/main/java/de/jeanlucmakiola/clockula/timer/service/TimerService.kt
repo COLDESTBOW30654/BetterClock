@@ -136,7 +136,16 @@ class TimerService : Service() {
         // a database read is not something to spend them on — but a service that
         // is already foreground has a real notification up, and replacing it with
         // the placeholder on every verb is a visible flicker (D6).
-        if (!wentForeground) startForeground(TimerNotifications.preparing(this))
+        if (!wentForeground) {
+            // A sticky restart after a process death has no user action behind
+            // it, and Android 12+ may refuse it a foreground start. The stored
+            // anchors keep the time, and the next resync brings the service back.
+            val started = runCatching { startForeground(TimerNotifications.preparing(this)) }.isSuccess
+            if (!started) {
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+        }
 
         if (collector == null) {
             collector = scope.launch {
@@ -295,7 +304,6 @@ class TimerService : Service() {
     }
 
     private fun startForeground(notification: Notification) {
-        wentForeground = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             // systemExempted, the same type and justification as the alarm's
             // ringing service: an app holding an exact-alarm permission,
@@ -308,6 +316,7 @@ class TimerService : Service() {
         } else {
             startForeground(notificationId, notification)
         }
+        wentForeground = true
     }
 
     private fun acquireWakeLock() {

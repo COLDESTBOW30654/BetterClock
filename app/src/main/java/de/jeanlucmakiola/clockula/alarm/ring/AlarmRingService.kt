@@ -205,10 +205,13 @@ class AlarmRingService : Service() {
             context.startForegroundService(Intent(context, AlarmRingService::class.java))
         }
 
+        /**
+         * `stopService` rather than a stop command: a command is a service
+         * start, which throws from the background once the service is gone,
+         * and a dismiss must never fail halfway through its writes.
+         */
         fun stop(context: Context) {
-            context.startService(
-                Intent(context, AlarmRingService::class.java).setAction(ACTION_STOP),
-            )
+            context.stopService(Intent(context, AlarmRingService::class.java))
         }
     }
 }

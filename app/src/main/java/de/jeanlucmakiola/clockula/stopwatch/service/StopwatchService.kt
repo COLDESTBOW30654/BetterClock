@@ -79,7 +79,16 @@ class StopwatchService : Service() {
 
         // Before any suspension point, and on the first path only: the platform
         // gives a foreground service a few seconds to post its notification.
-        if (!wentForeground) startForeground(StopwatchNotifications.preparing(this))
+        if (!wentForeground) {
+            // A sticky restart after a process death has no user action behind
+            // it, and Android 12+ may refuse it a foreground start. The stored
+            // anchors keep the time, and the next resync brings the service back.
+            val started = runCatching { startForeground(StopwatchNotifications.preparing(this)) }.isSuccess
+            if (!started) {
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+        }
 
         if (collector == null) {
             collector = scope.launch {
@@ -117,7 +126,6 @@ class StopwatchService : Service() {
     }
 
     private fun startForeground(notification: Notification) {
-        wentForeground = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             // specialUse, and deliberately **not** systemExempted: that type's
             // justification is alarm functionality continuing in the background,
@@ -131,6 +139,7 @@ class StopwatchService : Service() {
         } else {
             startForeground(StopwatchNotifications.STOPWATCH_NOTIFICATION_ID, notification)
         }
+        wentForeground = true
     }
 
     private fun stop() {
