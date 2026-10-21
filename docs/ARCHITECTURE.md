@@ -1123,7 +1123,11 @@ only a natural occurrence of an enabled alarm, rounded as the row's countdown
 is, never a snooze or a ring. The `AlarmClock` intents never reach it, since
 they already get the status-bar icon (#19). The editor announces a time pick
 at once, but waits for repeat-day taps to settle for a second, so Mon–Fri is
-one snackbar rather than five.
+one snackbar rather than five. `AlarmSetAnnouncer` is an app-wide singleton
+holding the notice as *state* until a screen has shown it to the end: pick →
+OK → back disposes the editor's snackbar a moment after it appears, and the
+list underneath picks the same notice up. A notice older than ten seconds is
+dropped unshown rather than shown with a stale countdown.
 
 `upcoming(refresh: Flow<Unit>)` takes its **re-read cadence as a parameter**.
 The resolver needs a `now`, and `upcoming` reads one inside a `combine` of the

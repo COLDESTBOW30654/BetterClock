@@ -4,84 +4,119 @@ import android.content.res.Resources
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalResources
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmSetCountdown
 import de.jeanlucmakiola.clockula.domain.format.NextFireLabel
 import de.jeanlucmakiola.clockula.domain.time.WallClock
-import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
-/** A one-shot for the alarm screens' "Alarm set for … from now" snackbar (#19). */
-sealed interface AlarmSetSnackbar {
-    data class Show(val countdown: NextFireLabel) : AlarmSetSnackbar
-
-    /** Takes back a "set for" that stopped being true: the alarm was switched off. */
-    data object Hide : AlarmSetSnackbar
-}
+/** "Alarm set for … from now", about one alarm, until a screen has shown it (#19). */
+data class AlarmSetNotice(
+    val alarmId: Long,
+    val countdown: NextFireLabel,
+    val announcedAt: Instant,
+)
 
 /**
  * Says how long until an alarm rings, right after a user action in the app set
  * it — the moment an AM/PM or wrong-day slip is cheapest to notice (#19).
  *
- * Only the list and the editor own one, so an alarm set through the
+ * Only the list and the editor call it, so an alarm set through the
  * `AlarmClock` intents never announces itself: those already get the
- * status-bar icon. Not thread-safe; both owners call it from `viewModelScope`.
+ * status-bar icon.
+ *
+ * A **state**, held app-wide, not an event: the notice stays until a screen
+ * has shown it to the end ([consumed]). The usual way to set an alarm is
+ * pick → OK → back, and back disposes the editor's snackbar a moment after it
+ * appeared; a one-shot event would be gone with it, while this one is picked
+ * up again by the list underneath. A rotation mid-snackbar re-shows it the
+ * same way.
  */
-internal class AlarmSetAnnouncer(
+@Singleton
+internal class AlarmSetAnnouncer @Inject constructor(
     private val engine: AlarmEngine,
     private val wall: WallClock,
 ) {
-    // Dropped, not buffered, with nobody collecting: a countdown that surfaced
-    // minutes later, when the screen came back, would be stale — and about an
-    // action the user has long since moved on from.
-    private val pending = MutableSharedFlow<AlarmSetSnackbar>(
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
+    private val current = MutableStateFlow<AlarmSetNotice?>(null)
 
-    val snackbars: Flow<AlarmSetSnackbar> = pending.asSharedFlow()
+    /**
+     * Serialises [announce]: it reads storage and suspends before it writes
+     * [current], and two switch taps in quick succession must not let the
+     * earlier read land last — "set for 9 hours" about an alarm that is off.
+     */
+    private val lock = Mutex()
 
-    /** The alarm the last [AlarmSetSnackbar.Show] was about, so only it can be taken back. */
-    private var announced: Long? = null
+    /**
+     * The notice to show, or null. Past [FRESH_FOR] it is dropped unshown: a
+     * countdown that surfaced when the user came back to the app an hour
+     * later would be wrong, and about something they did long ago.
+     */
+    val notice: Flow<AlarmSetNotice?> = current.map { notice ->
+        notice?.takeIf { wall.now() - it.announcedAt < FRESH_FOR }
+    }
 
-    /** Call once the write is stored. Says nothing for an alarm that will not ring. */
-    suspend fun announce(alarmId: Long) {
-        val countdown = AlarmSetCountdown.of(engine.upcomingFor(alarmId), wall.now())
-        when {
-            countdown != null -> {
-                announced = alarmId
-                pending.tryEmit(AlarmSetSnackbar.Show(countdown))
-            }
-            announced == alarmId -> {
-                announced = null
-                pending.tryEmit(AlarmSetSnackbar.Hide)
-            }
+    /**
+     * Call once the write is stored. Reads the alarm as it is now, so it is never
+     * about a superseded value. An alarm that will not ring takes back a notice
+     * still pending about it, and otherwise says nothing.
+     */
+    suspend fun announce(alarmId: Long): Unit = lock.withLock {
+        val now = wall.now()
+        val countdown = AlarmSetCountdown.of(engine.upcomingFor(alarmId), now)
+        if (countdown != null) {
+            current.value = AlarmSetNotice(alarmId, countdown, announcedAt = now)
+        } else if (current.value?.alarmId == alarmId) {
+            current.value = null
         }
+    }
+
+    /** [notice] was shown until it timed out or was swiped away. */
+    fun consumed(notice: AlarmSetNotice) {
+        current.compareAndSet(notice, null)
+    }
+
+    private companion object {
+        /** Comfortably longer than a short snackbar, so a hand-over between screens fits. */
+        val FRESH_FOR = 10.seconds
     }
 }
 
 /**
- * Shows [snackbars] on [host]. Latest wins: a new countdown replaces the one on
+ * Shows [notice] on [host]. Latest wins: a new countdown replaces the one on
  * screen rather than queueing behind it, so a burst of changes is one snackbar
- * that ends up saying the right thing.
+ * that ends up saying the right thing, and a null takes it down.
+ *
+ * [onShown] runs only when the snackbar ended on its own or was swiped away.
+ * One cut short — by leaving the screen, or a rotation — stays pending for the
+ * next screen to show.
  */
 @Composable
-internal fun AlarmSetSnackbarEffect(snackbars: Flow<AlarmSetSnackbar>, host: SnackbarHostState) {
+internal fun AlarmSetSnackbarEffect(
+    notice: Flow<AlarmSetNotice?>,
+    host: SnackbarHostState,
+    onShown: (AlarmSetNotice) -> Unit,
+) {
     val resources = LocalResources.current
-    LaunchedEffect(snackbars, host, resources) {
-        snackbars.collectLatest { snackbar ->
-            when (snackbar) {
-                is AlarmSetSnackbar.Show ->
-                    alarmSetMessage(resources, snackbar.countdown)?.let { host.showSnackbar(it) }
-                // The previous Show was cancelled by collectLatest, which already
-                // dismissed it; this covers one shown before a recomposition.
-                AlarmSetSnackbar.Hide -> host.currentSnackbarData?.dismiss()
-            }
+    val shown by rememberUpdatedState(onShown)
+    LaunchedEffect(notice, host, resources) {
+        notice.collectLatest { current ->
+            if (current == null) return@collectLatest
+            val message = alarmSetMessage(resources, current.countdown)
+            if (message != null) host.showSnackbar(message)
+            shown(current)
         }
     }
 }

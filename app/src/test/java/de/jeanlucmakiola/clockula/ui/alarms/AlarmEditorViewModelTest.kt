@@ -23,6 +23,7 @@ import de.jeanlucmakiola.clockula.testing.instantAt
 import de.jeanlucmakiola.clockula.testing.offsetInstant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -34,6 +35,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.time.DayOfWeek
+import kotlin.time.Duration.Companion.hours
 
 /**
  * The editor over the **real** alarm engine: every control writes at once
@@ -54,7 +56,11 @@ class AlarmEditorViewModelTest {
     private val sevenToday = offsetInstant("2026-06-10T07:00+02:00")
     private val sevenTomorrow = offsetInstant("2026-06-11T07:00+02:00")
 
-    private fun TestScope.editor(harness: AlarmEngineHarness, alarmId: Long = 1L) =
+    private fun TestScope.editor(
+        harness: AlarmEngineHarness,
+        alarmId: Long = 1L,
+        announcer: AlarmSetAnnouncer = AlarmSetAnnouncer(harness.engine, harness.wallClock),
+    ) =
         AlarmEditorViewModel(
             savedStateHandle = SavedStateHandle(mapOf(AlarmRoutes.ARG_ALARM_ID to alarmId)),
             alarms = harness.alarms,
@@ -62,7 +68,7 @@ class AlarmEditorViewModelTest {
             engine = harness.engine,
             ringtones = catalog,
             preview = previewer,
-            wall = harness.wallClock,
+            announcer = announcer,
             appScope = this,
         )
 
@@ -258,6 +264,8 @@ class AlarmEditorViewModelTest {
 
     // --- "Alarm set for … from now" (#19) ---
 
+    private suspend fun AlarmEditorViewModel.countdown() = alarmSetNotice.first()?.countdown
+
     @Test
     fun `picking a time says how long until it rings`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
@@ -266,12 +274,10 @@ class AlarmEditorViewModelTest {
             val viewModel = editor(harness)
             advanceUntilIdle()
 
-            viewModel.snackbars.test {
-                viewModel.onTimePicked(6, 45)
-                advanceUntilIdle()
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
 
-                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Show(NextFireLabel.InHoursMinutes(1, 45)))
-            }
+            assertThat(viewModel.countdown()).isEqualTo(NextFireLabel.InHoursMinutes(1, 45))
         }
 
     @Test
@@ -282,14 +288,12 @@ class AlarmEditorViewModelTest {
             val viewModel = editor(harness)
             advanceUntilIdle()
 
-            viewModel.snackbars.test {
-                // The AM/PM slip the snackbar is there to catch: 4:30 is behind
-                // us, so it rings tomorrow, 23½ hours away.
-                viewModel.onTimePicked(4, 30)
-                advanceUntilIdle()
+            // The AM/PM slip the snackbar is there to catch: 4:30 is behind
+            // us, so it rings tomorrow, 23½ hours away.
+            viewModel.onTimePicked(4, 30)
+            advanceUntilIdle()
 
-                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Show(NextFireLabel.InHoursMinutes(23, 30)))
-            }
+            assertThat(viewModel.countdown()).isEqualTo(NextFireLabel.InHoursMinutes(23, 30))
         }
 
     @Test
@@ -300,12 +304,10 @@ class AlarmEditorViewModelTest {
             val viewModel = editor(harness)
             advanceUntilIdle()
 
-            viewModel.snackbars.test {
-                viewModel.onNewAlarmTimeKept()
-                advanceUntilIdle()
+            viewModel.onNewAlarmTimeKept()
+            advanceUntilIdle()
 
-                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Show(NextFireLabel.InHoursMinutes(1, 0)))
-            }
+            assertThat(viewModel.countdown()).isEqualTo(NextFireLabel.InHoursMinutes(1, 0))
         }
 
     @Test
@@ -316,7 +318,8 @@ class AlarmEditorViewModelTest {
             val viewModel = editor(harness)
             advanceUntilIdle()
 
-            viewModel.snackbars.test {
+            viewModel.alarmSetNotice.test {
+                assertThat(awaitItem()).isNull()
                 viewModel.onDayToggled(DayOfWeek.MONDAY)
                 advanceTimeBy(500)
                 viewModel.onDayToggled(DayOfWeek.TUESDAY)
@@ -327,9 +330,27 @@ class AlarmEditorViewModelTest {
                 advanceUntilIdle()
 
                 // 2026-06-10 is a Wednesday: 7:00 today, two hours out.
-                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Show(NextFireLabel.InHoursMinutes(2, 0)))
+                assertThat(awaitItem()?.countdown).isEqualTo(NextFireLabel.InHoursMinutes(2, 0))
                 expectNoEvents()
             }
+        }
+
+    @Test
+    fun `leaving while the days settle still announces them, for the list`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val announcer = AlarmSetAnnouncer(harness.engine, harness.wallClock)
+            val viewModel = editor(harness, announcer = announcer)
+            advanceUntilIdle()
+
+            viewModel.onDayToggled(DayOfWeek.MONDAY)
+            advanceTimeBy(200)
+            viewModel.onCleared()
+            advanceUntilIdle()
+
+            // Wednesday 05:00 to Monday 07:00.
+            assertThat(announcer.notice.first()?.countdown).isEqualTo(NextFireLabel.InDaysHours(5, 2))
         }
 
     @Test
@@ -341,12 +362,10 @@ class AlarmEditorViewModelTest {
             val viewModel = editor(harness)
             advanceUntilIdle()
 
-            viewModel.snackbars.test {
-                viewModel.onSkipNextChanged(true)
-                advanceUntilIdle()
+            viewModel.onSkipNextChanged(true)
+            advanceUntilIdle()
 
-                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Show(NextFireLabel.InDaysHours(1, 2)))
-            }
+            assertThat(viewModel.countdown()).isEqualTo(NextFireLabel.InDaysHours(1, 2))
         }
 
     @Test
@@ -357,12 +376,10 @@ class AlarmEditorViewModelTest {
             val viewModel = editor(harness)
             advanceUntilIdle()
 
-            viewModel.snackbars.test {
-                viewModel.onTimePicked(6, 45)
-                advanceUntilIdle()
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
 
-                expectNoEvents()
-            }
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
         }
 
     @Test
@@ -373,13 +390,41 @@ class AlarmEditorViewModelTest {
             val viewModel = editor(harness)
             advanceUntilIdle()
 
-            viewModel.snackbars.test {
-                viewModel.onLabelTyped("Gym")
-                viewModel.onSnoozeMinutesChanged(5)
-                advanceUntilIdle()
+            viewModel.onLabelTyped("Gym")
+            viewModel.onSnoozeMinutesChanged(5)
+            advanceUntilIdle()
 
-                expectNoEvents()
-            }
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
+        }
+
+    @Test
+    fun `a notice shown to the end is gone`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
+
+            viewModel.onAlarmSetNoticeShown(checkNotNull(viewModel.alarmSetNotice.first()))
+
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
+        }
+
+    @Test
+    fun `a notice nobody showed in time is dropped, not shown stale`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
+
+            harness.wallClock.instant = fiveToday + 1.hours
+
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
         }
 
     // --- label ---

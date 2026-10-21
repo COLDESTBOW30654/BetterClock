@@ -14,7 +14,6 @@ import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
-import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.ui.common.RingtonePicker
 import de.jeanlucmakiola.clockula.ui.common.RingtonePickerUiState
 import de.jeanlucmakiola.floret.di.ApplicationScope
@@ -47,7 +46,7 @@ class AlarmEditorViewModel @Inject internal constructor(
     private val engine: AlarmEngine,
     private val ringtones: RingtoneCatalog,
     private val preview: RingtonePreviewer,
-    wall: WallClock,
+    private val announcer: AlarmSetAnnouncer,
     // `@param:` — the qualifier has no explicit @Target, and K2 resolves a bare
     // annotation on a constructor `val` to the property instead.
     @param:ApplicationScope private val appScope: CoroutineScope,
@@ -81,17 +80,20 @@ class AlarmEditorViewModel @Inject internal constructor(
     /** What the previewer is sounding, so the next preview knows to stop it. */
     private var previewing: String? = null
 
-    private val announcer = AlarmSetAnnouncer(engine, wall)
-
     /** The announcement waiting out [ANNOUNCE_SETTLE], so the next change can replace it. */
     private var announcing: Job? = null
 
+    /** True while [announcing] has not yet announced — what [onCleared] flushes. */
+    private var announcementPending = false
+
     /**
-     * One-shot: "Alarm set for … from now" after a change that moves when the
-     * alarm rings (#19). Nothing for a switched-off alarm, and nothing for the
-     * label or the sound: those move no fire time.
+     * "Alarm set for … from now" after a change that moves when the alarm rings
+     * (#19). Nothing for a switched-off alarm, and nothing for the label or the
+     * sound: those move no fire time.
      */
-    val snackbars: Flow<AlarmSetSnackbar> = announcer.snackbars
+    val alarmSetNotice: Flow<AlarmSetNotice?> = announcer.notice
+
+    fun onAlarmSetNoticeShown(notice: AlarmSetNotice) = announcer.consumed(notice)
 
     /** Memoised catalog answers, keyed on URI — see [metaOf]. */
     private val ringtoneMeta = mutableMapOf<String, RingtoneMeta>()
@@ -254,6 +256,9 @@ class AlarmEditorViewModel @Inject internal constructor(
         labelWrites.value?.let { text ->
             appScope.launch { alarms.edit(alarmId) { it.copy(label = text) } }
         }
+        // Back within a second of the last day tap: the announcement still
+        // settling is made now, for the list to show (#19).
+        if (announcementPending) appScope.launch { announcer.announce(alarmId) }
         super.onCleared()
     }
 
@@ -287,8 +292,10 @@ class AlarmEditorViewModel @Inject internal constructor(
      */
     private fun announce(settle: Duration = Duration.ZERO) {
         announcing?.cancel()
+        announcementPending = true
         announcing = viewModelScope.launch {
             delay(settle)
+            announcementPending = false
             announcer.announce(alarmId)
         }
     }

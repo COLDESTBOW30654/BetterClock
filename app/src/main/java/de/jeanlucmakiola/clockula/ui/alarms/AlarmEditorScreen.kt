@@ -63,7 +63,7 @@ fun AlarmEditorScreen(
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     val formatTime = rememberAlarmTimeFormatter()
     val snackbarHost = remember { SnackbarHostState() }
-    AlarmSetSnackbarEffect(viewModel.snackbars, snackbarHost)
+    AlarmSetSnackbarEffect(viewModel.alarmSetNotice, snackbarHost, viewModel::onAlarmSetNoticeShown)
 
     // Registered unconditionally, and deliberately **not** inside the
     // `picker?.let` below: the picker's open flag is ViewModel state that does

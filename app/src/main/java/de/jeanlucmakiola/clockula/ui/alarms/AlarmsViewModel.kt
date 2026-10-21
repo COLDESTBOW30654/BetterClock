@@ -28,6 +28,7 @@ class AlarmsViewModel @Inject internal constructor(
     private val wall: WallClock,
     private val zones: ZoneProvider,
     private val source: AlarmListSource,
+    private val announcer: AlarmSetAnnouncer,
 ) : ViewModel() {
 
     val state: StateFlow<AlarmsUiState> = source.rows()
@@ -44,10 +45,13 @@ class AlarmsViewModel @Inject internal constructor(
     // into two navigations (M5 D22).
     private val newAlarms = Channel<Long>(Channel.CONFLATED)
 
-    private val announcer = AlarmSetAnnouncer(engine, wall)
+    /**
+     * "Alarm set for … from now", after the row's switch turns an alarm on — or
+     * handed over by the editor the user has just left (#19).
+     */
+    val alarmSetNotice: Flow<AlarmSetNotice?> = announcer.notice
 
-    /** One-shot: "Alarm set for … from now" after the row's switch turns an alarm on (#19). */
-    val snackbars: Flow<AlarmSetSnackbar> = announcer.snackbars
+    fun onAlarmSetNoticeShown(notice: AlarmSetNotice) = announcer.consumed(notice)
 
     /** One-shot: the id of a freshly created alarm, for the caller to navigate to. */
     val openEditor: Flow<Long> = newAlarms.receiveAsFlow().onEach { creating = false }

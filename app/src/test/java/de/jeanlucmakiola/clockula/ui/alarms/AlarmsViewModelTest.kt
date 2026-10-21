@@ -13,6 +13,7 @@ import de.jeanlucmakiola.clockula.testing.alarmEngineHarness
 import de.jeanlucmakiola.clockula.testing.instantAt
 import de.jeanlucmakiola.clockula.testing.offsetInstant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -52,6 +53,7 @@ class AlarmsViewModelTest {
         wall = harness.wallClock,
         zones = harness.zones,
         source = AlarmListSource(harness.engine, harness.wallClock, harness.ticker),
+        announcer = AlarmSetAnnouncer(harness.engine, harness.wallClock),
     ).also { viewModel -> backgroundScope.launch { viewModel.state.collect {} } }
 
     private fun AlarmsUiState.rows(): List<AlarmRowState> = (this as AlarmsUiState.Loaded).rows
@@ -198,12 +200,10 @@ class AlarmsViewModelTest {
             val viewModel = viewModel(harness)
             advanceUntilIdle()
 
-            viewModel.snackbars.test {
-                viewModel.onToggleEnabled(1L, enabled = true)
-                advanceUntilIdle()
+            viewModel.onToggleEnabled(1L, enabled = true)
+            advanceUntilIdle()
 
-                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Show(NextFireLabel.InHoursMinutes(2, 12)))
-            }
+            assertThat(viewModel.alarmSetNotice.first()?.countdown).isEqualTo(NextFireLabel.InHoursMinutes(2, 12))
         }
 
     @Test
@@ -214,31 +214,29 @@ class AlarmsViewModelTest {
             val viewModel = viewModel(harness)
             advanceUntilIdle()
 
-            viewModel.snackbars.test {
-                viewModel.onToggleEnabled(1L, enabled = true)
-                advanceUntilIdle()
-                skipItems(1)
-                viewModel.onToggleEnabled(1L, enabled = false)
-                advanceUntilIdle()
+            // Both taps before either has run: the "on" read must not land last.
+            viewModel.onToggleEnabled(1L, enabled = true)
+            viewModel.onToggleEnabled(1L, enabled = false)
+            advanceUntilIdle()
 
-                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Hide)
-            }
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
         }
 
     @Test
-    fun `switching off an alarm nobody was told about says nothing`(@TempDir tempDir: Path) =
+    fun `switching off another alarm leaves the announcement standing`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val harness = alarmEngineHarness(tempDir)
-            harness.givenAlarm(id = 1L, hour = 7)
+            harness.givenAlarm(id = 1L, hour = 7, enabled = false)
+            harness.givenAlarm(id = 2L, hour = 9)
             val viewModel = viewModel(harness)
             advanceUntilIdle()
 
-            viewModel.snackbars.test {
-                viewModel.onToggleEnabled(1L, enabled = false)
-                advanceUntilIdle()
+            viewModel.onToggleEnabled(1L, enabled = true)
+            advanceUntilIdle()
+            viewModel.onToggleEnabled(2L, enabled = false)
+            advanceUntilIdle()
 
-                expectNoEvents()
-            }
+            assertThat(viewModel.alarmSetNotice.first()?.alarmId).isEqualTo(1L)
         }
 
     @Test
@@ -248,12 +246,10 @@ class AlarmsViewModelTest {
             val viewModel = viewModel(harness)
             advanceUntilIdle()
 
-            viewModel.snackbars.test {
-                viewModel.onAddAlarm()
-                advanceUntilIdle()
+            viewModel.onAddAlarm()
+            advanceUntilIdle()
 
-                expectNoEvents()
-            }
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
         }
 
     @Test

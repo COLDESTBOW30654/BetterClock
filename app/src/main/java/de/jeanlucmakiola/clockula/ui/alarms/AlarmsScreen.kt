@@ -69,7 +69,7 @@ fun AlarmsScreen(
         // the id to navigate to arrives from the ViewModel (M5 D2, D22).
         viewModel.openEditor.collectLatest(onCreateAlarm)
     }
-    AlarmSetSnackbarEffect(viewModel.snackbars, snackbarHost)
+    AlarmSetSnackbarEffect(viewModel.alarmSetNotice, snackbarHost, viewModel::onAlarmSetNoticeShown)
 
     CollapsingScaffold(
         title = stringResource(R.string.tab_alarms),
