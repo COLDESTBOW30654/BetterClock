@@ -10,6 +10,7 @@ import de.jeanlucmakiola.clockula.domain.backup.BackupContent
 import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
 import de.jeanlucmakiola.clockula.domain.backup.BackupTimer
 import de.jeanlucmakiola.clockula.domain.backup.BackupWorldClock
+import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.minutes
@@ -231,6 +232,29 @@ class BackupCodecTest {
         assertThat(result).isInstanceOf(BackupResult.Success::class.java)
         val content = (result as BackupResult.Success).content
         assertThat(content.alarms.single().dismissChallenge).isEqualTo(DismissChallenge.NONE)
+    }
+
+    @Test
+    fun `out-of-range alarm overrides are clamped to what a picker offers`() {
+        val json = minimalDocument().replace(
+            "\"alarms\": []",
+            "\"alarms\": [{\"hour\":7,\"minute\":0,\"snooze_minutes\":0," +
+                "\"snooze_limit\":-5,\"volume_ramp_seconds\":100000}]",
+        )
+        val alarm = (BackupCodec.decode(json) as BackupResult.Success).content.alarms.single()
+        assertThat(alarm.snoozeMinutes).isEqualTo(1)
+        assertThat(alarm.snoozeLimit).isEqualTo(0)
+        assertThat(alarm.volumeRampSeconds).isEqualTo(60)
+    }
+
+    @Test
+    fun `timer durations are clamped to the setup range`() {
+        val json = minimalDocument().replace(
+            "\"timers\": []",
+            "\"timers\": [{\"duration_millis\":0},{\"duration_millis\":${Long.MAX_VALUE}}]",
+        )
+        val timers = (BackupCodec.decode(json) as BackupResult.Success).content.timers
+        assertThat(timers.map { it.duration }).containsExactly(TimerPresets.MIN, TimerPresets.MAX).inOrder()
     }
 
     @Test

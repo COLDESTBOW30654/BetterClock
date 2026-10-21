@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.data.alarms
 
 import de.jeanlucmakiola.clockula.domain.Alarm
 import de.jeanlucmakiola.clockula.domain.AlarmDraft
+import de.jeanlucmakiola.clockula.domain.ClockLimits
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
@@ -19,9 +20,9 @@ object AlarmMapper {
         skipNextOccurrence = entity.skipNextOccurrence,
         ringtoneUri = entity.ringtoneUri?.takeIf { it.isNotBlank() },
         vibrate = entity.vibrate,
-        snoozeMinutes = entity.snoozeMinutes,
-        snoozeLimit = entity.snoozeLimit,
-        volumeRampSeconds = entity.volumeRampSeconds,
+        snoozeMinutes = entity.snoozeMinutes?.coerceIn(ClockLimits.SNOOZE_MINUTES),
+        snoozeLimit = entity.snoozeLimit?.coerceIn(ClockLimits.SNOOZE_LIMIT),
+        volumeRampSeconds = entity.volumeRampSeconds?.coerceIn(ClockLimits.VOLUME_RAMP_SECONDS),
         // An absent challenge is an *override that isn't set*, so it stays null;
         // a stored name the app no longer knows degrades to NONE.
         dismissChallenge = entity.dismissChallenge?.toEnum(DismissChallenge.NONE),
