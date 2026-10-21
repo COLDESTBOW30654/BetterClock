@@ -127,6 +127,20 @@ class AlarmEngine @Inject constructor(
         DismissOutcome.Disabled(alarmId)
     }
 
+    /**
+     * The alarm's pause just changed: a skip armed on the old shape of its
+     * sequence is re-armed on the new one, so "skip next" still means the
+     * next ring — not one the old pause jumped to, nor one the new pause
+     * already silences. A watermark already due is left for the resolver to
+     * consume as usual.
+     */
+    suspend fun onPauseChanged(alarmId: Long): ScheduledFire? = lock.withLock {
+        val state = states.state(alarmId)
+        val armed = state.skippedOccurrence
+        if (armed != null && armed > wallClock.now()) states.save(state.copy(skippedOccurrence = null))
+        rescheduleLocked()
+    }
+
     suspend fun dismiss(alarmId: Long): Unit =
         lock.withLock { closeCycleLocked(alarmId, states.state(alarmId)) }
 
@@ -325,18 +339,12 @@ class AlarmEngine @Inject constructor(
         // A transient alarm is deleted wherever a permanent one would be
         // disabled: the cycle has closed either way (M9 D10).
         if (resolution.disableAlarm) disableOrDeleteLocked(alarm)
-        if (resolution.clearScheduledDate || resolution.clearPause) {
-            // Conditional on the stored value still being the one resolved, so
-            // an editor that has just picked a new date or pause keeps it.
-            alarms.edit(alarm.id) { current ->
-                current.copy(
-                    scheduledDate = current.scheduledDate.takeUnless {
-                        resolution.clearScheduledDate && it == alarm.scheduledDate
-                    },
-                    pause = current.pause.takeUnless { resolution.clearPause && it == alarm.pause },
-                )
-            }
-        }
+        // Conditional on the stored value still being the one resolved, so an
+        // editor that has just picked a new date or pause keeps it.
+        val date = alarm.scheduledDate
+        if (resolution.clearScheduledDate && date != null) alarms.clearScheduledDate(alarm.id, date)
+        val pause = alarm.pause
+        if (resolution.clearPause && pause != null) alarms.clearPause(alarm.id, pause)
     }
 
     /**

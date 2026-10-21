@@ -36,6 +36,20 @@ abstract class AlarmDao {
     @Query("UPDATE alarms SET skip_next_occurrence = :skip, updated_at = :updatedAt WHERE id = :id")
     abstract suspend fun setSkipNextOccurrence(id: Long, skip: Boolean, updatedAt: Long)
 
+    /** Clears the date only while it is still [expected], so a newly picked one survives. */
+    @Query(
+        "UPDATE alarms SET scheduled_date = NULL, updated_at = :updatedAt " +
+            "WHERE id = :id AND scheduled_date = :expected",
+    )
+    abstract suspend fun clearScheduledDate(id: Long, expected: Long, updatedAt: Long)
+
+    /** Clears the pause only while it is still [expectedStart]..[expectedEnd]. */
+    @Query(
+        "UPDATE alarms SET pause_start = NULL, pause_end = NULL, updated_at = :updatedAt " +
+            "WHERE id = :id AND pause_start = :expectedStart AND pause_end = :expectedEnd",
+    )
+    abstract suspend fun clearPause(id: Long, expectedStart: Long, expectedEnd: Long, updatedAt: Long)
+
     /**
      * Reads the row, applies [transform] and writes the result back inside one
      * transaction. A missing row, or a null result, writes nothing. [transform]

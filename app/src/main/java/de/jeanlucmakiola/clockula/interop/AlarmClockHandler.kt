@@ -9,6 +9,7 @@ import de.jeanlucmakiola.clockula.domain.AlarmDraft
 import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerDraft
 import de.jeanlucmakiola.clockula.domain.TimerState
+import de.jeanlucmakiola.clockula.domain.alarm.AlarmSchedule
 import de.jeanlucmakiola.clockula.domain.alarm.FireSource
 import de.jeanlucmakiola.clockula.domain.interop.AlarmClockRequest
 import de.jeanlucmakiola.clockula.domain.interop.AlarmMatching
@@ -21,7 +22,9 @@ import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import kotlinx.coroutines.flow.first
+import java.time.ZoneId
 import kotlin.time.Duration
+import kotlin.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -73,7 +76,9 @@ class AlarmClockHandler @Inject constructor(
             return InteropOutcome.OpenAlarmEditor(id)
         }
 
-        val existing = alarms.alarms().first().filter { it.matches(spec) }.minByOrNull { it.id }
+        val now = wallClock.now()
+        val zone = zones.current()
+        val existing = alarms.alarms().first().filter { it.matches(spec, now, zone) }.minByOrNull { it.id }
         if (existing != null) {
             // "The alarm is always enabled", and a pending skip would silently
             // eat the very occurrence the caller just asked for (D11). The
@@ -105,11 +110,12 @@ class AlarmClockHandler @Inject constructor(
      * on an alarm with no date and no pause. The contract cannot express
      * either, so an alarm carrying one is not "identical": re-using it would
      * either leave the caller's alarm silent until the pause ends, or throw
-     * away a holiday the user set. A new alarm costs neither.
+     * away a holiday the user set. A new alarm costs neither. One that has
+     * gone by, and only waits to be cleared, no longer counts.
      */
-    private fun Alarm.matches(spec: AlarmSpec): Boolean =
-        scheduledDate == null &&
-            pause == null &&
+    private fun Alarm.matches(spec: AlarmSpec, now: Instant, zone: ZoneId): Boolean =
+        AlarmSchedule.upcomingDate(this, now, zone) == null &&
+            AlarmSchedule.currentPause(this, now, zone) == null &&
             time == spec.time &&
             repeatDays == spec.repeatDays &&
             label == spec.label &&

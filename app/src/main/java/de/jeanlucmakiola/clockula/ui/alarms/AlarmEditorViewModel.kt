@@ -66,6 +66,9 @@ class AlarmEditorViewModel @Inject internal constructor(
     /** A picked document whose read grant could not be made persistent (D20). */
     private val accessMayLapse = MutableStateFlow(false)
 
+    /** Bumped to re-render against a fresh `now` — see [onOpenDatePicker]. */
+    private val refreshes = MutableStateFlow(0)
+
     private val _state = MutableStateFlow<AlarmEditorUiState>(AlarmEditorUiState.Loading)
 
     val state: StateFlow<AlarmEditorUiState> = _state.asStateFlow()
@@ -91,7 +94,8 @@ class AlarmEditorViewModel @Inject internal constructor(
                 settings.defaults,
                 labelWrites,
                 accessMayLapse,
-            ) { alarm, defaults, typedLabel, mayLapse ->
+                refreshes,
+            ) { alarm, defaults, typedLabel, mayLapse, _ ->
                 Inputs(alarm, defaults, typedLabel, mayLapse)
             }.collectLatest { inputs ->
                 _state.value = render(inputs)
@@ -159,13 +163,25 @@ class AlarmEditorViewModel @Inject internal constructor(
     /** null ends the pause. Only a repeating alarm can pause; a pause wholly in the past is refused. */
     fun onPauseChosen(pause: PauseRange?) {
         val today = AlarmSchedule.today(wallClock.now(), zones.current())
-        edit(reschedule = true) { alarm ->
-            when {
-                !alarm.repeatDays.isRepeating -> alarm
-                pause != null && pause.end.isBefore(today) -> alarm
-                else -> alarm.copy(pause = pause)
+        viewModelScope.launch {
+            alarms.edit(alarmId) { alarm ->
+                when {
+                    !alarm.repeatDays.isRepeating -> alarm
+                    pause != null && pause.end.isBefore(today) -> alarm
+                    else -> alarm.copy(pause = pause)
+                }
             }
+            engine.onPauseChanged(alarmId)
         }
+    }
+
+    /**
+     * Re-reads the clock before a date picker opens. The state is otherwise
+     * rendered only when the alarm changes, so an editor left open past the
+     * alarm's time, or past midnight, would offer a day it then refuses.
+     */
+    fun onOpenDatePicker() {
+        refreshes.value += 1
     }
 
     /** Verbatim, conflated (M5 D24). */

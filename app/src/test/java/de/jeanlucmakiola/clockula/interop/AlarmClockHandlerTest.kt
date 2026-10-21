@@ -181,6 +181,17 @@ class AlarmClockHandlerTest {
     }
 
     @Test
+    fun `a date that has gone by no longer stops an alarm being re-used`(@TempDir tempDir: Path) = runTest {
+        val harness = interopHarness(tempDir, now = fiveAm)
+        harness.givenAlarm(harness.alarmFor(id = 2L).copy(enabled = false, scheduledDate = LocalDate.of(2026, 6, 9)))
+
+        harness.handler.handle(setAlarm())
+
+        val alarm = harness.storedAlarms().single()
+        assertThat(listOf(alarm.id, alarm.enabled)).containsExactly(2L, true).inOrder()
+    }
+
+    @Test
     fun `a re-used alarm never becomes transient`(@TempDir tempDir: Path) = runTest {
         val harness = interopHarness(tempDir, now = fiveAm)
         harness.givenAlarm(harness.alarmFor(id = 2L))

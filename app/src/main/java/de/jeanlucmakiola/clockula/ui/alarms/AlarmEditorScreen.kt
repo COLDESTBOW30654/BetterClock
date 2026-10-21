@@ -165,7 +165,10 @@ private fun AlarmEditorContent(
             summary = editing.pause?.let { pauseRangeText(it) }
                 ?: stringResource(R.string.editor_pause_none),
             position = positionOf(1, repeatRows),
-            onClick = { openPicker = OpenPicker.PAUSE },
+            onClick = {
+                viewModel.onOpenDatePicker()
+                openPicker = OpenPicker.PAUSE
+            },
         )
         GroupedRow(
             title = stringResource(R.string.editor_skip_next),
@@ -185,7 +188,10 @@ private fun AlarmEditorContent(
             summary = editing.scheduledDate?.let { scheduledDateText(it) }
                 ?: stringResource(R.string.editor_schedule_none),
             position = positionOf(1, repeatRows),
-            onClick = { openPicker = OpenPicker.SCHEDULE_DATE },
+            onClick = {
+                viewModel.onOpenDatePicker()
+                openPicker = OpenPicker.SCHEDULE_DATE
+            },
         )
     }
 

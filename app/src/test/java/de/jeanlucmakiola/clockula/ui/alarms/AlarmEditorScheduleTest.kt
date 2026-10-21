@@ -225,4 +225,42 @@ class AlarmEditorScheduleTest {
 
         assertThat(harness.stored().scheduledDate).isNull()
     }
+
+    @Test
+    fun `removing a pause re-arms a pending skip on the next ring, not the one after the old pause`(
+        @TempDir tempDir: Path,
+    ) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.given(
+            alarmAt(hour = 7, repeatDays = RepeatDays.EVERY_DAY, skipNextOccurrence = true)
+                .copy(pause = PauseRange(today, LocalDate.of(2026, 6, 14))),
+        )
+        harness.engine.reschedule()
+        assertThat(harness.scheduler.next?.fireAt).isEqualTo(offsetInstant("2026-06-16T07:00+02:00"))
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+
+        viewModel.onPauseChosen(null)
+        advanceUntilIdle()
+
+        // Today's 07:00 is the one skipped; tomorrow's rings.
+        assertThat(harness.scheduler.next?.fireAt).isEqualTo(offsetInstant("2026-06-11T07:00+02:00"))
+        assertThat(harness.stored().skipNextOccurrence).isTrue()
+    }
+
+    @Test
+    fun `adding a pause over the skipped day moves the skip to the first ring after the pause`(
+        @TempDir tempDir: Path,
+    ) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.given(alarmAt(hour = 7, repeatDays = RepeatDays.EVERY_DAY, skipNextOccurrence = true))
+        harness.engine.reschedule()
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+
+        viewModel.onPauseChosen(PauseRange(today, LocalDate.of(2026, 6, 12)))
+        advanceUntilIdle()
+
+        assertThat(harness.scheduler.next?.fireAt).isEqualTo(offsetInstant("2026-06-14T07:00+02:00"))
+    }
 }
