@@ -15,7 +15,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -64,7 +63,7 @@ internal class WorldClockSource @Inject constructor(
      * state and `distinctUntilChanged` only drops the odd early wake (D18).
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun state(refreshes: Flow<Unit> = emptyFlow()): Flow<WorldClockUiState.Loaded> =
+    fun state(refreshes: Flow<Unit>): Flow<WorldClockUiState.Loaded> =
         combine(
             worldClocks.worldClocks(),
             storedHomeZoneId,

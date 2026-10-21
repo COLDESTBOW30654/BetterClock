@@ -119,7 +119,6 @@ class SettingsViewModelTest {
         viewModel.onSnoozeLimitChanged(2)
         viewModel.onVolumeRampChanged(30)
         viewModel.onDismissChallengeChanged(DismissChallenge.MATH)
-        viewModel.onWorldClockSecondsChanged(true)
         advanceUntilIdle()
 
         val defaults = (viewModel.state.value as SettingsUiState.Loaded).defaults
@@ -128,8 +127,22 @@ class SettingsViewModelTest {
         assertThat(defaults.snoozeLimit).isEqualTo(2)
         assertThat(defaults.volumeRampSeconds).isEqualTo(30)
         assertThat(defaults.dismissChallenge).isEqualTo(DismissChallenge.MATH)
-        assertThat((viewModel.state.value as SettingsUiState.Loaded).worldClockSeconds).isTrue()
     }
+
+    @Test
+    fun `the world clock's seconds switch writes through, apart from the defaults`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val viewModel = collecting(newViewModel(tempDir))
+            advanceUntilIdle()
+            val defaultsBefore = (viewModel.state.value as SettingsUiState.Loaded).defaults
+
+            viewModel.onWorldClockSecondsChanged(true)
+            advanceUntilIdle()
+
+            val loaded = viewModel.state.value as SettingsUiState.Loaded
+            assertThat(loaded.worldClockSeconds).isTrue()
+            assertThat(loaded.defaults).isEqualTo(defaultsBefore)
+        }
 
     @Test
     fun `choosing a default alarm ringtone writes through and closes the picker`(@TempDir tempDir: Path) =
