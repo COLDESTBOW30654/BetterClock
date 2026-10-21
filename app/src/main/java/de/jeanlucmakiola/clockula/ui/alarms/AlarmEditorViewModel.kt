@@ -248,8 +248,6 @@ class AlarmEditorViewModel @Inject internal constructor(
             if (engine.ringSession()?.alarm?.id == alarmId) engine.dismiss(alarmId)
             alarms.delete(alarmId)
             engine.reschedule()
-            // "Set for 2 hours from now" must not outlive the alarm on the list.
-            announcer.retract(alarmId)
             _state.value = AlarmEditorUiState.Gone
         }
     }

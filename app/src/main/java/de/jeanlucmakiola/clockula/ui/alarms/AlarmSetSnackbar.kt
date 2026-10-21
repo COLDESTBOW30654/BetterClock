@@ -99,14 +99,24 @@ internal class AlarmSetAnnouncer @Inject constructor(
             if (announcement == null || elapsed.elapsedRealtime() - announcement.at >= FRESH_FOR) {
                 flowOf(null)
             } else {
+                // Worded once, from the first read: later writes — the next
+                // repeat-day tap, a label keystroke across a minute — must not
+                // restart a snackbar already showing. They can only take it
+                // down, when the alarm stops ringing at all.
+                var worded: AlarmSetNotice? = null
                 engine.upcoming().map { upcoming ->
                     val entry = upcoming.firstOrNull { it.alarm.id == announcement.alarmId }
                     val countdown = AlarmSetCountdown.of(entry, wall.now())
-                    // Nothing to say is the answer for good: an announcement
-                    // left standing would speak up later, long after the
-                    // action, should something else switch the alarm back on.
-                    if (countdown == null) dropIfCurrent(announcement)
-                    countdown?.let { AlarmSetNotice(announcement.alarmId, it, announcement.sequence) }
+                    if (countdown == null) {
+                        // Nothing to say is the answer for good: left standing,
+                        // it would speak up long after the action, should
+                        // something else switch the alarm back on.
+                        clear(announcement.sequence)
+                        null
+                    } else {
+                        worded ?: AlarmSetNotice(announcement.alarmId, countdown, announcement.sequence)
+                            .also { worded = it }
+                    }
                 }
             }
         }
@@ -150,12 +160,10 @@ internal class AlarmSetAnnouncer @Inject constructor(
     }
 
     /** [notice] was shown until it timed out or was swiped away. */
-    fun consumed(notice: AlarmSetNotice) {
-        current.update { standing -> standing?.takeUnless { it.sequence == notice.sequence } }
-    }
+    fun consumed(notice: AlarmSetNotice) = clear(notice.sequence)
 
-    private fun dropIfCurrent(announcement: Announcement) {
-        current.update { standing -> standing?.takeUnless { it.sequence == announcement.sequence } }
+    private fun clear(sequence: Long) {
+        current.update { standing -> standing?.takeUnless { it.sequence == sequence } }
     }
 
     private companion object {

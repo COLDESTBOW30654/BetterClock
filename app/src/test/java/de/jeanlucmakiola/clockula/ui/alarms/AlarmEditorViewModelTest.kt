@@ -344,6 +344,31 @@ class AlarmEditorViewModelTest {
         }
 
     @Test
+    fun `day taps while a notice shows do not restart it before they settle`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            viewModel.onTimePicked(9, 0)
+            advanceUntilIdle()
+
+            viewModel.alarmSetNotice.test {
+                assertThat(awaitItem()?.countdown).isEqualTo(NextFireLabel.InHoursMinutes(4, 0))
+                viewModel.onDayToggled(DayOfWeek.MONDAY)
+                advanceTimeBy(300)
+                viewModel.onDayToggled(DayOfWeek.TUESDAY)
+                advanceTimeBy(300)
+                expectNoEvents()
+                advanceUntilIdle()
+
+                // One more snackbar, once settled: Wednesday 05:00 to Monday 09:00.
+                assertThat(awaitItem()?.countdown).isEqualTo(NextFireLabel.InDaysHours(5, 4))
+                expectNoEvents()
+            }
+        }
+
+    @Test
     fun `leaving while the days settle still announces them, for the list`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val harness = alarmEngineHarness(tempDir, now = fiveToday)
