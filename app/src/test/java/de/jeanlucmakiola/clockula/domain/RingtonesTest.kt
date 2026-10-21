@@ -41,4 +41,19 @@ class RingtonesTest {
     fun `normalise passes the sentinel through unchanged`() {
         assertThat(Ringtones.normalise(Ringtones.SILENT_URI)).isEqualTo(Ringtones.SILENT_URI)
     }
+
+    @Test
+    fun `only the bundled sentinel is bundled, and it is neither silent nor a media source`() {
+        assertThat(Ringtones.isBundled(Ringtones.TIMER_EXPIRED_URI)).isTrue()
+        assertThat(Ringtones.isBundled(null)).isFalse()
+        assertThat(Ringtones.isBundled("content://media/42")).isFalse()
+        assertThat(Ringtones.isSilent(Ringtones.TIMER_EXPIRED_URI)).isFalse()
+        assertThat(MediaSources.isMediaSource(Ringtones.TIMER_EXPIRED_URI)).isFalse()
+    }
+
+    @Test
+    fun `the bundled sentinel is the app's own scheme and names no package`() {
+        assertThat(Ringtones.TIMER_EXPIRED_URI).startsWith("clockula://")
+        assertThat(Ringtones.TIMER_EXPIRED_URI).doesNotContain("de.jeanlucmakiola")
+    }
 }

@@ -24,10 +24,11 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
 - Per-alarm sound, vibration, gradual volume, snooze length and limit, and a
   dismiss challenge (a quick sum or a two-second hold). Each one can follow the
   app default, so changing a default later still reaches it.
-- Your own sounds: the device's alarm tones, a file you pick, Silent (which
-  still vibrates), or music from an app that shares its library, such as VLC
-  or AntennaPod. If the music can't play, or might not be heard, the alarm
-  rings with the default sound instead.
+- Your own sounds: the device's alarm tones, the "Timer expired" sound from
+  Android's own Clock, a file you pick, Silent (which still vibrates), or
+  music from an app that shares its library, such as VLC or AntennaPod. If
+  the music can't play, or might not be heard, the alarm rings with the
+  default sound instead.
 - A ring screen over the lock screen with snooze and dismiss. The dismiss
   challenge always gives you a way out, works with a screen reader, and Back
   can't silence an alarm.

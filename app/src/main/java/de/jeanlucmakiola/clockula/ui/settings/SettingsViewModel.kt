@@ -159,7 +159,7 @@ class SettingsViewModel @Inject internal constructor(
                 loading = false,
                 options = RingtonePicker.optionsFor(tones, stored, title),
                 selectedUri = stored,
-                deviceHasNoSounds = tones.isEmpty(),
+                deviceHasNoSounds = tones.all { Ringtones.isBundled(it.uri) },
                 defaultTitle = null,
             )
         }

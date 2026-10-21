@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
+import de.jeanlucmakiola.clockula.data.ringtones.BundledTones
 import de.jeanlucmakiola.clockula.domain.MediaSources
 import de.jeanlucmakiola.clockula.domain.ring.AudioSourcePolicy
 import de.jeanlucmakiola.clockula.domain.ring.MediaRingPolicy
@@ -222,7 +223,7 @@ class RingAudioPlayer(private val context: Context) {
     private fun sources(ringtoneUri: String?): List<Uri> =
         AudioSourcePolicy.sourcesFor(ringtoneUri).mapNotNull { kind ->
             when (kind) {
-                RingtoneSourceKind.ALARM_OWN -> ringtoneUri?.let(Uri::parse)
+                RingtoneSourceKind.ALARM_OWN -> ringtoneUri?.let { BundledTones.playable(context, it) }
                 // Not a URI a player can open: [start] has already tried it.
                 RingtoneSourceKind.MEDIA_APP -> null
                 RingtoneSourceKind.DEVICE_DEFAULT ->

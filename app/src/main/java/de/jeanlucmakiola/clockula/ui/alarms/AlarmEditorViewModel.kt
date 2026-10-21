@@ -157,7 +157,7 @@ class AlarmEditorViewModel @Inject internal constructor(
                 loading = false,
                 options = RingtonePicker.optionsFor(tones, stored, editing.ringtone.title),
                 selectedUri = stored,
-                deviceHasNoSounds = tones.isEmpty(),
+                deviceHasNoSounds = tones.all { Ringtones.isBundled(it.uri) },
                 // Resolved, not looked up in the tone list: an app default that
                 // is a SAF-picked file is absent from that list, and the row
                 // would then claim the device default instead (D16).

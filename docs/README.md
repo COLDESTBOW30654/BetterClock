@@ -18,7 +18,7 @@ is the first section of [`PLAN.md`](PLAN.md).
 | [`ROADMAP.md`](ROADMAP.md) | **Status and the work queue**: milestones M0–M11 and post-v1. What the build loop works through. |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | How Clockula is built **today**: layers, the data seam, the alarm engine, DI, build/tooling, manifest. Written from M2 onward. |
 | [`RELEASING.md`](RELEASING.md) | How to cut a release. Written at M0 alongside the pipeline. |
-| [`PROVENANCE.md`](PROVENANCE.md) | Any third-party code carried in-tree and under what licence. Created only if we actually lift something (`PLAN.md` §11). |
+| [`PROVENANCE.md`](PROVENANCE.md) | Third-party code and assets carried in-tree, and under what licence (`PLAN.md` §11). |
 
 Also: [`../CHANGELOG.md`](../CHANGELOG.md) (Keep a Changelog format; tag sections
 feed the release notes).
