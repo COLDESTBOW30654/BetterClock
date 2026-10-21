@@ -234,9 +234,15 @@ class AlarmEngine @Inject constructor(
     private suspend fun onFireLocked(alarmId: Long, scheduledFor: Instant): FireOutcome {
         val now = wallClock.now()
         val alarm = alarms.find(alarmId)
+        val state = states.state(alarmId)
+        val isSnoozeFire = state.snoozedUntil != null && state.snoozedUntil == scheduledFor
+        // A snooze is kept for as long as the resolver keeps it pending, so one
+        // delivered late (after a reboot, or by Doze) still rings. Rejecting it
+        // here would only re-register the same past instant and fire again.
+        val lateBy = if (isSnoozeFire) AlarmRing.AUTO_SILENCE_AFTER else AlarmRing.FIRE_GRACE
         // Deleted, switched off, or a PendingIntent so stale the moment has gone:
         // re-resolve the slot and stay quiet.
-        if (alarm == null || !alarm.enabled || now - scheduledFor > AlarmRing.FIRE_GRACE) {
+        if (alarm == null || !alarm.enabled || now - scheduledFor > lateBy) {
             rescheduleLocked()
             return FireOutcome.Ignored
         }
@@ -249,8 +255,6 @@ class AlarmEngine @Inject constructor(
             states.save(other.copy(ringingSince = null, snoozedUntil = null, snoozeCount = 0))
         }
 
-        val state = states.state(alarmId)
-        val isSnoozeFire = state.snoozedUntil != null && state.snoozedUntil == scheduledFor
         val opened = if (isSnoozeFire) {
             // The cycle is the same one: the count and the watermark carry over.
             state.copy(snoozedUntil = null)
