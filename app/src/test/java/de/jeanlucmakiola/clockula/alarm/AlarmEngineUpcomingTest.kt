@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * The upcoming-alarm notification (#16). The harness starts at 05:00 Berlin, so
@@ -163,5 +164,47 @@ class AlarmEngineUpcomingTest {
         assertThat(outcome).isEqualTo(FireOutcome.Ringing(1L))
         assertThat(harness.ring.events).containsExactly(RingEvent.Started(1L))
         assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirtyTomorrow)
+    }
+
+    @Test
+    fun `a fire already on its way when the notice was dismissed does not ring`(@TempDir tempDir: Path) =
+        runTest {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 6, minute = 30, repeatDays = RepeatDays.EVERY_DAY)
+            harness.engine.reschedule()
+            harness.engine.dismissUpcomingOccurrence(1L, sixThirty)
+
+            // The broadcast for 06:30 was sent before the skip was armed.
+            harness.wallClock.instant = sixThirty
+            val outcome = harness.engine.onFire(1L, sixThirty)
+
+            assertThat(outcome).isEqualTo(FireOutcome.Ignored)
+            assertThat(harness.ring.events).isEmpty()
+            assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirtyTomorrow)
+            // The skip is spent on the one occurrence, not on tomorrow's.
+            assertThat(harness.alarms.find(1L)!!.skipNextOccurrence).isFalse()
+        }
+
+    @Test
+    fun `a Dismiss once the occurrence is due belongs to the fire, not the notice`(@TempDir tempDir: Path) =
+        runTest {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 6, minute = 30, repeatDays = RepeatDays.EVERY_DAY)
+            harness.engine.reschedule()
+
+            // Inside the fire grace, with the fire itself running late.
+            harness.wallClock.instant = sixThirty + 1.minutes
+            val outcome = harness.engine.dismissUpcomingOccurrence(1L, sixThirty)
+
+            assertThat(outcome).isEqualTo(DismissOutcome.Stale)
+            assertThat(harness.alarms.find(1L)!!.skipNextOccurrence).isFalse()
+        }
+
+    @Test
+    fun `a switched-off alarm has nothing to dismiss`(@TempDir tempDir: Path) = runTest {
+        val harness = alarmEngineHarness(tempDir)
+        harness.givenAlarm(id = 1L, hour = 6, minute = 30, enabled = false)
+
+        assertThat(harness.engine.dismissUpcomingOccurrence(1L, sixThirty)).isEqualTo(DismissOutcome.NotFound)
     }
 }

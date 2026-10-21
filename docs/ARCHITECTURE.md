@@ -1237,22 +1237,28 @@ the alarm's row for whoever opens the app instead.
 - **Kept true in one place.** Every path that moves an alarm already ends in
   `rescheduleLocked`, so that is where the notices are synced and the third
   slot is armed for the earliest window still to open, *after* the real
-  registration. The sync is wrapped: `onFire` reschedules before it starts the
-  ring, and a notification failure must not cost the ring. The check's
-  receiver just calls `onUpcomingWindow()`, which is `reschedule()`.
+  registration. The sync is wrapped so a notification failure costs nothing,
+  and on the fire path it is deferred until the ring has started, so its binder
+  calls never stand between the fire and the sound. The check's receiver just
+  calls `onUpcomingWindow()`, which is `reschedule()`.
 - **Dismiss is `dismissUpcoming`, pinned to one occurrence.**
   `dismissUpcomingOccurrence(id, fireAt)` re-resolves under the lock and acts
-  only if the alarm's next fire is still that natural occurrence; otherwise it
-  is `DismissOutcome.Stale` and writes nothing. Without the pin a tap landing
-  as the alarm starts would close the ring and get round its challenge. When it
-  matches, it takes `dismissUpcoming`'s own branches: a repeating alarm skips
-  that occurrence, a one-shot is switched off (or deleted, if transient).
+  only if the alarm's next fire is still that natural occurrence *and still in
+  the future*; otherwise it is `DismissOutcome.Stale` and dismisses nothing.
+  Without the pin a tap landing as the alarm starts would close the ring and get
+  round its challenge. When it matches, it takes `dismissUpcoming`'s own
+  branches: a repeating alarm skips that occurrence, a one-shot is switched off
+  (or deleted, if transient). A fire broadcast already in flight when a skip
+  was armed is `Ignored` by `onFire`, which checks the skip watermark against
+  the instant it carries.
 - **No dismiss challenge before the ring**, as in Google Clock. The challenge
   proves you are awake while an alarm sounds; before it, skipping is already one
   unchallenged switch away in the editor.
 - **Denied notifications** cost the notice and nothing else; the row's chip
-  still works. The notifier remembers what it posted in this process, so a
-  reschedule does not bring back a notice the user swiped away.
+  still works. The notifier keeps a small SharedPreferences record of the
+  `id@fireAt` notices it has posted, so a reschedule, even in a new process,
+  does not bring back a notice the user swiped away; one the app cancelled
+  itself (the alarm left its window) is dropped from the record and may return.
 
 **The `showIntent` was wrong until M9.** It is what the system opens when the
 user taps the status-bar alarm icon or the lockscreen's next-alarm line, and it

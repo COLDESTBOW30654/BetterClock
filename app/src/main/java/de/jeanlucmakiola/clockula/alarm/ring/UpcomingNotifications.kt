@@ -12,10 +12,6 @@ import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
 import de.jeanlucmakiola.clockula.alarm.receiver.AlarmActionReceiver
 import de.jeanlucmakiola.clockula.domain.alarm.UpcomingNotice
-import java.time.Instant as JavaInstant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /**
  * "Upcoming alarm" with a Dismiss, posted while an alarm is inside its window
@@ -46,7 +42,7 @@ object UpcomingNotifications {
 
     fun build(context: Context, notice: UpcomingNotice): Notification {
         val alarm = notice.alarm
-        val time = formatInstant(context, notice.fireAt)
+        val time = RingNotifications.formatInstant(context, notice.fireAt)
         val text = if (alarm.label.isBlank()) {
             time
         } else {
@@ -97,17 +93,6 @@ object UpcomingNotifications {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-
-    /** The device's 12/24-hour choice, then the locale's own short form. */
-    private fun formatInstant(context: Context, instant: kotlin.time.Instant): String {
-        val time = JavaInstant.ofEpochMilli(instant.toEpochMilliseconds()).atZone(ZoneId.systemDefault()).toLocalTime()
-        val pattern = if (android.text.format.DateFormat.is24HourFormat(context)) {
-            DateTimeFormatter.ofPattern("HH:mm")
-        } else {
-            DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-        }
-        return pattern.format(time)
-    }
 
     /** Matches `RingNotifications`: keeps a derived request code clear of the small ones. */
     private const val REQUEST_CODE_STRIDE = 100_000
