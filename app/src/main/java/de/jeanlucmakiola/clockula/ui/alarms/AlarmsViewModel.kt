@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.time.Instant
 import javax.inject.Inject
 
 /** The alarm list: what it shows, the "+" that creates a row, and the row's switch. */
@@ -74,6 +75,15 @@ class AlarmsViewModel @Inject internal constructor(
         // same code: it closes a ring, arms a repeating alarm's skip, or
         // disables a one-shot — each of which moves state only the engine owns.
         viewModelScope.launch { engine.dismissUpcoming(alarmId) }
+    }
+
+    /**
+     * The row's Dismiss chip (#16): the upcoming notification's own verb, so
+     * a chip tapped as the alarm starts ringing dismisses nothing rather than
+     * getting round the ring screen's challenge.
+     */
+    fun onDismissComing(alarmId: Long, fireAt: Instant) {
+        viewModelScope.launch { engine.dismissUpcomingOccurrence(alarmId, fireAt) }
     }
 
     /** Dismisses a ring first when switching off (M5 D11), then re-resolves. */

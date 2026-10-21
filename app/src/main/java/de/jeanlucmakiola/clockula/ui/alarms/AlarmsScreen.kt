@@ -116,6 +116,9 @@ fun AlarmsScreen(
                         }
                     },
                     onToggle = { enabled -> viewModel.onToggleEnabled(row.id, enabled) },
+                    onDismissComing = {
+                        row.dismissibleFireAt?.let { viewModel.onDismissComing(row.id, it) }
+                    },
                     // An alarm whose time changed slides to its new place
                     // instead of teleporting.
                     modifier = animateItemMotion(),

@@ -1,0 +1,167 @@
+package de.jeanlucmakiola.clockula.alarm
+
+import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.domain.RepeatDays
+import de.jeanlucmakiola.clockula.domain.alarm.DismissOutcome
+import de.jeanlucmakiola.clockula.domain.alarm.FireOutcome
+import de.jeanlucmakiola.clockula.domain.alarm.UpcomingNotices
+import de.jeanlucmakiola.clockula.testing.RingEvent
+import de.jeanlucmakiola.clockula.testing.alarmEngineHarness
+import de.jeanlucmakiola.clockula.testing.offsetInstant
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+
+/**
+ * The upcoming-alarm notification (#16). The harness starts at 05:00 Berlin, so
+ * a 06:30 alarm is inside the two-hour window and an 08:00 one is not yet.
+ */
+class AlarmEngineUpcomingTest {
+
+    private val sixThirty = offsetInstant("2026-06-10T06:30+02:00")
+    private val eight = offsetInstant("2026-06-10T08:00+02:00")
+    private val sixThirtyTomorrow = offsetInstant("2026-06-11T06:30+02:00")
+
+    @Test
+    fun `a reschedule notices the alarm in its window and wakes for the next window`(@TempDir tempDir: Path) =
+        runTest {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 6, minute = 30)
+            harness.givenAlarm(id = 2L, hour = 8)
+
+            harness.engine.reschedule()
+
+            assertThat(harness.notifier.upcoming.map { it.alarm.id to it.fireAt }).containsExactly(1L to sixThirty)
+            assertThat(harness.scheduler.upcomingCheck).isEqualTo(eight - UpcomingNotices.LEAD)
+            // The real slot is the earliest alarm, as it always was.
+            assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirty)
+        }
+
+    @Test
+    fun `the window opening posts the later alarm's notice too`(@TempDir tempDir: Path) = runTest {
+        val harness = alarmEngineHarness(tempDir)
+        harness.givenAlarm(id = 1L, hour = 6, minute = 30)
+        harness.givenAlarm(id = 2L, hour = 8)
+        harness.engine.reschedule()
+
+        harness.wallClock.instant = eight - UpcomingNotices.LEAD
+        harness.engine.onUpcomingWindow()
+
+        assertThat(harness.notifier.upcoming.map { it.alarm.id }).containsExactly(1L, 2L).inOrder()
+        assertThat(harness.scheduler.upcomingCheck).isNull()
+    }
+
+    @Test
+    fun `dismissing a repeating alarm's notice skips today and leaves it on`(@TempDir tempDir: Path) =
+        runTest {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 6, minute = 30, repeatDays = RepeatDays.EVERY_DAY)
+            harness.engine.reschedule()
+
+            val outcome = harness.engine.dismissUpcomingOccurrence(1L, sixThirty)
+
+            val alarm = harness.alarms.find(1L)!!
+            assertThat(outcome).isEqualTo(DismissOutcome.SkippedNext(1L))
+            assertThat(alarm.enabled).isTrue()
+            assertThat(alarm.skipNextOccurrence).isTrue()
+            assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirtyTomorrow)
+            assertThat(harness.notifier.upcoming).isEmpty()
+            assertThat(harness.scheduler.upcomingCheck).isEqualTo(sixThirtyTomorrow - UpcomingNotices.LEAD)
+        }
+
+    @Test
+    fun `dismissing a one-shot alarm's notice switches it off`(@TempDir tempDir: Path) = runTest {
+        val harness = alarmEngineHarness(tempDir)
+        harness.givenAlarm(id = 1L, hour = 6, minute = 30)
+        harness.engine.reschedule()
+
+        val outcome = harness.engine.dismissUpcomingOccurrence(1L, sixThirty)
+
+        assertThat(outcome).isEqualTo(DismissOutcome.Disabled(1L))
+        assertThat(harness.alarms.find(1L)!!.enabled).isFalse()
+        assertThat(harness.scheduler.next).isNull()
+        assertThat(harness.notifier.upcoming).isEmpty()
+        assertThat(harness.scheduler.upcomingCheck).isNull()
+    }
+
+    @Test
+    fun `a Dismiss that lands once the alarm is ringing dismisses nothing`(@TempDir tempDir: Path) =
+        runTest {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 6, minute = 30, repeatDays = RepeatDays.EVERY_DAY)
+            harness.engine.reschedule()
+            harness.givenRinging(alarmId = 1L, at = sixThirty)
+
+            val outcome = harness.engine.dismissUpcomingOccurrence(1L, sixThirty)
+
+            // The ring screen and its challenge own a ringing alarm.
+            assertThat(outcome).isEqualTo(DismissOutcome.Stale)
+            assertThat(harness.states.state(1L).ringingSince).isEqualTo(sixThirty)
+            assertThat(harness.ring.events.last()).isEqualTo(RingEvent.Started(1L))
+            assertThat(harness.alarms.find(1L)!!.skipNextOccurrence).isFalse()
+        }
+
+    @Test
+    fun `a Dismiss for an occurrence the alarm no longer has dismisses nothing`(@TempDir tempDir: Path) =
+        runTest {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 6, minute = 30)
+            harness.engine.reschedule()
+
+            val outcome = harness.engine.dismissUpcomingOccurrence(1L, eight)
+
+            assertThat(outcome).isEqualTo(DismissOutcome.Stale)
+            assertThat(harness.alarms.find(1L)!!.enabled).isTrue()
+            assertThat(harness.notifier.upcoming.map { it.alarm.id }).containsExactly(1L)
+        }
+
+    @Test
+    fun `an unknown alarm is not found`(@TempDir tempDir: Path) = runTest {
+        val harness = alarmEngineHarness(tempDir)
+
+        assertThat(harness.engine.dismissUpcomingOccurrence(9L, sixThirty)).isEqualTo(DismissOutcome.NotFound)
+    }
+
+    @Test
+    fun `the notice goes when the alarm fires, and a snooze does not bring it back`(@TempDir tempDir: Path) =
+        runTest {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 6, minute = 30)
+            harness.engine.reschedule()
+
+            harness.givenRinging(alarmId = 1L, at = sixThirty)
+            assertThat(harness.notifier.upcoming).isEmpty()
+
+            harness.engine.snooze(1L)
+            assertThat(harness.notifier.upcoming).isEmpty()
+        }
+
+    @Test
+    fun `switching the alarm off takes its notice away`(@TempDir tempDir: Path) = runTest {
+        val harness = alarmEngineHarness(tempDir)
+        harness.givenAlarm(id = 1L, hour = 6, minute = 30)
+        harness.engine.reschedule()
+
+        harness.alarms.setEnabled(1L, false)
+        harness.engine.reschedule()
+
+        assertThat(harness.notifier.upcoming).isEmpty()
+        assertThat(harness.scheduler.upcomingCheck).isNull()
+    }
+
+    @Test
+    fun `a failing notification never costs the alarm its ring`(@TempDir tempDir: Path) = runTest {
+        val harness = alarmEngineHarness(tempDir)
+        harness.givenAlarm(id = 1L, hour = 6, minute = 30, repeatDays = RepeatDays.EVERY_DAY)
+        harness.notifier.failUpcoming = true
+
+        harness.engine.reschedule()
+        harness.wallClock.instant = sixThirty
+        val outcome = harness.engine.onFire(1L, sixThirty)
+
+        assertThat(outcome).isEqualTo(FireOutcome.Ringing(1L))
+        assertThat(harness.ring.events).containsExactly(RingEvent.Started(1L))
+        assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirtyTomorrow)
+    }
+}

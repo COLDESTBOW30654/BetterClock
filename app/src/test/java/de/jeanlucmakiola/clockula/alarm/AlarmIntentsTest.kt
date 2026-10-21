@@ -15,6 +15,8 @@ class AlarmIntentsTest {
         AlarmIntents.ACTION_AUTO_SILENCE,
         AlarmIntents.ACTION_SNOOZE,
         AlarmIntents.ACTION_DISMISS,
+        AlarmIntents.ACTION_UPCOMING_CHECK,
+        AlarmIntents.ACTION_DISMISS_UPCOMING,
     )
 
     @Test
@@ -28,6 +30,9 @@ class AlarmIntentsTest {
             AlarmIntents.REQUEST_SHOW,
             AlarmIntents.REQUEST_SNOOZE,
             AlarmIntents.REQUEST_DISMISS,
+            AlarmIntents.REQUEST_UPCOMING_CHECK,
+            AlarmIntents.REQUEST_DISMISS_UPCOMING,
+            AlarmIntents.REQUEST_SHOW_UPCOMING,
         )
     }
 

@@ -4,6 +4,7 @@ import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.alarm.FireSource
 import de.jeanlucmakiola.clockula.domain.alarm.UpcomingAlarm
+import de.jeanlucmakiola.clockula.domain.alarm.UpcomingNotices
 import de.jeanlucmakiola.clockula.domain.format.NextFireFormat
 import de.jeanlucmakiola.clockula.domain.format.NextFireLabel
 import kotlin.time.Instant
@@ -22,6 +23,11 @@ data class AlarmRowState(
     val skippingNext: Boolean,
     /** The earliest non-null next fire. Never a ringing alarm. */
     val isNext: Boolean,
+    /**
+     * The occurrence the row's Dismiss chip would dismiss, while the alarm is
+     * inside the same window as the upcoming notification; null outside it (#16).
+     */
+    val dismissibleFireAt: Instant? = null,
 )
 
 sealed interface AlarmsUiState {
@@ -58,6 +64,8 @@ internal object AlarmListRows {
                     // only a repeating alarm can be "skipping next" (M5 D14).
                     skippingNext = alarm.skipNextOccurrence && alarm.repeatDays.isRepeating,
                     isNext = !ringing && next?.alarm?.id == alarm.id,
+                    dismissibleFireAt = entry.nextFire
+                        ?.takeIf { UpcomingNotices.isInWindow(it, entry.source, now) },
                 )
             }
     }

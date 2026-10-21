@@ -111,7 +111,7 @@ kit module: the kit's roadmap keeps schedulers app-local.
 | `data/di/` | `DataModule`, `DatabaseModule`, `RepositoryModule`, `TimeModule`, `RingtoneModule`, `ZoneModule` (M8; one `@Binds`, `ZoneNames → IcuZoneNames`), `BackupModule` (M10) |
 | `data/backup/` | the backup's data-layer half (M10): `BackupDto`/`BackupCodec` (the pure JSON wire format, `ignoreUnknownKeys`, strict on known fields), `BackupDao` (one `@Transaction` replace-all over alarms/timers/world clocks; no schema or version change), `BackupRepository(+Impl)`, mapping through the existing `AlarmMapper`/`TimerMapper`/`WorldClockMapper`, never a second copy |
 | `alarm/` | `AlarmEngine` and the four seams it talks to (`AlarmScheduler`, `AlarmCapabilities`, `RingCoordinator`, `AlarmNotifier`), plus `AlarmIntents` |
-| `alarm/android/` | the seams' Android implementations: AlarmManager, the capability reads, the service handle, the snoozed notification |
+| `alarm/android/` | the seams' Android implementations: AlarmManager, the capability reads, the service handle, the snoozed and upcoming notifications |
 | `alarm/receiver/` | `AlarmFireReceiver`, `AlarmActionReceiver`, `SystemEventReceiver` |
 | `alarm/ring/` | the alarm's ringing foreground service and its notifications. Its audio player and vibrator moved to `ring/` in M6, shared with the timer's ring |
 | `alarm/di/` | `AlarmModule`: `@Binds` for the four seams |
@@ -729,7 +729,7 @@ and a TalkBack-shaped accessibility click completing the hold challenge.
   throws, ring state for an alarm that is not there fails the foreign key, and
   an explicit id moves the row-id allocator past it as SQLite's would.
 - **Six fakes for the engine's seams.** `FakeAlarmScheduler` holds each of the
-  two AlarmManager slots as the value it currently holds, so a test asserts on
+  AlarmManager slots as the value it currently holds, so a test asserts on
   what the system would be showing rather than on a call log;
   `FakeRingCoordinator` records start/stop *in order*, because the order is the
   take-over contract; `FakeAlarmNotifier`, `FakeAlarmCapabilities`,
@@ -964,7 +964,7 @@ declared because a specific path would otherwise fail, silently, at 07:00.
 | `SCHEDULE_EXACT_ALARM` `android:maxSdkVersion="32"` | covers 31–32, where it is pre-granted. Bounded at 32 so it never overlaps the one above; that is the documented pattern and it keeps the store listing's story clean. Below 31 an exact alarm needs no permission at all |
 | `RECEIVE_BOOT_COMPLETED` | AlarmManager keeps nothing across a reboot |
 | `USE_FULL_SCREEN_INTENT` | the ring screen over the lock screen |
-| `POST_NOTIFICATIONS` | the ring and snoozed notifications |
+| `POST_NOTIFICATIONS` | the ring, snoozed and upcoming-alarm notifications |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` | the two ringing services: the alarm's, and (since M6) the timers' |
 | `WAKE_LOCK` | keep the CPU up for the length of a ring |
 | `VIBRATE` | an alarm and a timer both vibrate, and vibrate alone when no audio source opens |
@@ -1172,7 +1172,8 @@ user later makes repeating is safe by construction (§17).
 
 The engine's verbs, for a reader looking for the one to call: `reschedule`,
 `onFire`, `onAutoSilence`, `snooze(id, minutesOverride = null)`, `dismiss`,
-`dismissUpcoming`, `onBootCompleted`, `resumeRingingIfAny`, `ringSession` and
+`dismissUpcoming`, `dismissUpcomingOccurrence` (#16), `onUpcomingWindow`,
+`onBootCompleted`, `resumeRingingIfAny`, `ringSession` and
 the read-only `upcoming`. M9 added the last of the dismissals and the snooze's
 parameter: `dismissUpcoming(id)` is the `AlarmClock` contract's dismissal *and*
 the chooser dialog's, so the user's dismissal and an assistant's are the same
@@ -1200,23 +1201,58 @@ back the moment the slot is re-resolved.
 unlimited, and "0 means infinite" is a trap. A refused snooze *dismisses*; it
 never leaves the user with a ringing alarm they cannot silence.
 
-### Two AlarmManager slots, deliberately separate
+### Three AlarmManager slots, deliberately separate
 
 | Slot | Registered with | Purpose |
 |---|---|---|
 | next alarm | `setAlarmClock(AlarmClockInfo(fireAt, showIntent), …)` | the user's next alarm. Doze-exempt, and the only variant that populates `getNextAlarmClock()` |
 | auto-silence backstop | `setExactAndAllowWhileIdle` | stops a ring nobody dismissed |
+| upcoming check (#16) | `setExactAndAllowWhileIdle`, else `setAndAllowWhileIdle` | wakes when the next upcoming-alarm window opens; see below |
 
 They are separate because `getNextAlarmClock()` is what draws the status-bar icon
 and the lockscreen line: a backstop sharing that slot would overwrite the user's
-07:00 with an internal 07:10. Two `PendingIntent`s, two request codes, two
-independent cancels. A test asserts no two request codes collide, because
+07:00 with an internal 07:10. One `PendingIntent`, one request code and one
+independent cancel per slot. A test asserts no two request codes collide, because
 that collision is exactly how a backstop eats a user's alarm. A **snooze does**
 go through the next-alarm slot: a snoozed alarm *is* the next alarm.
 
 If exact alarms are unavailable the alarm is still registered, with
 `setAndAllowWhileIdle`. There is no third branch: late is survivable, silent is
 not.
+
+### The upcoming-alarm notification (#16)
+
+For someone already awake, an alarm about to ring can be dismissed without
+opening the app: a silent "Upcoming alarm" notification with a **Dismiss**,
+posted while the alarm is inside its window, and the same Dismiss as a chip on
+the alarm's row for whoever opens the app instead.
+
+- **The window** is `UpcomingNotices.LEAD` = **two hours** before a natural
+  occurrence, AOSP DeskClock's own lead for its upcoming notification and what
+  Google Clock is reported to use. The notice is silent and low-importance, so
+  being early costs nothing. It is a value, not a setting: the `alarm_upcoming`
+  channel is the off switch. Only `FireSource.OCCURRENCE` qualifies: a snoozed
+  alarm has its own notification with a Dismiss, and a ringing one belongs to
+  the ring screen.
+- **Kept true in one place.** Every path that moves an alarm already ends in
+  `rescheduleLocked`, so that is where the notices are synced and the third
+  slot is armed for the earliest window still to open, *after* the real
+  registration. The sync is wrapped: `onFire` reschedules before it starts the
+  ring, and a notification failure must not cost the ring. The check's
+  receiver just calls `onUpcomingWindow()`, which is `reschedule()`.
+- **Dismiss is `dismissUpcoming`, pinned to one occurrence.**
+  `dismissUpcomingOccurrence(id, fireAt)` re-resolves under the lock and acts
+  only if the alarm's next fire is still that natural occurrence; otherwise it
+  is `DismissOutcome.Stale` and writes nothing. Without the pin a tap landing
+  as the alarm starts would close the ring and get round its challenge. When it
+  matches, it takes `dismissUpcoming`'s own branches: a repeating alarm skips
+  that occurrence, a one-shot is switched off (or deleted, if transient).
+- **No dismiss challenge before the ring**, as in Google Clock. The challenge
+  proves you are awake while an alarm sounds; before it, skipping is already one
+  unchallenged switch away in the editor.
+- **Denied notifications** cost the notice and nothing else; the row's chip
+  still works. The notifier remembers what it posted in this process, so a
+  reschedule does not bring back a notice the user swiped away.
 
 **The `showIntent` was wrong until M9.** It is what the system opens when the
 user taps the status-bar alarm icon or the lockscreen's next-alarm line, and it

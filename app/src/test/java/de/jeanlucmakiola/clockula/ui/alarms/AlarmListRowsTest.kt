@@ -186,4 +186,21 @@ class AlarmListRowsTest {
             .containsExactly(NextFireLabel.InMinutes(30), NextFireLabel.InHoursMinutes(1, 30))
             .inOrder()
     }
+
+    @Test
+    fun `a row offers its Dismiss only inside the upcoming window`() {
+        val inWindow = now + 90.minutes
+        val upcoming = listOf(
+            upcomingAlarm(id = 1L, hour = 21, minute = 30, nextFire = inWindow),
+            upcomingAlarm(id = 2L, hour = 7, nextFire = sevenTomorrow),
+            upcomingAlarm(id = 3L, hour = 20, minute = 30, nextFire = now + 30.minutes, source = FireSource.SNOOZE),
+        )
+
+        val rows = AlarmListRows.from(upcoming, now).associateBy { it.id }
+
+        assertThat(rows.getValue(1L).dismissibleFireAt).isEqualTo(inWindow)
+        assertThat(rows.getValue(2L).dismissibleFireAt).isNull()
+        // A snoozed alarm is dismissed from its own notification, not as "upcoming".
+        assertThat(rows.getValue(3L).dismissibleFireAt).isNull()
+    }
 }
