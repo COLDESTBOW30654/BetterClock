@@ -78,7 +78,7 @@ class SettingsPrefsTest {
                     snoozeMinutes = 99,
                     volumeRampSeconds = 99,
                     alarmRingtoneUri = "  ",
-                    timerVibrate = true,
+                    timerVibrate = false,
                     timerVolumeRampSeconds = 99,
                 ),
                 timerPresets = listOf(5.minutes, 1.minutes, 5.minutes),
@@ -90,7 +90,7 @@ class SettingsPrefsTest {
         assertThat(prefs.currentDefaults().snoozeMinutes).isEqualTo(60)
         assertThat(prefs.currentDefaults().volumeRampSeconds).isEqualTo(60)
         assertThat(prefs.currentDefaults().alarmRingtoneUri).isNull()
-        assertThat(prefs.currentDefaults().timerVibrate).isTrue()
+        assertThat(prefs.currentDefaults().timerVibrate).isFalse()
         assertThat(prefs.currentDefaults().timerVolumeRampSeconds).isEqualTo(60)
         assertThat(prefs.timerPresets.first()).containsExactly(1.minutes, 5.minutes).inOrder()
     }
@@ -170,33 +170,11 @@ class SettingsPrefsTest {
     }
 
     @Test
-    fun `an unsettled timer vibration follows the alarm default, as timers did before`(
-        @TempDir tempDir: Path,
-    ) = runTest {
-        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
-
-        prefs.setVibrate(false)
-        assertThat(prefs.currentDefaults().timerVibrate).isFalse()
-        prefs.setVibrate(true)
-        assertThat(prefs.currentDefaults().timerVibrate).isTrue()
-    }
-
-    @Test
-    fun `a fresh install settles timer vibration off`(@TempDir tempDir: Path) = runTest {
-        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
-
-        prefs.settleTimerVibrate(freshInstall = { true })
-
-        assertThat(prefs.currentDefaults().timerVibrate).isFalse()
-        assertThat(prefs.currentDefaults().vibrate).isTrue()
-    }
-
-    @Test
-    fun `an older install settles timer vibration from the alarm default`(@TempDir tempDir: Path) = runTest {
+    fun `settling copies the alarm default, as timers did before`(@TempDir tempDir: Path) = runTest {
         val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
         prefs.setVibrate(false)
 
-        prefs.settleTimerVibrate(freshInstall = { false })
+        prefs.settleTimerVibrate()
         // Settled, so the two now move apart.
         prefs.setVibrate(true)
 
@@ -204,92 +182,23 @@ class SettingsPrefsTest {
     }
 
     @Test
-    fun `an older install that never touched alarm vibration keeps vibrating its timers`(
+    fun `an install that never touched alarm vibration keeps vibrating its timers`(
         @TempDir tempDir: Path,
     ) = runTest {
         val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
-        prefs.setSnoozeMinutes(7)
 
-        prefs.settleTimerVibrate(freshInstall = { false })
+        prefs.settleTimerVibrate()
         prefs.setVibrate(false)
 
         assertThat(prefs.currentDefaults().timerVibrate).isTrue()
-    }
-
-    @Test
-    fun `an updated install with an empty store is not taken for fresh`(@TempDir tempDir: Path) = runTest {
-        // A store replaced after corruption, or never written: empty, but not new.
-        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
-
-        prefs.settleTimerVibrate(freshInstall = { false })
-
-        assertThat(prefs.currentDefaults().timerVibrate).isTrue()
-    }
-
-    @Test
-    fun `a new package with a restored store is not taken for fresh`(@TempDir tempDir: Path) = runTest {
-        // Auto Backup restored the old device's store, boot id and all.
-        val store = PrefStore(newDataStore(tempDir))
-        val prefs = SettingsPrefs(store)
-        store.set(SystemPrefs.lastBootId, "old-device-boot")
-
-        prefs.settleTimerVibrate(freshInstall = { true })
-
-        assertThat(prefs.currentDefaults().timerVibrate).isTrue()
-    }
-
-    @Test
-    fun `a fresh install is still fresh when the UI wrote the store first`(@TempDir tempDir: Path) = runTest {
-        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
-        prefs.markNotificationPermissionAsked()
-
-        prefs.settleTimerVibrate(freshInstall = { true })
-
-        assertThat(prefs.currentDefaults().timerVibrate).isFalse()
-    }
-
-    @Test
-    fun `once settled, the package is not asked again`(@TempDir tempDir: Path) = runTest {
-        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
-        prefs.settleTimerVibrate(freshInstall = { true })
-
-        prefs.settleTimerVibrate(freshInstall = { error("asked again") })
-
-        assertThat(prefs.currentDefaults().timerVibrate).isFalse()
     }
 
     @Test
     fun `settling never overwrites a choice`(@TempDir tempDir: Path) = runTest {
         val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
-        prefs.setTimerVibrate(true)
+        prefs.setTimerVibrate(false)
 
-        prefs.settleTimerVibrate(freshInstall = { true })
-
-        assertThat(prefs.currentDefaults().timerVibrate).isTrue()
-    }
-
-    @Test
-    fun `a garbled timer vibration reads as unsettled`(@TempDir tempDir: Path) = runTest {
-        val dataStore = newDataStore(tempDir)
-        val prefs = SettingsPrefs(PrefStore(dataStore))
-        dataStore.updateData { stored ->
-            stored.toMutablePreferences().apply { this[stringPreferencesKey("default_timer_vibrate")] = "maybe" }
-        }
-
-        assertThat(prefs.currentDefaults().timerVibrate).isTrue()
-    }
-
-    @Test
-    fun `a garbled timer vibration is settled like an absent one`(@TempDir tempDir: Path) = runTest {
-        val dataStore = newDataStore(tempDir)
-        val prefs = SettingsPrefs(PrefStore(dataStore))
-        prefs.setVibrate(false)
-        dataStore.updateData { stored ->
-            stored.toMutablePreferences().apply { this[stringPreferencesKey("default_timer_vibrate")] = "maybe" }
-        }
-
-        prefs.settleTimerVibrate(freshInstall = { false })
-        prefs.setVibrate(true)
+        prefs.settleTimerVibrate()
 
         assertThat(prefs.currentDefaults().timerVibrate).isFalse()
     }

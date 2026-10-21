@@ -1908,19 +1908,15 @@ stays flat. `VolumeRamp.levelAt(_, 0s)` already returns `1f`, so
 
 Vibration is `ClockDefaults.timerVibrate`, never the alarms' `vibrate`: an
 alarm that should buzz the bed and a kitchen timer that should only beep are
-different questions. A fresh install has it **off**. An install from before
-the setting existed had its timers vibrate exactly when the alarm default did,
-and keeps that. The key is nullable: absent reads as the alarm default, and
-`SettingsPrefs.settleTimerVibrate` writes a value of its own once, at the head
-of `ClockulaApp`'s startup pass (before the boot gate writes the store). Only a
-package never updated since install *and* a store without `last_boot_id`
-(the engines write it on every launch, after the settle) count as fresh and
-get `false`; anything else (an update, an Auto Backup restore, which brings the
-old boot id, a store replaced after corruption) gets the alarm default copied.
-The boot id rather than an empty store, because the UI may write first. It is deliberately not a
-DataStore migration: a migration's write runs inside the store's
-initialisation, and a failed one would fail every read, the alarm path's
-included. A failed settle only leaves the fallback in place.
+different questions. Until #22 a timer vibrated exactly when the alarm
+default did, so nobody's timers change on update: `SettingsPrefs.settleTimerVibrate`
+copies the alarm default into the new key once, from its own coroutine at
+startup (never ahead of the engines' pass), and from then on the two move
+apart. The key's own default is `true`, the alarm default's, for the moment
+before that lands; a failed copy is tried again on the next launch. Fresh
+installs therefore start with timer vibration on, like alarms; telling a fresh
+install from an updated one reliably was more machinery than the default is
+worth, and the switch is one tap away.
 
 A ring restarted mid-session (handed to a second expired timer, back after an
 alarm held it, a recreated service) picks its ramp up where the session is,

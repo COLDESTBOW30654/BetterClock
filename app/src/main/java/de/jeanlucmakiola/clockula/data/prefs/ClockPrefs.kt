@@ -29,15 +29,12 @@ object ClockPrefs {
     val timerRingtoneUri: Pref<String?> = nullableStringPref("default_timer_ringtone_uri").blankAsAbsent()
 
     /**
-     * Null — absent, or not a boolean — means "never settled", and reads as
-     * [vibrate]: what every timer vibrated by before the setting existed (#22).
-     * `SettingsPrefs.settleTimerVibrate` writes it once at startup, off on a
-     * fresh install. Stored as text because the kit has no nullable boolean.
+     * The timers' own vibration (#22). Until it existed a timer vibrated
+     * exactly when [vibrate] said so; `SettingsPrefs.settleTimerVibrate` copies
+     * that over once, so nobody's timers change on update. The default is
+     * [vibrate]'s, for the moment before that lands.
      */
-    val timerVibrate: Pref<Boolean?> = nullableStringPref("default_timer_vibrate").map(
-        decode = { it?.toBooleanStrictOrNull() },
-        encode = { it?.toString() },
-    )
+    val timerVibrate: Pref<Boolean> = booleanPref("default_timer_vibrate", true)
 
     val timerVolumeRampSeconds: Pref<Int> =
         intPref("default_timer_volume_ramp_seconds", 0).clampedTo(ClockLimits.VOLUME_RAMP_SECONDS)

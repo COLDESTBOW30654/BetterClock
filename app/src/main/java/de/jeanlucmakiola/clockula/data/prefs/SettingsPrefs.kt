@@ -1,7 +1,6 @@
 package de.jeanlucmakiola.clockula.data.prefs
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
@@ -77,8 +76,7 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
         partial.copy(
             alarmRingtoneUri = alarmRingtoneUri,
             timerRingtoneUri = timerRingtoneUri,
-            // Unsettled follows the alarm default, which is what it did before #22.
-            timerVibrate = timerVibrate ?: partial.vibrate,
+            timerVibrate = timerVibrate,
             timerVolumeRampSeconds = timerVolumeRampSeconds,
             homeZoneId = homeZoneId,
         )
@@ -124,39 +122,17 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
     suspend fun setTimerVibrate(enabled: Boolean) = store.set(ClockPrefs.timerVibrate, enabled)
 
     /**
-     * Gives the timers' vibration a value of its own, once (#22). Until then a
-     * timer vibrated exactly when the alarm default said so, and an install
-     * from before keeps that: the alarm default is copied, so changing it
-     * later no longer drags the timers along. Only a fresh install starts with
-     * it off: a [freshInstall] package *and* a store without a boot id, which
-     * the engines write on every launch after this runs. Either signal alone
-     * mistakes something for fresh (an Auto Backup restore brings the old
-     * device's boot id; a store replaced after corruption is not a fresh
-     * package), and that mistake would silently stop someone's timers buzzing.
-     * The boot id rather than "empty" because the UI may write the store first.
-     *
-     * Best-effort by design: until it lands, and if it never does, the read
-     * side's fallback keeps the old behaviour, so a failed write costs nothing.
-     * Once settled it is one read; [freshInstall] is asked only when needed.
+     * Gives the timers' vibration a value of its own, once (#22): the alarm
+     * default, which is what every timer vibrated by until then. From here on
+     * the two move apart. A no-op once the key exists.
      */
-    suspend fun settleTimerVibrate(freshInstall: () -> Boolean) {
-        if (store.get(ClockPrefs.timerVibrate) != null) return
-        // Asked outside the transaction: a binder call has no business holding
-        // the store's write lock.
-        val freshPackage = freshInstall()
-        // One transaction, so nothing written meanwhile can make the snapshot
-        // it decides on stale. Raw keys for the reads: the kit reads a Pref
-        // only from a store, not from a transaction's preferences.
+    suspend fun settleTimerVibrate() {
         store.edit { prefs ->
-            val stored = prefs[stringPreferencesKey(ClockPrefs.timerVibrate.name)]
-            // Settled meanwhile; a garbled value falls through and is replaced.
-            if (stored?.toBooleanStrictOrNull() != null) return@edit
-            val neverRan = stringPreferencesKey(SystemPrefs.lastBootId.name) !in prefs
-            prefs[ClockPrefs.timerVibrate] = if (neverRan && freshPackage) {
-                false
-            } else {
+            // Raw keys for the reads: the kit reads a Pref only from a store, not
+            // from a transaction's preferences. Both are plain boolean prefs.
+            if (booleanPreferencesKey(ClockPrefs.timerVibrate.name) in prefs) return@edit
+            prefs[ClockPrefs.timerVibrate] =
                 prefs[booleanPreferencesKey(ClockPrefs.vibrate.name)] ?: ClockPrefs.vibrate.default
-            }
         }
     }
 

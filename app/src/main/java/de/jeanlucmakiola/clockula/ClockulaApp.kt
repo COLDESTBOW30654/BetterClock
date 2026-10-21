@@ -72,7 +72,6 @@ class ClockulaApp : Application() {
         // a cold start caused by the fire broadcast must not interleave its
         // read-modify-write over `alarm_states` with the fire's own.
         scope.launch {
-            settleTimerVibrate()
             engine.onBootCompleted()
             // After the alarm engine's pass, and idempotent within a boot: the
             // boot-id gate makes the second repair a no-op, so neither engine
@@ -91,29 +90,18 @@ class ClockulaApp : Application() {
         // Never completes on its own — it is the widgets' one refresh trigger
         // for as long as the process lives (M10, docs/PLAN.md §9).
         scope.launch { widgetSync.run() }
+
+        scope.launch { settleTimerVibrate() }
     }
 
-    /**
-     * Ahead of the engines' pass, because the boot gate writes the boot id, and
-     * its absence is half of how a fresh install is told apart. Never
-     * in the way of that pass: a failure here leaves the setting unsettled,
-     * which reads as the old behaviour (#22).
-     */
+    /** Off the engines' pass: a preference copy has no business delaying an alarm. */
     private suspend fun settleTimerVibrate() {
         try {
-            settings.settleTimerVibrate(freshInstall = ::isFreshInstall)
+            settings.settleTimerVibrate()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            // Unsettled reads as the old behaviour. The next launch tries again,
-            // and by then the boot id is there, so even a fresh install settles
-            // on the alarm default: vibrating, the safe side to err on.
+            // Until it lands timers vibrate, the default; the next launch tries again.
         }
     }
-
-    /** Never updated since it was installed. Unknown reads as not fresh: the safe side. */
-    private fun isFreshInstall(): Boolean = runCatching {
-        val info = packageManager.getPackageInfo(packageName, 0)
-        info.firstInstallTime == info.lastUpdateTime
-    }.getOrDefault(false)
 }
