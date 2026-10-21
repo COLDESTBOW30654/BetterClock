@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.data.backup
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.backup.BackupAlarm
@@ -13,6 +14,7 @@ import de.jeanlucmakiola.clockula.domain.backup.BackupWorldClock
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -147,9 +149,91 @@ class BackupCodecTest {
 
     @Test
     fun `a future version rejects the whole file`() {
-        val decoded = BackupCodec.decode(minimalDocument(version = 2))
+        val decoded = BackupCodec.decode(minimalDocument(version = 3))
         assertThat(decoded).isInstanceOf(BackupResult.Failure::class.java)
+        assertThat((decoded as BackupResult.Failure).problem).isEqualTo(BackupProblem.NEWER_VERSION)
     }
+
+    // --- v2: an alarm's scheduled date and pause (#21) ---
+
+    @Test
+    fun `a new export is version 2`() {
+        assertThat(BackupCodec.encode(sampleContent())).contains("\"version\": 2")
+    }
+
+    @Test
+    fun `a version 1 file still imports, with no dates on any alarm`() {
+        val json = minimalDocument(version = 1).replace(
+            "\"alarms\": []",
+            "\"alarms\": [{\"hour\":7,\"minute\":0,\"repeat_days\":31}]",
+        )
+        val decoded = BackupCodec.decode(json) as BackupResult.Success
+        val alarm = decoded.content.alarms.single()
+        assertThat(alarm.scheduledDate).isNull()
+        assertThat(alarm.pause).isNull()
+    }
+
+    @Test
+    fun `a scheduled date and a pause round-trip`() {
+        val base = sampleContent()
+        val repeating = base.alarms.single().copy(
+            pause = PauseRange(LocalDate.of(2026, 10, 26), LocalDate.of(2026, 10, 28)),
+        )
+        val oneShot = base.alarms.single().copy(
+            repeatDays = RepeatDays.NONE,
+            skipNextOccurrence = false,
+            scheduledDate = LocalDate.of(2026, 10, 29),
+        )
+        val original = base.copy(alarms = listOf(repeating, oneShot))
+
+        val encoded = BackupCodec.encode(original)
+
+        assertThat(encoded).contains("\"scheduled_date\": \"2026-10-29\"")
+        assertThat(encoded).contains("\"pause_start\": \"2026-10-26\"")
+        assertThat(BackupCodec.decode(encoded)).isEqualTo(BackupResult.Success(original))
+    }
+
+    @Test
+    fun `a malformed scheduled date rejects the whole file`() {
+        assertThat(BackupCodec.decode(alarmDocument("\"scheduled_date\":\"next thursday\"")))
+            .isInstanceOf(BackupResult.Failure::class.java)
+    }
+
+    @Test
+    fun `a date outside the supported range rejects the whole file`() {
+        assertThat(BackupCodec.decode(alarmDocument("\"scheduled_date\":\"1066-10-14\"")))
+            .isInstanceOf(BackupResult.Failure::class.java)
+    }
+
+    @Test
+    fun `a pause with only one end rejects the whole file`() {
+        assertThat(BackupCodec.decode(alarmDocument("\"repeat_days\":31,\"pause_start\":\"2026-10-26\"")))
+            .isInstanceOf(BackupResult.Failure::class.java)
+    }
+
+    @Test
+    fun `a pause ending before it starts rejects the whole file`() {
+        val fields = "\"repeat_days\":31,\"pause_start\":\"2026-10-28\",\"pause_end\":\"2026-10-26\""
+        assertThat(BackupCodec.decode(alarmDocument(fields))).isInstanceOf(BackupResult.Failure::class.java)
+    }
+
+    @Test
+    fun `a date on a repeating alarm and a pause on a one-shot are dropped, as the editor would`() {
+        val datedRepeating = BackupCodec.decode(
+            alarmDocument("\"repeat_days\":31,\"scheduled_date\":\"2026-10-29\""),
+        ) as BackupResult.Success
+        val pausedOneShot = BackupCodec.decode(
+            alarmDocument("\"pause_start\":\"2026-10-26\",\"pause_end\":\"2026-10-28\""),
+        ) as BackupResult.Success
+
+        assertThat(datedRepeating.content.alarms.single().scheduledDate).isNull()
+        assertThat(pausedOneShot.content.alarms.single().pause).isNull()
+    }
+
+    private fun alarmDocument(fields: String): String = minimalDocument(version = 2).replace(
+        "\"alarms\": []",
+        "\"alarms\": [{\"hour\":7,\"minute\":0,$fields}]",
+    )
 
     @Test
     fun `an out-of-range hour rejects the whole file`() {

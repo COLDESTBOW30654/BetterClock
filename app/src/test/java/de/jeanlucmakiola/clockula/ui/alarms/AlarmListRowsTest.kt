@@ -1,12 +1,16 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
 import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.alarm.FireSource
 import de.jeanlucmakiola.clockula.domain.format.NextFireLabel
+import de.jeanlucmakiola.clockula.testing.BERLIN
+import de.jeanlucmakiola.clockula.testing.localAt
 import de.jeanlucmakiola.clockula.testing.offsetInstant
 import de.jeanlucmakiola.clockula.testing.upcomingAlarm
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
@@ -28,7 +32,7 @@ class AlarmListRowsTest {
             upcomingAlarm(id = 1L, hour = 22, nextFire = tenTonight),
         )
 
-        val rows = AlarmListRows.from(upcoming, now)
+        val rows = AlarmListRows.from(upcoming, now, BERLIN)
 
         assertThat(rows.map { it.id }).containsExactly(2L, 1L).inOrder()
     }
@@ -41,7 +45,7 @@ class AlarmListRowsTest {
             upcomingAlarm(id = 3L, hour = 22, nextFire = tenTonight),
         )
 
-        val rows = AlarmListRows.from(upcoming, now)
+        val rows = AlarmListRows.from(upcoming, now, BERLIN)
 
         assertThat(rows.map { it.id }).containsExactly(1L, 2L, 3L).inOrder()
     }
@@ -54,7 +58,7 @@ class AlarmListRowsTest {
             upcomingAlarm(id = 3L, hour = 8, enabled = false, nextFire = null, source = FireSource.NONE),
         )
 
-        val rows = AlarmListRows.from(upcoming, now)
+        val rows = AlarmListRows.from(upcoming, now, BERLIN)
 
         assertThat(rows.filter { it.isNext }.map { it.id }).containsExactly(2L)
     }
@@ -66,7 +70,7 @@ class AlarmListRowsTest {
             upcomingAlarm(id = 4L, hour = 8, nextFire = now + 30.minutes),
         )
 
-        val rows = AlarmListRows.from(upcoming, now)
+        val rows = AlarmListRows.from(upcoming, now, BERLIN)
 
         assertThat(rows.filter { it.isNext }.map { it.id }).containsExactly(4L)
     }
@@ -78,7 +82,7 @@ class AlarmListRowsTest {
             upcomingAlarm(id = 2L, hour = 8, enabled = false, nextFire = null, source = FireSource.NONE),
         )
 
-        val rows = AlarmListRows.from(upcoming, now)
+        val rows = AlarmListRows.from(upcoming, now, BERLIN)
 
         assertThat(rows.none { it.isNext }).isTrue()
     }
@@ -89,7 +93,7 @@ class AlarmListRowsTest {
             upcomingAlarm(id = 1L, hour = 7, nextFire = null, source = FireSource.RESUMED_RING),
         )
 
-        val row = AlarmListRows.from(upcoming, now).single()
+        val row = AlarmListRows.from(upcoming, now, BERLIN).single()
 
         assertThat(listOf(row.ringing, row.isNext, row.nextFire))
             .containsExactly(true, false, NextFireLabel.NotScheduled)
@@ -102,7 +106,7 @@ class AlarmListRowsTest {
             upcomingAlarm(id = 1L, hour = 7, nextFire = now + 7.minutes, source = FireSource.SNOOZE),
         )
 
-        val row = AlarmListRows.from(upcoming, now).single()
+        val row = AlarmListRows.from(upcoming, now, BERLIN).single()
 
         assertThat(row.snoozed to row.nextFire).isEqualTo(true to NextFireLabel.InMinutes(7))
     }
@@ -118,7 +122,7 @@ class AlarmListRowsTest {
         )
         val oneShot = upcomingAlarm(id = 2L, hour = 8, skipNextOccurrence = true, nextFire = sevenTomorrow)
 
-        val rows = AlarmListRows.from(listOf(repeating, oneShot), now)
+        val rows = AlarmListRows.from(listOf(repeating, oneShot), now, BERLIN)
 
         assertThat(rows.map { it.skippingNext }).containsExactly(true, false).inOrder()
     }
@@ -129,7 +133,7 @@ class AlarmListRowsTest {
             upcomingAlarm(id = 1L, hour = 7, enabled = false, nextFire = null, source = FireSource.NONE),
         )
 
-        val row = AlarmListRows.from(upcoming, now).single()
+        val row = AlarmListRows.from(upcoming, now, BERLIN).single()
 
         assertThat(row.nextFire).isEqualTo(NextFireLabel.NotScheduled)
     }
@@ -138,14 +142,14 @@ class AlarmListRowsTest {
     fun `a blank label is carried through blank`() {
         val upcoming = listOf(upcomingAlarm(id = 1L, hour = 7, label = "", nextFire = sevenTomorrow))
 
-        val row = AlarmListRows.from(upcoming, now).single()
+        val row = AlarmListRows.from(upcoming, now, BERLIN).single()
 
         assertThat(row.label).isEmpty()
     }
 
     @Test
     fun `no alarms is an empty list, not a throw`() {
-        val rows = AlarmListRows.from(emptyList(), now)
+        val rows = AlarmListRows.from(emptyList(), now, BERLIN)
 
         assertThat(rows).isEmpty()
     }
@@ -156,7 +160,7 @@ class AlarmListRowsTest {
             upcomingAlarm(id = 1L, hour = 7, repeatDays = RepeatDays.WEEKDAYS, nextFire = sevenTomorrow),
         )
 
-        val row = AlarmListRows.from(upcoming, now).single()
+        val row = AlarmListRows.from(upcoming, now, BERLIN).single()
 
         assertThat(row.repeatDays).isEqualTo(RepeatDays.WEEKDAYS)
     }
@@ -168,7 +172,7 @@ class AlarmListRowsTest {
             upcomingAlarm(id = 4L, hour = 7, nextFire = sevenTomorrow),
         )
 
-        val rows = AlarmListRows.from(upcoming, now)
+        val rows = AlarmListRows.from(upcoming, now, BERLIN)
 
         assertThat(rows.map { it.id }).containsExactly(4L, 9L).inOrder()
     }
@@ -180,10 +184,60 @@ class AlarmListRowsTest {
             upcomingAlarm(id = 2L, hour = 8, nextFire = now + 90.minutes),
         )
 
-        val rows = AlarmListRows.from(upcoming, now)
+        val rows = AlarmListRows.from(upcoming, now, BERLIN)
 
         assertThat(rows.map { it.nextFire })
             .containsExactly(NextFireLabel.InMinutes(30), NextFireLabel.InHoursMinutes(1, 30))
             .inOrder()
+    }
+
+    // --- #21: the scheduled date and the pause ---
+
+    @Test
+    fun `a scheduled date still ahead is carried to the row`() {
+        val date = LocalDate.of(2026, 6, 18)
+        val entry = upcomingAlarm(id = 1L, hour = 7, nextFire = sevenTomorrow)
+        val scheduled = entry.copy(alarm = entry.alarm.copy(scheduledDate = date))
+
+        val row = AlarmListRows.from(listOf(scheduled), now, BERLIN).single()
+
+        assertThat(row.scheduledDate).isEqualTo(date)
+    }
+
+    @Test
+    fun `a scheduled date that has gone by is not shown`() {
+        val entry = upcomingAlarm(id = 1L, hour = 7, nextFire = sevenTomorrow)
+        val stale = entry.copy(alarm = entry.alarm.copy(scheduledDate = LocalDate.of(2026, 6, 1)))
+
+        val row = AlarmListRows.from(listOf(stale), now, BERLIN).single()
+
+        assertThat(row.scheduledDate).isNull()
+    }
+
+    @Test
+    fun `a pause still ahead has not begun, and one covering today has`() {
+        val entry = upcomingAlarm(id = 1L, hour = 7, repeatDays = RepeatDays.EVERY_DAY, nextFire = sevenTomorrow)
+        val today = now.localAt(BERLIN).toLocalDate()
+        val ahead = PauseRange(today.plusDays(2), today.plusDays(4))
+        val current = PauseRange(today, today.plusDays(4))
+
+        val aheadRow = AlarmListRows.from(listOf(entry.copy(alarm = entry.alarm.copy(pause = ahead))), now, BERLIN)
+            .single()
+        val currentRow = AlarmListRows.from(listOf(entry.copy(alarm = entry.alarm.copy(pause = current))), now, BERLIN)
+            .single()
+
+        assertThat(aheadRow.pause to aheadRow.pauseBegun).isEqualTo(ahead to false)
+        assertThat(currentRow.pause to currentRow.pauseBegun).isEqualTo(current to true)
+    }
+
+    @Test
+    fun `an ended pause is not shown`() {
+        val entry = upcomingAlarm(id = 1L, hour = 7, repeatDays = RepeatDays.EVERY_DAY, nextFire = sevenTomorrow)
+        val today = now.localAt(BERLIN).toLocalDate()
+        val ended = PauseRange(today.minusDays(4), today.minusDays(1))
+
+        val row = AlarmListRows.from(listOf(entry.copy(alarm = entry.alarm.copy(pause = ended))), now, BERLIN).single()
+
+        assertThat(row.pause).isNull()
     }
 }

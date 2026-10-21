@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.RepeatDaysSummary
 import de.jeanlucmakiola.clockula.domain.RepeatSummary
@@ -120,12 +121,20 @@ internal fun AlarmRow(
 @Composable
 private fun rowSummary(row: AlarmRowState): AnnotatedString {
     val primary = MaterialTheme.colorScheme.primary
-    val repeat = repeatSummaryText(row.repeatDays)
+    // A scheduled date says more than "Once", so it takes that word's place.
+    val repeat = row.scheduledDate
+        ?.let { stringResource(R.string.alarm_scheduled_for, scheduledDateText(it)) }
+        ?: repeatSummaryText(row.repeatDays)
+    val paused = row.pause?.let { pausedText(it, row.pauseBegun) }
     val next = nextFireClause(row)
     val skipping = stringResource(R.string.alarm_skipping_next)
     val separator = stringResource(R.string.alarm_summary_separator)
     return buildAnnotatedString {
         append(repeat)
+        if (paused != null) {
+            append(separator)
+            append(paused)
+        }
         if (next != null) {
             append(separator)
             if (row.enabled && row.isNext) {
@@ -140,6 +149,18 @@ private fun rowSummary(row: AlarmRowState): AnnotatedString {
         }
     }
 }
+
+/**
+ * "Paused Oct 26 – 28" while the pause is still ahead, "Paused until Oct 28"
+ * once it has begun: by then its start is history and only the end matters.
+ */
+@Composable
+private fun pausedText(pause: PauseRange, begun: Boolean): String =
+    if (!begun) {
+        stringResource(R.string.alarm_paused_dates, pauseRangeText(pause))
+    } else {
+        stringResource(R.string.alarm_paused_until, scheduledDateText(pause.end))
+    }
 
 /** Ringing and snoozed say so; anything else is the countdown, or nothing. */
 @Composable

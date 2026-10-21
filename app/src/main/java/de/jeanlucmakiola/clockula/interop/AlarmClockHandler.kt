@@ -100,9 +100,17 @@ class AlarmClockHandler @Inject constructor(
         return if (skipUi) InteropOutcome.Done else InteropOutcome.Show(InteropSurface.ALARMS)
     }
 
-    /** The five fields the contract's extras can set, and nothing else (D11). */
+    /**
+     * The five fields the contract's extras can set, and nothing else (D11) —
+     * on an alarm with no date and no pause. The contract cannot express
+     * either, so an alarm carrying one is not "identical": re-using it would
+     * either leave the caller's alarm silent until the pause ends, or throw
+     * away a holiday the user set. A new alarm costs neither.
+     */
     private fun Alarm.matches(spec: AlarmSpec): Boolean =
-        time == spec.time &&
+        scheduledDate == null &&
+            pause == null &&
+            time == spec.time &&
             repeatDays == spec.repeatDays &&
             label == spec.label &&
             ringtoneUri == spec.ringtoneUri &&

@@ -21,6 +21,10 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   Changes apply as you make them, with no Save button.
 - Repeat days that start on your locale's first day of the week, and a "skip
   next alarm" switch so you can sleep in once without turning the alarm off.
+- Schedule a one-off alarm for a date, such as a flight next Thursday, and
+  pause a repeating alarm for a range of days, such as a holiday. The list
+  shows "Scheduled for Wed, Oct 28" or "Paused Oct 26 – 28", and a pause ends
+  on its own.
 - Per-alarm sound, vibration, gradual volume, snooze length and limit, and a
   dismiss challenge (a quick sum or a two-second hold). Each one can follow the
   app default, so changing a default later still reaches it.

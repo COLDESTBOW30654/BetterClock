@@ -1,0 +1,188 @@
+package de.jeanlucmakiola.clockula.ui.alarms
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberDateRangePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.AlarmDates
+import de.jeanlucmakiola.clockula.domain.PauseRange
+import java.time.LocalDate
+import java.util.Formatter
+import java.util.Locale
+
+/**
+ * The M3 pickers speak UTC-midnight millis; the app speaks [LocalDate]. The
+ * translation is UTC on both sides, so a picked day is the same calendar day
+ * whatever zone the phone is in.
+ */
+internal object PickerDates {
+    private const val MILLIS_PER_DAY = 86_400_000L
+
+    fun toMillis(date: LocalDate): Long = date.toEpochDay() * MILLIS_PER_DAY
+
+    fun toDate(utcMillis: Long): LocalDate = LocalDate.ofEpochDay(Math.floorDiv(utcMillis, MILLIS_PER_DAY))
+
+    /** [earliest] onwards, and never past [AlarmDates.MAX]: nothing in the past can be picked. */
+    @OptIn(ExperimentalMaterial3Api::class)
+    fun from(earliest: LocalDate): SelectableDates = object : SelectableDates {
+        override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+            val date = toDate(utcTimeMillis)
+            return !date.isBefore(earliest) && AlarmDates.isValid(date)
+        }
+
+        override fun isSelectableYear(year: Int): Boolean = year >= earliest.year
+    }
+
+    fun yearRange(earliest: LocalDate): IntRange =
+        earliest.year..maxOf(earliest.year, DatePickerDefaults.YearRange.last)
+}
+
+/**
+ * Picks the one date a one-shot alarm rings on. [earliest] is the date of the
+ * alarm's next occurrence, so neither a past day nor today-after-the-time-has-
+ * gone can be chosen.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ScheduleDatePickerDialog(
+    initial: LocalDate?,
+    earliest: LocalDate,
+    onConfirm: (LocalDate) -> Unit,
+    onRemove: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    val selectable = remember(earliest) { PickerDates.from(earliest) }
+    val start = initial?.takeUnless { it.isBefore(earliest) }
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = start?.let(PickerDates::toMillis),
+        initialDisplayedMonthMillis = PickerDates.toMillis(start ?: earliest),
+        yearRange = PickerDates.yearRange(earliest),
+        selectableDates = selectable,
+    )
+    val picked = state.selectedDateMillis
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = { picked?.let { onConfirm(PickerDates.toDate(it)) } },
+                enabled = picked != null,
+            ) { Text(stringResource(R.string.action_ok)) }
+        },
+        dismissButton = { DismissButtons(onRemove = onRemove, onDismiss = onDismiss) },
+    ) {
+        DatePicker(
+            state = state,
+            title = {
+                Text(
+                    text = stringResource(R.string.editor_schedule),
+                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),
+                )
+            },
+        )
+    }
+}
+
+/** Picks the days a repeating alarm stays quiet on. A start with no end is a one-day pause. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PauseRangePickerDialog(
+    initial: PauseRange?,
+    today: LocalDate,
+    onConfirm: (PauseRange) -> Unit,
+    onRemove: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    val selectable = remember(today) { PickerDates.from(today) }
+    val start = initial?.start?.let { maxOf(it, today) }
+    val end = initial?.end?.takeUnless { it.isBefore(today) }
+    val state = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = start?.let(PickerDates::toMillis),
+        initialSelectedEndDateMillis = end?.let(PickerDates::toMillis),
+        initialDisplayedMonthMillis = PickerDates.toMillis(start ?: today),
+        yearRange = PickerDates.yearRange(today),
+        selectableDates = selectable,
+    )
+    val pickedStart = state.selectedStartDateMillis
+    val pickedEnd = state.selectedEndDateMillis ?: pickedStart
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (pickedStart != null && pickedEnd != null) {
+                        onConfirm(PauseRange.ordered(PickerDates.toDate(pickedStart), PickerDates.toDate(pickedEnd)))
+                    }
+                },
+                enabled = pickedStart != null,
+            ) { Text(stringResource(R.string.action_ok)) }
+        },
+        dismissButton = { DismissButtons(onRemove = onRemove, onDismiss = onDismiss) },
+    ) {
+        DateRangePicker(
+            state = state,
+            modifier = Modifier.weight(1f),
+            title = {
+                Text(
+                    text = stringResource(R.string.editor_pause),
+                    modifier = Modifier.padding(start = 64.dp, end = 12.dp, top = 16.dp),
+                )
+            },
+        )
+    }
+}
+
+/** Cancel, and — once there is something to take away — Remove beside it. */
+@Composable
+private fun DismissButtons(onRemove: (() -> Unit)?, onDismiss: () -> Unit) {
+    Row {
+        if (onRemove != null) {
+            TextButton(onClick = onRemove) { Text(stringResource(R.string.action_remove)) }
+        }
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+    }
+}
+
+/** "Wed, Oct 28" in the reader's locale; the year only when it is not this one. */
+@Composable
+internal fun scheduledDateText(date: LocalDate): String =
+    formatDates(date, date, DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY)
+
+/** "Oct 26 – 28", "Oct 30 – Nov 2" or "Oct 26": the platform's own localised range. */
+@Composable
+internal fun pauseRangeText(pause: PauseRange): String = formatDates(pause.start, pause.end, 0)
+
+@Composable
+private fun formatDates(start: LocalDate, end: LocalDate, extraFlags: Int): String {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    return remember(start, end, extraFlags, configuration) {
+        // Noon, not midnight: an end at exactly midnight reads to the platform
+        // as "up to the start of that day" and would lose the range's last day.
+        val noon = DateUtils.HOUR_IN_MILLIS * 12
+        DateUtils.formatDateRange(
+            context,
+            Formatter(StringBuilder(), Locale.getDefault()),
+            PickerDates.toMillis(start) + noon,
+            PickerDates.toMillis(end) + noon,
+            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or extraFlags,
+            "UTC",
+        ).toString()
+    }
+}

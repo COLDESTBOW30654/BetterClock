@@ -70,6 +70,8 @@ private fun Alarm.toBackup() = BackupAlarm(
     volumeRampSeconds = volumeRampSeconds,
     dismissChallenge = dismissChallenge,
     deleteAfterUse = deleteAfterUse,
+    scheduledDate = scheduledDate,
+    pause = pause,
 )
 
 private fun Timer.toBackup() = BackupTimer(
@@ -100,6 +102,9 @@ private fun BackupAlarm.toEntity(nowMillis: Long) = AlarmEntity(
     createdAt = nowMillis,
     updatedAt = nowMillis,
     deleteAfterUse = deleteAfterUse,
+    scheduledDate = scheduledDate?.toEpochDay(),
+    pauseStart = pause?.start?.toEpochDay(),
+    pauseEnd = pause?.end?.toEpochDay(),
 )
 
 /** Imported timers always land IDLE with the full configured duration (`docs/BACKUP.md`). */

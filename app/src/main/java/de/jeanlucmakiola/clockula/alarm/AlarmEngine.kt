@@ -325,6 +325,18 @@ class AlarmEngine @Inject constructor(
         // A transient alarm is deleted wherever a permanent one would be
         // disabled: the cycle has closed either way (M9 D10).
         if (resolution.disableAlarm) disableOrDeleteLocked(alarm)
+        if (resolution.clearScheduledDate || resolution.clearPause) {
+            // Conditional on the stored value still being the one resolved, so
+            // an editor that has just picked a new date or pause keeps it.
+            alarms.edit(alarm.id) { current ->
+                current.copy(
+                    scheduledDate = current.scheduledDate.takeUnless {
+                        resolution.clearScheduledDate && it == alarm.scheduledDate
+                    },
+                    pause = current.pause.takeUnless { resolution.clearPause && it == alarm.pause },
+                )
+            }
+        }
     }
 
     /**

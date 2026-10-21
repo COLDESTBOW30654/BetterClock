@@ -2,8 +2,10 @@ package de.jeanlucmakiola.clockula.ui.alarms
 
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import java.time.LocalDate
 
 data class OverrideValue<T>(val value: T, val inherited: Boolean)
 
@@ -42,6 +44,14 @@ sealed interface AlarmEditorUiState {
         val skipNextOccurrence: Boolean,
         /** False for a one-shot alarm: skipping it would mean disabling it (M5 D14). */
         val canSkipNext: Boolean,
+        /** A one-shot's date while it is still ahead. Only a one-shot can be scheduled. */
+        val scheduledDate: LocalDate?,
+        /** The first date the schedule picker offers: the date of the alarm's next occurrence. */
+        val earliestScheduleDate: LocalDate,
+        /** A repeating alarm's pause while any day of it is still to come. Only a repeating alarm can pause. */
+        val pause: PauseRange?,
+        /** The first date the pause picker offers. */
+        val today: LocalDate,
         val ringtone: RingtoneSetting,
         val vibrate: OverrideValue<Boolean>,
         val snoozeMinutes: OverrideValue<Int>,

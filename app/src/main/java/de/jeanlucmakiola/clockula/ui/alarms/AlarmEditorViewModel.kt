@@ -12,8 +12,12 @@ import de.jeanlucmakiola.clockula.data.ringtones.RingtonePreviewer
 import de.jeanlucmakiola.clockula.domain.Alarm
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.alarm.AlarmSchedule
+import de.jeanlucmakiola.clockula.domain.time.WallClock
+import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
 import de.jeanlucmakiola.clockula.ui.common.RingtonePicker
 import de.jeanlucmakiola.clockula.ui.common.RingtonePickerUiState
 import de.jeanlucmakiola.floret.di.ApplicationScope
@@ -25,6 +29,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
+import java.time.LocalDate
 import javax.inject.Inject
 
 /**
@@ -41,6 +46,8 @@ class AlarmEditorViewModel @Inject internal constructor(
     private val engine: AlarmEngine,
     private val ringtones: RingtoneCatalog,
     private val preview: RingtonePreviewer,
+    private val wallClock: WallClock,
+    private val zones: ZoneProvider,
     // `@param:` — the qualifier has no explicit @Target, and K2 resolves a bare
     // annotation on a constructor `val` to the property instead.
     @param:ApplicationScope private val appScope: CoroutineScope,
@@ -97,9 +104,23 @@ class AlarmEditorViewModel @Inject internal constructor(
         }
     }
 
-    /** Clamped, never throws. */
-    fun onTimePicked(hour: Int, minute: Int) =
-        edit(reschedule = true) { it.copy(time = TimeOfDay.clamped(hour, minute)) }
+    /**
+     * Clamped, never throws. A scheduled date whose day the new time has
+     * already gone by on — today, with an earlier time — is dropped rather
+     * than left to quietly become tomorrow's: the row then says "Once", which
+     * is what the alarm now is.
+     */
+    fun onTimePicked(hour: Int, minute: Int) {
+        val time = TimeOfDay.clamped(hour, minute)
+        val now = wallClock.now()
+        val zone = zones.current()
+        edit(reschedule = true) { alarm ->
+            alarm.copy(
+                time = time,
+                scheduledDate = alarm.scheduledDate?.takeIf { AlarmSchedule.isAhead(it, time, now, zone) },
+            )
+        }
+    }
 
     fun onDayToggled(day: DayOfWeek) = edit(reschedule = true) { alarm ->
         val days = if (day in alarm.repeatDays) alarm.repeatDays - day else alarm.repeatDays + day
@@ -110,7 +131,41 @@ class AlarmEditorViewModel @Inject internal constructor(
             // and `canSkipNext` has just gone false, so the editor would have
             // hidden the only control that could explain it (D14).
             skipNextOccurrence = alarm.skipNextOccurrence && days.isRepeating,
+            // A date and repeat days are exclusive, as in every clock that has
+            // both: picking a day clears the date, and a pause has nothing to
+            // pause once the alarm stops repeating.
+            scheduledDate = alarm.scheduledDate.takeUnless { days.isRepeating },
+            pause = alarm.pause.takeIf { days.isRepeating },
         )
+    }
+
+    /**
+     * null removes the date. A date the picker should not have offered — one
+     * on which this alarm's time is already past — is refused, not stored.
+     */
+    fun onScheduledDateChosen(date: LocalDate?) {
+        val now = wallClock.now()
+        val zone = zones.current()
+        edit(reschedule = true) { alarm ->
+            when {
+                alarm.repeatDays.isRepeating -> alarm
+                date == null -> alarm.copy(scheduledDate = null)
+                !AlarmSchedule.isAhead(date, alarm.time, now, zone) -> alarm
+                else -> alarm.copy(scheduledDate = date)
+            }
+        }
+    }
+
+    /** null ends the pause. Only a repeating alarm can pause; a pause wholly in the past is refused. */
+    fun onPauseChosen(pause: PauseRange?) {
+        val today = AlarmSchedule.today(wallClock.now(), zones.current())
+        edit(reschedule = true) { alarm ->
+            when {
+                !alarm.repeatDays.isRepeating -> alarm
+                pause != null && pause.end.isBefore(today) -> alarm
+                else -> alarm.copy(pause = pause)
+            }
+        }
     }
 
     /** Verbatim, conflated (M5 D24). */
@@ -246,6 +301,8 @@ class AlarmEditorViewModel @Inject internal constructor(
 
     private suspend fun render(inputs: Inputs): AlarmEditorUiState {
         val alarm = inputs.alarm ?: return AlarmEditorUiState.Gone
+        val now = wallClock.now()
+        val zone = zones.current()
         return AlarmEditorUiState.Editing(
             alarmId = alarm.id,
             time = alarm.time,
@@ -255,6 +312,10 @@ class AlarmEditorViewModel @Inject internal constructor(
             // A one-shot's only occurrence cannot be skipped: the resolver
             // answers that by disabling the alarm (D14).
             canSkipNext = alarm.repeatDays.isRepeating,
+            scheduledDate = AlarmSchedule.upcomingDate(alarm, now, zone),
+            earliestScheduleDate = AlarmSchedule.earliestDate(alarm.time, now, zone),
+            pause = AlarmSchedule.currentPause(alarm, now, zone),
+            today = AlarmSchedule.today(now, zone),
             ringtone = ringtoneSetting(alarm, inputs.defaults, inputs.accessMayLapse),
             vibrate = AlarmOverrides.of(alarm.vibrate, inputs.defaults.vibrate),
             snoozeMinutes = AlarmOverrides.of(alarm.snoozeMinutes, inputs.defaults.snoozeMinutes),

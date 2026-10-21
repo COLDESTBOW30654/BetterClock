@@ -51,7 +51,7 @@ class AlarmsViewModelTest {
         engine = harness.engine,
         wall = harness.wallClock,
         zones = harness.zones,
-        source = AlarmListSource(harness.engine, harness.wallClock, harness.ticker),
+        source = AlarmListSource(harness.engine, harness.wallClock, harness.ticker, harness.zones),
     ).also { viewModel -> backgroundScope.launch { viewModel.state.collect {} } }
 
     private fun AlarmsUiState.rows(): List<AlarmRowState> = (this as AlarmsUiState.Loaded).rows

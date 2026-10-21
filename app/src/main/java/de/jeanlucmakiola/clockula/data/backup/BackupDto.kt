@@ -5,7 +5,10 @@ import kotlinx.serialization.Serializable
 
 /** `docs/BACKUP.md`'s top-level constants. */
 const val BACKUP_FORMAT: String = "clockula-backup"
-const val BACKUP_VERSION: Int = 1
+const val BACKUP_VERSION: Int = 2
+
+/** The oldest version this build still reads. v1 is v2 without the alarm dates. */
+const val BACKUP_MIN_VERSION: Int = 1
 
 /** The wire shape of `clockula-backup-v1.json`. See `docs/BACKUP.md`. */
 @Serializable
@@ -35,6 +38,10 @@ data class AlarmDto(
     @SerialName("volume_ramp_seconds") val volumeRampSeconds: Int? = null,
     @SerialName("dismiss_challenge") val dismissChallenge: String? = null,
     @SerialName("delete_after_use") val deleteAfterUse: Boolean = false,
+    /** v2: ISO-8601 local dates (`2026-10-28`). */
+    @SerialName("scheduled_date") val scheduledDate: String? = null,
+    @SerialName("pause_start") val pauseStart: String? = null,
+    @SerialName("pause_end") val pauseEnd: String? = null,
 )
 
 /** Config only — never state, the running anchors, or `ends_at_wall_clock`. */

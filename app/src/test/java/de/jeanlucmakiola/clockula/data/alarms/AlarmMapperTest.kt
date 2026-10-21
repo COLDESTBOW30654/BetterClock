@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.domain.Alarm
 import de.jeanlucmakiola.clockula.domain.AlarmDraft
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
@@ -11,6 +12,7 @@ import de.jeanlucmakiola.clockula.testing.T0
 import de.jeanlucmakiola.clockula.testing.fullAlarm
 import de.jeanlucmakiola.clockula.testing.fullAlarmEntity
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
 import kotlin.time.Instant
 
 /**
@@ -159,4 +161,60 @@ class AlarmMapperTest {
         assertThat(flags).containsExactly(true, false).inOrder()
     }
 
+    // --- v4: the scheduled date and the pause (#21) ---
+
+    @Test
+    fun `a scheduled date round-trips as an epoch day`() {
+        val alarm = fullAlarm().copy(repeatDays = RepeatDays.NONE, scheduledDate = LocalDate.of(2026, 10, 28))
+
+        val entity = AlarmMapper.toEntity(alarm)
+
+        assertThat(entity.scheduledDate).isEqualTo(LocalDate.of(2026, 10, 28).toEpochDay())
+        assertThat(AlarmMapper.toDomain(entity)).isEqualTo(alarm)
+    }
+
+    @Test
+    fun `a pause round-trips as two epoch days`() {
+        val pause = PauseRange(LocalDate.of(2026, 10, 26), LocalDate.of(2026, 10, 28))
+        val alarm = fullAlarm().copy(pause = pause)
+
+        val entity = AlarmMapper.toEntity(alarm)
+
+        assertThat(listOf(entity.pauseStart, entity.pauseEnd))
+            .containsExactly(pause.start.toEpochDay(), pause.end.toEpochDay()).inOrder()
+        assertThat(AlarmMapper.toDomain(entity)).isEqualTo(alarm)
+    }
+
+    @Test
+    fun `a row written before v4 has no date and no pause`() {
+        val alarm = AlarmMapper.toDomain(fullAlarmEntity())
+
+        assertThat(alarm.scheduledDate).isNull()
+        assertThat(alarm.pause).isNull()
+    }
+
+    @Test
+    fun `a date on a repeating alarm and a pause on a one-shot read as absent`() {
+        val day = LocalDate.of(2026, 10, 28).toEpochDay()
+        val repeating = fullAlarmEntity().copy(repeatDays = 31, scheduledDate = day)
+        val oneShot = fullAlarmEntity().copy(repeatDays = 0, pauseStart = day, pauseEnd = day)
+
+        assertThat(AlarmMapper.toDomain(repeating).scheduledDate).isNull()
+        assertThat(AlarmMapper.toDomain(oneShot).pause).isNull()
+    }
+
+    @Test
+    fun `corrupt dates degrade rather than throw`() {
+        val huge = fullAlarmEntity().copy(repeatDays = 0, scheduledDate = Long.MAX_VALUE)
+        val halfPause = fullAlarmEntity().copy(pauseStart = LocalDate.of(2026, 10, 26).toEpochDay(), pauseEnd = null)
+        val backwards = fullAlarmEntity().copy(
+            pauseStart = LocalDate.of(2026, 10, 28).toEpochDay(),
+            pauseEnd = LocalDate.of(2026, 10, 26).toEpochDay(),
+        )
+
+        assertThat(AlarmMapper.toDomain(huge).scheduledDate).isNull()
+        assertThat(AlarmMapper.toDomain(halfPause).pause).isNull()
+        assertThat(AlarmMapper.toDomain(backwards).pause)
+            .isEqualTo(PauseRange(LocalDate.of(2026, 10, 26), LocalDate.of(2026, 10, 28)))
+    }
 }

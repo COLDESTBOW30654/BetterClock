@@ -52,10 +52,22 @@ class SchemaExportTest {
     }
 
     @Test
+    fun `the version 4 schema is exported and committed`() {
+        val schema = File(schemasDir, "de.jeanlucmakiola.clockula.data.db.ClockulaDatabase/4.json")
+
+        assertThat(schema.isFile).isTrue()
+        val text = schema.readText()
+        assertThat(text).contains("\"version\": 4")
+        assertThat(text).contains("scheduled_date")
+        assertThat(text).contains("pause_start")
+        assertThat(text).contains("pause_end")
+    }
+
+    @Test
     fun `the previous version is never regenerated away`() {
         val schemas = File(schemasDir, "de.jeanlucmakiola.clockula.data.db.ClockulaDatabase")
 
-        assertThat(schemas.list()?.toList()).containsAtLeast("1.json", "2.json", "3.json")
+        assertThat(schemas.list()?.toList()).containsAtLeast("1.json", "2.json", "3.json", "4.json")
     }
 
     @Test
@@ -64,11 +76,12 @@ class SchemaExportTest {
             .list()!!.map { it.removeSuffix(".json").toInt() }
         val migrations = Migrations.ALL.toList()
 
-        assertThat(exported.max()).isEqualTo(3)
-        assertThat(migrations).hasSize(2)
+        assertThat(exported.max()).isEqualTo(4)
+        assertThat(migrations).hasSize(3)
         assertThat(migrations.map { it.startVersion to it.endVersion })
-            .containsExactly(1 to 2, 2 to 3).inOrder()
-        assertThat(migrations).containsExactly(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3)
+            .containsExactly(1 to 2, 2 to 3, 3 to 4).inOrder()
+        assertThat(migrations)
+            .containsExactly(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3, Migrations.MIGRATION_3_4)
             .inOrder()
     }
 }

@@ -59,6 +59,8 @@ class AlarmEditorViewModelTest {
             engine = harness.engine,
             ringtones = catalog,
             preview = previewer,
+            wallClock = harness.wallClock,
+            zones = harness.zones,
             appScope = this,
         )
 
