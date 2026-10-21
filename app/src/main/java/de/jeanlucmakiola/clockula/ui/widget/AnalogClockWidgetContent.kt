@@ -264,7 +264,7 @@ private fun RemoteViews.recolor(context: Context, style: AnalogClockStyle, overl
  * live in a vector drawable, so this hand is a bitmap — an alpha mask, tinted by
  * `setSecondHandTintList` in the launcher so it still follows day/night.
  * It is redrawn at midnight and on a clock or zone change
- * (`widget/AnalogDateRefresh.kt`).
+ * (`widget/MidnightRefresh.kt`).
  */
 private fun dateHand(context: Context): Bitmap {
     val px = 360

@@ -33,7 +33,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * the stopwatch, not the clocks. The quick-timer widget follows the timers,
  * since it shows the countdown of the timer it started
  * (`widget/QuickTimerWidget.kt`). The analog clock reads none of them; its
- * date is kept current by [AnalogDateRefresh].
+ * date is kept current by [MidnightRefresh].
  *
  * Started once, from [de.jeanlucmakiola.clockula.ClockulaApp.onCreate], in the
  * app's `@ApplicationScope` — never driven by a `Ticker`, so an idle home

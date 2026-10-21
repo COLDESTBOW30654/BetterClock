@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
@@ -27,4 +28,16 @@ class NextAlarmWidget : GlanceAppWidget() {
 
 class NextAlarmWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = NextAlarmWidget()
+
+    // "Today" and the day's name go stale at midnight, so this widget shares
+    // the analog faces' midnight redraw.
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        MidnightRefresh.schedule(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        MidnightRefresh.schedule(context)
+    }
 }

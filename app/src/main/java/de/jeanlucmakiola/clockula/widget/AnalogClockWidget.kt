@@ -39,10 +39,11 @@ class AnalogClockWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = AnalogClockWidget()
 
     override fun onReceive(context: Context, intent: Intent) {
-        // Midnight: redraw every analog widget, as the platform's own update
+        // Midnight: redraw every dated widget, as the platform's own update
         // would, which re-arms the next one in `onUpdate`.
-        if (intent.action == AnalogDateRefresh.ACTION_REFRESH) {
-            onUpdate(context, AppWidgetManager.getInstance(context), AnalogDateRefresh.placedIds(context))
+        if (intent.action == MidnightRefresh.ACTION_REFRESH) {
+            onUpdate(context, AppWidgetManager.getInstance(context), MidnightRefresh.placedIds(context))
+            MidnightRefresh.updateNextAlarm(context)
             return
         }
         super.onReceive(context, intent)
@@ -50,11 +51,12 @@ class AnalogClockWidgetReceiver : GlanceAppWidgetReceiver() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
-        AnalogDateRefresh.schedule(context)
+        MidnightRefresh.schedule(context)
     }
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        AnalogDateRefresh.cancel(context)
+        // Disarmed only if no next-alarm widget still needs it.
+        MidnightRefresh.schedule(context)
     }
 }
