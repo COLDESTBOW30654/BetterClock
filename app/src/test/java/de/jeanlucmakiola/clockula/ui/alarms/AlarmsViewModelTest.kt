@@ -282,6 +282,25 @@ class AlarmsViewModelTest {
         }
 
     @Test
+    fun `an announcement that fell silent does not speak up when something else re-enables the alarm`(
+        @TempDir tempDir: Path,
+    ) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir)
+        harness.givenAlarm(id = 1L, hour = 7, enabled = false)
+        val viewModel = viewModel(harness)
+        advanceUntilIdle()
+        viewModel.onToggleEnabled(1L, enabled = true)
+        viewModel.onToggleEnabled(1L, enabled = false)
+        advanceUntilIdle()
+        check(viewModel.alarmSetNotice.first() == null)
+
+        // An AlarmClock intent switching it back on: intents never announce.
+        harness.alarms.setEnabled(1L, enabled = true)
+
+        assertThat(viewModel.alarmSetNotice.first()).isNull()
+    }
+
+    @Test
     fun `adding an alarm leaves the announcement to the editor`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val harness = alarmEngineHarness(tempDir)

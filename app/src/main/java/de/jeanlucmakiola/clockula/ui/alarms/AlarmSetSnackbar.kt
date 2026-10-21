@@ -24,11 +24,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -100,8 +101,12 @@ internal class AlarmSetAnnouncer @Inject constructor(
             } else {
                 engine.upcoming().map { upcoming ->
                     val entry = upcoming.firstOrNull { it.alarm.id == announcement.alarmId }
-                    AlarmSetCountdown.of(entry, wall.now())
-                        ?.let { AlarmSetNotice(announcement.alarmId, it, announcement.sequence) }
+                    val countdown = AlarmSetCountdown.of(entry, wall.now())
+                    // Nothing to say is the answer for good: an announcement
+                    // left standing would speak up later, long after the
+                    // action, should something else switch the alarm back on.
+                    if (countdown == null) dropIfCurrent(announcement)
+                    countdown?.let { AlarmSetNotice(announcement.alarmId, it, announcement.sequence) }
                 }
             }
         }
@@ -121,7 +126,9 @@ internal class AlarmSetAnnouncer @Inject constructor(
             pending = appScope.launch {
                 delay(settle)
                 synchronized(this@AlarmSetAnnouncer) {
-                    current.value = Announcement(alarmId, elapsed.elapsedRealtime(), ++sequence)
+                    // A retract or a newer request may have cancelled this one
+                    // after its delay, while it waited for the monitor.
+                    if (isActive) current.value = Announcement(alarmId, elapsed.elapsedRealtime(), ++sequence)
                 }
             }
         }
@@ -145,6 +152,10 @@ internal class AlarmSetAnnouncer @Inject constructor(
     /** [notice] was shown until it timed out or was swiped away. */
     fun consumed(notice: AlarmSetNotice) {
         current.update { standing -> standing?.takeUnless { it.sequence == notice.sequence } }
+    }
+
+    private fun dropIfCurrent(announcement: Announcement) {
+        current.update { standing -> standing?.takeUnless { it.sequence == announcement.sequence } }
     }
 
     private companion object {
