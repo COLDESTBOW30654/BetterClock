@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.data.backup.BackupProblem
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedRow
@@ -68,15 +69,15 @@ fun BackupScreen(
     val exportSucceeded = stringResource(R.string.settings_backup_export_succeeded)
     val exportFailed = stringResource(R.string.settings_backup_export_failed)
     val importSucceeded = stringResource(R.string.settings_backup_import_succeeded)
-    val importFailed = stringResource(R.string.settings_backup_import_failed)
+    val importFailed = BackupProblem.entries.associateWith { stringResource(it.messageRes()) }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             val message = when (event) {
                 BackupEvent.ExportSucceeded -> exportSucceeded
-                is BackupEvent.ExportFailed -> "$exportFailed: ${event.reason}"
+                BackupEvent.ExportFailed -> exportFailed
                 BackupEvent.ImportSucceeded -> importSucceeded
-                is BackupEvent.ImportFailed -> "$importFailed: ${event.reason}"
+                is BackupEvent.ImportFailed -> importFailed.getValue(event.problem)
             }
             scope.launch { snackbarHost.showSnackbar(message) }
         }
@@ -139,4 +140,13 @@ fun BackupScreen(
             },
         )
     }
+}
+
+private fun BackupProblem.messageRes(): Int = when (this) {
+    BackupProblem.NOT_A_BACKUP -> R.string.settings_backup_import_failed_not_backup
+    BackupProblem.NEWER_VERSION -> R.string.settings_backup_import_failed_newer
+    BackupProblem.INVALID_DATA -> R.string.settings_backup_import_failed_invalid
+    BackupProblem.TOO_LARGE -> R.string.settings_backup_import_failed_too_large
+    BackupProblem.UNREADABLE -> R.string.settings_backup_import_failed_unreadable
+    BackupProblem.NOT_APPLIED -> R.string.settings_backup_import_failed
 }

@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.jeanlucmakiola.clockula.backup.BackupEngine
 import de.jeanlucmakiola.clockula.backup.BackupFiles
 import de.jeanlucmakiola.clockula.data.backup.BackupCodec
+import de.jeanlucmakiola.clockula.data.backup.BackupProblem
 import de.jeanlucmakiola.clockula.data.backup.BackupResult
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CancellationException
@@ -47,14 +48,14 @@ class BackupViewModel @Inject internal constructor(
                     onSuccess = { BackupEvent.ExportSucceeded },
                     onFailure = {
                         if (it is CancellationException) throw it
-                        BackupEvent.ExportFailed(it.message ?: "unknown error")
+                        BackupEvent.ExportFailed
                     },
                 )
                 _events.trySend(event)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                _events.trySend(BackupEvent.ExportFailed(failure.message ?: "unknown error"))
+                _events.trySend(BackupEvent.ExportFailed)
             } finally {
                 _busy.value = false
             }
@@ -73,13 +74,13 @@ class BackupViewModel @Inject internal constructor(
                 } else {
                     val failure = result.exceptionOrNull()
                     if (failure is CancellationException) throw failure
-                    BackupEvent.ImportFailed(failure?.message ?: "unknown error")
+                    BackupEvent.ImportFailed(BackupProblem.UNREADABLE)
                 }
                 _events.trySend(event)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                _events.trySend(BackupEvent.ImportFailed(failure.message ?: "unknown error"))
+                _events.trySend(BackupEvent.ImportFailed(BackupProblem.NOT_APPLIED))
             } finally {
                 _busy.value = false
             }
@@ -91,6 +92,6 @@ class BackupViewModel @Inject internal constructor(
             engine.import(decoded.content)
             BackupEvent.ImportSucceeded
         }
-        is BackupResult.Failure -> BackupEvent.ImportFailed(decoded.reason)
+        is BackupResult.Failure -> BackupEvent.ImportFailed(decoded.problem)
     }
 }

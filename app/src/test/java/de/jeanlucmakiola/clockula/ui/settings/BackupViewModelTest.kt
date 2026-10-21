@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.ui.settings
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.backup.BackupFiles
 import de.jeanlucmakiola.clockula.data.backup.BackupCodec
+import de.jeanlucmakiola.clockula.data.backup.BackupProblem
 import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
 import de.jeanlucmakiola.clockula.testing.backupHarness
 import kotlinx.coroutines.flow.first
@@ -31,7 +32,7 @@ class BackupViewModelTest {
 
         viewModel.onExportFolderPicked("content://folder")
 
-        assertThat(viewModel.events.first()).isEqualTo(BackupEvent.ExportFailed("provider unavailable"))
+        assertThat(viewModel.events.first()).isEqualTo(BackupEvent.ExportFailed)
         assertThat(viewModel.busy.value).isFalse()
     }
 
@@ -49,7 +50,7 @@ class BackupViewModelTest {
 
         viewModel.onImportFilePicked("content://backup")
 
-        assertThat(viewModel.events.first()).isEqualTo(BackupEvent.ImportFailed("database unavailable"))
+        assertThat(viewModel.events.first()).isEqualTo(BackupEvent.ImportFailed(BackupProblem.NOT_APPLIED))
         assertThat(viewModel.busy.value).isFalse()
     }
 }
