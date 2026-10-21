@@ -6,6 +6,10 @@ import de.jeanlucmakiola.clockula.data.alarms.AlarmMapper
 import de.jeanlucmakiola.clockula.data.alarms.AlarmRepositoryImpl
 import de.jeanlucmakiola.clockula.data.alarms.AlarmStateRepositoryImpl
 import de.jeanlucmakiola.clockula.data.appicon.LauncherIcon
+import de.jeanlucmakiola.clockula.data.prefs.BootStateStore
+import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
+import de.jeanlucmakiola.clockula.data.timers.TimerRepositoryImpl
+import de.jeanlucmakiola.clockula.data.timers.TimerRingStateStore
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
@@ -14,16 +18,26 @@ import de.jeanlucmakiola.clockula.testing.FakeAlarmDao
 import de.jeanlucmakiola.clockula.testing.FakeAlarmNotifier
 import de.jeanlucmakiola.clockula.testing.FakeAlarmScheduler
 import de.jeanlucmakiola.clockula.testing.FakeAlarmStateDao
+import de.jeanlucmakiola.clockula.testing.FakeAlarmRingStatus
+import de.jeanlucmakiola.clockula.testing.FakeBootIdProvider
 import de.jeanlucmakiola.clockula.testing.FakeDeviceStateReader
+import de.jeanlucmakiola.clockula.testing.FakeElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.testing.FakeLauncherIconManager
 import de.jeanlucmakiola.clockula.testing.FakeRingtoneCatalog
 import de.jeanlucmakiola.clockula.testing.FakeRingCoordinator
 import de.jeanlucmakiola.clockula.testing.FakeRingtonePreviewer
+import de.jeanlucmakiola.clockula.testing.FakeTimerDao
+import de.jeanlucmakiola.clockula.testing.FakeTimerScheduler
+import de.jeanlucmakiola.clockula.testing.FakeTimerServiceHandle
 import de.jeanlucmakiola.clockula.testing.FakeWallClock
 import de.jeanlucmakiola.clockula.testing.FakeZoneProvider
 import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
 import de.jeanlucmakiola.clockula.testing.alarmAt
 import de.jeanlucmakiola.clockula.testing.RecordingRebootRepair
+import de.jeanlucmakiola.clockula.testing.RecordingStopwatchRepository
+import de.jeanlucmakiola.clockula.system.RebootRepair
+import de.jeanlucmakiola.clockula.timer.TimerEngine
+import de.jeanlucmakiola.floret.prefs.PrefStore
 import de.jeanlucmakiola.clockula.testing.instantAt
 import de.jeanlucmakiola.clockula.testing.worldClockHarness
 import de.jeanlucmakiola.floret.prefs.ThemeMode
@@ -39,6 +53,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The real [SettingsViewModel] over the real [de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs]
@@ -61,6 +76,28 @@ class SettingsViewModelTest {
     private val ring = FakeRingCoordinator()
     private lateinit var alarmEngine: AlarmEngine
 
+    /** The timer engine "Silence after" writes through, over fakes and the harness's own store. */
+    private fun timerEngine(settings: SettingsPrefs, store: PrefStore): TimerEngine {
+        val elapsed = FakeElapsedRealtimeClock(1_000.seconds)
+        val timers = TimerRepositoryImpl(FakeTimerDao(), elapsed, wallClock)
+        return TimerEngine(
+            timers = timers,
+            settings = settings,
+            ringState = TimerRingStateStore(store),
+            scheduler = FakeTimerScheduler(),
+            service = FakeTimerServiceHandle(),
+            alarmRing = FakeAlarmRingStatus(),
+            rebootRepair = RebootRepair(
+                bootIds = FakeBootIdProvider(),
+                bootState = BootStateStore(store),
+                timers = timers,
+                stopwatch = RecordingStopwatchRepository(),
+            ),
+            elapsed = elapsed,
+            wall = wallClock,
+        )
+    }
+
     private fun TestScope.newViewModel(
         tempDir: Path,
         launcherIcons: FakeLauncherIconManager = FakeLauncherIconManager(),
@@ -80,6 +117,7 @@ class SettingsViewModelTest {
         return SettingsViewModel(
             settings = harness.settings,
             alarmEngine = alarmEngine,
+            timerEngine = timerEngine(harness.settings, harness.store),
             ringtones = FakeRingtoneCatalog(),
             preview = FakeRingtonePreviewer(),
             worldClocks = harness.source,

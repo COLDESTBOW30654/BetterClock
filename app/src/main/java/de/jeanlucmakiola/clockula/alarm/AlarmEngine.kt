@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import javax.inject.Inject
@@ -82,12 +83,15 @@ class AlarmEngine @Inject constructor(
 
     suspend fun onAutoSilence(alarmId: Long): Unit = lock.withLock {
         val state = states.state(alarmId)
-        if (state.ringingSince == null) return@withLock
+        val since = state.ringingSince ?: return@withLock
 
-        // The backstop is always armed for the window in force: every writer of
-        // "Silence after" and every clock change re-arms it under this lock. So
-        // when it fires, the ring has had its window, whatever the wall clock
-        // now says about its age.
+        // A ring still inside the window in force keeps ringing: a backstop
+        // broadcast already queued when "Silence after" was raised must not end
+        // the time just granted. A negative age is a clock moved back whose
+        // TIME_SET has not been handled yet; the backstop has then had its
+        // window in real time, and closes the ring as in v1.
+        val age = wallClock.now() - since
+        if (age >= Duration.ZERO && rearmIfInsideWindowLocked(state)) return@withLock
 
         // Missed, not snoozed: the ring stops, the cycle closes, the next
         // occurrence is scheduled. There is no missed-alarm notification in v1.
@@ -113,8 +117,7 @@ class AlarmEngine @Inject constructor(
 
     private suspend fun remeasureRingLocked() {
         val state = states.ringing() ?: return
-        val since = state.ringingSince ?: return
-        if (!rearmIfInsideWindowLocked(state.alarmId, since)) closeCycleLocked(state.alarmId, state)
+        if (!rearmIfInsideWindowLocked(state)) closeCycleLocked(state.alarmId, state)
     }
 
     /** [minutesOverride] is a one-off, already clamped; it is never persisted anywhere (M9 D15). */
@@ -358,10 +361,9 @@ class AlarmEngine @Inject constructor(
 
     private suspend fun resumeRingingIfAnyLocked(): Long? {
         val state = states.ringing() ?: return null
-        val since = state.ringingSince ?: return null
         val alarm = alarms.find(state.alarmId)?.takeIf { it.enabled } ?: return null
         // Slept through it: leave it to the next resolution to close the cycle.
-        if (!rearmIfInsideWindowLocked(alarm.id, since)) return null
+        if (!rearmIfInsideWindowLocked(state)) return null
 
         ring.startRinging(alarm.id)
         return alarm.id
@@ -372,14 +374,24 @@ class AlarmEngine @Inject constructor(
      * the window ⇒ the backstop is (re-)armed at its end and this returns true;
      * run out ⇒ false, and the caller closes or drops it. Measured from when the
      * ring started, so neither a reboot nor a setting change buys it a fresh
-     * window — or from now, if the clock has since moved back behind that
-     * start, so a clock moved back adds at most the time already rung.
+     * window.
+     *
+     * A clock moved back behind that start is re-anchored to now and stored, so
+     * a negative age never lingers for a later re-measure to read as "a whole
+     * window left": a clock moved back adds at most the time already rung, once.
      */
-    private suspend fun rearmIfInsideWindowLocked(alarmId: Long, since: Instant): Boolean {
+    private suspend fun rearmIfInsideWindowLocked(state: AlarmRingState): Boolean {
+        val stored = state.ringingSince ?: return false
         val now = wallClock.now()
+        val since = if (now < stored) {
+            states.save(state.copy(ringingSince = now))
+            now
+        } else {
+            stored
+        }
         val silenceAfter = settings.currentDefaults().alarmSilenceAfter
         if (now - since >= silenceAfter) return false
-        scheduler.scheduleAutoSilence(minOf(since, now) + silenceAfter, alarmId)
+        scheduler.scheduleAutoSilence(since + silenceAfter, state.alarmId)
         return true
     }
 

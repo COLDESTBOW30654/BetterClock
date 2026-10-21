@@ -502,6 +502,23 @@ class TimerEngineTest {
 
     /** #17 */
     @Test
+    fun `raising silence-after keeps a session that lapsed unseen silent`(
+        @TempDir tempDir: Path,
+    ) = runTest {
+        val harness = timerEngineHarness(tempDir)
+        harness.settings.setTimerSilenceAfterMinutes(1)
+        harness.given(expiredTimer(id = 1L))
+        // The session opened ten minutes ago and no pass ran when its window ended.
+        harness.ringState.set(T0 - 10.minutes)
+
+        harness.engine.setTimerSilenceAfter(25)
+        val state = harness.engine.serviceState(alreadyAlerted = true)
+
+        assertThat(state.ring).isInstanceOf(TimerRingDecision.AutoSilenced::class.java)
+    }
+
+    /** #17 */
+    @Test
     fun `the ring session's window is the timer's silence-after setting`(
         @TempDir tempDir: Path,
     ) = runTest {

@@ -1075,6 +1075,42 @@ class AlarmEngineTest {
         assertThat(notifier.cleared).contains(1L)
     }
 
+    @Test
+    fun `a clock moved back re-anchors the ring once, so toggling the setting buys nothing`(
+        @TempDir dir: Path,
+    ) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val engine = engine(dir)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        val moved = sevenToday - 1.hours
+        wallClock.instant = moved
+
+        engine.onSystemTimeOrZoneChanged()
+        wallClock.instant = moved + 4.minutes
+        engine.setAlarmSilenceAfter(25)
+        engine.setAlarmSilenceAfter(5)
+
+        assertThat(states.state(1L).ringingSince).isEqualTo(moved)
+        assertThat(scheduler.autoSilence).isEqualTo(Registration(moved + 5.minutes, 1L))
+    }
+
+    @Test
+    fun `a backstop queued behind a raised window does not end the ring`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val engine = engine(dir)
+        engine.setAlarmSilenceAfter(5)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        wallClock.instant = sevenToday + 5.minutes
+
+        engine.setAlarmSilenceAfter(25)
+        engine.onAutoSilence(1L)
+
+        assertThat(ring.ringing.value).isEqualTo(1L)
+        assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday + 25.minutes, 1L))
+    }
+
     // --- upcoming() ---
 
     @Test

@@ -1186,11 +1186,18 @@ window from when it *started*: past it, the cycle closes as missed through
 `closeCycleLocked`; inside it, the backstop moves to the new end. A clock
 change re-measures the ring the same way before rescheduling: the backstop is a
 wall-clock registration, so a clock moved back re-arms it at most one window
-from the moved clock, and one moved forward past the window closes it. When the
-backstop fires it always closes the ring, since every writer of the window and
-every clock change has already re-armed it for the window in force. A clock
-moved back mid-ring can still add up to the time already rung, which v1's fixed
-backstop did not bound at all.
+from the moved clock, and one moved forward past the window closes it. A ring
+whose start the clock has moved back behind is re-anchored to now and stored,
+once, so a later re-measure cannot read the negative age as a whole window
+left; a clock moved back mid-ring adds at most the time already rung, which
+v1's fixed backstop did not bound at all. A backstop that fires while the ring
+is still inside the window in force (one queued behind a raised setting)
+re-arms instead of closing.
+
+The timers' setting is written through `TimerEngine.setTimerSilenceAfter()` for
+the same reason: under the engine's lock it first records a session that has
+already run out of the old window as lapsed, even one no service pass saw go
+quiet, so raising the setting cannot start it sounding again.
 
 Whenever the resolver closes a ring (a clock jumped forward, a ringing alarm
 switched off, a reboot outlasting the window), `persist` stops the ring service

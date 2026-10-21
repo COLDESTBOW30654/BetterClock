@@ -14,9 +14,11 @@ import de.jeanlucmakiola.clockula.domain.timer.TimerRing
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingPolicy
 import de.jeanlucmakiola.clockula.system.RebootRepair
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 import kotlin.time.Instant
 import javax.inject.Inject
@@ -114,6 +116,23 @@ class TimerEngine @Inject constructor(
     /** Everything the service must do, with the session anchor persisted if it changed (D15). */
     suspend fun serviceState(alreadyAlerted: Boolean): TimerServiceState =
         lock.withLock { serviceStateLocked(alreadyAlerted) }
+
+    /**
+     * Writes the timers' "Silence after". A session that has already run out of
+     * the old window is recorded as lapsed first — even when no service pass was
+     * there to see it go — so raising the setting cannot start it sounding
+     * again. Not cancellable, so the write never lands without that record.
+     */
+    suspend fun setTimerSilenceAfter(minutes: Int): Unit = withContext(NonCancellable) {
+        lock.withLock {
+            val anchor = ringState.current()
+            val now = wall.now()
+            if (anchor != null && TimerRingPolicy.isLapsed(anchor, now, settings.currentDefaults().timerSilenceAfter)) {
+                ringState.set(TimerRingPolicy.lapsedAnchor(anchor, now))
+            }
+            settings.setTimerSilenceAfterMinutes(minutes)
+        }
+    }
 
     /** Starts IDLE/EXPIRED from the configured duration, resumes PAUSED. No-op when RUNNING. */
     suspend fun start(timerId: Long): Unit = lock.withLock {
@@ -267,7 +286,7 @@ class TimerEngine @Inject constructor(
     private suspend fun dropLapsedSessionLocked() {
         val anchor = ringState.current() ?: return
         val window = settings.currentDefaults().timerSilenceAfter
-        if (wall.now() - anchor >= window) ringState.set(null)
+        if (TimerRingPolicy.isLapsed(anchor, wall.now(), window)) ringState.set(null)
     }
 
     private suspend fun serviceStateLocked(alreadyAlerted: Boolean): TimerServiceState {

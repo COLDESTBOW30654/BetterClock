@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.domain.timer
 
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 sealed interface TimerRingDecision {
@@ -35,6 +36,17 @@ data class TimerRingOutcome(
 
 /** The whole audio arbitration, as a pure function of current state (D9–D11). */
 object TimerRingPolicy {
+    /** Whether a session anchored at [soundingSince] has run out of [window] by [now]. The one rule, for every reader. */
+    fun isLapsed(soundingSince: Instant?, now: Instant, window: Duration): Boolean =
+        soundingSince != null && now - soundingSince >= window
+
+    /**
+     * What a lapsed session's anchor is stored as: moved back past the longest
+     * window there is, so it stays run out whatever "Silence after" becomes.
+     */
+    fun lapsedAnchor(soundingSince: Instant, now: Instant): Instant =
+        minOf(soundingSince, now - SilenceAfter.HARD_STOP)
+
     /**
      * [expired] is `TimerReadings.expired`'s output, so its first element is
      * already the subject (D10). Nothing here is an event: a timer suppressed
@@ -56,13 +68,11 @@ object TimerRingPolicy {
         // Auto-silence before suppression: a window that has run out stays run
         // out, and an alarm ringing over it must not hand it a fresh one.
         val window = defaults.timerSilenceAfter
-        if (soundingSince != null && now - soundingSince >= window) {
+        if (soundingSince != null && isLapsed(soundingSince, now, window)) {
             return TimerRingOutcome(
                 TimerRingDecision.AutoSilenced(subject.timer.id),
-                // Stays run out whatever "Silence after" becomes: the anchor is
-                // moved back past the longest window there is, so raising the
-                // setting later cannot start a silenced timer ringing again.
-                soundingSince = minOf(soundingSince, now - SilenceAfter.HARD_STOP),
+                // Raising the setting later cannot start a silenced timer ringing again.
+                soundingSince = lapsedAnchor(soundingSince, now),
             )
         }
 
