@@ -12,10 +12,6 @@ internal object WorldClockDefaults {
      * rather than up to a cadence late: the minute when seconds are off, the
      * second only when the user asked for them (D18, #23).
      */
-    val MinuteTick: Duration = ChronoUnit.MINUTES.duration.toKotlinDuration()
-
-    val SecondTick: Duration = ChronoUnit.SECONDS.duration.toKotlinDuration()
-
     /**
      * The unit every time on the tab is truncated to. The tick is derived from
      * it, so the readouts and the cadence cannot drift apart.

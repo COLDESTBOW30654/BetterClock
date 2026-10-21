@@ -30,8 +30,9 @@ class RealTicker @Inject constructor(private val wallClock: WallClock) : Ticker 
     /**
      * Cold and per-collector, as [ticks] is. The wait is re-measured against
      * the wall clock after every emission rather than added up, so a `delay`
-     * that ran a little long, or a wall clock that was set, is corrected on the
-     * very next boundary instead of accumulating.
+     * that ran a little long does not accumulate. A wall clock set mid-wait is
+     * only caught up after that wait ends; a caller that cannot wait that long
+     * restarts the flow on `ClockChanges`, as the world clock does.
      */
     override fun alignedTicks(unit: Duration): Flow<Unit> = flow {
         while (true) {

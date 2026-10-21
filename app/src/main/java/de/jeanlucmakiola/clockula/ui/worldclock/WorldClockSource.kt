@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,14 +40,17 @@ internal class WorldClockSource @Inject constructor(
     private val storedHomeZoneId: Flow<String?> =
         settings.defaults.map { it.homeZoneId }.distinctUntilChanged()
 
-    private val showSeconds: Flow<Boolean> =
-        settings.defaults.map { it.worldClockSeconds }.distinctUntilChanged()
+    private val showSeconds: Flow<Boolean> = settings.worldClockSeconds
 
     /**
      * The tab's state. Both the instant and the device zone are re-read on
-     * **every tick**, and [ClockChanges] is a tick of its own, so `TIME_SET`
-     * and `TIMEZONE_CHANGED` show at once rather than at the next minute, and
-     * `TIME_TICK` catches the minute up after a deep sleep stretched a `delay`.
+     * **every tick**. [ClockChanges] restarts the tick, so `TIME_SET` and
+     * `TIMEZONE_CHANGED` show at once rather than at the next minute, the next
+     * wait is measured against the clock as it now reads, and `TIME_TICK`
+     * catches the minute up after a deep sleep stretched a `delay`. It sits
+     * outside the `flatMapLatest`, so its receiver is registered once per
+     * subscription rather than once per list edit, and `onStart` lets the
+     * first state through without waiting for a broadcast.
      * `SystemEventReceiver` still needs no new branch (D2).
      *
      * The tick is aligned to the wall clock and only as fine as the readouts:
@@ -57,9 +60,14 @@ internal class WorldClockSource @Inject constructor(
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun state(): Flow<WorldClockUiState.Loaded> =
-        combine(worldClocks.worldClocks(), storedHomeZoneId, showSeconds, ::Triple)
+        combine(
+            worldClocks.worldClocks(),
+            storedHomeZoneId,
+            showSeconds,
+            clockChanges.changes().onStart { emit(Unit) },
+        ) { clocks, storedHome, seconds, _ -> Triple(clocks, storedHome, seconds) }
             .flatMapLatest { (clocks, storedHome, seconds) ->
-                merge(ticker.alignedTicks(WorldClockDefaults.tickFor(seconds)), clockChanges.changes())
+                ticker.alignedTicks(WorldClockDefaults.tickFor(seconds))
                     .map { build(clocks, storedHome, seconds) }
             }
             .distinctUntilChanged()

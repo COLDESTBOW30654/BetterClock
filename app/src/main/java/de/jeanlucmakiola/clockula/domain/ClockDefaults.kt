@@ -13,12 +13,6 @@ data class ClockDefaults(
     val timerRingtoneUri: String? = null,
     val dismissChallenge: DismissChallenge = DismissChallenge.NONE,
     val homeZoneId: String? = null,
-    /**
-     * The world clock tab's readouts to the second, with a second hand on the
-     * face. Off by default: it is the one setting that makes the tab wake every
-     * second rather than every minute.
-     */
-    val worldClockSeconds: Boolean = false,
 )
 
 /**

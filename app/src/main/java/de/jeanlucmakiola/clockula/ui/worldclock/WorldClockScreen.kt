@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -69,6 +70,8 @@ fun WorldClockScreen(
     val pillInset = LocalLivePillInset.current
     val loaded = state as? WorldClockUiState.Loaded
     val formatTime = rememberLocalTimeFormatter(withSeconds = loaded?.showSeconds == true)
+    // What TalkBack is given, always to the minute: see WorldClockRow.
+    val formatSpokenTime = rememberLocalTimeFormatter()
 
     // Saveable, not remembered: a rotation mid-confirmation must not lose the
     // question it was asking (D13).
@@ -112,7 +115,12 @@ fun WorldClockScreen(
         },
     ) {
         if (loaded != null) {
-            HomeFace(home = loaded.home, showSeconds = loaded.showSeconds, formatTime = formatTime)
+            HomeFace(
+                home = loaded.home,
+                showSeconds = loaded.showSeconds,
+                formatTime = formatTime,
+                formatSpokenTime = formatSpokenTime,
+            )
 
             if (loaded.rows.isEmpty()) {
                 EmptyWorldClocks()
@@ -128,11 +136,12 @@ fun WorldClockScreen(
                     modifier = Modifier.fillMaxWidth(),
                     rowHeight = 80.dp,
                 ) { id, position, dragHandle, isDragging ->
-                    val row = rowsById[id] ?: return@ReorderableColumn
+                    val row = rowsById.getValue(id)
                     WorldClockRow(
                         row = row,
                         position = position,
                         formatTime = formatTime,
+                        formatSpokenTime = formatSpokenTime,
                         showSeconds = loaded.showSeconds,
                         dragHandle = dragHandle,
                         isDragging = isDragging,
@@ -190,7 +199,12 @@ fun WorldClockScreen(
 }
 
 @Composable
-private fun HomeFace(home: HomeFaceState, showSeconds: Boolean, formatTime: (LocalTime) -> String) {
+private fun HomeFace(
+    home: HomeFaceState,
+    showSeconds: Boolean,
+    formatTime: (LocalTime) -> String,
+    formatSpokenTime: (LocalTime) -> String,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -213,12 +227,17 @@ private fun HomeFace(home: HomeFaceState, showSeconds: Boolean, formatTime: (Loc
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            // Spoken to the minute: with seconds on, a merged node whose text
+            // changed every second would be re-announced every second.
+            val spokenTime = formatSpokenTime(home.time)
             Text(
                 text = formatTime(home.time),
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier
+                    .padding(bottom = 8.dp)
+                    .clearAndSetSemantics { contentDescription = spokenTime },
             )
             // The face has no other label saying whose time it is, and a city
             // here is otherwise indistinguishable from a city in the list below.

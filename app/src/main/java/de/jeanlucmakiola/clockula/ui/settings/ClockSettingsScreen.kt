@@ -38,11 +38,11 @@ internal fun ClockSettingsScreen(
             position = Position.Bottom,
             trailing = {
                 Switch(
-                    checked = state.defaults.worldClockSeconds,
+                    checked = state.worldClockSeconds,
                     onCheckedChange = viewModel::onWorldClockSecondsChanged,
                 )
             },
-            onClick = { viewModel.onWorldClockSecondsChanged(!state.defaults.worldClockSeconds) },
+            onClick = { viewModel.onWorldClockSecondsChanged(!state.worldClockSeconds) },
         )
     }
 }

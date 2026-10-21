@@ -128,7 +128,7 @@ class SettingsViewModelTest {
         assertThat(defaults.snoozeLimit).isEqualTo(2)
         assertThat(defaults.volumeRampSeconds).isEqualTo(30)
         assertThat(defaults.dismissChallenge).isEqualTo(DismissChallenge.MATH)
-        assertThat(defaults.worldClockSeconds).isTrue()
+        assertThat((viewModel.state.value as SettingsUiState.Loaded).worldClockSeconds).isTrue()
     }
 
     @Test

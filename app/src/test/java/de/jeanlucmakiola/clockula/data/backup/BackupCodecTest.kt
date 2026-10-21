@@ -60,9 +60,9 @@ class BackupCodecTest {
                 timerRingtoneUri = "content://media/2",
                 dismissChallenge = DismissChallenge.HOLD,
                 homeZoneId = "America/New_York",
-                worldClockSeconds = true,
             ),
             timerPresets = listOf(1.minutes, 2.minutes, 10.minutes),
+            worldClockSeconds = true,
         ),
     )
 
@@ -267,7 +267,7 @@ class BackupCodecTest {
     @Test
     fun `a file from before show-seconds existed keeps it off`() {
         val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
-        assertThat(settings.defaults.worldClockSeconds).isFalse()
+        assertThat(settings.worldClockSeconds).isFalse()
     }
 
     @Test

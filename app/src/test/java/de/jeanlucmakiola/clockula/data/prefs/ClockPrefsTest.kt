@@ -53,7 +53,6 @@ class ClockPrefsTest {
         prefs.setTimerRingtoneUri("content://t")
         prefs.setDismissChallenge(DismissChallenge.HOLD)
         prefs.setHomeZoneId("Europe/Berlin")
-        prefs.setWorldClockSeconds(true)
 
         assertThat(prefs.defaults.first()).isEqualTo(
             ClockDefaults(
@@ -65,7 +64,6 @@ class ClockPrefsTest {
                 timerRingtoneUri = "content://t",
                 dismissChallenge = DismissChallenge.HOLD,
                 homeZoneId = "Europe/Berlin",
-                worldClockSeconds = true,
             ),
         )
     }
@@ -82,6 +80,21 @@ class ClockPrefsTest {
             expectNoEvents()
             cancel()
         }
+    }
+
+    @Test
+    fun `show-seconds round-trips without touching the clock defaults`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.defaults.test {
+            assertThat(awaitItem()).isEqualTo(ClockDefaults())
+
+            prefs.setWorldClockSeconds(true)
+
+            expectNoEvents()
+            cancel()
+        }
+        assertThat(prefs.worldClockSeconds.first()).isTrue()
     }
 
     @Test

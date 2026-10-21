@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material3.Icon
@@ -18,12 +20,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.worldclock.DayLabel
 import de.jeanlucmakiola.clockula.domain.worldclock.OffsetLabel
@@ -52,6 +56,7 @@ internal fun WorldClockRow(
     row: WorldClockRowState,
     position: Position,
     formatTime: (LocalTime) -> String,
+    formatSpokenTime: (LocalTime) -> String,
     showSeconds: Boolean,
     dragHandle: Modifier,
     isDragging: Boolean,
@@ -64,9 +69,12 @@ internal fun WorldClockRow(
     val time = row.time?.let(formatTime)
     // One sentence for TalkBack, in the order the row is read aloud in. A row
     // whose zone is gone has no time, and its summary already *is* the
-    // unknown-zone sentence, so naming it twice would be a stutter.
-    val description = if (time != null) {
-        stringResource(R.string.world_clock_row_description, row.name, time, summary)
+    // unknown-zone sentence, so naming it twice would be a stutter. Spoken to
+    // the minute even with seconds on: a description that changed every
+    // second would be re-announced every second while the row had focus.
+    val spokenTime = row.time?.let(formatSpokenTime)
+    val description = if (spokenTime != null) {
+        stringResource(R.string.world_clock_row_description, row.name, spokenTime, summary)
     } else {
         stringResource(R.string.world_clock_row_description_unknown, row.name, summary)
     }
@@ -144,6 +152,22 @@ internal fun WorldClockRow(
                     },
                     maxLines = 1,
                     softWrap = false,
+                    // Capped, and shrunk to fit the cap, so at a large font
+                    // scale the time cannot take the whole row and leave the
+                    // city name no width at all.
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = TimeMinFontSize,
+                        maxFontSize = if (showSeconds) {
+                            MaterialTheme.typography.headlineSmall.fontSize
+                        } else {
+                            MaterialTheme.typography.headlineMedium.fontSize
+                        },
+                    ),
+                    // The row's description already says the time, to the
+                    // minute; the ticking text itself stays out of the tree.
+                    modifier = Modifier
+                        .widthIn(max = TimeMaxWidth)
+                        .clearAndSetSemantics {},
                     fontWeight = FontWeight.Bold,
                     color = if (isDragging) {
                         MaterialTheme.colorScheme.primary
@@ -155,6 +179,11 @@ internal fun WorldClockRow(
         }
     }
 }
+
+/** Wide enough for "12:59:59 PM" at the default scale; the city keeps the rest. */
+private val TimeMaxWidth = 168.dp
+
+private val TimeMinFontSize = 14.sp
 
 /**
  * The offset, and the day only when it differs: "Same time as home" stands

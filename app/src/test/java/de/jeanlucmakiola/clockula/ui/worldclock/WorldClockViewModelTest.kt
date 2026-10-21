@@ -355,7 +355,7 @@ class WorldClockViewModelTest {
 
             advanceUntilIdle()
 
-            assertThat(harness.ticker.requestedUnits).containsExactly(WorldClockDefaults.MinuteTick)
+            assertThat(harness.ticker.requestedUnits).containsExactly(WorldClockDefaults.tickFor(showSeconds = false))
             assertThat(harness.ticker.requestedPeriods).isEmpty()
         }
 
@@ -376,9 +376,9 @@ class WorldClockViewModelTest {
             assertThat(harness.loaded().showSeconds).isFalse()
 
             assertThat(harness.ticker.requestedUnits).containsExactly(
-                WorldClockDefaults.MinuteTick,
-                WorldClockDefaults.SecondTick,
-                WorldClockDefaults.MinuteTick,
+                WorldClockDefaults.tickFor(showSeconds = false),
+                WorldClockDefaults.tickFor(showSeconds = true),
+                WorldClockDefaults.tickFor(showSeconds = false),
             ).inOrder()
         }
 

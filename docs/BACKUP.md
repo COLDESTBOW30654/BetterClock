@@ -145,7 +145,8 @@ Field names mirror `ClockPrefs`'/`SettingsPrefs`' own on-disk keys. Older
 files may also carry `default_timer_duration_millis`, from a default timer
 length setting that has since been removed; it is ignored on import like any
 other unknown field. Files from before `world_clock_show_seconds` existed
-import with it off, its default. Every
+import with it off, its default. It travels with the settings but is not a
+clock default: nothing an alarm or timer inherits depends on it. Every
 numeric/duration value is clamped on *apply* using the same ranges and encoding
 as the existing preference setters, never on parse.
 
