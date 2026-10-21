@@ -164,6 +164,16 @@
     <string name="challenge_math">Solve a sum</string>
     <string name="challenge_hold">Press and hold</string>
 
+    <!-- #17: how long a ring lasts before it stops on its own -->
+    <string name="settings_silence_after">Silence after</string>
+    <string name="silence_after_never">Never</string>
+    <plurals name="silence_after_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="settings_alarm_silence_after_hint">Applies to every alarm. An alarm nobody stops goes quiet after this long and counts as missed. Never still stops after an hour, so a phone left at home can\'t ring until its battery runs out.</string>
+    <string name="settings_timer_silence_after_hint">Applies to every timer. A finished timer nobody stops goes quiet after this long but stays finished, so you can still add a minute. Never still stops after an hour.</string>
+
     <!-- M5: the ringtone picker -->
     <string name="ringtone_picker_title">Alarm sound</string>
     <string name="ringtone_silent">Silent</string>

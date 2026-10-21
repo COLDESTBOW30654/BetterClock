@@ -10,6 +10,7 @@ import de.jeanlucmakiola.clockula.domain.backup.BackupContent
 import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
 import de.jeanlucmakiola.clockula.domain.backup.BackupTimer
 import de.jeanlucmakiola.clockula.domain.backup.BackupWorldClock
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import org.junit.jupiter.api.Test
@@ -60,6 +61,8 @@ class BackupCodecTest {
                 timerRingtoneUri = "content://media/2",
                 dismissChallenge = DismissChallenge.HOLD,
                 homeZoneId = "America/New_York",
+                alarmSilenceAfterMinutes = 25,
+                timerSilenceAfterMinutes = SilenceAfter.NEVER,
             ),
             timerPresets = listOf(1.minutes, 2.minutes, 10.minutes),
         ),
@@ -261,6 +264,20 @@ class BackupCodecTest {
     fun `a file without timer presets keeps the built-in ones`() {
         val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
         assertThat(settings.timerPresets).isEqualTo(TimerPresets.BUILT_IN)
+    }
+
+    @Test
+    fun `a file from before silence after keeps the ten minutes it was made with`() {
+        val defaults = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings.defaults
+        assertThat(defaults.alarmSilenceAfterMinutes).isEqualTo(10)
+        assertThat(defaults.timerSilenceAfterMinutes).isEqualTo(10)
+    }
+
+    @Test
+    fun `silence after is written under its documented keys`() {
+        val json = BackupCodec.encode(sampleContent())
+        assertThat(json).contains("\"default_alarm_silence_after_minutes\": 25")
+        assertThat(json).contains("\"default_timer_silence_after_minutes\": 0")
     }
 
     @Test

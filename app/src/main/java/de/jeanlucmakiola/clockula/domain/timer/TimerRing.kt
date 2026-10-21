@@ -5,17 +5,13 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * The timer ring's constants. Values rather than settings: v1 does not offer
- * them to the user (docs/PLAN.md §5, slice plan D11).
+ * The timer ring's constants. Values rather than settings (docs/PLAN.md §5,
+ * slice plan D11). How long an unacknowledged timer sounds before the noise
+ * stops became a setting in #17, `ClockDefaults.timerSilenceAfter`: its own
+ * rather than the alarm's, because coupling the two would make one number
+ * answer two questions.
  */
 object TimerRing {
-    /**
-     * How long an unacknowledged timer sounds before the noise stops (D11).
-     * The same value as the alarm's and its own constant, free to diverge:
-     * coupling the two would make one number answer two questions.
-     */
-    val AUTO_SILENCE_AFTER: Duration = 10.minutes
-
     /** What "+1 min" grants (D12). */
     val ADD_TIME: Duration = 1.minutes
 

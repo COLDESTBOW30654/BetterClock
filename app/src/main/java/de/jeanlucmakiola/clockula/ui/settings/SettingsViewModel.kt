@@ -142,6 +142,12 @@ class SettingsViewModel @Inject internal constructor(
     fun onDismissChallengeChanged(value: DismissChallenge) =
         viewModelScope.launch { settings.setDismissChallenge(value) }
 
+    fun onAlarmSilenceAfterChanged(minutes: Int) =
+        viewModelScope.launch { settings.setAlarmSilenceAfterMinutes(minutes) }
+
+    fun onTimerSilenceAfterChanged(minutes: Int) =
+        viewModelScope.launch { settings.setTimerSilenceAfterMinutes(minutes) }
+
     // --- the default ringtone pickers ---
 
     internal fun onOpenRingtonePicker(kind: DefaultRingtoneKind) {

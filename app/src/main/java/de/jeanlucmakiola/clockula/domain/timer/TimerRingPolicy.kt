@@ -16,7 +16,7 @@ sealed interface TimerRingDecision {
     data class Sound(
         val subjectId: Long,
         val settings: TimerSettings,
-        /** When the window closes: the session anchor + [TimerRing.AUTO_SILENCE_AFTER]. */
+        /** When the window closes: the session anchor + [ClockDefaults.timerSilenceAfter]. */
         val silenceAt: Instant,
     ) : TimerRingDecision
 }
@@ -49,7 +49,8 @@ object TimerRingPolicy {
 
         // Auto-silence before suppression: a window that has run out stays run
         // out, and an alarm ringing over it must not hand it a fresh one.
-        if (soundingSince != null && now - soundingSince >= TimerRing.AUTO_SILENCE_AFTER) {
+        val window = defaults.timerSilenceAfter
+        if (soundingSince != null && now - soundingSince >= window) {
             return TimerRingOutcome(
                 TimerRingDecision.AutoSilenced(subject.timer.id),
                 soundingSince = soundingSince,
@@ -67,13 +68,13 @@ object TimerRingPolicy {
 
         // The anchor is the instant the audio *opened*, so a second timer
         // expiring mid-session inherits the window rather than buying a fresh
-        // ten minutes (D10).
+        // one (D10).
         val anchor = soundingSince ?: now
         return TimerRingOutcome(
             TimerRingDecision.Sound(
                 subjectId = subject.timer.id,
                 settings = subject.timer.resolveSettings(defaults),
-                silenceAt = anchor + TimerRing.AUTO_SILENCE_AFTER,
+                silenceAt = anchor + window,
             ),
             soundingSince = anchor,
         )

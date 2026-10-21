@@ -1,8 +1,8 @@
 package de.jeanlucmakiola.clockula.ui.ring
 
 import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.TimerState
-import de.jeanlucmakiola.clockula.domain.timer.TimerRing
 import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
 import de.jeanlucmakiola.clockula.testing.T0
 import de.jeanlucmakiola.clockula.testing.TimerEngineHarness
@@ -35,6 +35,7 @@ class TimerRingViewModelTest {
     private fun TestScope.viewModel(harness: TimerEngineHarness) = TimerRingViewModel(
         timers = harness.timers,
         ringState = harness.ringState,
+        settings = harness.settings,
         engine = harness.engine,
         elapsed = harness.elapsed,
         wall = harness.wallClock,
@@ -124,11 +125,29 @@ class TimerRingViewModelTest {
             advanceUntilIdle()
             assertThat(viewModel.state.value).isInstanceOf(TimerRingUiState.Ringing::class.java)
 
-            harness.wallClock.advance(TimerRing.AUTO_SILENCE_AFTER + 1.seconds)
+            harness.wallClock.advance(ClockDefaults().timerSilenceAfter + 1.seconds)
             harness.ticker.tick()
             advanceUntilIdle()
 
             assertThat(harness.stored(1L)!!.state).isEqualTo(TimerState.EXPIRED)
+            assertThat(viewModel.state.value).isEqualTo(TimerRingUiState.Finished)
+        }
+
+    @Test
+    fun `the screen follows the timer's own silence-after setting`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = timerEngineHarness(tempDir)
+            harness.settings.setTimerSilenceAfterMinutes(1)
+            harness.given(expiredTimer(id = 1L))
+            harness.ringState.set(T0)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+            assertThat(viewModel.state.value).isInstanceOf(TimerRingUiState.Ringing::class.java)
+
+            harness.wallClock.advance(1.minutes + 1.seconds)
+            harness.ticker.tick()
+            advanceUntilIdle()
+
             assertThat(viewModel.state.value).isEqualTo(TimerRingUiState.Finished)
         }
 }

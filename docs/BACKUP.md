@@ -136,6 +136,8 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
   "default_timer_ringtone_uri": null,
   "default_dismiss_challenge": "NONE",
   "home_zone_id": null,
+  "default_alarm_silence_after_minutes": 10,
+  "default_timer_silence_after_minutes": 10,
   "timer_presets": [60000, 120000, 180000, 300000, 600000, 900000, 1800000, 3600000]
 }
 ```
@@ -143,8 +145,15 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
 Field names mirror `ClockPrefs`'/`SettingsPrefs`' own on-disk keys. Older
 files may also carry `default_timer_duration_millis`, from a default timer
 length setting that has since been removed; it is ignored on import like any
-other unknown field. Every
-numeric/duration value is clamped on *apply* using the same ranges and encoding
+other unknown field.
+
+`default_alarm_silence_after_minutes` and `default_timer_silence_after_minutes`
+are how long a ringing alarm or a finished timer keeps going before it stops on
+its own: whole minutes, with `0` meaning "Never" (which still stops after an
+hour). A file without them, from before the setting existed, imports as `10`,
+the value it was made with. Out-of-range values clamp to 0..60.
+
+Every numeric/duration value is clamped on *apply* using the same ranges and encoding
 as the existing preference setters, never on parse.
 
 ## Ringtone URIs

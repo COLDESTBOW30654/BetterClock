@@ -2,7 +2,9 @@ package de.jeanlucmakiola.clockula.domain.alarm
 
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.domain.Alarm
+import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.RepeatDays
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.clockula.testing.BERLIN
 import de.jeanlucmakiola.clockula.testing.alarmAt
 import de.jeanlucmakiola.clockula.testing.instantAt
@@ -28,8 +30,9 @@ class AlarmResolverTest {
         state: AlarmRingState = ringState(alarmId = alarm.id),
         now: Instant = morning,
         fireGrace: Duration = AlarmRing.FIRE_GRACE,
+        silenceAfter: Duration = ClockDefaults().alarmSilenceAfter,
     ): AlarmResolution =
-        AlarmResolver.resolve(alarm, state, now, BERLIN, AlarmRing.AUTO_SILENCE_AFTER, fireGrace)
+        AlarmResolver.resolve(alarm, state, now, BERLIN, silenceAfter, fireGrace)
 
     // --- T32–T34: the disabled and plain cases ---
 
@@ -158,7 +161,7 @@ class AlarmResolverTest {
     @Test
     fun `a ring exactly as old as the auto-silence window has timed out`() {
         val alarm = alarmAt(hour = 7, repeatDays = RepeatDays.EVERY_DAY)
-        val state = ringState(ringingSince = morning - AlarmRing.AUTO_SILENCE_AFTER)
+        val state = ringState(ringingSince = morning - ClockDefaults().alarmSilenceAfter)
 
         val resolution = resolve(alarm, state)
 
@@ -356,5 +359,54 @@ class AlarmResolverTest {
 
         assertThat(resolve(alarm, state)).isEqualTo(first)
         assertThat(state).isEqualTo(copy)
+    }
+
+    // --- #17: the window is the "Silence after" setting ---
+
+    @Test
+    fun `a longer window keeps a ring going past the default's ten minutes`() {
+        val alarm = alarmAt(hour = 7, repeatDays = RepeatDays.EVERY_DAY)
+        val state = ringState(ringingSince = morning - 20.minutes)
+
+        val resolution = resolve(alarm, state, silenceAfter = SilenceAfter.window(25))
+
+        assertThat(resolution.source).isEqualTo(FireSource.RESUMED_RING)
+        assertThat(resolution.state).isEqualTo(state)
+    }
+
+    @Test
+    fun `a shorter window closes a ring the default would still keep`() {
+        val alarm = alarmAt(hour = 7, repeatDays = RepeatDays.EVERY_DAY)
+        val state = ringState(ringingSince = morning - 2.minutes)
+
+        val resolution = resolve(alarm, state, silenceAfter = SilenceAfter.window(1))
+
+        assertThat(resolution.source).isEqualTo(FireSource.OCCURRENCE)
+        assertThat(resolution.state.ringingSince).isNull()
+    }
+
+    @Test
+    fun `Never still closes a ring at the hard stop`() {
+        val alarm = alarmAt(hour = 7, repeatDays = RepeatDays.EVERY_DAY)
+        val never = SilenceAfter.window(SilenceAfter.NEVER)
+
+        val ringing = resolve(alarm, ringState(ringingSince = morning - 59.minutes), silenceAfter = never)
+        val stopped = resolve(alarm, ringState(ringingSince = morning - 1.hours), silenceAfter = never)
+
+        assertThat(ringing.source).isEqualTo(FireSource.RESUMED_RING)
+        assertThat(stopped.state.ringingSince).isNull()
+    }
+
+    @Test
+    fun `a late snooze is kept for as long as the window the user chose`() {
+        val alarm = alarmAt(hour = 7, repeatDays = RepeatDays.EVERY_DAY)
+        val snoozedUntil = morning - 20.minutes
+        val state = ringState(snoozedUntil = snoozedUntil, snoozeCount = 1)
+
+        val kept = resolve(alarm, state, silenceAfter = SilenceAfter.window(25))
+        val dropped = resolve(alarm, state, silenceAfter = SilenceAfter.window(15))
+
+        assertThat(kept.nextFire to kept.source).isEqualTo(snoozedUntil to FireSource.SNOOZE)
+        assertThat(dropped.state.snoozedUntil).isNull()
     }
 }

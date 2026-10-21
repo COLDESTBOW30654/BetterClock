@@ -266,7 +266,8 @@ class TimerEngine @Inject constructor(
      */
     private suspend fun dropLapsedSessionLocked() {
         val anchor = ringState.current() ?: return
-        if (wall.now() - anchor >= TimerRing.AUTO_SILENCE_AFTER) ringState.set(null)
+        val window = settings.currentDefaults().timerSilenceAfter
+        if (wall.now() - anchor >= window) ringState.set(null)
     }
 
     private suspend fun serviceStateLocked(alreadyAlerted: Boolean): TimerServiceState {

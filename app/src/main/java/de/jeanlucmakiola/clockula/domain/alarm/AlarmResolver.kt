@@ -27,6 +27,10 @@ data class AlarmResolution(
  *
  * The precedence is fixed and total: disabled, then ringing, then snoozed, then
  * the natural occurrence.
+ *
+ * `autoSilenceAfter` is the "Silence after" setting's window
+ * (`ClockDefaults.alarmSilenceAfter`). It has no default, so no caller can
+ * measure a ring against a window the user did not choose.
  */
 object AlarmResolver {
     fun resolve(
@@ -34,7 +38,7 @@ object AlarmResolver {
         state: AlarmRingState,
         now: Instant,
         zone: ZoneId,
-        autoSilenceAfter: Duration = AlarmRing.AUTO_SILENCE_AFTER,
+        autoSilenceAfter: Duration,
         fireGrace: Duration = AlarmRing.FIRE_GRACE,
     ): AlarmResolution {
         // 1. Disabled: every volatile field goes, except the dismissal watermark

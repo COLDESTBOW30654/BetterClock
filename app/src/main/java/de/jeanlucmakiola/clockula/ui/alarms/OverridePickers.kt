@@ -5,6 +5,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.floret.components.OptionPicker
 
 /**
@@ -65,6 +66,35 @@ internal fun challengeText(challenge: DismissChallenge): String = stringResource
         DismissChallenge.MATH -> R.string.challenge_math
         DismissChallenge.HOLD -> R.string.challenge_hold
     },
+)
+
+/** [SilenceAfter.NEVER] is "Never" in words, never "0 minutes". */
+@Composable
+internal fun silenceAfterText(minutes: Int): String = if (minutes == SilenceAfter.NEVER) {
+    stringResource(R.string.silence_after_never)
+} else {
+    pluralStringResource(R.plurals.silence_after_minutes, minutes, minutes)
+}
+
+/**
+ * "Silence after" is app-wide only (#17): no alarm or timer overrides it, so
+ * this picker never offers "App default". It shares the overrides' shape so
+ * the settings screens' pickers all look and behave alike.
+ */
+@Composable
+internal fun SilenceAfterPicker(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) = OverridePicker(
+    title = stringResource(R.string.settings_silence_after),
+    options = SilenceAfter.CHOICES,
+    stored = selected,
+    default = selected,
+    text = { silenceAfterText(it) },
+    onSelect = { it?.let(onSelect) },
+    onDismiss = onDismiss,
+    includeAppDefault = false,
 )
 
 @Composable
