@@ -229,6 +229,9 @@ class SettingsViewModel @Inject internal constructor(
             DefaultRingtoneKind.TIMER -> timerRingtoneUri
         }
 
+    fun onWorldClockSecondsChanged(enabled: Boolean) =
+        viewModelScope.launch { settings.setWorldClockSeconds(enabled) }
+
     // --- the home time-zone picker ---
 
     fun onOpenHomeZonePicker() {

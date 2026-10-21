@@ -355,12 +355,36 @@ class WorldClockViewModelTest {
 
             advanceUntilIdle()
 
-            assertThat(harness.ticker.requestedPeriods).contains(WorldClockDefaults.Tick)
+            assertThat(harness.ticker.requestedUnits).containsExactly(WorldClockDefaults.MinuteTick)
+            assertThat(harness.ticker.requestedPeriods).isEmpty()
         }
 
-    /** §5.9 #20 */
+    /** #23: the tab wakes every second only while the user asked for seconds. */
     @Test
-    fun `a second of wall clock moves the face and leaves the rows alone`(@TempDir tempDir: Path) =
+    fun `turning seconds on and off moves the cadence with it`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(worldClockHarness(tempDir))
+            advanceUntilIdle()
+            assertThat(harness.loaded().showSeconds).isFalse()
+
+            harness.settings.setWorldClockSeconds(true)
+            advanceUntilIdle()
+            assertThat(harness.loaded().showSeconds).isTrue()
+
+            harness.settings.setWorldClockSeconds(false)
+            advanceUntilIdle()
+            assertThat(harness.loaded().showSeconds).isFalse()
+
+            assertThat(harness.ticker.requestedUnits).containsExactly(
+                WorldClockDefaults.MinuteTick,
+                WorldClockDefaults.SecondTick,
+                WorldClockDefaults.MinuteTick,
+            ).inOrder()
+        }
+
+    /** #23 */
+    @Test
+    fun `with seconds off a second of wall clock changes nothing`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val harness = collecting(
                 worldClockHarness(tempDir, dao = FakeWorldClockDao(storedClocks(1))),
@@ -372,9 +396,27 @@ class WorldClockViewModelTest {
             harness.ticker.tick()
             advanceUntilIdle()
 
+            assertThat(harness.loaded()).isEqualTo(before)
+        }
+
+    /** §5.9 #20, with #23's seconds on. */
+    @Test
+    fun `a second of wall clock moves the face and the rows when seconds are on`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(
+                worldClockHarness(tempDir, dao = FakeWorldClockDao(storedClocks(1))),
+            )
+            harness.settings.setWorldClockSeconds(true)
+            advanceUntilIdle()
+            val before = harness.loaded()
+
+            harness.wallClock.advance(1.seconds)
+            harness.ticker.tick()
+            advanceUntilIdle()
+
             val after = harness.loaded()
             assertThat(after.home.time).isEqualTo(before.home.time.plusSeconds(1))
-            assertThat(after.rows).isEqualTo(before.rows)
+            assertThat(after.rows.single().time).isEqualTo(before.rows.single().time?.plusSeconds(1))
         }
 
     /** §5.9 #21 */

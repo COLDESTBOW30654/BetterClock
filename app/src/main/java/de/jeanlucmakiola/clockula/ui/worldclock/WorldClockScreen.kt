@@ -67,8 +67,8 @@ fun WorldClockScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picker by viewModel.picker.collectAsStateWithLifecycle()
     val pillInset = LocalLivePillInset.current
-    val formatTime = rememberLocalTimeFormatter()
     val loaded = state as? WorldClockUiState.Loaded
+    val formatTime = rememberLocalTimeFormatter(withSeconds = loaded?.showSeconds == true)
 
     // Saveable, not remembered: a rotation mid-confirmation must not lose the
     // question it was asking (D13).
@@ -112,7 +112,7 @@ fun WorldClockScreen(
         },
     ) {
         if (loaded != null) {
-            HomeFace(home = loaded.home, formatTime = formatTime)
+            HomeFace(home = loaded.home, showSeconds = loaded.showSeconds, formatTime = formatTime)
 
             if (loaded.rows.isEmpty()) {
                 EmptyWorldClocks()
@@ -184,7 +184,7 @@ fun WorldClockScreen(
 }
 
 @Composable
-private fun HomeFace(home: HomeFaceState, formatTime: (LocalTime) -> String) {
+private fun HomeFace(home: HomeFaceState, showSeconds: Boolean, formatTime: (LocalTime) -> String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -195,6 +195,7 @@ private fun HomeFace(home: HomeFaceState, formatTime: (LocalTime) -> String) {
         WorldClockFace(
             time = home.time,
             dayFraction = home.dayFraction,
+            showSecondHand = showSeconds,
             modifier = Modifier.padding(bottom = 12.dp),
         )
         // One TalkBack stop for the time and whose time it is ("14:05, Home,

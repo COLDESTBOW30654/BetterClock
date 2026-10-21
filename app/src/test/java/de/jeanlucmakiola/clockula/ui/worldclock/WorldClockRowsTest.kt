@@ -11,14 +11,15 @@ import de.jeanlucmakiola.clockula.testing.UTC_ZONE
 import org.junit.jupiter.api.Test
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
- * §5.7 — 18 cases. The tab as pure data: the row's name, its offset and day
- * relative to **home**, the truncation that makes the 200 ms tick cheap (D18),
- * and the row whose zone the device no longer knows (D14).
+ * §5.7 — 18 cases, and #23's seconds. The tab as pure data: the row's name,
+ * its offset and day relative to **home**, the truncation to the unit the tab
+ * ticks in (D18), and the row whose zone the device no longer knows (D14).
  */
 class WorldClockRowsTest {
 
@@ -59,7 +60,8 @@ class WorldClockRowsTest {
         homeZone: ZoneId = BERLIN,
         now: Instant = T0,
         zoneNames: Map<String, String?> = emptyMap(),
-    ) = WorldClockRows.from(clocks, homeZone, now, entries, zoneNames)
+        showSeconds: Boolean = false,
+    ) = WorldClockRows.from(clocks, homeZone, now, entries, zoneNames, showSeconds)
 
     // --- from ---
 
@@ -149,6 +151,29 @@ class WorldClockRowsTest {
         assertThat(after).isEqualTo(before)
     }
 
+    /** #23 */
+    @Test
+    fun `with seconds on a row's time carries the second`() {
+        val clocks = listOf(clock(zoneId = newYork))
+
+        val before = rows(clocks, now = T0, showSeconds = true).single()
+        val after = rows(clocks, now = T0 + 1.seconds, showSeconds = true).single()
+
+        assertThat(before.time).isEqualTo(LocalTime.of(17, 13, 20))
+        assertThat(after.time).isEqualTo(LocalTime.of(17, 13, 21))
+    }
+
+    /** #23 */
+    @Test
+    fun `with seconds on the millisecond is still dropped`() {
+        val clocks = listOf(clock(zoneId = newYork))
+
+        val before = rows(clocks, now = T0, showSeconds = true)
+        val after = rows(clocks, now = T0 + 999.milliseconds, showSeconds = true)
+
+        assertThat(after).isEqualTo(before)
+    }
+
     /** §5.7 #10 */
     @Test
     fun `the truncation does not freeze the row`() {
@@ -217,11 +242,19 @@ class WorldClockRowsTest {
 
     /** §5.7 #16 */
     @Test
-    fun `the hero face is home, to the second`() {
+    fun `the hero face is home, to the minute`() {
         val home = WorldClockRows.home(BERLIN, T0, entries, emptyMap())
 
         assertThat(home.zoneId).isEqualTo(berlin)
         assertThat(home.city).isEqualTo("Berlin")
+        assertThat(home.time).isEqualTo(LocalTime.of(23, 13))
+    }
+
+    /** #23 */
+    @Test
+    fun `with seconds on the hero face is home to the second`() {
+        val home = WorldClockRows.home(BERLIN, T0 + 400.milliseconds, entries, emptyMap(), showSeconds = true)
+
         assertThat(home.time).isEqualTo(LocalTime.of(23, 13, 20))
     }
 

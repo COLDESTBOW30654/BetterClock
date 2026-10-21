@@ -119,6 +119,7 @@ class SettingsViewModelTest {
         viewModel.onSnoozeLimitChanged(2)
         viewModel.onVolumeRampChanged(30)
         viewModel.onDismissChallengeChanged(DismissChallenge.MATH)
+        viewModel.onWorldClockSecondsChanged(true)
         advanceUntilIdle()
 
         val defaults = (viewModel.state.value as SettingsUiState.Loaded).defaults
@@ -127,6 +128,7 @@ class SettingsViewModelTest {
         assertThat(defaults.snoozeLimit).isEqualTo(2)
         assertThat(defaults.volumeRampSeconds).isEqualTo(30)
         assertThat(defaults.dismissChallenge).isEqualTo(DismissChallenge.MATH)
+        assertThat(defaults.worldClockSeconds).isTrue()
     }
 
     @Test

@@ -37,22 +37,26 @@ internal class WorldClockSource @Inject constructor(
     private val storedHomeZoneId: Flow<String?> =
         settings.defaults.map { it.homeZoneId }.distinctUntilChanged()
 
+    private val showSeconds: Flow<Boolean> =
+        settings.defaults.map { it.worldClockSeconds }.distinctUntilChanged()
+
     /**
      * The tab's state. Both the instant and the device zone are re-read on
      * **every tick**, which is what makes `TIME_SET` and `TIMEZONE_CHANGED`
      * free: the tab self-heals within one tick and `SystemEventReceiver` needs
      * no new branch (D2).
      *
-     * The cost of a 200 ms cadence is paid back by the state being stable —
-     * the face is truncated to the second and the rows to the minute — so
-     * `distinctUntilChanged` collapses five emissions a second into about one
-     * (D18).
+     * The tick is aligned to the wall clock and only as fine as the readouts:
+     * once a minute, or once a second when the user turned seconds on (#23).
+     * Everything shown is truncated to that same unit, so each tick is one new
+     * state and `distinctUntilChanged` only drops the odd early wake (D18).
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun state(): Flow<WorldClockUiState.Loaded> =
-        combine(worldClocks.worldClocks(), storedHomeZoneId, ::Pair)
-            .flatMapLatest { (clocks, storedHome) ->
-                ticker.ticks(WorldClockDefaults.Tick).map { build(clocks, storedHome) }
+        combine(worldClocks.worldClocks(), storedHomeZoneId, showSeconds, ::Triple)
+            .flatMapLatest { (clocks, storedHome, seconds) ->
+                ticker.alignedTicks(WorldClockDefaults.tickFor(seconds))
+                    .map { build(clocks, storedHome, seconds) }
             }
             .distinctUntilChanged()
 
@@ -101,6 +105,7 @@ internal class WorldClockSource @Inject constructor(
     private suspend fun build(
         clocks: List<WorldClock>,
         storedHome: String?,
+        showSeconds: Boolean,
     ): WorldClockUiState.Loaded {
         val now = wallClock.now()
         val homeZone = HomeZone.resolve(storedHome, zones.current())
@@ -112,9 +117,10 @@ internal class WorldClockSource @Inject constructor(
         val entries = directory.entriesFor(zoneIds)
         val zoneNames = directory.displayNamesOf(zoneIds, now)
         return WorldClockUiState.Loaded(
-            home = WorldClockRows.home(homeZone, now, entries, zoneNames),
-            rows = WorldClockRows.from(clocks, homeZone, now, entries, zoneNames),
+            home = WorldClockRows.home(homeZone, now, entries, zoneNames, showSeconds),
+            rows = WorldClockRows.from(clocks, homeZone, now, entries, zoneNames, showSeconds),
             canAdd = clocks.size < WorldClocks.MAX,
+            showSeconds = showSeconds,
         )
     }
 

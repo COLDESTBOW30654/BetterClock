@@ -60,6 +60,7 @@ class BackupCodecTest {
                 timerRingtoneUri = "content://media/2",
                 dismissChallenge = DismissChallenge.HOLD,
                 homeZoneId = "America/New_York",
+                worldClockSeconds = true,
             ),
             timerPresets = listOf(1.minutes, 2.minutes, 10.minutes),
         ),
@@ -261,6 +262,17 @@ class BackupCodecTest {
     fun `a file without timer presets keeps the built-in ones`() {
         val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
         assertThat(settings.timerPresets).isEqualTo(TimerPresets.BUILT_IN)
+    }
+
+    @Test
+    fun `a file from before show-seconds existed keeps it off`() {
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        assertThat(settings.defaults.worldClockSeconds).isFalse()
+    }
+
+    @Test
+    fun `show-seconds is written under its preference key`() {
+        assertThat(BackupCodec.encode(sampleContent())).contains("\"world_clock_show_seconds\": true")
     }
 
     @Test

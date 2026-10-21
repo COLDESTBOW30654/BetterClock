@@ -44,7 +44,8 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   device's time-zone database, searchable in your language. Each city shows
   the offset from your time and whether it's a different day there. Reorder
   them by dragging or with a screen reader, and set a home time zone or follow
-  the device.
+  the device. "Display time with seconds" in Settings > Clock adds seconds to
+  every time on the tab and a second hand to the face.
 - A live pill that shows whatever is counting from every tab.
 - Swipe between tabs on phones. Tablets and foldables get a side rail.
 - Other apps can set, show, snooze and dismiss alarms and timers through

@@ -65,11 +65,13 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
         store.flow(ClockPrefs.alarmRingtoneUri),
         store.flow(ClockPrefs.timerRingtoneUri),
         store.flow(ClockPrefs.homeZoneId),
-    ) { partial, alarmRingtoneUri, timerRingtoneUri, homeZoneId ->
+        store.flow(ClockPrefs.worldClockSeconds),
+    ) { partial, alarmRingtoneUri, timerRingtoneUri, homeZoneId, worldClockSeconds ->
         partial.copy(
             alarmRingtoneUri = alarmRingtoneUri,
             timerRingtoneUri = timerRingtoneUri,
             homeZoneId = homeZoneId,
+            worldClockSeconds = worldClockSeconds,
         )
     }.distinctUntilChanged()
 
@@ -92,6 +94,7 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
             prefs[ClockPrefs.timerRingtoneUri] = backup.defaults.timerRingtoneUri
             prefs[ClockPrefs.dismissChallenge] = backup.defaults.dismissChallenge
             prefs[ClockPrefs.homeZoneId] = backup.defaults.homeZoneId
+            prefs[ClockPrefs.worldClockSeconds] = backup.defaults.worldClockSeconds
             prefs[TimerPrefs.presets] = backup.timerPresets
         }
     }
@@ -112,6 +115,8 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
         store.set(ClockPrefs.dismissChallenge, challenge)
 
     suspend fun setHomeZoneId(zoneId: String?) = store.set(ClockPrefs.homeZoneId, zoneId)
+
+    suspend fun setWorldClockSeconds(enabled: Boolean) = store.set(ClockPrefs.worldClockSeconds, enabled)
 
     // --- timer presets (M6) ---
 
