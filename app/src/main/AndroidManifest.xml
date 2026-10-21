@@ -183,6 +183,18 @@
             android:taskAffinity=""
             android:turnScreenOn="true" />
 
+        <!-- The timer's ring screen: the alarm's window settings, opened by the
+             expired-timer notification's full-screen intent (issue #15). -->
+        <activity
+            android:name=".ui.ring.TimerRingActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showOnLockScreen="true"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true" />
+
         <!-- The ring itself. systemExempted per D17: not mediaPlayback (an alarm
              is not the user's media session) and emphatically not shortService,
              which caps at ~3 minutes against a 10-minute ring window. -->

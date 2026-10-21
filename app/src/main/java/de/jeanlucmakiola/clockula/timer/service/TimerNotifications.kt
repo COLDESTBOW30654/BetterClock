@@ -16,6 +16,7 @@ import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationAction
 import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationState
 import de.jeanlucmakiola.clockula.timer.TimerIntents
 import de.jeanlucmakiola.clockula.timer.receiver.TimerActionReceiver
+import de.jeanlucmakiola.clockula.ui.ring.TimerRingActivity
 
 /**
  * One channel and one id for however many timers: the foreground service's
@@ -30,8 +31,19 @@ object TimerNotifications {
 
     const val TIMER_CHANNEL_ID: String = "timers"
 
-    /** One notification for every timer (D17), so one id. */
+    /** One notification for every timer (D17), so one id at a time — of these two. */
     const val TIMER_NOTIFICATION_ID: Int = 1_002
+
+    /**
+     * The id an expiry's alerting post swaps to, and back from on the next one.
+     * SystemUI launches a full-screen intent only for a newly *posted*
+     * notification, and an expiry is otherwise an update of the countdown's.
+     */
+    const val TIMER_ALERT_NOTIFICATION_ID: Int = 1_004
+
+    /** The id an alerting post goes up under when [current] is on screen. */
+    fun alertingIdAfter(current: Int): Int =
+        if (current == TIMER_NOTIFICATION_ID) TIMER_ALERT_NOTIFICATION_ID else TIMER_NOTIFICATION_ID
 
     /** Idempotent; called from the app class on every start. */
     fun createChannel(context: Context) {
@@ -75,8 +87,12 @@ object TimerNotifications {
             .setContentIntent(showPendingIntent(context))
             .build()
 
-    /** The subject, and a count. Two quick actions; the app row also offers subtraction. */
-    fun timer(context: Context, state: TimerNotificationState): Notification {
+    /**
+     * The subject, and a count. Two quick actions; the app row also offers
+     * subtraction. An expiry's one alerting post also opens [TimerRingActivity]
+     * over the lock screen when [fullScreen] allows it.
+     */
+    fun timer(context: Context, state: TimerNotificationState, fullScreen: Boolean): Notification {
         val builder = NotificationCompat.Builder(context, TIMER_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(
@@ -130,6 +146,11 @@ object TimerNotifications {
             builder.setShowWhen(false).setContentText(bodyFor(context, state))
         }
 
+        if (fullScreen && state.mode == TimerMode.EXPIRED && !state.alertOnce) {
+            builder.setPriority(NotificationCompat.PRIORITY_MAX)
+                .setFullScreenIntent(ringPendingIntent(context), true)
+        }
+
         state.actions.forEach { action ->
             builder.addAction(
                 R.drawable.ic_notification,
@@ -176,6 +197,14 @@ object TimerNotifications {
         Intent(context, MainActivity::class.java)
             .setAction(TimerIntents.ACTION_SHOW_TIMERS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PENDING_INTENT_FLAGS,
+    )
+
+    private fun ringPendingIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+        context,
+        TimerIntents.REQUEST_RING,
+        Intent(context, TimerRingActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         PENDING_INTENT_FLAGS,
     )
 

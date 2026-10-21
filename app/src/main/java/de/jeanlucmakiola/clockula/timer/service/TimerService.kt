@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.AndroidEntryPoint
+import de.jeanlucmakiola.clockula.alarm.AlarmCapabilities
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.domain.ring.RingFallbackPolicy
@@ -71,6 +72,9 @@ class TimerService : Service() {
     @Inject
     lateinit var settings: SettingsPrefs
 
+    @Inject
+    lateinit var capabilities: AlarmCapabilities
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val audio by lazy { RingAudioPlayer(this) }
@@ -104,6 +108,13 @@ class TimerService : Service() {
      * chronometer and both buttons — until the collector's next pass (D6).
      */
     private var wentForeground: Boolean = false
+
+    /**
+     * The id the notification is up under. An alerting post moves it to the
+     * other of the two, so an expiry is a *new* notification and its
+     * full-screen intent fires — every other post keeps it where it is.
+     */
+    private var notificationId: Int = TimerNotifications.TIMER_NOTIFICATION_ID
 
     /** The last start command's id, so [stop] can decline to die on a newer one. */
     private var lastStartId: Int = 0
@@ -170,7 +181,7 @@ class TimerService : Service() {
         }
 
         applyRing(state.ring)
-        post(notification)
+        post(notification, sounding = state.ring is TimerRingDecision.Sound)
         scheduleDelays(state)
         progressRefresh?.cancel()
         progressRefresh = if (notification.mode == TimerMode.RUNNING) {
@@ -239,9 +250,20 @@ class TimerService : Service() {
         }
     }
 
-    private fun post(state: TimerNotificationState) {
-        if (!state.alertOnce) alreadyAlerted = true
-        startForeground(TimerNotifications.timer(this, state))
+    private fun post(state: TimerNotificationState, sounding: Boolean) {
+        var fullScreen = false
+        if (!state.alertOnce) {
+            alreadyAlerted = true
+            // Moving the foreground notification to a new id removes the old one,
+            // so the user still sees one notification.
+            notificationId = TimerNotifications.alertingIdAfter(notificationId)
+            // Only a sounding timer opens its ring screen: one suppressed by a
+            // ringing alarm would cover the alarm's screen (D9), and one that
+            // auto-silenced before a process restart would wake the display for
+            // nothing (D11).
+            fullScreen = sounding && capabilities.snapshot().canUseFullScreenIntent
+        }
+        startForeground(TimerNotifications.timer(this, state, fullScreen))
     }
 
     /**
@@ -279,12 +301,12 @@ class TimerService : Service() {
             // ringing service: an app holding an exact-alarm permission,
             // continuing an alarm-shaped event in the background (D6).
             startForeground(
-                TimerNotifications.TIMER_NOTIFICATION_ID,
+                notificationId,
                 notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
             )
         } else {
-            startForeground(TimerNotifications.TIMER_NOTIFICATION_ID, notification)
+            startForeground(notificationId, notification)
         }
     }
 
@@ -314,7 +336,11 @@ class TimerService : Service() {
         stopForeground(STOP_FOREGROUND_REMOVE)
         // The placeholder is posted before anything is read, so a service that
         // starts with nothing active must take its own notification with it.
-        NotificationManagerCompat.from(this).cancel(TimerNotifications.TIMER_NOTIFICATION_ID)
+        NotificationManagerCompat.from(this).apply {
+            cancel(TimerNotifications.TIMER_NOTIFICATION_ID)
+            cancel(TimerNotifications.TIMER_ALERT_NOTIFICATION_ID)
+        }
+        notificationId = TimerNotifications.TIMER_NOTIFICATION_ID
         wentForeground = false
         // Not `stopSelf()`: resetting the last timer and immediately starting a
         // new one delivers a start command to this still-live instance, and

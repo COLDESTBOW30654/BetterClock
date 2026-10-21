@@ -33,8 +33,10 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   can't silence an alarm.
 - **Timers.** Run several at once, each with its own label, length and sound,
   set from a keypad with saved presets. Pause, resume, reset and +1 min work
-  from the timer, from the live pill and from the notification. Timers keep
-  counting through a reboot and aren't affected by changes to the clock.
+  from the timer, from the live pill and from the notification. A finished
+  timer turns the screen on and opens over the lock screen with Stop and
+  +1 min. Timers keep counting through a reboot and aren't affected by changes
+  to the clock.
 - **Stopwatch** with laps, the fastest and slowest marked, and Lap and Pause
   in the notification. It keeps counting while the app is closed.
 - **World clock.** An analog face for your own time, plus cities from the

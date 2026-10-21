@@ -109,10 +109,12 @@ class AlarmRingService : Service() {
     /**
      * The placeholder the service goes foreground with immediately; [ring]
      * replaces it with the alarm's own notification as soon as the session is
-     * read. Same channel and same id, so the user sees one notification.
+     * read. Same channel and same id, so the user sees one notification — and
+     * the placeholder is the first post, so it is the one that opens the ring
+     * screen.
      */
     private fun startForegroundPreparing() {
-        startForeground(RingNotifications.preparing(this))
+        startForeground(RingNotifications.preparing(this, presentation()))
     }
 
     private fun startForeground(session: RingSession) {
@@ -120,10 +122,12 @@ class AlarmRingService : Service() {
             RingNotifications.ringing(
                 context = this,
                 alarm = session.alarm,
-                presentation = RingPresentationPolicy.forCapabilities(capabilities.snapshot()),
+                presentation = presentation(),
             ),
         )
     }
+
+    private fun presentation() = RingPresentationPolicy.forCapabilities(capabilities.snapshot())
 
     private fun startForeground(notification: Notification) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

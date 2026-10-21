@@ -24,6 +24,7 @@ object TimerIntents {
     const val REQUEST_RESUME: Int = 14
     const val REQUEST_RESET: Int = 15
     const val REQUEST_ADD_TIME: Int = 16
+    const val REQUEST_RING: Int = 17
 
     val ALL_REQUEST_CODES: List<Int> = listOf(
         REQUEST_EXPIRY,
@@ -32,6 +33,7 @@ object TimerIntents {
         REQUEST_RESUME,
         REQUEST_RESET,
         REQUEST_ADD_TIME,
+        REQUEST_RING,
     )
 
     /** base * 100_000 + (timerId % 100_000) — the stride `RingNotifications` already uses. */
