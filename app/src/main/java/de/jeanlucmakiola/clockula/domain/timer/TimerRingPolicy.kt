@@ -68,7 +68,7 @@ object TimerRingPolicy {
         // Auto-silence before suppression: a window that has run out stays run
         // out, and an alarm ringing over it must not hand it a fresh one.
         val window = defaults.timerSilenceAfter
-        if (soundingSince != null && isLapsed(soundingSince, now, window)) {
+        if (soundingSince != null && now - soundingSince >= window) {
             return TimerRingOutcome(
                 TimerRingDecision.AutoSilenced(subject.timer.id),
                 // Raising the setting later cannot start a silenced timer ringing again.

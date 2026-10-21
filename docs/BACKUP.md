@@ -151,8 +151,8 @@ other unknown field.
 are how long a ringing alarm or a finished timer keeps going before it stops on
 its own: whole minutes, with `0` meaning "Never" (which still stops after an
 hour). A file without them, from before the setting existed, imports as `10`,
-the value it was made with. A value over 60 reads as 60 (which is what Never
-rings for anyway); a negative one reads as the default, 10.
+the value it was made with. A value of 60 or more reads as 0, "Never" (which
+rings for that long anyway); a negative one reads as the default, 10.
 
 Every numeric/duration value is clamped on *apply* using the same ranges and encoding
 as the existing preference setters, never on parse.

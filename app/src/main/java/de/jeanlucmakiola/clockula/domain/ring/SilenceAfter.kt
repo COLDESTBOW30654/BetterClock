@@ -44,13 +44,14 @@ object SilenceAfter {
 
     /**
      * What a stored value is read and written as, from a picker, a hand-edited
-     * file or a backup. Too long is the hard stop, which is what it would ring
-     * for anyway. Negative is nothing anyone chose, so it is the default rather
+     * file or a backup. The hard stop or longer is "Never", which rings that
+     * long anyway, so the picker never shows two names for one window. Negative is nothing anyone chose, so it is the default rather
      * than the clamp's floor, which would be "Never".
      */
     fun sanitise(minutes: Int): Int = when {
         minutes < MINUTES.first -> DEFAULT_MINUTES
-        else -> minutes.coerceAtMost(MINUTES.last)
+        minutes >= HARD_STOP_MINUTES -> NEVER
+        else -> minutes
     }
 
     /** The ring window [minutes] stands for, sanitised first so the engines never see an unofferable value. */
