@@ -224,4 +224,12 @@ class ZoneCatalogTest {
 
         assertThat(picked).containsExactly("Europe/Kyiv")
     }
+
+    @Test
+    fun `a city id is a region id or UTC, never an offset or abbreviation`() {
+        assertThat(ZoneCatalog.isCityId("Asia/Tokyo")).isTrue()
+        assertThat(ZoneCatalog.isCityId("UTC")).isTrue()
+        assertThat(ZoneCatalog.isCityId("Etc/GMT-9")).isFalse()
+        assertThat(ZoneCatalog.isCityId("CET")).isFalse()
+    }
 }

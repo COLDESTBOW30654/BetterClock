@@ -256,4 +256,13 @@ class WorldClockRowsTest {
         assertThat(local.time).isEqualTo(LocalTime.of(7, 0))
         assertThat(local.known).isTrue()
     }
+
+    @Test
+    fun `a device set by UTC offset names the local row by its real offset`() {
+        // Etc/GMT-9 is UTC+9: the id's sign is reversed, so its last segment is no name.
+        val local = WorldClockRows.local(ZoneId.of("Etc/GMT-9"), BERLIN, january, entries, emptyMap())
+
+        assertThat(local.name).isEqualTo("GMT+9")
+        assertThat(local.offset).isEqualTo(OffsetLabel.Ahead(8, 0))
+    }
 }

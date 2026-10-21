@@ -68,6 +68,13 @@ object ZoneCatalog {
     fun sorted(entries: List<ZoneEntry>): List<ZoneEntry> =
         entries.sortedWith(compareBy({ ZoneSearch.fold(it.city) }, { it.zoneId }))
 
+    /**
+     * True for an id named after a place (`Asia/Tokyo`) or for [UTC]; false for
+     * the offset and abbreviation ids tzdata also lists (`Etc/GMT-9`, `CET`),
+     * whose last segment is no city and, for `Etc/GMT±n`, has the sign reversed.
+     */
+    fun isCityId(zoneId: String): Boolean = zoneId == UTC || isRegionId(zoneId)
+
     private fun isRegionId(zoneId: String): Boolean =
         zoneId.contains('/') && zoneId.substringBefore('/') in REGIONS
 }

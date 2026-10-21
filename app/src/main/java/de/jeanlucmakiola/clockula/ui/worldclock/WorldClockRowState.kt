@@ -100,7 +100,11 @@ internal object WorldClockRows {
     /**
      * The automatic local clock's row for [deviceZone], read against home like
      * any other row. Its [WorldClockRowState.id] is [LOCAL_ROW_ID], which no
-     * stored row can have, and it never carries a user label.
+     * stored row can have.
+     *
+     * A device set by UTC offset rather than by city (Android 13+ offers it)
+     * reports an id like `Etc/GMT-9`, whose last segment is no city and has
+     * its sign reversed, so such a row is named by its offset ("GMT+9").
      */
     fun local(
         deviceZone: ZoneId,
@@ -108,13 +112,20 @@ internal object WorldClockRows {
         now: Instant,
         entries: Map<String, ZoneEntry>,
         zoneNames: Map<String, String?>,
-    ): WorldClockRowState = from(
-        clocks = listOf(WorldClock(id = LOCAL_ROW_ID, zoneId = deviceZone.id, label = null, sortOrder = 0)),
-        homeZone = homeZone,
-        now = now,
-        entries = entries,
-        zoneNames = zoneNames,
-    ).single()
+    ): WorldClockRowState {
+        val name = if (ZoneCatalog.isCityId(deviceZone.id)) {
+            null
+        } else {
+            ZoneOffsetFormat.gmtLabel(ZoneComparisons.utcOffsetMinutes(deviceZone, now))
+        }
+        return from(
+            clocks = listOf(WorldClock(id = LOCAL_ROW_ID, zoneId = deviceZone.id, label = name, sortOrder = 0)),
+            homeZone = homeZone,
+            now = now,
+            entries = entries,
+            zoneNames = zoneNames,
+        ).single()
+    }
 
     /** Room ids start at 1, so a row with this id is never a stored one. */
     const val LOCAL_ROW_ID: Long = -1L

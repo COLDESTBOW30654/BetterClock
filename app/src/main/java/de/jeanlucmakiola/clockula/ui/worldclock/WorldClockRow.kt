@@ -147,9 +147,14 @@ internal fun LocalClockRow(
     // "Local time · 7 hours ahead": the label is what tells it apart from a
     // saved city, so it leads the summary rather than hiding in a glyph.
     val summary = stringResource(R.string.world_clock_summary, stringResource(R.string.world_clock_local), summaryFor(row))
-    // Only built for a zone the device lists, so the time is always there.
-    val time = row.time?.let(formatTime).orEmpty()
-    val description = stringResource(R.string.world_clock_row_description, row.name, time, summary)
+    val time = row.time?.let(formatTime)
+    // `LocalClock` only offers a zone the device lists, so the time is there;
+    // the fallback keeps TalkBack from reading an empty slot if that changes.
+    val description = if (time != null) {
+        stringResource(R.string.world_clock_row_description, row.name, time, summary)
+    } else {
+        stringResource(R.string.world_clock_row_description_unknown, row.name, summary)
+    }
 
     GroupedSurface(
         position = Position.Alone,

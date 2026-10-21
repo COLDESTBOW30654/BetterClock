@@ -38,8 +38,9 @@ internal class WorldClockSource @Inject constructor(
     private val storedHomeZoneId: Flow<String?> =
         settings.defaults.map { it.homeZoneId }.distinctUntilChanged()
 
-    private val automaticLocalClock: Flow<Boolean> =
-        settings.defaults.map { it.automaticLocalClock }.distinctUntilChanged()
+    /** The two settings the tab reads, from one subscription to the defaults. */
+    private val tabSettings: Flow<Pair<String?, Boolean>> =
+        settings.defaults.map { it.homeZoneId to it.automaticLocalClock }.distinctUntilChanged()
 
     /**
      * The tab's state. Both the instant and the device zone are re-read on
@@ -55,8 +56,9 @@ internal class WorldClockSource @Inject constructor(
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun state(): Flow<WorldClockUiState.Loaded> =
-        combine(worldClocks.worldClocks(), storedHomeZoneId, automaticLocalClock, ::Triple)
-            .flatMapLatest { (clocks, storedHome, localClock) ->
+        combine(worldClocks.worldClocks(), tabSettings, ::Pair)
+            .flatMapLatest { (clocks, tab) ->
+                val (storedHome, localClock) = tab
                 ticker.ticks(WorldClockDefaults.Tick).map { build(clocks, storedHome, localClock) }
             }
             .distinctUntilChanged()
@@ -111,14 +113,15 @@ internal class WorldClockSource @Inject constructor(
         val now = wallClock.now()
         val deviceZone = zones.current()
         val homeZone = HomeZone.resolve(storedHome, deviceZone)
+        val savedZoneIds = clocks.map { it.zoneId }
         val localZone = LocalClock.zoneToShow(
             enabled = localClock,
-            storedHomeZoneId = storedHome,
+            homeZone = homeZone,
             deviceZone = deviceZone,
-            savedZoneIds = clocks.map { it.zoneId },
+            savedZoneIds = savedZoneIds,
             at = now,
         )
-        val zoneIds = (clocks.map { it.zoneId } + homeZone.id + listOfNotNull(localZone?.id)).distinct()
+        val zoneIds = (savedZoneIds + homeZone.id + listOfNotNull(localZone?.id)).distinct()
         // Both memos live inside the directory, keyed on the locale it reports:
         // a cache here would survive a per-app language change and keep every
         // city in the old language while the ICU zone name switched. Both are

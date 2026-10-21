@@ -25,7 +25,7 @@ class LocalClockTest {
         saved: List<String> = emptyList(),
         enabled: Boolean = true,
         at: Instant = july,
-    ): ZoneId? = LocalClock.zoneToShow(enabled, storedHome, device, saved, at)
+    ): ZoneId? = LocalClock.zoneToShow(enabled, HomeZone.resolve(storedHome, device), device, saved, at)
 
     @Test
     fun `a device away from a stored home is shown`() {

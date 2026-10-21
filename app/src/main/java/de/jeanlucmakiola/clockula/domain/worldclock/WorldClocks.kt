@@ -60,24 +60,25 @@ object LocalClock {
      * winter while home is Lisbon. It is asked again on every tick, so a DST
      * change on either side moves it with the clock.
      *
-     * Null when [enabled] is off, when [deviceZone] is not a listed zone id, when no home zone is stored (home then *is*
-     * the device's zone, so it can never differ), and when [savedZoneIds]
-     * already holds a known zone at the device's offset: that row already
-     * shows the local time, and a second one would be a duplicate.
+     * [homeZone] is `HomeZone.resolve`'s answer. With no home stored it *is*
+     * [deviceZone], so a home that follows the device never shows a row.
+     *
+     * Null when [enabled] is off, when [deviceZone] is not a zone id the
+     * tzdata lists (a bare offset, which no row could be read against), and
+     * when [savedZoneIds] already holds a known zone at the device's offset:
+     * that row already shows the local time, and a second one would be a
+     * duplicate.
      */
     fun zoneToShow(
         enabled: Boolean,
-        storedHomeZoneId: String?,
+        homeZone: ZoneId,
         deviceZone: ZoneId,
         savedZoneIds: List<String>,
         at: Instant,
     ): ZoneId? {
-        // A device zone that is not an id the tzdata lists (a bare offset, say)
-        // has no city to name the row after.
         if (!enabled || !Zones.isValid(deviceZone.id)) return null
-        val home = HomeZone.resolve(storedHomeZoneId, deviceZone)
         val deviceOffset = ZoneComparisons.utcOffsetMinutes(deviceZone, at)
-        if (ZoneComparisons.utcOffsetMinutes(home, at) == deviceOffset) return null
+        if (ZoneComparisons.utcOffsetMinutes(homeZone, at) == deviceOffset) return null
         val alreadyShown = savedZoneIds.any { id ->
             Zones.isValid(id) && ZoneComparisons.utcOffsetMinutes(ZoneId.of(id), at) == deviceOffset
         }
