@@ -113,7 +113,7 @@ internal object WorldClockRows {
         entries: Map<String, ZoneEntry>,
         zoneNames: Map<String, String?>,
     ): WorldClockRowState {
-        val name = if (ZoneCatalog.isCityId(deviceZone.id)) {
+        val name = if (ZoneCatalog.hasPlaceName(deviceZone.id)) {
             null
         } else {
             ZoneOffsetFormat.gmtLabel(ZoneComparisons.utcOffsetMinutes(deviceZone, now))

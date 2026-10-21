@@ -48,9 +48,8 @@ class LocalClockTest {
     }
 
     @Test
-    fun `the offset is the one at the instant, so DST counts`() {
-        // London is an hour behind Berlin all year, but Lisbon and London agree
-        // in summer and in winter: the rule is the offset now, not the zone id.
+    fun `the offset decides, not the zone id`() {
+        // Lisbon and London are different ids on the same offset; Berlin is not.
         assertThat(show(storedHome = "Europe/Lisbon", device = london)).isNull()
         assertThat(show(storedHome = "Europe/Berlin", device = london)).isEqualTo(london)
     }

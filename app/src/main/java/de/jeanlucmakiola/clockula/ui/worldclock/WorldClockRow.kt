@@ -175,7 +175,9 @@ internal fun LocalClockRow(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp),
             )
-            RowText(name = row.name, summary = summary, time = time)
+            // Two lines, not one: "Local time · " is prepended, and on a phone
+            // the day ("Tomorrow") is what an ellipsis would otherwise eat.
+            RowText(name = row.name, summary = summary, time = time, summaryMaxLines = 2)
         }
     }
 }
@@ -187,6 +189,7 @@ private fun RowScope.RowText(
     summary: String,
     time: String?,
     timeColor: Color = MaterialTheme.colorScheme.onSurface,
+    summaryMaxLines: Int = 1,
 ) {
     Column(modifier = Modifier.weight(1f)) {
         Text(
@@ -200,7 +203,7 @@ private fun RowScope.RowText(
             text = summary,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            maxLines = summaryMaxLines,
             overflow = TextOverflow.Ellipsis,
         )
     }

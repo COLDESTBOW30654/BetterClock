@@ -35,12 +35,12 @@ internal class WorldClockSource @Inject constructor(
     /** What the picker needs before it can draw a row; null while it is still being built. */
     private data class Catalog(val entries: List<ZoneEntry>, val deviceCity: String)
 
-    private val storedHomeZoneId: Flow<String?> =
-        settings.defaults.map { it.homeZoneId }.distinctUntilChanged()
-
-    /** The two settings the tab reads, from one subscription to the defaults. */
+    /** The two settings the tab reads: the stored home zone and the local-clock switch. */
     private val tabSettings: Flow<Pair<String?, Boolean>> =
         settings.defaults.map { it.homeZoneId to it.automaticLocalClock }.distinctUntilChanged()
+
+    private val storedHomeZoneId: Flow<String?> =
+        tabSettings.map { it.first }.distinctUntilChanged()
 
     /**
      * The tab's state. Both the instant and the device zone are re-read on

@@ -226,10 +226,11 @@ class ZoneCatalogTest {
     }
 
     @Test
-    fun `a city id is a region id or UTC, never an offset or abbreviation`() {
-        assertThat(ZoneCatalog.isCityId("Asia/Tokyo")).isTrue()
-        assertThat(ZoneCatalog.isCityId("UTC")).isTrue()
-        assertThat(ZoneCatalog.isCityId("Etc/GMT-9")).isFalse()
-        assertThat(ZoneCatalog.isCityId("CET")).isFalse()
+    fun `a place id or UTC has a place name, an offset or abbreviation does not`() {
+        assertThat(ZoneCatalog.hasPlaceName("Asia/Tokyo")).isTrue()
+        assertThat(ZoneCatalog.hasPlaceName("US/Pacific")).isTrue()
+        assertThat(ZoneCatalog.hasPlaceName("UTC")).isTrue()
+        assertThat(ZoneCatalog.hasPlaceName("Etc/GMT-9")).isFalse()
+        assertThat(ZoneCatalog.hasPlaceName("CET")).isFalse()
     }
 }
