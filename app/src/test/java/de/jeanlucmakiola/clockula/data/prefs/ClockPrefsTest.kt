@@ -38,7 +38,7 @@ class ClockPrefsTest {
     fun `a fresh install reads the documented defaults`(@TempDir tempDir: Path) = runTest {
         val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
         // As ClockulaApp's startup pass does on a fresh install.
-        prefs.settleTimerVibrate(freshInstall = true)
+        prefs.settleTimerVibrate(freshInstall = { true })
 
         assertThat(prefs.defaults.first()).isEqualTo(ClockDefaults())
     }
@@ -77,7 +77,7 @@ class ClockPrefsTest {
     @Test
     fun `the defaults do not re-emit when the same value is written again`(@TempDir tempDir: Path) = runTest {
         val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
-        prefs.settleTimerVibrate(freshInstall = true)
+        prefs.settleTimerVibrate(freshInstall = { true })
 
         prefs.defaults.test {
             assertThat(awaitItem()).isEqualTo(ClockDefaults())

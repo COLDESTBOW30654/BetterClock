@@ -1913,9 +1913,11 @@ the setting existed had its timers vibrate exactly when the alarm default did,
 and keeps that. The key is nullable: absent reads as the alarm default, and
 `SettingsPrefs.settleTimerVibrate` writes a value of its own once, at the head
 of `ClockulaApp`'s startup pass (before the boot gate writes the store). Only a
-package never updated since install *and* an empty store count as fresh and
-get `false`; anything else (an update, an Auto Backup restore, a store replaced
-after corruption) gets the alarm default copied. It is deliberately not a
+package never updated since install *and* a store without `last_boot_id`
+(the engines write it on every launch, after the settle) count as fresh and
+get `false`; anything else (an update, an Auto Backup restore, which brings the
+old boot id, a store replaced after corruption) gets the alarm default copied.
+The boot id rather than an empty store, because the UI may write first. It is deliberately not a
 DataStore migration: a migration's write runs inside the store's
 initialisation, and a failed one would fail every read, the alarm path's
 included. A failed settle only leaves the fallback in place.

@@ -127,22 +127,29 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
      * Gives the timers' vibration a value of its own, once (#22). Until then a
      * timer vibrated exactly when the alarm default said so, and an install
      * from before keeps that: the alarm default is copied, so changing it
-     * later no longer drags the timers along. Only a fresh install — a
-     * [freshInstall] package *and* a store nothing has written yet — starts
-     * with it off. Either signal alone mistakes something for fresh (an Auto
-     * Backup restore; a store replaced after corruption), and that mistake
-     * would silently stop someone's timers buzzing.
+     * later no longer drags the timers along. Only a fresh install starts with
+     * it off: a [freshInstall] package *and* a store without a boot id, which
+     * the engines write on every launch after this runs. Either signal alone
+     * mistakes something for fresh (an Auto Backup restore brings the old
+     * device's boot id; a store replaced after corruption is not a fresh
+     * package), and that mistake would silently stop someone's timers buzzing.
+     * The boot id rather than "empty" because the UI may write the store first.
      *
      * Best-effort by design: until it lands, and if it never does, the read
      * side's fallback keeps the old behaviour, so a failed write costs nothing.
+     * Once settled it is one read; [freshInstall] is asked only when needed.
      */
-    suspend fun settleTimerVibrate(freshInstall: Boolean) {
+    suspend fun settleTimerVibrate(freshInstall: () -> Boolean) {
+        if (store.get(ClockPrefs.timerVibrate) != null) return
         // One transaction, so nothing written meanwhile can make the snapshot
         // it decides on stale. Raw keys for the reads: the kit reads a Pref
         // only from a store, not from a transaction's preferences.
         store.edit { prefs ->
-            if (stringPreferencesKey(ClockPrefs.timerVibrate.name) in prefs) return@edit
-            prefs[ClockPrefs.timerVibrate] = if (prefs.asMap().isEmpty() && freshInstall) {
+            val stored = prefs[stringPreferencesKey(ClockPrefs.timerVibrate.name)]
+            // Settled meanwhile; a garbled value falls through and is replaced.
+            if (stored?.toBooleanStrictOrNull() != null) return@edit
+            val neverRan = stringPreferencesKey(SystemPrefs.lastBootId.name) !in prefs
+            prefs[ClockPrefs.timerVibrate] = if (neverRan && freshInstall()) {
                 false
             } else {
                 prefs[booleanPreferencesKey(ClockPrefs.vibrate.name)] ?: ClockPrefs.vibrate.default

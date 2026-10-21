@@ -94,20 +94,20 @@ class ClockulaApp : Application() {
     }
 
     /**
-     * Ahead of the engines' pass, because the boot gate writes the store and
-     * "nothing written yet" is half of how a fresh install is told apart. Never
+     * Ahead of the engines' pass, because the boot gate writes the boot id, and
+     * its absence is half of how a fresh install is told apart. Never
      * in the way of that pass: a failure here leaves the setting unsettled,
      * which reads as the old behaviour (#22).
      */
     private suspend fun settleTimerVibrate() {
         try {
-            settings.settleTimerVibrate(freshInstall = isFreshInstall())
+            settings.settleTimerVibrate(freshInstall = ::isFreshInstall)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             // Unsettled reads as the old behaviour. The next launch tries again,
-            // and by then the store is no longer empty, so even a fresh install
-            // settles on the alarm default: vibrating, the safe side to err on.
+            // and by then the boot id is there, so even a fresh install settles
+            // on the alarm default: vibrating, the safe side to err on.
         }
     }
 
