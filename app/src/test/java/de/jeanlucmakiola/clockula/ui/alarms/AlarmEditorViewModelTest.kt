@@ -1,12 +1,14 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
 import androidx.lifecycle.SavedStateHandle
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.data.alarms.AlarmMapper
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.format.NextFireLabel
 import de.jeanlucmakiola.clockula.testing.AlarmEngineHarness
 import de.jeanlucmakiola.clockula.testing.BERLIN
 import de.jeanlucmakiola.clockula.testing.FakeRingtoneCatalog
@@ -23,6 +25,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -59,6 +62,7 @@ class AlarmEditorViewModelTest {
             engine = harness.engine,
             ringtones = catalog,
             preview = previewer,
+            wall = harness.wallClock,
             appScope = this,
         )
 
@@ -250,6 +254,132 @@ class AlarmEditorViewModelTest {
             advanceUntilIdle()
 
             assertThat(viewModel.editing().canSkipNext).isTrue()
+        }
+
+    // --- "Alarm set for … from now" (#19) ---
+
+    @Test
+    fun `picking a time says how long until it rings`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.snackbars.test {
+                viewModel.onTimePicked(6, 45)
+                advanceUntilIdle()
+
+                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Show(NextFireLabel.InHoursMinutes(1, 45)))
+            }
+        }
+
+    @Test
+    fun `a time picked earlier than now says it rings tomorrow`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.snackbars.test {
+                // The AM/PM slip the snackbar is there to catch: 4:30 is behind
+                // us, so it rings tomorrow, 23½ hours away.
+                viewModel.onTimePicked(4, 30)
+                advanceUntilIdle()
+
+                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Show(NextFireLabel.InHoursMinutes(23, 30)))
+            }
+        }
+
+    @Test
+    fun `keeping a new alarm's default time still says when it rings`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 6)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.snackbars.test {
+                viewModel.onNewAlarmTimeKept()
+                advanceUntilIdle()
+
+                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Show(NextFireLabel.InHoursMinutes(1, 0)))
+            }
+        }
+
+    @Test
+    fun `a burst of repeat-day taps is announced once, after it settles`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.snackbars.test {
+                viewModel.onDayToggled(DayOfWeek.MONDAY)
+                advanceTimeBy(500)
+                viewModel.onDayToggled(DayOfWeek.TUESDAY)
+                advanceTimeBy(500)
+                viewModel.onDayToggled(DayOfWeek.WEDNESDAY)
+                advanceTimeBy(500)
+                expectNoEvents()
+                advanceUntilIdle()
+
+                // 2026-06-10 is a Wednesday: 7:00 today, two hours out.
+                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Show(NextFireLabel.InHoursMinutes(2, 0)))
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `arming a skip says it rings at the occurrence after it`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7, repeatDays = RepeatDays.EVERY_DAY)
+            harness.engine.reschedule()
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.snackbars.test {
+                viewModel.onSkipNextChanged(true)
+                advanceUntilIdle()
+
+                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Show(NextFireLabel.InDaysHours(1, 2)))
+            }
+        }
+
+    @Test
+    fun `a switched-off alarm's new time says nothing`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarm(id = 1L, hour = 7, enabled = false)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.snackbars.test {
+                viewModel.onTimePicked(6, 45)
+                advanceUntilIdle()
+
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `a change that moves no fire time says nothing`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.snackbars.test {
+                viewModel.onLabelTyped("Gym")
+                viewModel.onSnoozeMinutesChanged(5)
+                advanceUntilIdle()
+
+                expectNoEvents()
+            }
         }
 
     // --- label ---

@@ -204,6 +204,17 @@ class AlarmEngine @Inject constructor(
                 )
         }
 
+    /**
+     * One alarm's [upcoming] entry, resolved against the wall clock now. Read-only
+     * like [upcoming], and for the same reason it takes no lock: it writes
+     * nothing. Null for an id no alarm has.
+     */
+    suspend fun upcomingFor(alarmId: Long): UpcomingAlarm? {
+        val alarm = alarms.find(alarmId) ?: return null
+        val resolution = AlarmResolver.resolve(alarm, states.state(alarmId), wallClock.now(), zones.current())
+        return UpcomingAlarm(alarm, resolution.nextFire, resolution.source)
+    }
+
     private suspend fun rescheduleLocked(): ScheduledFire? {
         val now = wallClock.now()
         val zone = zones.current()

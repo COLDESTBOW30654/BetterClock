@@ -44,6 +44,11 @@ class AlarmsViewModel @Inject internal constructor(
     // into two navigations (M5 D22).
     private val newAlarms = Channel<Long>(Channel.CONFLATED)
 
+    private val announcer = AlarmSetAnnouncer(engine, wall)
+
+    /** One-shot: "Alarm set for … from now" after the row's switch turns an alarm on (#19). */
+    val snackbars: Flow<AlarmSetSnackbar> = announcer.snackbars
+
     /** One-shot: the id of a freshly created alarm, for the caller to navigate to. */
     val openEditor: Flow<Long> = newAlarms.receiveAsFlow().onEach { creating = false }
 
@@ -62,7 +67,8 @@ class AlarmsViewModel @Inject internal constructor(
             val time = AlarmDefaults.nextWholeHour(wall.now(), zones.current())
             val id = alarms.create(AlarmDraft(time = time))
             // Created enabled, so it schedules at once — which is what tapping
-            // "+" asked for (M5 D22).
+            // "+" asked for (M5 D22). Not announced here: the editor opens on
+            // its time picker, and announces whichever time the user keeps.
             engine.reschedule()
             newAlarms.send(id)
         }
@@ -82,6 +88,9 @@ class AlarmsViewModel @Inject internal constructor(
             if (!enabled) stopRingIfRinging(alarmId)
             alarms.setEnabled(alarmId, enabled)
             engine.reschedule()
+            // Switching on says when it will ring; switching off takes back a
+            // "set for" still on screen about this alarm (#19).
+            announcer.announce(alarmId)
         }
     }
 

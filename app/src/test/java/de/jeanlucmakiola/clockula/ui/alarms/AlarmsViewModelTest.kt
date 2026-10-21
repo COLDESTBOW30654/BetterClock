@@ -191,6 +191,72 @@ class AlarmsViewModelTest {
         }
 
     @Test
+    fun `switching an alarm on says how long until it rings`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7, minute = 12, enabled = false)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+
+            viewModel.snackbars.test {
+                viewModel.onToggleEnabled(1L, enabled = true)
+                advanceUntilIdle()
+
+                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Show(NextFireLabel.InHoursMinutes(2, 12)))
+            }
+        }
+
+    @Test
+    fun `switching the announced alarm back off takes the announcement back`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7, enabled = false)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+
+            viewModel.snackbars.test {
+                viewModel.onToggleEnabled(1L, enabled = true)
+                advanceUntilIdle()
+                skipItems(1)
+                viewModel.onToggleEnabled(1L, enabled = false)
+                advanceUntilIdle()
+
+                assertThat(awaitItem()).isEqualTo(AlarmSetSnackbar.Hide)
+            }
+        }
+
+    @Test
+    fun `switching off an alarm nobody was told about says nothing`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+
+            viewModel.snackbars.test {
+                viewModel.onToggleEnabled(1L, enabled = false)
+                advanceUntilIdle()
+
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `adding an alarm leaves the announcement to the editor`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+
+            viewModel.snackbars.test {
+                viewModel.onAddAlarm()
+                advanceUntilIdle()
+
+                expectNoEvents()
+            }
+        }
+
+    @Test
     fun `switching off the ringing alarm silences it first`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val harness = alarmEngineHarness(tempDir)

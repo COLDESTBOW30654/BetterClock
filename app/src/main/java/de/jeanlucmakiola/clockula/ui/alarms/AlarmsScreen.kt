@@ -15,10 +15,13 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -59,12 +62,14 @@ fun AlarmsScreen(
     val context = LocalContext.current
     val pillInset = LocalLivePillInset.current
     val addAlarm = stringResource(R.string.alarms_add)
+    val snackbarHost = remember { SnackbarHostState() }
 
     LaunchedEffect(viewModel) {
         // The FAB creates the alarm and the editor edits a persisted row, so
         // the id to navigate to arrives from the ViewModel (M5 D2, D22).
         viewModel.openEditor.collectLatest(onCreateAlarm)
     }
+    AlarmSetSnackbarEffect(viewModel.snackbars, snackbarHost)
 
     CollapsingScaffold(
         title = stringResource(R.string.tab_alarms),
@@ -78,6 +83,8 @@ fun AlarmsScreen(
                 )
             }
         },
+        // The scaffold stacks it above the FAB, which already clears the pill.
+        snackbarHost = { SnackbarHost(snackbarHost) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = viewModel::onAddAlarm,

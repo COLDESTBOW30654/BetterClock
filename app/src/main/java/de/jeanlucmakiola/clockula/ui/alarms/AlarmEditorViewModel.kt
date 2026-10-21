@@ -14,10 +14,14 @@ import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.ui.common.RingtonePicker
 import de.jeanlucmakiola.clockula.ui.common.RingtonePickerUiState
 import de.jeanlucmakiola.floret.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +30,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import javax.inject.Inject
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The editor writes as the user goes: no Save, no dirty state, no discard
@@ -41,6 +47,7 @@ class AlarmEditorViewModel @Inject internal constructor(
     private val engine: AlarmEngine,
     private val ringtones: RingtoneCatalog,
     private val preview: RingtonePreviewer,
+    wall: WallClock,
     // `@param:` — the qualifier has no explicit @Target, and K2 resolves a bare
     // annotation on a constructor `val` to the property instead.
     @param:ApplicationScope private val appScope: CoroutineScope,
@@ -74,6 +81,18 @@ class AlarmEditorViewModel @Inject internal constructor(
     /** What the previewer is sounding, so the next preview knows to stop it. */
     private var previewing: String? = null
 
+    private val announcer = AlarmSetAnnouncer(engine, wall)
+
+    /** The announcement waiting out [ANNOUNCE_SETTLE], so the next change can replace it. */
+    private var announcing: Job? = null
+
+    /**
+     * One-shot: "Alarm set for … from now" after a change that moves when the
+     * alarm rings (#19). Nothing for a switched-off alarm, and nothing for the
+     * label or the sound: those move no fire time.
+     */
+    val snackbars: Flow<AlarmSetSnackbar> = announcer.snackbars
+
     /** Memoised catalog answers, keyed on URI — see [metaOf]. */
     private val ringtoneMeta = mutableMapOf<String, RingtoneMeta>()
 
@@ -99,9 +118,17 @@ class AlarmEditorViewModel @Inject internal constructor(
 
     /** Clamped, never throws. */
     fun onTimePicked(hour: Int, minute: Int) =
-        edit(reschedule = true) { it.copy(time = TimeOfDay.clamped(hour, minute)) }
+        edit(reschedule = true, announce = true) { it.copy(time = TimeOfDay.clamped(hour, minute)) }
 
-    fun onDayToggled(day: DayOfWeek) = edit(reschedule = true) { alarm ->
+    /**
+     * The picker a new alarm opens on was closed without a time. The alarm
+     * exists and is enabled at its default hour all the same — this is the
+     * moment it was set, so it is announced (#19).
+     */
+    fun onNewAlarmTimeKept() = announce()
+
+    /** Announced once the taps settle: setting Mon–Fri is one snackbar, not five (#19). */
+    fun onDayToggled(day: DayOfWeek) = edit(reschedule = true, announce = true, settle = ANNOUNCE_SETTLE) { alarm ->
         val days = if (day in alarm.repeatDays) alarm.repeatDays - day else alarm.repeatDays + day
         alarm.copy(
             repeatDays = days,
@@ -124,6 +151,9 @@ class AlarmEditorViewModel @Inject internal constructor(
         viewModelScope.launch {
             alarms.setSkipNextOccurrence(alarmId, skip)
             engine.reschedule()
+            // Skipping moves the next ring a day or more out, which is exactly
+            // the kind of jump worth saying out loud.
+            announce()
         }
     }
 
@@ -235,12 +265,31 @@ class AlarmEditorViewModel @Inject internal constructor(
     /**
      * Every editor write. [reschedule] is on only for a change that can move a
      * fire time — so fiddling with sound settings costs no AlarmManager traffic
-     * (M5 D12).
+     * (M5 D12). [announce] is on for the same changes, after [settle].
      */
-    private fun edit(reschedule: Boolean = false, transform: (Alarm) -> Alarm) {
+    private fun edit(
+        reschedule: Boolean = false,
+        announce: Boolean = false,
+        settle: Duration = Duration.ZERO,
+        transform: (Alarm) -> Alarm,
+    ) {
         viewModelScope.launch {
             alarms.edit(alarmId, transform)
             if (reschedule) engine.reschedule()
+            if (announce) announce(settle)
+        }
+    }
+
+    /**
+     * Replaces any announcement still settling, so a burst of changes ends in
+     * one snackbar about where they landed. Read from storage when it fires,
+     * not from the change that asked, so it is never about a superseded value.
+     */
+    private fun announce(settle: Duration = Duration.ZERO) {
+        announcing?.cancel()
+        announcing = viewModelScope.launch {
+            delay(settle)
+            announcer.announce(alarmId)
         }
     }
 
@@ -313,3 +362,6 @@ class AlarmEditorViewModel @Inject internal constructor(
         val accessMayLapse: Boolean,
     )
 }
+
+/** How long the repeat days must stay untouched before the editor says when the alarm rings. */
+private val ANNOUNCE_SETTLE: Duration = 1.seconds
