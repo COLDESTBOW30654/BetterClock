@@ -8,16 +8,16 @@ import kotlin.time.toKotlinDuration
 
 internal object WorldClockDefaults {
     /**
-     * Aligned to the wall clock, so the readouts change on the boundary itself
-     * rather than up to a cadence late: the minute when seconds are off, the
-     * second only when the user asked for them (D18, #23).
-     */
-    /**
-     * The unit every time on the tab is truncated to. The tick is derived from
-     * it, so the readouts and the cadence cannot drift apart.
+     * The unit every time on the tab is truncated to: the minute, or the second
+     * only when the user asked for them (D18, #23).
      */
     fun unitFor(showSeconds: Boolean): ChronoUnit = if (showSeconds) ChronoUnit.SECONDS else ChronoUnit.MINUTES
 
+    /**
+     * The tab's cadence, aligned to the wall clock through
+     * `Ticker.alignedTicks` so the readouts change on the boundary itself.
+     * Derived from [unitFor], so the readouts and the cadence cannot drift apart.
+     */
     fun tickFor(showSeconds: Boolean): Duration = unitFor(showSeconds).duration.toKotlinDuration()
 
     val HeroFaceSize: Dp = 200.dp

@@ -139,17 +139,18 @@ internal fun WorldClockRow(
                 )
             }
             if (time != null) {
+                val timeStyle = if (showSeconds) {
+                    MaterialTheme.typography.headlineSmall
+                } else {
+                    MaterialTheme.typography.headlineMedium
+                }
                 Text(
                     text = time,
                     // Tabular, because M7 made the headline role tabular
                     // app-wide: a column of times must not jitter as it ticks.
                     // A size down with seconds, which add three or more glyphs
                     // the city name would otherwise pay for.
-                    style = if (showSeconds) {
-                        MaterialTheme.typography.headlineSmall
-                    } else {
-                        MaterialTheme.typography.headlineMedium
-                    },
+                    style = timeStyle,
                     maxLines = 1,
                     softWrap = false,
                     // Capped, and shrunk to fit the cap, so at a large font
@@ -157,11 +158,7 @@ internal fun WorldClockRow(
                     // city name no width at all.
                     autoSize = TextAutoSize.StepBased(
                         minFontSize = TimeMinFontSize,
-                        maxFontSize = if (showSeconds) {
-                            MaterialTheme.typography.headlineSmall.fontSize
-                        } else {
-                            MaterialTheme.typography.headlineMedium.fontSize
-                        },
+                        maxFontSize = timeStyle.fontSize,
                     ),
                     // The row's description already says the time, to the
                     // minute; the ticking text itself stays out of the tree.

@@ -28,6 +28,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -228,7 +230,9 @@ private fun HomeFace(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // Spoken to the minute: with seconds on, a merged node whose text
-            // changed every second would be re-announced every second.
+            // changed every second would be re-announced every second. Set as
+            // the text, not a description, so the merge still reads "Home",
+            // the city and the zone name after it.
             val spokenTime = formatSpokenTime(home.time)
             Text(
                 text = formatTime(home.time),
@@ -237,7 +241,7 @@ private fun HomeFace(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .padding(bottom = 8.dp)
-                    .clearAndSetSemantics { contentDescription = spokenTime },
+                    .clearAndSetSemantics { text = AnnotatedString(spokenTime) },
             )
             // The face has no other label saying whose time it is, and a city
             // here is otherwise indistinguishable from a city in the list below.

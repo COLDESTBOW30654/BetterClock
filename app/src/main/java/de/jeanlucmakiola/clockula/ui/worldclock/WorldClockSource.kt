@@ -46,8 +46,8 @@ internal class WorldClockSource @Inject constructor(
      * The tab's state. Both the instant and the device zone are re-read on
      * **every tick**. [ClockChanges] restarts the tick, so `TIME_SET` and
      * `TIMEZONE_CHANGED` show at once rather than at the next minute, the next
-     * wait is measured against the clock as it now reads, and `TIME_TICK`
-     * catches the minute up after a deep sleep stretched a `delay`. It sits
+     * wait is measured against the clock as it now reads, and `SCREEN_ON`
+     * catches up after a deep sleep stretched a `delay`. It sits
      * outside the `flatMapLatest`, so its receiver is registered once per
      * subscription rather than once per list edit, and `onStart` lets the
      * first state through without waiting for a broadcast.

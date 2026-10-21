@@ -53,7 +53,7 @@ class FakeClockChanges : ClockChanges {
 
     override fun changes(): Flow<Unit> = stream
 
-    /** One `TIME_SET`/`TIMEZONE_CHANGED`/`TIME_TICK` to every collector. */
+    /** One `TIME_SET`/`TIMEZONE_CHANGED`/`SCREEN_ON` to every collector. */
     suspend fun fire() {
         stream.emit(Unit)
     }
