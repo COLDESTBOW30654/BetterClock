@@ -1,6 +1,8 @@
 package de.jeanlucmakiola.clockula.alarm.ring
 
 import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -51,12 +53,25 @@ class AlarmRingService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var ringing: Job? = null
 
+    /** The notification last posted, put back as it was when the user swipes it away. */
+    private var posted: Notification? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stop()
             return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_REPOST) {
+            // The ring is untouched; only its notification comes back. A
+            // service the system recreated has nothing to repost yet, so it
+            // starts the ring as any other start would.
+            posted?.let {
+                getSystemService(NotificationManager::class.java)
+                    .notify(RingNotifications.RING_NOTIFICATION_ID, it)
+                return START_REDELIVER_INTENT
+            }
         }
 
         // The whole ring is released, not just the coroutine: cancelling the job
@@ -115,7 +130,7 @@ class AlarmRingService : Service() {
      * screen.
      */
     private fun startForegroundPreparing() {
-        startForeground(RingNotifications.preparing(this, presentation()))
+        startForeground(RingNotifications.preparing(this, presentation(), repostPendingIntent()))
     }
 
     private fun startForeground(session: RingSession) {
@@ -124,13 +139,22 @@ class AlarmRingService : Service() {
                 context = this,
                 session = session,
                 presentation = presentation(),
+                repost = repostPendingIntent(),
             ),
         )
     }
 
     private fun presentation() = RingPresentationPolicy.forCapabilities(capabilities.snapshot())
 
+    private fun repostPendingIntent(): PendingIntent = PendingIntent.getService(
+        this,
+        AlarmIntents.REQUEST_REPOST,
+        Intent(this, AlarmRingService::class.java).setAction(ACTION_REPOST),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
     private fun startForeground(notification: Notification) {
+        posted = notification
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             // systemExempted: Android's own guidance names an app holding an
             // exact-alarm permission and continuing an alarm in the background.
@@ -164,12 +188,14 @@ class AlarmRingService : Service() {
 
     private fun stop() {
         releaseRing()
+        posted = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     companion object {
         private const val ACTION_STOP = AlarmIntents.ACTION_DISMISS + ".SERVICE_STOP"
+        private const val ACTION_REPOST = AlarmIntents.ACTION_DISMISS + ".SERVICE_REPOST"
         private const val WAKE_LOCK_TAG = "clockula:alarm-ring"
 
         /** A backstop on the backstop: the ring window is ten minutes. */

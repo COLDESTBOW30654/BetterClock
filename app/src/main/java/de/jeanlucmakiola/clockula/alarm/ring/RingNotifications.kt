@@ -82,7 +82,7 @@ object RingNotifications {
      * closes when there is none, so a dismiss that lands before the service's
      * read costs one brief screen wake, never a ring screen left up.
      */
-    fun preparing(context: Context, presentation: RingPresentation): Notification {
+    fun preparing(context: Context, presentation: RingPresentation, repost: PendingIntent): Notification {
         val show = showPendingIntent(context)
         val builder = NotificationCompat.Builder(context, RING_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -93,6 +93,7 @@ object RingNotifications {
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(show)
+            .setDeleteIntent(repost)
         if (presentation.useFullScreenIntent) builder.setFullScreenIntent(show, true)
         return builder.build()
     }
@@ -104,11 +105,16 @@ object RingNotifications {
      * while snoozes are left, since a refused snooze dismisses; and an alarm
      * with a dismiss challenge has its Dismiss open the ring screen, where the
      * challenge is, rather than end the alarm from a heads-up or the lock screen.
+     *
+     * From Android 14 a foreground service's notification can be swiped away
+     * on an unlocked phone, ongoing or not. [repost] puts it back, so a
+     * sounding alarm never loses its controls.
      */
     fun ringing(
         context: Context,
         session: RingSession,
         presentation: RingPresentation,
+        repost: PendingIntent,
     ): Notification {
         val alarm = session.alarm
         val show = showPendingIntent(context)
@@ -122,6 +128,7 @@ object RingNotifications {
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(show)
+            .setDeleteIntent(repost)
         if (session.canSnooze) {
             builder.addAction(
                 R.drawable.ic_notification,

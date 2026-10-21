@@ -25,6 +25,7 @@ object AlarmIntents {
     const val REQUEST_SHOW: Int = 3
     const val REQUEST_SNOOZE: Int = 4
     const val REQUEST_DISMISS: Int = 5
+    const val REQUEST_REPOST: Int = 6
 
     val ALL_REQUEST_CODES: List<Int> = listOf(
         REQUEST_FIRE,
@@ -32,5 +33,6 @@ object AlarmIntents {
         REQUEST_SHOW,
         REQUEST_SNOOZE,
         REQUEST_DISMISS,
+        REQUEST_REPOST,
     )
 }

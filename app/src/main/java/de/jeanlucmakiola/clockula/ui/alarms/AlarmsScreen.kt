@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,11 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.ui.ring.AlarmRingActivity
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedListInset
@@ -53,6 +56,7 @@ fun AlarmsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val rows = (state as? AlarmsUiState.Loaded)?.rows
+    val context = LocalContext.current
     val pillInset = LocalLivePillInset.current
     val addAlarm = stringResource(R.string.alarms_add)
 
@@ -99,7 +103,18 @@ fun AlarmsScreen(
             items(rows.orEmpty(), key = { row -> row.id }) { row ->
                 AlarmRow(
                     row = row,
-                    onClick = { onEditAlarm(row.id) },
+                    // A ringing alarm's row leads back to its ring screen, the
+                    // way out if its notification was swiped away.
+                    onClick = {
+                        if (row.ringing) {
+                            context.startActivity(
+                                Intent(context, AlarmRingActivity::class.java)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        } else {
+                            onEditAlarm(row.id)
+                        }
+                    },
                     onToggle = { enabled -> viewModel.onToggleEnabled(row.id, enabled) },
                     // An alarm whose time changed slides to its new place
                     // instead of teleporting.
