@@ -11,12 +11,12 @@ Tag sections feed the release notes; see [`docs/RELEASING.md`](docs/RELEASING.md
 The first release of Clockula: alarms, timers, a stopwatch and a world clock.
 
 ### Added
-- **Alarms that ring.** Alarms are scheduled as real alarm clocks, exempt from
+- **Alarms.** Alarms are scheduled as real alarm clocks, exempt from
   battery saving and shown on the lock screen and in the status bar. They
   survive a reboot, a process kill and a change of the device's clock, and
   daylight-saving nights neither skip nor double one. If the full-screen or
-  notification permission is denied, an alarm still rings. The last fallback
-  is vibration, never silence.
+  notification permission is denied, an alarm still rings, and when no sound
+  can play it vibrates.
 - An alarm list that shows when each alarm will ring and marks the next one.
   Changes apply as you make them, with no Save button.
 - Repeat days that start on your locale's first day of the week, and a "skip

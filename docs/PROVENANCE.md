@@ -2,7 +2,8 @@
 
 Third-party material carried in the Clockula tree, and the licence it is under.
 Everything not listed here is Clockula's own and MIT-licensed (`../LICENSE`).
-Why this file exists, and when something may be added to it: `PLAN.md` §11.
+`PLAN.md` §11 explains why this file exists and when something may be added
+to it.
 
 | Path | What it is | Source | Licence |
 |---|---|---|---|
