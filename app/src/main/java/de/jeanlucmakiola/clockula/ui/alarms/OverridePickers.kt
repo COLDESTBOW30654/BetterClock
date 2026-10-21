@@ -78,24 +78,26 @@ internal fun silenceAfterText(minutes: Int): String = if (minutes == SilenceAfte
 
 /**
  * "Silence after" is app-wide only (#17): no alarm or timer overrides it, so
- * this picker never offers "App default". It shares the overrides' shape so
- * the settings screens' pickers all look and behave alike.
+ * this picker has no "App default" rung. A stored value no choice matches (a
+ * backup can carry any minute up to the hard stop) is offered too, in its
+ * place, so the picker always shows what is selected and can put it back.
  */
 @Composable
 internal fun SilenceAfterPicker(
     selected: Int,
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
-) = OverridePicker(
-    title = stringResource(R.string.settings_silence_after),
-    options = SilenceAfter.CHOICES,
-    stored = selected,
-    default = selected,
-    text = { silenceAfterText(it) },
-    onSelect = { it?.let(onSelect) },
-    onDismiss = onDismiss,
-    includeAppDefault = false,
-)
+) {
+    val finite = (SilenceAfter.CHOICES + selected).filter { it != SilenceAfter.NEVER }.distinct().sorted()
+    OptionPicker(
+        title = stringResource(R.string.settings_silence_after),
+        options = finite + SilenceAfter.NEVER,
+        selected = selected,
+        label = { silenceAfterText(it) },
+        onSelect = onSelect,
+        onDismiss = onDismiss,
+    )
+}
 
 @Composable
 internal fun VibratePicker(

@@ -27,13 +27,18 @@ class SilenceAfterTest {
     fun `Never is the hard stop, an hour`() {
         assertThat(SilenceAfter.window(SilenceAfter.NEVER)).isEqualTo(SilenceAfter.HARD_STOP)
         assertThat(SilenceAfter.HARD_STOP).isEqualTo(1.hours)
+        assertThat(SilenceAfter.WAKE_LOCK_TIMEOUT).isGreaterThan(SilenceAfter.HARD_STOP)
     }
 
     @Test
     fun `no value reaches the engines as a window longer than the hard stop`() {
         assertThat(SilenceAfter.window(24 * 60)).isEqualTo(SilenceAfter.HARD_STOP)
-        // Negative is clamped to Never rather than read as an instant silence.
-        assertThat(SilenceAfter.window(-5)).isEqualTo(SilenceAfter.HARD_STOP)
+    }
+
+    @Test
+    fun `a negative value is the default, not Never`() {
+        assertThat(SilenceAfter.sanitise(-1)).isEqualTo(SilenceAfter.DEFAULT_MINUTES)
+        assertThat(SilenceAfter.window(-5)).isEqualTo(10.minutes)
     }
 
     @Test

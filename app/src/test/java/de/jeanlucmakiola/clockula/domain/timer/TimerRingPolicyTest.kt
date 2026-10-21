@@ -156,6 +156,7 @@ class TimerRingPolicyTest {
                     subjectId = 7L,
                     settings = released.sound().settings,
                     silenceAt = now + ClockDefaults().timerSilenceAfter,
+                    openedAt = now,
                 ),
                 soundingSince = now,
             ),
@@ -179,8 +180,10 @@ class TimerRingPolicyTest {
 
         val outcome = decide(soundingSince = opened)
 
-        assertThat(outcome)
-            .isEqualTo(TimerRingOutcome(TimerRingDecision.AutoSilenced(7L), soundingSince = opened))
+        // The anchor moves back past the longest window, so the session stays run out (#17).
+        assertThat(outcome).isEqualTo(
+            TimerRingOutcome(TimerRingDecision.AutoSilenced(7L), soundingSince = now - SilenceAfter.HARD_STOP),
+        )
     }
 
     /** §5.4 #15 */
@@ -196,12 +199,13 @@ class TimerRingPolicyTest {
     /** §5.4 #16 */
     @Test
     fun `an auto-silenced session does not restart a minute later`() {
-        val opened = now - ClockDefaults().timerSilenceAfter
+        val silenced = decide(soundingSince = now - ClockDefaults().timerSilenceAfter)
 
-        val outcome = decide(soundingSince = opened, at = now + 1.minutes)
+        val outcome = decide(soundingSince = silenced.soundingSince, at = now + 1.minutes)
 
-        assertThat(outcome)
-            .isEqualTo(TimerRingOutcome(TimerRingDecision.AutoSilenced(7L), soundingSince = opened))
+        assertThat(outcome).isEqualTo(
+            TimerRingOutcome(TimerRingDecision.AutoSilenced(7L), soundingSince = silenced.soundingSince),
+        )
     }
 
     /** §5.4 #17 */
@@ -273,5 +277,29 @@ class TimerRingPolicyTest {
 
         assertThat(sounding.sound().silenceAt).isEqualTo(now - 59.minutes + SilenceAfter.HARD_STOP)
         assertThat(silenced.decision).isEqualTo(TimerRingDecision.AutoSilenced(7L))
+    }
+
+    @Test
+    fun `raising silence-after does not restart a session that already went quiet`() {
+        val short = defaults.copy(timerSilenceAfterMinutes = 1)
+        val silenced = decide(defaults = short, soundingSince = now - 1.minutes)
+
+        val raised = decide(
+            defaults = defaults.copy(timerSilenceAfterMinutes = SilenceAfter.NEVER),
+            soundingSince = silenced.soundingSince,
+            at = now + 4.minutes,
+        )
+
+        assertThat(raised.decision).isEqualTo(TimerRingDecision.AutoSilenced(7L))
+    }
+
+    @Test
+    fun `changing silence-after mid-session moves the window but not the session`() {
+        val opened = now - 2.minutes
+
+        val sound = decide(defaults = defaults.copy(timerSilenceAfterMinutes = 25), soundingSince = opened).sound()
+
+        assertThat(sound.openedAt).isEqualTo(opened)
+        assertThat(sound.silenceAt).isEqualTo(opened + 25.minutes)
     }
 }

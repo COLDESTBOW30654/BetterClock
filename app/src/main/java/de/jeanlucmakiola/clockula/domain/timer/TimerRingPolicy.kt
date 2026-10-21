@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.domain.timer
 
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import kotlin.time.Instant
 
 sealed interface TimerRingDecision {
@@ -18,6 +19,11 @@ sealed interface TimerRingDecision {
         val settings: TimerSettings,
         /** When the window closes: the session anchor + [ClockDefaults.timerSilenceAfter]. */
         val silenceAt: Instant,
+        /**
+         * The session anchor: when its audio opened. The session's identity
+         * (D10), which [silenceAt] is not, since "Silence after" can move it.
+         */
+        val openedAt: Instant,
     ) : TimerRingDecision
 }
 
@@ -53,7 +59,10 @@ object TimerRingPolicy {
         if (soundingSince != null && now - soundingSince >= window) {
             return TimerRingOutcome(
                 TimerRingDecision.AutoSilenced(subject.timer.id),
-                soundingSince = soundingSince,
+                // Stays run out whatever "Silence after" becomes: the anchor is
+                // moved back past the longest window there is, so raising the
+                // setting later cannot start a silenced timer ringing again.
+                soundingSince = minOf(soundingSince, now - SilenceAfter.HARD_STOP),
             )
         }
 
@@ -75,6 +84,7 @@ object TimerRingPolicy {
                 subjectId = subject.timer.id,
                 settings = subject.timer.resolveSettings(defaults),
                 silenceAt = anchor + window,
+                openedAt = anchor,
             ),
             soundingSince = anchor,
         )

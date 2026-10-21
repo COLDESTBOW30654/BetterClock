@@ -409,4 +409,39 @@ class AlarmResolverTest {
         assertThat(kept.nextFire to kept.source).isEqualTo(snoozedUntil to FireSource.SNOOZE)
         assertThat(dropped.state.snoozedUntil).isNull()
     }
+
+    @Test
+    fun `a one-shot ring closed as missed disables the alarm rather than ringing tomorrow`() {
+        val alarm = alarmAt(hour = 7)
+        val state = ringState(ringingSince = morning - 2.minutes, handledOccurrence = morning - 2.minutes)
+
+        val resolution = resolve(alarm, state, silenceAfter = SilenceAfter.window(1))
+
+        assertThat(resolution.disableAlarm).isTrue()
+        assertThat(resolution.nextFire).isNull()
+        assertThat(resolution.state.ringingSince).isNull()
+    }
+
+    @Test
+    fun `a one-shot snooze that never fired disables the alarm rather than ringing tomorrow`() {
+        val alarm = alarmAt(hour = 7)
+        val state = ringState(snoozedUntil = morning - 11.minutes, snoozeCount = 1)
+
+        val resolution = resolve(alarm, state)
+
+        assertThat(resolution.disableAlarm).isTrue()
+        assertThat(resolution.nextFire).isNull()
+        assertThat(resolution.state.snoozedUntil).isNull()
+    }
+
+    @Test
+    fun `a short window never makes a late snooze easier to lose than v1's ten minutes`() {
+        val alarm = alarmAt(hour = 7, repeatDays = RepeatDays.EVERY_DAY)
+        val snoozedUntil = morning - 8.minutes
+        val state = ringState(snoozedUntil = snoozedUntil, snoozeCount = 1)
+
+        val resolution = resolve(alarm, state, silenceAfter = SilenceAfter.window(1))
+
+        assertThat(resolution.nextFire to resolution.source).isEqualTo(snoozedUntil to FireSource.SNOOZE)
+    }
 }

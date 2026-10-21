@@ -162,7 +162,7 @@ class ClockPrefsTest {
         prefs.setAlarmSilenceAfterMinutes(999)
         prefs.setTimerSilenceAfterMinutes(-3)
         assertThat(prefs.defaults.first().alarmSilenceAfterMinutes).isEqualTo(60)
-        assertThat(prefs.defaults.first().timerSilenceAfterMinutes).isEqualTo(SilenceAfter.NEVER)
+        assertThat(prefs.defaults.first().timerSilenceAfterMinutes).isEqualTo(SilenceAfter.DEFAULT_MINUTES)
 
         dataStore.updateData { stored ->
             stored.toMutablePreferences()

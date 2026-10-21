@@ -34,16 +34,17 @@ object ClockPrefs {
 
     /**
      * How long a ringing alarm, and a finished timer, keep going before they
-     * stop on their own (#17): minutes, or [SilenceAfter.NEVER]. An absent key
-     * reads as v1's fixed ten minutes, so an upgrade changes nothing.
+     * stop on their own (#17): minutes, or [SilenceAfter.NEVER], sanitised both
+     * ways through [SilenceAfter.sanitise]. An absent key reads as v1's fixed
+     * ten minutes, so an upgrade changes nothing.
      */
     val alarmSilenceAfterMinutes: Pref<Int> =
         intPref("default_alarm_silence_after_minutes", SilenceAfter.DEFAULT_MINUTES)
-            .clampedTo(ClockLimits.SILENCE_AFTER_MINUTES)
+            .map(decode = SilenceAfter::sanitise, encode = SilenceAfter::sanitise)
 
     val timerSilenceAfterMinutes: Pref<Int> =
         intPref("default_timer_silence_after_minutes", SilenceAfter.DEFAULT_MINUTES)
-            .clampedTo(ClockLimits.SILENCE_AFTER_MINUTES)
+            .map(decode = SilenceAfter::sanitise, encode = SilenceAfter::sanitise)
 
     /** Normalised through [Zones] both ways, so a zone the device dropped reads as absent. */
     val homeZoneId: Pref<String?> = nullableStringPref("home_zone_id")

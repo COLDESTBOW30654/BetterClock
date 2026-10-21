@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import javax.inject.Inject
@@ -80,11 +81,40 @@ class AlarmEngine @Inject constructor(
 
     suspend fun onAutoSilence(alarmId: Long): Unit = lock.withLock {
         val state = states.state(alarmId)
-        if (state.ringingSince == null) return@withLock
+        val since = state.ringingSince ?: return@withLock
+
+        // A backstop armed for a shorter window than the one now chosen ("Silence
+        // after" was raised mid-ring, and the re-arm below has not run yet): the
+        // ring still has time, so the backstop moves rather than firing early. A
+        // negative age is a clock moved backwards, and closes as it always did.
+        val age = wallClock.now() - since
+        val silenceAfter = settings.currentDefaults().alarmSilenceAfter
+        if (age >= Duration.ZERO && age < silenceAfter) {
+            scheduler.scheduleAutoSilence(since + silenceAfter, alarmId)
+            return@withLock
+        }
 
         // Missed, not snoozed: the ring stops, the cycle closes, the next
         // occurrence is scheduled. There is no missed-alarm notification in v1.
         closeCycleLocked(alarmId, state)
+    }
+
+    /**
+     * "Silence after" changed. A ring in progress is measured against the new
+     * window at once: one already past it closes as missed, exactly as the
+     * backstop would close it, and one still inside it has its backstop moved
+     * to the new end. Measured from when the ring started, so changing the
+     * setting back and forth cannot buy a ring a fresh window.
+     */
+    suspend fun onSilenceAfterChanged(): Unit = lock.withLock {
+        val state = states.ringing() ?: return@withLock
+        val since = state.ringingSince ?: return@withLock
+        val silenceAfter = settings.currentDefaults().alarmSilenceAfter
+        if (wallClock.now() - since >= silenceAfter) {
+            closeCycleLocked(state.alarmId, state)
+        } else {
+            scheduler.scheduleAutoSilence(since + silenceAfter, state.alarmId)
+        }
     }
 
     /** [minutesOverride] is a one-off, already clamped; it is never persisted anywhere (M9 D15). */
@@ -247,7 +277,7 @@ class AlarmEngine @Inject constructor(
         // A snooze is kept for as long as the resolver keeps it pending, so one
         // delivered late (after a reboot, or by Doze) still rings. Rejecting it
         // here would only re-register the same past instant and fire again.
-        val lateBy = if (isSnoozeFire) silenceAfter else AlarmRing.FIRE_GRACE
+        val lateBy = if (isSnoozeFire) AlarmRing.snoozeGrace(silenceAfter) else AlarmRing.FIRE_GRACE
         // Deleted, switched off, or a PendingIntent so stale the moment has gone:
         // re-resolve the slot and stay quiet.
         if (alarm == null || !alarm.enabled || now - scheduledFor > lateBy) {

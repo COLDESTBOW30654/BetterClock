@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.DeviceStateReader
 import de.jeanlucmakiola.clockula.data.appicon.LauncherIcon
 import de.jeanlucmakiola.clockula.data.appicon.LauncherIconManager
@@ -48,6 +49,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject internal constructor(
     private val settings: SettingsPrefs,
+    private val alarmEngine: AlarmEngine,
     private val ringtones: RingtoneCatalog,
     private val preview: RingtonePreviewer,
     private val worldClocks: WorldClockSource,
@@ -142,8 +144,11 @@ class SettingsViewModel @Inject internal constructor(
     fun onDismissChallengeChanged(value: DismissChallenge) =
         viewModelScope.launch { settings.setDismissChallenge(value) }
 
-    fun onAlarmSilenceAfterChanged(minutes: Int) =
-        viewModelScope.launch { settings.setAlarmSilenceAfterMinutes(minutes) }
+    /** The engine re-measures a ring in progress against the new window at once. */
+    fun onAlarmSilenceAfterChanged(minutes: Int) = viewModelScope.launch {
+        settings.setAlarmSilenceAfterMinutes(minutes)
+        alarmEngine.onSilenceAfterChanged()
+    }
 
     fun onTimerSilenceAfterChanged(minutes: Int) =
         viewModelScope.launch { settings.setTimerSilenceAfterMinutes(minutes) }

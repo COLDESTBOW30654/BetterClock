@@ -72,8 +72,11 @@ object AlarmResolver {
 
         // 3. Snooze. A snooze promised before a reboot is kept, even if it came
         // due while the device was off; one older than the ring window is gone.
+        // Never sooner than SNOOZE_GRACE, so a short "Silence after" cannot make
+        // a snooze easier to lose than it was in v1.
         val snoozedUntil = working.snoozedUntil
-        val snoozePending = snoozedUntil != null && now - snoozedUntil < autoSilenceAfter
+        val snoozeGrace = AlarmRing.snoozeGrace(autoSilenceAfter)
+        val snoozePending = snoozedUntil != null && now - snoozedUntil < snoozeGrace
         if (snoozedUntil != null && !snoozePending) {
             working = working.copy(snoozedUntil = null, snoozeCount = 0)
         }
@@ -91,6 +94,21 @@ object AlarmResolver {
             } else {
                 AlarmResolution(alarm.id, snoozedUntil, FireSource.SNOOZE, working)
             }
+        }
+
+        // A cycle that has just closed as missed (a ring past its window, or a
+        // snooze that never fired) closes a one-shot alarm for good, exactly as
+        // the engine's own close does. Falling through would hand it the same
+        // time tomorrow.
+        val closedAsMissed = ringingSince != null || snoozedUntil != null
+        if (closedAsMissed && !alarm.repeatDays.isRepeating) {
+            return AlarmResolution(
+                alarmId = alarm.id,
+                nextFire = null,
+                source = FireSource.NONE,
+                state = working.copy(skippedOccurrence = null),
+                disableAlarm = true,
+            )
         }
 
         // 4. The natural occurrence, with the skip watermark on top.

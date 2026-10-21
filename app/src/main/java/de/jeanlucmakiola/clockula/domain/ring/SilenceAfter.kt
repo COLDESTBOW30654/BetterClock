@@ -18,27 +18,45 @@ object SilenceAfter {
     /** The stored value for "Never". Zero, because no window can be zero minutes long. */
     const val NEVER: Int = 0
 
-    /**
-     * Everything a stored value is clamped into, on read, on write and from a
-     * backup. Any value in it means something: [NEVER], or that many minutes.
-     */
-    val MINUTES: IntRange = NEVER..60
-
-    /**
-     * The longest a ring ever lasts, and what "Never" means in practice. The
-     * settings hints say "an hour" in words; change them with it.
-     */
-    val HARD_STOP: Duration = MINUTES.last.minutes
-
     /** The default, for alarms and timers alike: AOSP DeskClock's, and v1's fixed value. */
     const val DEFAULT_MINUTES: Int = 10
+
+    /**
+     * The longest a ring ever lasts, in minutes, and what "Never" means in
+     * practice. The settings hints say "an hour" in words; change them with it.
+     */
+    const val HARD_STOP_MINUTES: Int = 60
+
+    val HARD_STOP: Duration = HARD_STOP_MINUTES.minutes
+
+    /**
+     * How long the ring services hold their wake locks: a backstop on the
+     * backstop, past the longest window there is, so a ring is never cut
+     * short by its own wake lock.
+     */
+    val WAKE_LOCK_TIMEOUT: Duration = HARD_STOP + 5.minutes
+
+    /** Every value [sanitise] lets through: [NEVER], or that many minutes up to the hard stop. */
+    val MINUTES: IntRange = NEVER..HARD_STOP_MINUTES
 
     /** The choices the pickers offer, in order: Google Clock's, so nothing here surprises. */
     val CHOICES: List<Int> = listOf(1, 5, 10, 15, 20, 25, NEVER)
 
-    /** The ring window [minutes] stands for, clamped first so the engines never see an unofferable value. */
+    /**
+     * What a stored value is read and written as, from a picker, a hand-edited
+     * file or a backup. Too long is the hard stop, which is what it would ring
+     * for anyway. Negative is nothing anyone chose, so it is the default rather
+     * than the clamp's floor, which would be "Never".
+     */
+    fun sanitise(minutes: Int): Int = when {
+        minutes < NEVER -> DEFAULT_MINUTES
+        minutes > HARD_STOP_MINUTES -> HARD_STOP_MINUTES
+        else -> minutes
+    }
+
+    /** The ring window [minutes] stands for, sanitised first so the engines never see an unofferable value. */
     fun window(minutes: Int): Duration {
-        val clamped = minutes.coerceIn(MINUTES)
-        return if (clamped == NEVER) HARD_STOP else clamped.minutes
+        val sane = sanitise(minutes)
+        return if (sane == NEVER) HARD_STOP else sane.minutes
     }
 }

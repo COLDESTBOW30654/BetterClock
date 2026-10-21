@@ -16,4 +16,15 @@ object AlarmRing {
      * boot or a `TIME_SET` nudge still rings; one missed by hours does not.
      */
     val FIRE_GRACE: Duration = 2.minutes
+
+    /**
+     * The least time a late snooze is still kept: v1's fixed ring window. A
+     * snooze delayed by a reboot or by Doze is kept for the "Silence after"
+     * window or this, whichever is longer, so a short window never makes a
+     * promised snooze easier to lose.
+     */
+    val SNOOZE_GRACE: Duration = 10.minutes
+
+    /** How late a snooze may come due and still ring, given the ring window. */
+    fun snoozeGrace(silenceAfter: Duration): Duration = maxOf(silenceAfter, SNOOZE_GRACE)
 }

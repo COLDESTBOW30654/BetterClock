@@ -39,5 +39,4 @@ object ClockLimits {
     val SNOOZE_MINUTES: IntRange = 1..60
     val SNOOZE_LIMIT: IntRange = 0..10
     val VOLUME_RAMP_SECONDS: IntRange = 0..60
-    val SILENCE_AFTER_MINUTES: IntRange = SilenceAfter.MINUTES
 }

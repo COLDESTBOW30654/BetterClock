@@ -911,6 +911,85 @@ class AlarmEngineTest {
         assertThat(entry.source).isEqualTo(FireSource.RESUMED_RING)
     }
 
+    @Test
+    fun `a backstop armed for a shorter window moves rather than firing early`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val settings = settings(dir)
+        val engine = engineOver(settings)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        settings.setAlarmSilenceAfterMinutes(25)
+        wallClock.instant = sevenToday + 10.minutes
+
+        engine.onAutoSilence(1L)
+
+        assertThat(ring.ringing.value).isEqualTo(1L)
+        assertThat(states.state(1L).ringingSince).isEqualTo(sevenToday)
+        assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday + 25.minutes, 1L))
+    }
+
+    @Test
+    fun `raising silence-after mid-ring moves the backstop at once`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val settings = settings(dir)
+        val engine = engineOver(settings)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        wallClock.instant = sevenToday + 3.minutes
+
+        settings.setAlarmSilenceAfterMinutes(SilenceAfter.NEVER)
+        engine.onSilenceAfterChanged()
+
+        assertThat(ring.ringing.value).isEqualTo(1L)
+        assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday + SilenceAfter.HARD_STOP, 1L))
+    }
+
+    @Test
+    fun `lowering silence-after below a ring's age closes it as missed at once`(@TempDir dir: Path) = runTest {
+        givenAlarm()
+        wallClock.instant = sevenToday
+        val settings = settings(dir)
+        val engine = engineOver(settings)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        wallClock.instant = sevenToday + 5.minutes
+
+        settings.setAlarmSilenceAfterMinutes(1)
+        engine.onSilenceAfterChanged()
+
+        assertThat(ring.ringing.value).isNull()
+        assertThat(states.state(1L).ringingSince).isNull()
+        assertThat(scheduler.autoSilence).isNull()
+        // A one-shot alarm's cycle has closed, so it is off, not armed for tomorrow.
+        assertThat(alarms.find(1L)?.enabled).isFalse()
+    }
+
+    @Test
+    fun `changing silence-after with nothing ringing touches nothing`(@TempDir dir: Path) = runTest {
+        givenAlarm()
+        val settings = settings(dir)
+        val engine = engineOver(settings)
+
+        settings.setAlarmSilenceAfterMinutes(1)
+        engine.onSilenceAfterChanged()
+
+        assertThat(ring.events).isEmpty()
+        assertThat(scheduler.autoSilence).isNull()
+    }
+
+    @Test
+    fun `a one-shot ring missed across a reboot is disabled, not re-armed for tomorrow`(@TempDir dir: Path) =
+        runTest {
+            givenAlarm()
+            wallClock.instant = sevenToday + 40.minutes
+            givenRingingAt(alarmId = 1L, occurrence = sevenToday, since = sevenToday)
+            val engine = engine(dir)
+
+            engine.onBootCompleted()
+
+            assertThat(alarms.find(1L)?.enabled).isFalse()
+            assertThat(scheduler.next).isNull()
+        }
+
     // --- upcoming() ---
 
     @Test

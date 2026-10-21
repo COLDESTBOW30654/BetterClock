@@ -1,13 +1,30 @@
 package de.jeanlucmakiola.clockula.ui.settings
 
 import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.alarm.AlarmEngine
+import de.jeanlucmakiola.clockula.data.alarms.AlarmMapper
+import de.jeanlucmakiola.clockula.data.alarms.AlarmRepositoryImpl
+import de.jeanlucmakiola.clockula.data.alarms.AlarmStateRepositoryImpl
 import de.jeanlucmakiola.clockula.data.appicon.LauncherIcon
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.RepeatDays
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
+import de.jeanlucmakiola.clockula.testing.BERLIN
+import de.jeanlucmakiola.clockula.testing.FakeAlarmDao
+import de.jeanlucmakiola.clockula.testing.FakeAlarmNotifier
+import de.jeanlucmakiola.clockula.testing.FakeAlarmScheduler
+import de.jeanlucmakiola.clockula.testing.FakeAlarmStateDao
 import de.jeanlucmakiola.clockula.testing.FakeDeviceStateReader
 import de.jeanlucmakiola.clockula.testing.FakeLauncherIconManager
 import de.jeanlucmakiola.clockula.testing.FakeRingtoneCatalog
+import de.jeanlucmakiola.clockula.testing.FakeRingCoordinator
 import de.jeanlucmakiola.clockula.testing.FakeRingtonePreviewer
+import de.jeanlucmakiola.clockula.testing.FakeWallClock
+import de.jeanlucmakiola.clockula.testing.FakeZoneProvider
 import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
+import de.jeanlucmakiola.clockula.testing.alarmAt
+import de.jeanlucmakiola.clockula.testing.RecordingRebootRepair
+import de.jeanlucmakiola.clockula.testing.instantAt
 import de.jeanlucmakiola.clockula.testing.worldClockHarness
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +38,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * The real [SettingsViewModel] over the real [de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs]
@@ -35,13 +53,33 @@ class SettingsViewModelTest {
     @RegisterExtension
     val main = MainDispatcherExtension()
 
+    // The alarm engine "Silence after" re-measures a ring through, over fakes.
+    private val alarmDao = FakeAlarmDao()
+    private val stateDao = FakeAlarmStateDao(alarms = alarmDao)
+    private val wallClock = FakeWallClock(instantAt(BERLIN, "2026-06-10T07:00"))
+    private val alarmScheduler = FakeAlarmScheduler()
+    private val ring = FakeRingCoordinator()
+    private lateinit var alarmEngine: AlarmEngine
+
     private fun TestScope.newViewModel(
         tempDir: Path,
         launcherIcons: FakeLauncherIconManager = FakeLauncherIconManager(),
     ): SettingsViewModel {
         val harness = worldClockHarness(tempDir)
+        alarmEngine = AlarmEngine(
+            alarms = AlarmRepositoryImpl(alarmDao, wallClock),
+            states = AlarmStateRepositoryImpl(stateDao),
+            settings = harness.settings,
+            scheduler = alarmScheduler,
+            ring = ring,
+            notifier = FakeAlarmNotifier(),
+            rebootRepair = RecordingRebootRepair(),
+            wallClock = wallClock,
+            zones = FakeZoneProvider(BERLIN),
+        )
         return SettingsViewModel(
             settings = harness.settings,
+            alarmEngine = alarmEngine,
             ringtones = FakeRingtoneCatalog(),
             preview = FakeRingtonePreviewer(),
             worldClocks = harness.source,
@@ -119,6 +157,8 @@ class SettingsViewModelTest {
         viewModel.onSnoozeLimitChanged(2)
         viewModel.onVolumeRampChanged(30)
         viewModel.onDismissChallengeChanged(DismissChallenge.MATH)
+        viewModel.onAlarmSilenceAfterChanged(25)
+        viewModel.onTimerSilenceAfterChanged(SilenceAfter.NEVER)
         advanceUntilIdle()
 
         val defaults = (viewModel.state.value as SettingsUiState.Loaded).defaults
@@ -127,7 +167,23 @@ class SettingsViewModelTest {
         assertThat(defaults.snoozeLimit).isEqualTo(2)
         assertThat(defaults.volumeRampSeconds).isEqualTo(30)
         assertThat(defaults.dismissChallenge).isEqualTo(DismissChallenge.MATH)
+        assertThat(defaults.alarmSilenceAfterMinutes).isEqualTo(25)
+        assertThat(defaults.timerSilenceAfterMinutes).isEqualTo(SilenceAfter.NEVER)
     }
+
+    @Test
+    fun `changing the alarm silence-after re-measures a ring in progress`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val viewModel = collecting(newViewModel(tempDir))
+            alarmDao.insert(AlarmMapper.toEntity(alarmAt(id = 1L, hour = 7, repeatDays = RepeatDays.EVERY_DAY)))
+            alarmEngine.onFire(alarmId = 1L, scheduledFor = wallClock.instant)
+            advanceUntilIdle()
+
+            viewModel.onAlarmSilenceAfterChanged(25)
+            advanceUntilIdle()
+
+            assertThat(alarmScheduler.autoSilence?.fireAt).isEqualTo(wallClock.instant + 25.minutes)
+        }
 
     @Test
     fun `choosing a default alarm ringtone writes through and closes the picker`(@TempDir tempDir: Path) =
