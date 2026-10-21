@@ -990,6 +990,52 @@ class AlarmEngineTest {
             assertThat(scheduler.next).isNull()
         }
 
+    @Test
+    fun `a one-shot alarm displaced by another's fire is switched off`(@TempDir dir: Path) = runTest {
+        givenAlarm(id = 1L, hour = 7)
+        val sevenFive = offsetInstant("2026-06-10T07:05+02:00")
+        givenAlarm(id = 2L, hour = 7, minute = 5, repeatDays = RepeatDays.EVERY_DAY)
+        givenRingingAt(alarmId = 1L, occurrence = sevenToday, since = sevenToday)
+        wallClock.instant = sevenFive
+        val engine = engine(dir)
+
+        engine.onFire(alarmId = 2L, scheduledFor = sevenFive)
+
+        assertThat(alarms.find(1L)?.enabled).isFalse()
+        assertThat(ring.ringing.value).isEqualTo(2L)
+    }
+
+    @Test
+    fun `a stale ring left in storage cannot switch off the alarm that is firing`(@TempDir dir: Path) =
+        runTest {
+            givenAlarm()
+            val yesterday = offsetInstant("2026-06-09T07:00+02:00")
+            givenRingingAt(alarmId = 1L, occurrence = yesterday, since = yesterday)
+            wallClock.instant = sevenToday
+            val engine = engine(dir)
+
+            val outcome = engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+
+            assertThat(outcome).isEqualTo(FireOutcome.Ringing(1L))
+            assertThat(alarms.find(1L)?.enabled).isTrue()
+            assertThat(states.state(1L).ringingSince).isEqualTo(sevenToday)
+        }
+
+    @Test
+    fun `a clock moved back mid-ring cannot stretch it past one window`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val settings = settings(dir)
+        val engine = engineOver(settings)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        wallClock.instant = sevenToday - 30.minutes
+
+        settings.setAlarmSilenceAfterMinutes(5)
+        engine.onSilenceAfterChanged()
+
+        assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday - 30.minutes + 5.minutes, 1L))
+    }
+
     // --- upcoming() ---
 
     @Test

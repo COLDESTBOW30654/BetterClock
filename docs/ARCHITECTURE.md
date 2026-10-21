@@ -1229,7 +1229,9 @@ genuinely ringing alarm sounding with its backstop intact.
 **At most one alarm rings, and a newly-firing alarm takes over.** Two ringtones
 at once is not a feature, and queueing invents a state machine nobody can debug
 at 07:00. The alarm that is displaced keeps its watermark, so it does not come
-back the moment the slot is re-resolved.
+back the moment the slot is re-resolved. Its cycle has closed undismissed, so a
+displaced one-shot alarm is switched off (or deleted, if transient), as on
+every other close.
 
 `snoozeLimit == 0` means **snoozing is disabled**, not unlimited; v1 offers no
 unlimited, and "0 means infinite" is a trap. A refused snooze *dismisses*; it

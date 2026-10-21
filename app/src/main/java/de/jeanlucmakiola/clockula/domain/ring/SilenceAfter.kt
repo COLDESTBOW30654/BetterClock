@@ -49,9 +49,8 @@ object SilenceAfter {
      * than the clamp's floor, which would be "Never".
      */
     fun sanitise(minutes: Int): Int = when {
-        minutes < NEVER -> DEFAULT_MINUTES
-        minutes > HARD_STOP_MINUTES -> HARD_STOP_MINUTES
-        else -> minutes
+        minutes < MINUTES.first -> DEFAULT_MINUTES
+        else -> minutes.coerceAtMost(MINUTES.last)
     }
 
     /** The ring window [minutes] stands for, sanitised first so the engines never see an unofferable value. */
