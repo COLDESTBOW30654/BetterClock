@@ -67,6 +67,8 @@ class AlarmRingService : Service() {
         // foreground service a few seconds to post its notification, and a
         // database read is not something to spend them on.
         startForegroundPreparing()
+        // Also before the read: the fire broadcast's own wake lock is gone by now.
+        acquireWakeLock()
         ringing = scope.launch {
             val session = engine.ringSession()
             if (session == null) {
@@ -89,7 +91,6 @@ class AlarmRingService : Service() {
 
     private fun ring(session: RingSession) {
         startForeground(session)
-        acquireWakeLock()
 
         // Vibration first: the sound may take seconds to open when another app
         // plays it, and the ring must not be still until then.
