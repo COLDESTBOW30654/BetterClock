@@ -41,6 +41,7 @@ class AlarmEditorViewModel @Inject internal constructor(
     private val engine: AlarmEngine,
     private val ringtones: RingtoneCatalog,
     private val preview: RingtonePreviewer,
+    private val undo: AlarmUndo,
     // `@param:` — the qualifier has no explicit @Target, and K2 resolves a bare
     // annotation on a constructor `val` to the property instead.
     @param:ApplicationScope private val appScope: CoroutineScope,
@@ -206,12 +207,18 @@ class AlarmEditorViewModel @Inject internal constructor(
         viewModelScope.launch { preview.play(sound) }
     }
 
-    /** Dismisses a ring first (M5 D11), deletes, and the state becomes [AlarmEditorUiState.Gone]. */
+    /**
+     * Deletes through the engine, which silences a ring first (M5 D11), and the
+     * state becomes [AlarmEditorUiState.Gone]. No confirmation: the editor pops
+     * and the list underneath offers the Undo, through [AlarmUndo] because this
+     * ViewModel is about to be cleared.
+     */
     fun onDelete() {
-        viewModelScope.launch {
-            if (engine.ringSession()?.alarm?.id == alarmId) engine.dismiss(alarmId)
-            alarms.delete(alarmId)
-            engine.reschedule()
+        // On the application scope: a back press right after the tap clears
+        // this ViewModel, and a delete cut off half-way would leave the slot
+        // registered for an alarm that is no longer there.
+        appScope.launch {
+            engine.delete(alarmId)?.let(undo::offer)
             _state.value = AlarmEditorUiState.Gone
         }
     }

@@ -79,6 +79,13 @@ class FakeTimerRepository(
         rows.update { all -> all.filterNot { it.id == id } }
     }
 
+    override suspend fun restore(timer: Timer): Boolean {
+        log += "restore(${timer.id})"
+        if (rows.value.any { it.id == timer.id }) return false
+        rows.update { it + timer }
+        return true
+    }
+
     override suspend fun start(id: Long) {
         log += "start($id)"
         val now = elapsed.elapsedRealtime()

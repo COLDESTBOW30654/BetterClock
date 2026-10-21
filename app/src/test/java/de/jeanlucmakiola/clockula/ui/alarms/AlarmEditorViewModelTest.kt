@@ -51,7 +51,7 @@ class AlarmEditorViewModelTest {
     private val sevenToday = offsetInstant("2026-06-10T07:00+02:00")
     private val sevenTomorrow = offsetInstant("2026-06-11T07:00+02:00")
 
-    private fun TestScope.editor(harness: AlarmEngineHarness, alarmId: Long = 1L) =
+    private fun TestScope.editor(harness: AlarmEngineHarness, alarmId: Long = 1L, undo: AlarmUndo = AlarmUndo()) =
         AlarmEditorViewModel(
             savedStateHandle = SavedStateHandle(mapOf(AlarmRoutes.ARG_ALARM_ID to alarmId)),
             alarms = harness.alarms,
@@ -59,6 +59,7 @@ class AlarmEditorViewModelTest {
             engine = harness.engine,
             ringtones = catalog,
             preview = previewer,
+            undo = undo,
             appScope = this,
         )
 
@@ -654,6 +655,27 @@ class AlarmEditorViewModelTest {
         assertThat(harness.ring.events.last() to harness.alarmDao.stored)
             .isEqualTo(RingEvent.Stopped(1L) to emptyList<Any>())
     }
+
+    @Test
+    fun `deleting hands the alarm to the list's undo, and the undo puts it back`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            harness.engine.reschedule()
+            val undo = AlarmUndo()
+            val viewModel = editor(harness, undo = undo)
+            advanceUntilIdle()
+            val before = harness.alarmDao.stored
+
+            viewModel.onDelete()
+            advanceUntilIdle()
+            val deleted = checkNotNull(undo.pending.value)
+            // The editor's ViewModel is gone by now; the list's restores.
+            harness.engine.restore(deleted)
+
+            assertThat(harness.alarmDao.stored to harness.scheduler.next?.alarmId)
+                .isEqualTo(before to 1L)
+        }
 
     @Test
     fun `deleting the last alarm clears the slot`(@TempDir tempDir: Path) = runTest(main.dispatcher) {

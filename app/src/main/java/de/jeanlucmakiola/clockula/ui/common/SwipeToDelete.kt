@@ -1,0 +1,147 @@
+package de.jeanlucmakiola.clockula.ui.common
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+/**
+ * A card the user can swipe away towards the **end** edge to delete.
+ *
+ * Hand-rolled rather than M3's `SwipeToDismissBox`, because the tabs are pages
+ * of a `HorizontalPager` and the box claims a horizontal drag in *both*
+ * directions, even one it has no anchor for. Here only the start-to-end drag
+ * is claimed. The end-to-start one is left unconsumed for the pager, so a
+ * swipe across a card still changes tab. Start-to-end is also the pager's
+ * "previous tab" direction, which on the first tab goes nowhere, so the two
+ * gestures never compete for the same drag.
+ *
+ * The gesture is never the only way: the caller still owes a screen reader a
+ * "Delete" custom action on the card itself.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SwipeToDelete(
+    onDelete: () -> Unit,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val currentOnDelete by rememberUpdatedState(onDelete)
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val settleSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    // +1 when "towards the end" is rightwards, -1 when it is leftwards.
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
+    val flingVelocity = with(LocalDensity.current) { FlingVelocity.toPx() }
+
+    // How far the card has travelled towards the end edge: 0 at rest, never negative.
+    val travel = remember { Animatable(0f) }
+    var width by remember { mutableIntStateOf(0) }
+
+    Box(
+        modifier = modifier
+            .onSizeChanged { width = it.width }
+            .pointerInput(direction, flingVelocity) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val velocity = VelocityTracker()
+                    velocity.addPointerInputChange(down)
+                    val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                        // Unconsumed, the detection keeps waiting and the pager
+                        // gets its chance at the same drag.
+                        if (overSlop * direction > 0f) change.consume()
+                    } ?: return@awaitEachGesture
+
+                    // Accumulated here, not read back from [travel]: a snap is
+                    // launched, so the next delta can arrive before it lands.
+                    var position = travel.value
+                    var armed = position >= width * DeleteFraction
+                    horizontalDrag(start.id) { change ->
+                        velocity.addPointerInputChange(change)
+                        position = (position + change.positionChange().x * direction)
+                            .coerceIn(0f, width.toFloat())
+                        val nowArmed = position >= width * DeleteFraction
+                        // One tick as the release would start to delete, so the
+                        // threshold is felt rather than guessed at.
+                        if (nowArmed && !armed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                        armed = nowArmed
+                        val target = position
+                        scope.launch { travel.snapTo(target) }
+                        change.consume()
+                    }
+
+                    val flung = velocity.calculateVelocity().x * direction >= flingVelocity
+                    scope.launch {
+                        if (width > 0 && (armed || (flung && position > 0f))) {
+                            travel.animateTo(width.toFloat(), settleSpec)
+                            currentOnDelete()
+                        } else {
+                            travel.animateTo(0f, settleSpec)
+                        }
+                    }
+                }
+            },
+    ) {
+        if (travel.value > 0f) {
+            Box(
+                contentAlignment = Alignment.CenterStart,
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(shape)
+                    .background(MaterialTheme.colorScheme.errorContainer),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Delete,
+                    // The card's own custom action is what a screen reader
+                    // hears; this glyph only names what the swipe is doing.
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(start = 24.dp),
+                )
+            }
+        }
+        Box(Modifier.graphicsLayer { translationX = travel.value * direction }) {
+            content()
+        }
+    }
+}
+
+/** Past this share of the card's width, letting go deletes. */
+private const val DeleteFraction = 0.4f
+
+/** A fling at least this fast towards the end deletes, however short the drag. */
+private val FlingVelocity = 800.dp

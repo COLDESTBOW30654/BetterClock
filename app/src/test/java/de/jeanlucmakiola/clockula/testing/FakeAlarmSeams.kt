@@ -204,6 +204,7 @@ class RecordingTimerRepository : TimerRepository {
     override suspend fun create(draft: TimerDraft): Long = TODO("not used by the reboot gate")
     override suspend fun rename(id: Long, label: String): Unit = TODO("not used by the reboot gate")
     override suspend fun delete(id: Long): Unit = TODO("not used by the reboot gate")
+    override suspend fun restore(timer: Timer): Boolean = TODO("not used by the reboot gate")
     override suspend fun start(id: Long): Unit = TODO("not used by the reboot gate")
     override suspend fun pause(id: Long): Unit = TODO("not used by the reboot gate")
     override suspend fun reset(id: Long): Unit = TODO("not used by the reboot gate")

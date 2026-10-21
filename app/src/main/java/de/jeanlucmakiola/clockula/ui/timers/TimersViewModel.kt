@@ -5,11 +5,14 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
+import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerDraft
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.clockula.timer.TimerEngine
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -78,8 +81,33 @@ class TimersViewModel @Inject internal constructor(
 
     fun onSubtractMinute(timerId: Long) = launchOnEngine { engine.addTime(timerId, -1.minutes) }
 
-    /** Through the engine, so a *ringing* timer cannot be deleted into a stuck ring (D2). */
-    fun onDelete(timerId: Long) = launchOnEngine { engine.delete(timerId) }
+    private val undoSlot = MutableStateFlow<Timer?>(null)
+
+    /**
+     * The deleted timer the snackbar offers to bring back. Null when none. Held
+     * here, not in the screen, so a rotation or a trip to another tab re-shows
+     * the snackbar rather than losing the Undo; a newer delete replaces it.
+     */
+    val pendingUndo: StateFlow<Timer?> = undoSlot.asStateFlow()
+
+    /**
+     * Through the engine, so a *ringing* timer cannot be deleted into a stuck
+     * ring (D2). Still no confirmation; the snackbar's Undo now covers the slip.
+     */
+    fun onDelete(timerId: Long) = launchOnEngine {
+        engine.delete(timerId)?.let { undoSlot.value = it }
+    }
+
+    /** The snackbar's Undo. Claimed first, so a double tap restores once. */
+    fun onUndoDelete(timer: Timer) {
+        if (!undoSlot.compareAndSet(timer, null)) return
+        launchOnEngine { engine.restore(timer) }
+    }
+
+    /** The snackbar timed out or was swiped away: the delete stands. */
+    fun onUndoExpired(timer: Timer) {
+        undoSlot.compareAndSet(timer, null)
+    }
 
     fun onSavePreset(duration: Duration) {
         viewModelScope.launch { settings.addTimerPreset(duration) }

@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.data.timers
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
@@ -26,6 +27,10 @@ abstract class TimerDao {
 
     @Insert
     abstract suspend fun insert(timer: TimerEntity): Long
+
+    /** Inserts with the row's own id; -1 when that id is taken, which writes nothing. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertIfAbsent(timer: TimerEntity): Long
 
     @Update
     abstract suspend fun update(timer: TimerEntity)

@@ -7,6 +7,7 @@ import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.data.alarms.AlarmRepository
 import de.jeanlucmakiola.clockula.domain.AlarmDefaults
 import de.jeanlucmakiola.clockula.domain.AlarmDraft
+import de.jeanlucmakiola.clockula.domain.alarm.DeletedAlarm
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
 import kotlinx.coroutines.channels.Channel
@@ -20,7 +21,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** The alarm list: what it shows, the "+" that creates a row, and the row's switch. */
+/** The alarm list: what it shows, the "+" that creates a row, the row's switch and swipe, and the Undo. */
 @HiltViewModel
 class AlarmsViewModel @Inject internal constructor(
     private val alarms: AlarmRepository,
@@ -28,6 +29,7 @@ class AlarmsViewModel @Inject internal constructor(
     private val wall: WallClock,
     private val zones: ZoneProvider,
     private val source: AlarmListSource,
+    private val undo: AlarmUndo,
 ) : ViewModel() {
 
     val state: StateFlow<AlarmsUiState> = source.rows()
@@ -74,6 +76,29 @@ class AlarmsViewModel @Inject internal constructor(
         // same code: it closes a ring, arms a repeating alarm's skip, or
         // disables a one-shot — each of which moves state only the engine owns.
         viewModelScope.launch { engine.dismissUpcoming(alarmId) }
+    }
+
+    /** The deletion the list's snackbar offers to undo, from the swipe or the editor. Null when none. */
+    val pendingUndo: StateFlow<DeletedAlarm?> = undo.pending
+
+    /**
+     * The swipe's delete. No confirmation: the snackbar's Undo is the safety
+     * net, and it catches the same slip a dialog would without taxing every
+     * delete the user meant.
+     */
+    fun onDelete(alarmId: Long) {
+        viewModelScope.launch { engine.delete(alarmId)?.let(undo::offer) }
+    }
+
+    /** The snackbar's Undo. Claimed first, so a double tap restores once. */
+    fun onUndoDelete(deleted: DeletedAlarm) {
+        if (!undo.take(deleted)) return
+        viewModelScope.launch { engine.restore(deleted) }
+    }
+
+    /** The snackbar timed out or was swiped away: the delete stands. */
+    fun onUndoExpired(deleted: DeletedAlarm) {
+        undo.take(deleted)
     }
 
     /** Dismisses a ring first when switching off (M5 D11), then re-resolves. */

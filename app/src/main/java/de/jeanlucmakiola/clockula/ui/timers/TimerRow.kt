@@ -67,10 +67,9 @@ import kotlin.time.Duration.Companion.minutes
  * never from enlarging text", and timer progress is one of the three places §8
  * sanctions a showpiece (D29).
  *
- * The top-right delete button asks nothing first: re-creating a timer costs
- * one tap on the keypad and a Start, which is faster than reading a
- * confirmation dialog would be, so there is nothing a dialog would protect
- * that undoing the mistake doesn't already cover.
+ * The top-right delete button asks nothing first: the list's snackbar offers
+ * an Undo that puts the timer back still counting, which covers the slip a
+ * dialog would without slowing every delete the user meant.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

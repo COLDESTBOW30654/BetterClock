@@ -19,6 +19,10 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   can play it vibrates.
 - An alarm list that shows when each alarm will ring and marks the next one.
   Changes apply as you make them, with no Save button.
+- Swipe an alarm away to delete it, or use its Delete action with a screen
+  reader. Deleting an alarm, or a timer from its card, doesn't ask first:
+  Undo brings it back with all its settings, and a snoozed alarm comes back
+  snoozed.
 - Repeat days that start on your locale's first day of the week, and a "skip
   next alarm" switch so you can sleep in once without turning the alarm off.
 - Per-alarm sound, vibration, gradual volume, snooze length and limit, and a

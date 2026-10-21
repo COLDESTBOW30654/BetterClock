@@ -7,13 +7,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,8 +55,6 @@ fun AlarmEditorScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picker by viewModel.ringtonePicker.collectAsStateWithLifecycle()
     val previewPlaying by viewModel.previewPlaying.collectAsStateWithLifecycle()
-    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
-    val formatTime = rememberAlarmTimeFormatter()
 
     // Registered unconditionally, and deliberately **not** inside the
     // `picker?.let` below: the picker's open flag is ViewModel state that does
@@ -86,7 +82,8 @@ fun AlarmEditorScreen(
         predictiveBack = true,
         actions = {
             if (state is AlarmEditorUiState.Editing) {
-                IconButton(onClick = { confirmingDelete = true }) {
+                // No confirmation: the list underneath offers an Undo instead.
+                IconButton(onClick = viewModel::onDelete) {
                     Icon(
                         Icons.Rounded.Delete,
                         contentDescription = stringResource(R.string.editor_delete),
@@ -100,18 +97,6 @@ fun AlarmEditorScreen(
             editing = editing,
             viewModel = viewModel,
             openTimePicker = openTimePicker,
-        )
-    }
-
-    val editing = state as? AlarmEditorUiState.Editing
-    if (confirmingDelete && editing != null) {
-        DeleteConfirmation(
-            time = formatTime(editing.time),
-            onConfirm = {
-                confirmingDelete = false
-                viewModel.onDelete()
-            },
-            onDismiss = { confirmingDelete = false },
         )
     }
 
@@ -323,25 +308,5 @@ private fun SoundRow(
             .joinToString("\n"),
         position = position,
         onClick = onClick,
-    )
-}
-
-/**
- * A confirmation that names the alarm, deliberately instead of an undo chip:
- * an accidentally deleted alarm is discovered at 07:00, not now, so the cheap
- * moment to ask is before (M5 D29).
- */
-@Composable
-private fun DeleteConfirmation(time: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.editor_delete_title)) },
-        text = { Text(stringResource(R.string.editor_delete_message, time)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_delete)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        },
     )
 }

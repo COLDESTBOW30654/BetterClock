@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.data.alarms
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
@@ -23,6 +24,10 @@ abstract class AlarmDao {
 
     @Insert
     abstract suspend fun insert(alarm: AlarmEntity): Long
+
+    /** Inserts with the row's own id; -1 when that id is taken, which writes nothing. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertIfAbsent(alarm: AlarmEntity): Long
 
     @Update
     abstract suspend fun update(alarm: AlarmEntity)

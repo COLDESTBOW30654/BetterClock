@@ -36,6 +36,9 @@ class AlarmRepositoryImpl @Inject constructor(
 
     override suspend fun delete(id: Long) = dao.deleteById(id)
 
+    override suspend fun restore(alarm: Alarm): Boolean =
+        dao.insertIfAbsent(AlarmMapper.toEntity(alarm)) != -1L
+
     override suspend fun setEnabled(id: Long, enabled: Boolean) =
         dao.setEnabled(id, enabled, wallClock.now().toEpochMilliseconds())
 

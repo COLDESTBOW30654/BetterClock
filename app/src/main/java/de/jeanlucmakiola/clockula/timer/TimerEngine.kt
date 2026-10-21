@@ -3,9 +3,11 @@ package de.jeanlucmakiola.clockula.timer
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.data.timers.TimerRingStateStore
+import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerState
 import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.domain.time.WallClock
+import de.jeanlucmakiola.clockula.domain.timer.TimerDeletion
 import de.jeanlucmakiola.clockula.domain.timer.TimerExpiry
 import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationPolicy
 import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationState
@@ -181,10 +183,26 @@ class TimerEngine @Inject constructor(
      * Deletes, then resyncs — so a *ringing* timer cannot be deleted into a
      * stuck ring (D2). It is on the engine and not on a ViewModel-plus-resync
      * path deliberately: the wrong call should be impossible to write.
+     *
+     * Returns what an Undo would put back ([TimerDeletion.snapshot]), or null
+     * when there is nothing to put back.
      */
-    suspend fun delete(timerId: Long): Unit = lock.withLock {
+    suspend fun delete(timerId: Long): Timer? = lock.withLock {
+        val timer = timers.find(timerId)
         timers.delete(timerId)
         resyncLocked()
+        timer?.let { TimerDeletion.snapshot(it, elapsed.elapsedRealtime(), wall.now()) }
+    }
+
+    /**
+     * The Undo: the row back under its own id, then the same resync every verb
+     * ends with, which hands the expiry slot and the service the restored timer.
+     * False when the id has been taken since (a backup restore in between).
+     */
+    suspend fun restore(timer: Timer): Boolean = lock.withLock {
+        if (!timers.restore(timer)) return@withLock false
+        resyncLocked()
+        true
     }
 
     /**

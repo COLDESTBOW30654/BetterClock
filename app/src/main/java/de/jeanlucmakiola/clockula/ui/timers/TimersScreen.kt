@@ -12,8 +12,14 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -50,6 +56,25 @@ fun TimersScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pillInset = LocalLivePillInset.current
     val addTimer = stringResource(R.string.timers_set_title)
+    val pendingUndo by viewModel.pendingUndo.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val undoMessage = stringResource(R.string.timer_deleted)
+    val undoLabel = stringResource(R.string.action_undo)
+
+    // Keyed on the deletion, so a newer one replaces the snackbar on screen and
+    // the older delete stands.
+    LaunchedEffect(pendingUndo) {
+        val deleted = pendingUndo ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(
+            message = undoMessage,
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Long,
+        )
+        when (result) {
+            SnackbarResult.ActionPerformed -> viewModel.onUndoDelete(deleted)
+            SnackbarResult.Dismissed -> viewModel.onUndoExpired(deleted)
+        }
+    }
 
     val loaded = state as? TimersUiState.Loaded
     val rows = loaded?.rows
@@ -58,6 +83,7 @@ fun TimersScreen(
         title = stringResource(R.string.tab_timers),
         modifier = modifier,
         scrollable = false,
+        snackbarHost = { SnackbarHost(snackbar) },
         actions = {
             IconButton(onClick = onOpenSettings) {
                 Icon(
@@ -110,10 +136,10 @@ fun TimersScreen(
                         onReset = { viewModel.onReset(row.id) },
                         onAddMinute = { viewModel.onAddMinute(row.id) },
                         onSubtractMinute = { viewModel.onSubtractMinute(row.id) },
-                        // No confirmation: re-creating a timer costs one tap and a
-                        // Start, faster than reading a dialog would be (D2's delete
-                        // still routes through the engine, so a ringing timer is
-                        // stopped cleanly rather than deleted into a stuck ring).
+                        // No confirmation: the snackbar's Undo puts the timer back,
+                        // still counting (D2's delete still routes through the
+                        // engine, so a ringing timer is stopped cleanly rather than
+                        // deleted into a stuck ring).
                         onDelete = { viewModel.onDelete(row.id) },
                         // A timer that finishes stays where it is (D22); the motion
                         // is for a row arriving or leaving.

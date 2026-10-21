@@ -158,6 +158,43 @@ class TimersViewModelTest {
             assertThat(harness.ringState.current()).isNull()
         }
 
+    @Test
+    fun `undo puts a deleted running timer back, still counting and registered`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = timerEngineHarness(tempDir, timerDao = dao)
+            val timer = harness.given(runningTimerWith(id = 1L, left = 4.minutes, elapsedNow = uptime, wallNow = T0))
+            harness.engine.resync()
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+            viewModel.onDelete(1L)
+            advanceUntilIdle()
+            check(harness.scheduler.expiryAt == null)
+
+            viewModel.onUndoDelete(checkNotNull(viewModel.pendingUndo.value))
+            advanceUntilIdle()
+
+            assertThat(listOf(harness.stored(1L), harness.scheduler.expiryAt, harness.service.active, viewModel.pendingUndo.value))
+                .isEqualTo(listOf(timer, uptime + 4.minutes, true, null))
+        }
+
+    @Test
+    fun `undo brings a finished timer back reset, not ringing`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = timerEngineHarness(tempDir, timerDao = dao)
+            harness.given(expiredTimer(id = 1L))
+            harness.ringState.set(T0 - 30.seconds)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+            viewModel.onDelete(1L)
+            advanceUntilIdle()
+
+            viewModel.onUndoDelete(checkNotNull(viewModel.pendingUndo.value))
+            advanceUntilIdle()
+
+            assertThat(listOf(harness.stored(1L)?.state, harness.ringState.current()))
+                .isEqualTo(listOf(TimerState.IDLE, null))
+        }
+
     /** §5.12 #8 */
     @Test
     fun `the stored presets are part of the loaded state`(@TempDir tempDir: Path) =
