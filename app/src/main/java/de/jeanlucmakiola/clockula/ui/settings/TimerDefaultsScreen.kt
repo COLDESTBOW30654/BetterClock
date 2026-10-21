@@ -10,6 +10,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.ui.alarms.VolumeRampPicker
@@ -49,6 +54,11 @@ internal fun TimerDefaultsScreen(
         // what the ring does with Silent and vibration both off: vibrates anyway.
         GroupedRow(
             title = stringResource(R.string.editor_vibrate),
+            // The switch below is display-only, so the row carries its role and state.
+            modifier = Modifier.semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(defaults.timerVibrate)
+            },
             summary = if (defaults.timerVibrate) {
                 vibrateText(on = true)
             } else {
@@ -57,7 +67,7 @@ internal fun TimerDefaultsScreen(
             position = Position.Middle,
             trailing = {
                 // Display only: the row is the one control, so a screen reader
-                // stops on it once rather than on the row and then the switch.
+                // stops once, on a row announced as a switch.
                 Switch(checked = defaults.timerVibrate, onCheckedChange = null)
             },
             onClick = { viewModel.onTimerVibrateChanged(!defaults.timerVibrate) },

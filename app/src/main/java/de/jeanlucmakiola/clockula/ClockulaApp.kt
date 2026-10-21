@@ -105,7 +105,9 @@ class ClockulaApp : Application() {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            // Unsettled is safe; the next launch tries again.
+            // Unsettled reads as the old behaviour. The next launch tries again,
+            // and by then the store is no longer empty, so even a fresh install
+            // settles on the alarm default: vibrating, the safe side to err on.
         }
     }
 

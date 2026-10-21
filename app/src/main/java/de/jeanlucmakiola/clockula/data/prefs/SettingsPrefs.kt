@@ -1,5 +1,7 @@
 package de.jeanlucmakiola.clockula.data.prefs
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
@@ -135,10 +137,16 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
      * side's fallback keeps the old behaviour, so a failed write costs nothing.
      */
     suspend fun settleTimerVibrate(freshInstall: Boolean) {
-        val untouched = store.data.first().asMap().isEmpty()
-        val alarmVibrate = store.get(ClockPrefs.vibrate)
-        store.update(ClockPrefs.timerVibrate) { stored ->
-            stored ?: if (untouched && freshInstall) false else alarmVibrate
+        // One transaction, so nothing written meanwhile can make the snapshot
+        // it decides on stale. Raw keys for the reads: the kit reads a Pref
+        // only from a store, not from a transaction's preferences.
+        store.edit { prefs ->
+            if (stringPreferencesKey(ClockPrefs.timerVibrate.name) in prefs) return@edit
+            prefs[ClockPrefs.timerVibrate] = if (prefs.asMap().isEmpty() && freshInstall) {
+                false
+            } else {
+                prefs[booleanPreferencesKey(ClockPrefs.vibrate.name)] ?: ClockPrefs.vibrate.default
+            }
         }
     }
 
