@@ -225,7 +225,10 @@ private fun RingtoneOptionRow(
             previewUri != null -> {
                 {
                     IconButton(onClick = { onPreview(previewUri) }) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = title)
+                        Icon(
+                            Icons.Rounded.PlayArrow,
+                            contentDescription = stringResource(R.string.ringtone_preview_play, title),
+                        )
                     }
                 }
             }
