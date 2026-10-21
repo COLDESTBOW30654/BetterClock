@@ -13,8 +13,9 @@ import kotlin.time.Instant
 import javax.inject.Inject
 
 /**
- * The AlarmManager slots arriving: the fire, the backstop and the upcoming check. Thin by design: every decision the engine
- * could make is the engine's, so the receiver only unpacks and dispatches.
+ * The AlarmManager slots arriving: the fire, the backstop and the upcoming
+ * check. Thin by design: every decision the engine could make is the
+ * engine's, so the receiver only unpacks and dispatches.
  */
 @AndroidEntryPoint
 class AlarmFireReceiver : HiltBroadcastReceiver() {

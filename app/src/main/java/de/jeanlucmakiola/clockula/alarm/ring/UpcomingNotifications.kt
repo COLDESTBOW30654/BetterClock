@@ -81,18 +81,27 @@ object UpcomingNotifications {
      * a new process, never brings back a notice the user got rid of, and a
      * notice the system took away does come back.
      */
-    fun swipedKeys(context: Context): Set<String> =
-        prefs(context).getStringSet(SWIPED_KEY, emptySet()).orEmpty()
-
+    @Synchronized
     fun recordSwiped(context: Context, alarmId: Long, fireAtMillis: Long) {
-        val keys = swipedKeys(context) + key(alarmId, fireAtMillis)
+        val keys = read(context) + key(alarmId, fireAtMillis)
         prefs(context).edit().putStringSet(SWIPED_KEY, keys).apply()
     }
 
-    /** Drops the keys for occurrences no longer noticed, so the record stays small. */
-    fun retainSwiped(context: Context, keys: Set<String>) {
-        prefs(context).edit().putStringSet(SWIPED_KEY, keys).apply()
+    /**
+     * Drops the keys for occurrences no longer in [noticed], so the record stays
+     * small, and returns what is left. One synchronised read-modify-write, so a
+     * swipe recorded from the receiver meanwhile is never overwritten.
+     */
+    @Synchronized
+    fun retainSwiped(context: Context, noticed: Set<String>): Set<String> {
+        val swiped = read(context)
+        val kept = swiped.intersect(noticed)
+        if (kept != swiped) prefs(context).edit().putStringSet(SWIPED_KEY, kept).apply()
+        return kept
     }
+
+    private fun read(context: Context): Set<String> =
+        prefs(context).getStringSet(SWIPED_KEY, emptySet()).orEmpty().toSet()
 
     fun key(notice: UpcomingNotice): String = key(notice.alarm.id, notice.fireAt.toEpochMilliseconds())
 
@@ -138,6 +147,7 @@ object UpcomingNotifications {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+    /** Excluded from backup and device transfer: it describes this device's shade. */
     private const val RECORD_FILE = "alarm_upcoming_notices"
     private const val SWIPED_KEY = "swiped"
 

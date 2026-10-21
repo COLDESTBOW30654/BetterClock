@@ -290,6 +290,10 @@ class AlarmEngine @Inject constructor(
      */
     private suspend fun dismissComingLocked(alarm: Alarm): DismissOutcome {
         if (alarm.repeatDays.isRepeating) {
+            // Persist the resolution first: an earlier skip that has gone by but
+            // not yet been spent in storage would otherwise absorb this one,
+            // and the occurrence just dismissed would ring.
+            rescheduleLocked()
             alarms.setSkipNextOccurrence(alarm.id, true)
             rescheduleLocked()
             return DismissOutcome.SkippedNext(alarm.id)
@@ -309,12 +313,16 @@ class AlarmEngine @Inject constructor(
         // delivered late (after a reboot, or by Doze) still rings. Rejecting it
         // here would only re-register the same past instant and fire again.
         val lateBy = if (isSnoozeFire) AlarmRing.AUTO_SILENCE_AFTER else AlarmRing.FIRE_GRACE
-        // A skip armed on this very occurrence after its fire was already on its
-        // way: the user dismissed it in advance (#16), so it must not ring.
-        val skipped = !isSnoozeFire && state.skippedOccurrence == scheduledFor
-        // Deleted, switched off, skipped, or a PendingIntent so stale the moment
-        // has gone: re-resolve the slot and stay quiet.
-        if (alarm == null || !alarm.enabled || skipped || now - scheduledFor > lateBy) {
+        // An occurrence already accounted for: skipped in advance (#16) — armed or,
+        // once a reschedule spent the skip, recorded as handled — or a duplicate
+        // of one that already rang. A fire already on its way when that was
+        // written must not ring it. Equality only: a watermark ahead of a clock
+        // moved backwards must never silence an earlier occurrence.
+        val accountedFor = !isSnoozeFire &&
+            (scheduledFor == state.skippedOccurrence || scheduledFor == state.handledOccurrence)
+        // Deleted, switched off, accounted for, or a PendingIntent so stale the
+        // moment has gone: re-resolve the slot and stay quiet.
+        if (alarm == null || !alarm.enabled || accountedFor || now - scheduledFor > lateBy) {
             rescheduleLocked()
             return FireOutcome.Ignored
         }
@@ -343,10 +351,13 @@ class AlarmEngine @Inject constructor(
         val upcoming = mutableListOf<UpcomingAlarm>()
         rescheduleLocked(deferUpcomingTo = upcoming)
 
-        states.save(states.state(alarmId).copy(ringingSince = now))
-        ring.startRinging(alarmId)
-        scheduler.scheduleAutoSilence(now + AlarmRing.AUTO_SILENCE_AFTER, alarmId)
-        syncUpcomingLocked(upcoming, now)
+        try {
+            states.save(states.state(alarmId).copy(ringingSince = now))
+            ring.startRinging(alarmId)
+            scheduler.scheduleAutoSilence(now + AlarmRing.AUTO_SILENCE_AFTER, alarmId)
+        } finally {
+            syncUpcomingLocked(upcoming, now)
+        }
         return FireOutcome.Ringing(alarmId)
     }
 

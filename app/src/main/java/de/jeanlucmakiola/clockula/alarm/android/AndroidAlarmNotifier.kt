@@ -73,9 +73,10 @@ class AndroidAlarmNotifier @Inject constructor(
 
             // A swipe is the user's word for that occurrence; the record keeps
             // only the occurrences still noticed.
-            val swiped = UpcomingNotifications.swipedKeys(context)
-            val stillSwiped = swiped.intersect(notices.map(UpcomingNotifications::key).toSet())
-            if (stillSwiped != swiped) UpcomingNotifications.retainSwiped(context, stillSwiped)
+            val stillSwiped = UpcomingNotifications.retainSwiped(
+                context,
+                notices.map(UpcomingNotifications::key).toSet(),
+            )
 
             // POST_NOTIFICATIONS is a runtime permission from API 33. Denied, the
             // user loses the notice and keeps the alarm and the row's Dismiss.
