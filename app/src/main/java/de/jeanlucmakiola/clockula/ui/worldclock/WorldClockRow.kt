@@ -8,15 +8,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -24,10 +25,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.worldclock.DayLabel
 import de.jeanlucmakiola.clockula.domain.worldclock.OffsetLabel
@@ -139,11 +141,14 @@ internal fun WorldClockRow(
                 )
             }
             if (time != null) {
-                val timeStyle = if (showSeconds) {
-                    MaterialTheme.typography.headlineSmall
-                } else {
-                    MaterialTheme.typography.headlineMedium
-                }
+                val timeStyle = fittedTimeStyle(
+                    base = if (showSeconds) {
+                        MaterialTheme.typography.headlineSmall
+                    } else {
+                        MaterialTheme.typography.headlineMedium
+                    },
+                    formatTime = formatTime,
+                )
                 Text(
                     text = time,
                     // Tabular, because M7 made the headline role tabular
@@ -153,19 +158,12 @@ internal fun WorldClockRow(
                     style = timeStyle,
                     maxLines = 1,
                     softWrap = false,
-                    // Capped, and shrunk to fit the cap, so at a large font
-                    // scale the time cannot take the whole row and leave the
-                    // city name no width at all.
-                    autoSize = TextAutoSize.StepBased(
-                        minFontSize = TimeMinFontSize,
-                        maxFontSize = timeStyle.fontSize,
-                    ),
+                    overflow = TextOverflow.Ellipsis,
                     // The row's description already says the time, to the
                     // minute; the ticking text itself stays out of the tree.
                     modifier = Modifier
                         .widthIn(max = TimeMaxWidth)
                         .clearAndSetSemantics {},
-                    fontWeight = FontWeight.Bold,
                     color = if (isDragging) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -180,7 +178,26 @@ internal fun WorldClockRow(
 /** Wide enough for "12:59:59 PM" at the default scale; the city keeps the rest. */
 private val TimeMaxWidth = 168.dp
 
-private val TimeMinFontSize = 14.sp
+/** A wide time in every format: two-digit hour, eights, and PM where there is one. */
+private val WidestSample: LocalTime = LocalTime.of(22, 58, 58)
+
+/**
+ * [base], bold, shrunk just enough that [WidestSample] fits [TimeMaxWidth], so
+ * at a large font scale the time cannot take the whole row and leave the city
+ * name no width at all. Measured once per format and scale rather than per
+ * tick: the digits are tabular, so every time is as wide as the sample.
+ */
+@Composable
+private fun fittedTimeStyle(base: TextStyle, formatTime: (LocalTime) -> String): TextStyle {
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val density = LocalDensity.current
+    return remember(base, formatTime, density) {
+        val style = base.copy(fontWeight = FontWeight.Bold)
+        val width = measurer.measure(formatTime(WidestSample), style, maxLines = 1, softWrap = false).size.width
+        val cap = with(density) { TimeMaxWidth.toPx() }
+        if (width <= cap) style else style.copy(fontSize = style.fontSize * (cap / width))
+    }
+}
 
 /**
  * The offset, and the day only when it differs: "Same time as home" stands

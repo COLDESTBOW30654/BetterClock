@@ -8,6 +8,8 @@ import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockRepository
 import de.jeanlucmakiola.clockula.domain.Zones
 import de.jeanlucmakiola.clockula.domain.worldclock.WorldClocks
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,8 +38,11 @@ class WorldClockViewModel @Inject internal constructor(
 
     private val query = MutableStateFlow("")
 
+    /** One per screen resume; see [onResumed]. Buffered, so a send never suspends. */
+    private val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
     /** `WhileSubscribed(5_000)`, seeded [WorldClockUiState.Loading]. */
-    internal val state: StateFlow<WorldClockUiState> = source.state()
+    internal val state: StateFlow<WorldClockUiState> = source.state(refreshes)
         // `WhileSubscribed`, not `Eagerly`: the upstream is a ticker and
         // eager sharing would keep it running with nobody looking. The timeout
         // is what gives rotation its resilience, as on every other tab.
@@ -132,6 +137,15 @@ class WorldClockViewModel @Inject internal constructor(
             val reordered = moved(ids, id)
             if (reordered != ids) worldClocks.reorder(reordered)
         }
+    }
+
+    /**
+     * The screen came back. Re-reads the clock, the zone and the names at once
+     * rather than at the next minute: a language change recreates the activity
+     * but not this ViewModel, and announces itself with no broadcast.
+     */
+    fun onResumed() {
+        refreshes.tryEmit(Unit)
     }
 
     private companion object {

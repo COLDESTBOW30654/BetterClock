@@ -57,5 +57,5 @@ data class BackupSettings(
     val defaults: ClockDefaults,
     val timerPresets: List<Duration>,
     /** The world clock's "Display time with seconds" (#23). */
-    val worldClockSeconds: Boolean = false,
+    val worldClockSeconds: Boolean,
 )

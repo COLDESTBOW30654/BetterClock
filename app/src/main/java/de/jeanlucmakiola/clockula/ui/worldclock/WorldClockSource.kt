@@ -15,9 +15,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import java.time.ZoneId
 import javax.inject.Inject
@@ -40,8 +42,6 @@ internal class WorldClockSource @Inject constructor(
     private val storedHomeZoneId: Flow<String?> =
         settings.defaults.map { it.homeZoneId }.distinctUntilChanged()
 
-    private val showSeconds: Flow<Boolean> = settings.worldClockSeconds
-
     /**
      * The tab's state. Both the instant and the device zone are re-read on
      * **every tick**. [ClockChanges] restarts the tick, so `TIME_SET` and
@@ -50,7 +50,11 @@ internal class WorldClockSource @Inject constructor(
      * catches up after a deep sleep stretched a `delay`. It sits
      * outside the `flatMapLatest`, so its receiver is registered once per
      * subscription rather than once per list edit, and `onStart` lets the
-     * first state through without waiting for a broadcast.
+     * first state through without waiting for a broadcast. [refreshes] does
+     * the same for what no broadcast announces: the screen sends one on every
+     * resume, which covers a per-app language change (the activity is
+     * recreated, the ViewModel and this flow are not) without waiting for the
+     * next minute.
      * `SystemEventReceiver` still needs no new branch (D2).
      *
      * The tick is aligned to the wall clock and only as fine as the readouts:
@@ -59,12 +63,12 @@ internal class WorldClockSource @Inject constructor(
      * state and `distinctUntilChanged` only drops the odd early wake (D18).
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun state(): Flow<WorldClockUiState.Loaded> =
+    fun state(refreshes: Flow<Unit> = emptyFlow()): Flow<WorldClockUiState.Loaded> =
         combine(
             worldClocks.worldClocks(),
             storedHomeZoneId,
-            showSeconds,
-            clockChanges.changes().onStart { emit(Unit) },
+            settings.worldClockSeconds,
+            merge(clockChanges.changes(), refreshes).onStart { emit(Unit) },
         ) { clocks, storedHome, seconds, _ -> Triple(clocks, storedHome, seconds) }
             .flatMapLatest { (clocks, storedHome, seconds) ->
                 ticker.alignedTicks(WorldClockDefaults.tickFor(seconds))

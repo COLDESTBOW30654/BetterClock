@@ -472,4 +472,23 @@ class WorldClockViewModelTest {
 
             assertThat(harness.loaded().rows.single().name).isEqualTo("Берлін")
         }
+
+    /** #23: with the tick a minute long, a resume is what brings a new language in. */
+    @Test
+    fun `a resume renames the rows without waiting for a tick`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val dao = FakeWorldClockDao(
+                listOf(WorldClockEntity(id = 1L, zoneId = "Europe/Berlin", label = null, sortOrder = 0)),
+            )
+            val harness = collecting(worldClockHarness(tempDir, dao = dao))
+            harness.names.cities = mapOf("Europe/Berlin" to "Berlin")
+            advanceUntilIdle()
+
+            harness.names.localeTag = "uk"
+            harness.names.cities = mapOf("Europe/Berlin" to "Берлін")
+            harness.viewModel.onResumed()
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().rows.single().name).isEqualTo("Берлін")
+        }
 }

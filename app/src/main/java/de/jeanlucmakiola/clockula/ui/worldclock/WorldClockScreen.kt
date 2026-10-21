@@ -33,6 +33,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.worldclock.WorldClocks
@@ -68,6 +69,12 @@ fun WorldClockScreen(
     viewModel: WorldClockViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // A language change recreates the activity and nothing else tells the
+    // tab: without this, city names would wait for the next minute's tick.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResumed()
+        onPauseOrDispose {}
+    }
     val picker by viewModel.picker.collectAsStateWithLifecycle()
     val pillInset = LocalLivePillInset.current
     val loaded = state as? WorldClockUiState.Loaded

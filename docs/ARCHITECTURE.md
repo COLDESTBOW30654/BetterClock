@@ -2473,7 +2473,11 @@ tick and would build every minute twice.) The signal is combined
 with the stored list, the home zone and the setting *outside* the
 `flatMapLatest`, so the receiver is registered once per subscription, not
 once per list edit. Each broadcast costs one extra `build`, which
-`distinctUntilChanged` drops when nothing moved.
+`distinctUntilChanged` drops when nothing moved. The screen also sends a
+refresh on every resume, merged into the same signal: a per-app language
+change recreates the activity but not the ViewModel and is announced by no
+broadcast, and the city names (§16 above) would otherwise wait for the next
+minute to change language.
 
 TalkBack is given the time to the minute even with seconds on: the row's
 description and the home readout's semantics use the minute formatter, and

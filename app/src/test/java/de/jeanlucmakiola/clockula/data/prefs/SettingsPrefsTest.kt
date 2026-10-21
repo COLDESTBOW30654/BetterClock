@@ -76,6 +76,7 @@ class SettingsPrefsTest {
                 dynamicColor = false,
                 defaults = ClockDefaults(snoozeMinutes = 99, volumeRampSeconds = 99, alarmRingtoneUri = "  "),
                 timerPresets = listOf(5.minutes, 1.minutes, 5.minutes),
+                worldClockSeconds = false,
             ),
         )
 
