@@ -371,7 +371,7 @@
     <string name="selfcheck_oem_warn">Some manufacturers aggressively close background apps — see how to keep Clockula exempt</string>
 
     <string name="selfcheck_next_alarm_title">Next alarm, as the system sees it</string>
-    <string name="selfcheck_next_alarm_ok">Matches what Clockula scheduled</string>
+    <string name="selfcheck_next_alarm_ok">Agrees with what Clockula scheduled</string>
     <string name="selfcheck_next_alarm_problem">Doesn\'t match what Clockula scheduled — open the app to re-check</string>
 
     <!-- M10: widgets -->
