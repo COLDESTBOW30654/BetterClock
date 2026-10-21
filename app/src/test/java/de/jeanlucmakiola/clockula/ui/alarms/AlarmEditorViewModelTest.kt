@@ -474,6 +474,38 @@ class AlarmEditorViewModelTest {
         }
 
     @Test
+    fun `a ring moved by another path is announced with its new countdown`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7, repeatDays = RepeatDays.EVERY_DAY)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            viewModel.onTimePicked(7, 0)
+            advanceUntilIdle()
+
+            // A skip armed from the upcoming-alarm notification: no retract.
+            harness.alarms.setSkipNextOccurrence(1L, true)
+
+            assertThat(viewModel.countdown()).isEqualTo(NextFireLabel.InDaysHours(1, 2))
+        }
+
+    @Test
+    fun `skip then untapping the only day lands in tap order`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7, repeatDays = RepeatDays.of(DayOfWeek.MONDAY))
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onSkipNextChanged(true)
+            viewModel.onDayToggled(DayOfWeek.MONDAY)
+            advanceUntilIdle()
+
+            val stored = harness.alarmDao.stored.single()
+            assertThat(stored.enabled to stored.skipNextOccurrence).isEqualTo(true to false)
+        }
+
+    @Test
     fun `an alarm switched off by another path is not announced as set`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val harness = alarmEngineHarness(tempDir, now = fiveToday)

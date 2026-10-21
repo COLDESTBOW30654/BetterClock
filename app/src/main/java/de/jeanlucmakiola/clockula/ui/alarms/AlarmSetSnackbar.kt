@@ -23,7 +23,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -84,14 +85,19 @@ internal class AlarmSetAnnouncer @Inject constructor(
     /**
      * The notice to show, or null. Past [FRESH_FOR] it is dropped unshown: a
      * countdown that surfaced when the user came back to the app a while later
-     * would be wrong, and about something they did long ago. It is checked
-     * against the engine again on the way out, so an alarm switched off or
-     * deleted by any path — the ring screen, a notification, an intent, a
-     * restore — is never announced as set.
+     * would be wrong, and about something they did long ago.
+     *
+     * Live against the engine: every alarm write re-reads it, so an alarm
+     * switched off or deleted by any path — the ring screen, a notification,
+     * an intent, a restore — takes a snackbar down even while it is showing,
+     * and one whose ring moved (a skip armed from the notification) says the
+     * new countdown rather than the one it was announced with.
      */
-    val notice: Flow<AlarmSetNotice?> = current.map { notice ->
-        notice?.takeIf { isFresh(it) && stillRings(it) }
-    }
+    val notice: Flow<AlarmSetNotice?> = combine(current, engine.upcoming()) { notice, upcoming ->
+        if (notice == null || !isFresh(notice)) return@combine null
+        val entry = upcoming.firstOrNull { it.alarm.id == notice.alarmId }
+        AlarmSetCountdown.of(entry, wall.now())?.let { notice.copy(countdown = it) }
+    }.distinctUntilChanged()
 
     /**
      * Call once the write is stored. Announces [alarmId] after [settle], unless
@@ -124,9 +130,14 @@ internal class AlarmSetAnnouncer @Inject constructor(
         }
     }
 
-    /** [notice] was shown until it timed out or was swiped away. */
+    /**
+     * [notice] was shown until it timed out or was swiped away. Matched on the
+     * announcement, not the words: the countdown shown may be a re-read one.
+     */
     fun consumed(notice: AlarmSetNotice) {
-        current.compareAndSet(notice, null)
+        current.update { standing ->
+            standing?.takeUnless { it.alarmId == notice.alarmId && it.announcedAt == notice.announcedAt }
+        }
     }
 
     private suspend fun publish(alarmId: Long) = lock.withLock {
@@ -142,8 +153,6 @@ internal class AlarmSetAnnouncer @Inject constructor(
 
     private fun isFresh(notice: AlarmSetNotice): Boolean =
         elapsed.elapsedRealtime() - notice.announcedAt < FRESH_FOR
-
-    private suspend fun stillRings(notice: AlarmSetNotice): Boolean = countdownOf(notice.alarmId) != null
 
     private suspend fun countdownOf(alarmId: Long): NextFireLabel? {
         // One `now` for both ends of the countdown, or a resolve that lands a
