@@ -15,8 +15,9 @@ import kotlin.time.Instant
 object AlarmSetCountdown {
     /** Pure. The rounding is [NextFireFormat]'s, so the snackbar and the row agree. */
     fun of(upcoming: UpcomingAlarm?, now: Instant): NextFireLabel? {
-        if (upcoming == null || !upcoming.alarm.enabled) return null
-        if (upcoming.source != FireSource.OCCURRENCE) return null
+        // A switched-off alarm resolves to FireSource.NONE, so this one check
+        // also covers it.
+        if (upcoming?.source != FireSource.OCCURRENCE) return null
         val nextFire = upcoming.nextFire ?: return null
         return NextFireFormat.labelFor(nextFire, now)
     }

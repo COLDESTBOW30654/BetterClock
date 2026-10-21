@@ -18,14 +18,13 @@ import de.jeanlucmakiola.clockula.ui.common.RingtonePicker
 import de.jeanlucmakiola.clockula.ui.common.RingtonePickerUiState
 import de.jeanlucmakiola.floret.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import javax.inject.Inject
@@ -80,18 +79,15 @@ class AlarmEditorViewModel @Inject internal constructor(
     /** What the previewer is sounding, so the next preview knows to stop it. */
     private var previewing: String? = null
 
-    /** The announcement waiting out [ANNOUNCE_SETTLE], so the next change can replace it. */
-    private var announcing: Job? = null
-
-    /** True while [announcing] has not yet announced — what [onCleared] flushes. */
-    private var announcementPending = false
-
     /**
      * "Alarm set for … from now" after a change that moves when the alarm rings
      * (#19). Nothing for a switched-off alarm, and nothing for the label or the
-     * sound: those move no fire time.
+     * sound: those move no fire time. Only ever about *this* alarm — the
+     * countdown names no alarm, so one about the row the user just switched
+     * on in the list would read as this one's.
      */
-    val alarmSetNotice: Flow<AlarmSetNotice?> = announcer.notice
+    val alarmSetNotice: Flow<AlarmSetNotice?> =
+        announcer.notice.map { notice -> notice?.takeIf { it.alarmId == alarmId } }
 
     fun onAlarmSetNoticeShown(notice: AlarmSetNotice) = announcer.consumed(notice)
 
@@ -120,17 +116,17 @@ class AlarmEditorViewModel @Inject internal constructor(
 
     /** Clamped, never throws. */
     fun onTimePicked(hour: Int, minute: Int) =
-        edit(reschedule = true, announce = true) { it.copy(time = TimeOfDay.clamped(hour, minute)) }
+        edit(reschedule = true, announces = true) { it.copy(time = TimeOfDay.clamped(hour, minute)) }
 
     /**
      * The picker a new alarm opens on was closed without a time. The alarm
      * exists and is enabled at its default hour all the same — this is the
      * moment it was set, so it is announced (#19).
      */
-    fun onNewAlarmTimeKept() = announce()
+    fun onNewAlarmTimeKept() = announcer.announce(alarmId)
 
     /** Announced once the taps settle: setting Mon–Fri is one snackbar, not five (#19). */
-    fun onDayToggled(day: DayOfWeek) = edit(reschedule = true, announce = true, settle = ANNOUNCE_SETTLE) { alarm ->
+    fun onDayToggled(day: DayOfWeek) = edit(reschedule = true, announces = true, settle = ANNOUNCE_SETTLE) { alarm ->
         val days = if (day in alarm.repeatDays) alarm.repeatDays - day else alarm.repeatDays + day
         alarm.copy(
             repeatDays = days,
@@ -155,7 +151,7 @@ class AlarmEditorViewModel @Inject internal constructor(
             engine.reschedule()
             // Skipping moves the next ring a day or more out, which is exactly
             // the kind of jump worth saying out loud.
-            announce()
+            announcer.announce(alarmId)
         }
     }
 
@@ -244,6 +240,8 @@ class AlarmEditorViewModel @Inject internal constructor(
             if (engine.ringSession()?.alarm?.id == alarmId) engine.dismiss(alarmId)
             alarms.delete(alarmId)
             engine.reschedule()
+            // "Set for 2 hours from now" must not outlive the alarm on the list.
+            announcer.retract(alarmId)
             _state.value = AlarmEditorUiState.Gone
         }
     }
@@ -256,9 +254,6 @@ class AlarmEditorViewModel @Inject internal constructor(
         labelWrites.value?.let { text ->
             appScope.launch { alarms.edit(alarmId) { it.copy(label = text) } }
         }
-        // Back within a second of the last day tap: the announcement still
-        // settling is made now, for the list to show (#19).
-        if (announcementPending) appScope.launch { announcer.announce(alarmId) }
         super.onCleared()
     }
 
@@ -270,33 +265,20 @@ class AlarmEditorViewModel @Inject internal constructor(
     /**
      * Every editor write. [reschedule] is on only for a change that can move a
      * fire time — so fiddling with sound settings costs no AlarmManager traffic
-     * (M5 D12). [announce] is on for the same changes, after [settle].
+     * (M5 D12). [announces] is on for the same changes, after [settle] — on
+     * the announcer's application scope, so leaving the editor while the
+     * repeat days settle still has them said, for the list to show (#19).
      */
     private fun edit(
         reschedule: Boolean = false,
-        announce: Boolean = false,
+        announces: Boolean = false,
         settle: Duration = Duration.ZERO,
         transform: (Alarm) -> Alarm,
     ) {
         viewModelScope.launch {
             alarms.edit(alarmId, transform)
             if (reschedule) engine.reschedule()
-            if (announce) announce(settle)
-        }
-    }
-
-    /**
-     * Replaces any announcement still settling, so a burst of changes ends in
-     * one snackbar about where they landed. Read from storage when it fires,
-     * not from the change that asked, so it is never about a superseded value.
-     */
-    private fun announce(settle: Duration = Duration.ZERO) {
-        announcing?.cancel()
-        announcementPending = true
-        announcing = viewModelScope.launch {
-            delay(settle)
-            announcementPending = false
-            announcer.announce(alarmId)
+            if (announces) announcer.announce(alarmId, settle)
         }
     }
 

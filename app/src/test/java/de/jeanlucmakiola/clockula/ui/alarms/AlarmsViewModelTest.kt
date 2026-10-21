@@ -7,6 +7,7 @@ import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.format.NextFireLabel
 import de.jeanlucmakiola.clockula.testing.AlarmEngineHarness
 import de.jeanlucmakiola.clockula.testing.BERLIN
+import de.jeanlucmakiola.clockula.testing.FakeElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
 import de.jeanlucmakiola.clockula.testing.RingEvent
 import de.jeanlucmakiola.clockula.testing.alarmEngineHarness
@@ -53,7 +54,7 @@ class AlarmsViewModelTest {
         wall = harness.wallClock,
         zones = harness.zones,
         source = AlarmListSource(harness.engine, harness.wallClock, harness.ticker),
-        announcer = AlarmSetAnnouncer(harness.engine, harness.wallClock),
+        announcer = AlarmSetAnnouncer(harness.engine, harness.wallClock, FakeElapsedRealtimeClock(), this),
     ).also { viewModel -> backgroundScope.launch { viewModel.state.collect {} } }
 
     private fun AlarmsUiState.rows(): List<AlarmRowState> = (this as AlarmsUiState.Loaded).rows
@@ -237,6 +238,24 @@ class AlarmsViewModelTest {
             advanceUntilIdle()
 
             assertThat(viewModel.alarmSetNotice.first()?.alarmId).isEqualTo(1L)
+        }
+
+    @Test
+    fun `dismissing the announced alarm takes the announcement back`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7, repeatDays = RepeatDays.EVERY_DAY, enabled = false)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+            viewModel.onToggleEnabled(1L, enabled = true)
+            advanceUntilIdle()
+
+            viewModel.onDismissUpcoming(1L)
+            advanceUntilIdle()
+
+            // Skipped, still on — and still not re-announced: the dismissal is
+            // the AlarmClock contract's, which the snackbar stays out of.
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
         }
 
     @Test

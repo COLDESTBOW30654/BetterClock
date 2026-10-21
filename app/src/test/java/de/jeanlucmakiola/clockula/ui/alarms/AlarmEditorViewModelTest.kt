@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.data.alarms.AlarmMapper
@@ -11,6 +12,7 @@ import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.format.NextFireLabel
 import de.jeanlucmakiola.clockula.testing.AlarmEngineHarness
 import de.jeanlucmakiola.clockula.testing.BERLIN
+import de.jeanlucmakiola.clockula.testing.FakeElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.testing.FakeRingtoneCatalog
 import de.jeanlucmakiola.clockula.testing.FakeRingtonePreviewer
 import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
@@ -23,6 +25,7 @@ import de.jeanlucmakiola.clockula.testing.instantAt
 import de.jeanlucmakiola.clockula.testing.offsetInstant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -36,6 +39,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.time.DayOfWeek
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The editor over the **real** alarm engine: every control writes at once
@@ -56,10 +60,15 @@ class AlarmEditorViewModelTest {
     private val sevenToday = offsetInstant("2026-06-10T07:00+02:00")
     private val sevenTomorrow = offsetInstant("2026-06-11T07:00+02:00")
 
+    private val elapsed = FakeElapsedRealtimeClock()
+
+    private fun TestScope.announcer(harness: AlarmEngineHarness) =
+        AlarmSetAnnouncer(harness.engine, harness.wallClock, elapsed, appScope = this)
+
     private fun TestScope.editor(
         harness: AlarmEngineHarness,
         alarmId: Long = 1L,
-        announcer: AlarmSetAnnouncer = AlarmSetAnnouncer(harness.engine, harness.wallClock),
+        announcer: AlarmSetAnnouncer = announcer(harness),
     ) =
         AlarmEditorViewModel(
             savedStateHandle = SavedStateHandle(mapOf(AlarmRoutes.ARG_ALARM_ID to alarmId)),
@@ -340,12 +349,14 @@ class AlarmEditorViewModelTest {
         runTest(main.dispatcher) {
             val harness = alarmEngineHarness(tempDir, now = fiveToday)
             harness.givenAlarmWith(hour = 7)
-            val announcer = AlarmSetAnnouncer(harness.engine, harness.wallClock)
+            val announcer = announcer(harness)
             val viewModel = editor(harness, announcer = announcer)
             advanceUntilIdle()
 
             viewModel.onDayToggled(DayOfWeek.MONDAY)
             advanceTimeBy(200)
+            // What `ViewModel.clear()` does first: the settle must not die with it.
+            viewModel.viewModelScope.cancel()
             viewModel.onCleared()
             advanceUntilIdle()
 
@@ -422,9 +433,64 @@ class AlarmEditorViewModelTest {
             viewModel.onTimePicked(6, 45)
             advanceUntilIdle()
 
-            harness.wallClock.instant = fiveToday + 1.hours
+            // Monotonic: a wall clock set back an hour must not make it fresh again.
+            elapsed.advance(1.hours)
+            harness.wallClock.instant = fiveToday - 1.hours
 
             assertThat(viewModel.alarmSetNotice.first()).isNull()
+        }
+
+    @Test
+    fun `a notice about another alarm is not shown in this editor`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(id = 1L, hour = 7)
+            harness.givenAlarmWith(id = 2L, hour = 22)
+            val announcer = announcer(harness)
+            val viewModel = editor(harness, alarmId = 2L, announcer = announcer)
+            advanceUntilIdle()
+
+            announcer.announce(1L)
+            advanceUntilIdle()
+
+            assertThat(announcer.notice.first()?.alarmId to viewModel.alarmSetNotice.first())
+                .isEqualTo(1L to null)
+        }
+
+    @Test
+    fun `deleting the alarm takes its notice back`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val announcer = announcer(harness)
+            val viewModel = editor(harness, announcer = announcer)
+            advanceUntilIdle()
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
+
+            viewModel.onDelete()
+            advanceUntilIdle()
+
+            assertThat(announcer.notice.first()).isNull()
+        }
+
+    @Test
+    fun `the same countdown again leaves the standing notice alone`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
+            val first = viewModel.alarmSetNotice.first()
+
+            // A snackbar taken down and put straight back would flicker.
+            elapsed.advance(1.seconds)
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
+
+            assertThat(viewModel.alarmSetNotice.first()).isSameInstanceAs(first)
         }
 
     // --- label ---

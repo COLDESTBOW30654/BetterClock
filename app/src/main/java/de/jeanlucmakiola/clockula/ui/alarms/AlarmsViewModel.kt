@@ -83,7 +83,14 @@ class AlarmsViewModel @Inject internal constructor(
         // One engine verb, so the contract's dismissal and the user's are the
         // same code: it closes a ring, arms a repeating alarm's skip, or
         // disables a one-shot — each of which moves state only the engine owns.
-        viewModelScope.launch { engine.dismissUpcoming(alarmId) }
+        viewModelScope.launch {
+            engine.dismissUpcoming(alarmId)
+            // Whatever the dismissal did — disabled it, or skipped the very
+            // occurrence a notice counts down to — "set for" no longer holds.
+            // Not re-announced: this is the `AlarmClock` contract's request
+            // (M9 D13), which the snackbar stays out of (#19).
+            announcer.retract(alarmId)
+        }
     }
 
     /** Dismisses a ring first when switching off (M5 D11), then re-resolves. */
