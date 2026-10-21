@@ -18,6 +18,7 @@ import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationState
 import de.jeanlucmakiola.clockula.domain.timer.TimerMode
 import de.jeanlucmakiola.clockula.domain.timer.TimerRing
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
+import de.jeanlucmakiola.clockula.domain.timer.TimerSettings
 import de.jeanlucmakiola.clockula.ring.RingAudioPlayer
 import de.jeanlucmakiola.clockula.ring.RingVibrator
 import de.jeanlucmakiola.clockula.timer.AlarmRingStatus
@@ -92,6 +93,9 @@ class TimerService : Service() {
 
     /** Which timer the audio is currently sounding for, so an unchanged decision does nothing. */
     private var sounding: Long? = null
+
+    /** What [sounding] rings with, so a settings change mid-ring is applied rather than ignored. */
+    private var soundingSettings: TimerSettings? = null
 
     /** Owned here, scoped to the ring session it was spent in: the rule itself is pure (D17). */
     private var alreadyAlerted: Boolean = false
@@ -228,10 +232,13 @@ class TimerService : Service() {
         when (decision) {
             is TimerRingDecision.Sound -> {
                 // An unchanged decision does nothing: restarting the player on
-                // every emission would stutter the ring.
-                if (sounding == decision.subjectId) return
+                // every emission would stutter the ring. A changed setting (the
+                // user switched timer vibration off mid-ring, say) restarts it,
+                // the ramp picking up where it was.
+                if (sounding == decision.subjectId && soundingSettings == decision.settings) return
                 releaseRing()
                 sounding = decision.subjectId
+                soundingSettings = decision.settings
                 acquireWakeLock()
                 // Vibration first, and the sound without waiting for it: a sound
                 // another app plays can take seconds to open, and this runs
@@ -334,6 +341,7 @@ class TimerService : Service() {
     /** The whole ring released, not just the audio: an orphaned looping player cannot be stopped. */
     private fun releaseRing() {
         sounding = null
+        soundingSettings = null
         audio.stop()
         vibrator.stop()
         wakeLock?.let { if (it.isHeld) runCatching { it.release() } }

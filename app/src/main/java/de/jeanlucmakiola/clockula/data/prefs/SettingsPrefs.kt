@@ -141,6 +141,9 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
      */
     suspend fun settleTimerVibrate(freshInstall: () -> Boolean) {
         if (store.get(ClockPrefs.timerVibrate) != null) return
+        // Asked outside the transaction: a binder call has no business holding
+        // the store's write lock.
+        val freshPackage = freshInstall()
         // One transaction, so nothing written meanwhile can make the snapshot
         // it decides on stale. Raw keys for the reads: the kit reads a Pref
         // only from a store, not from a transaction's preferences.
@@ -149,7 +152,7 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
             // Settled meanwhile; a garbled value falls through and is replaced.
             if (stored?.toBooleanStrictOrNull() != null) return@edit
             val neverRan = stringPreferencesKey(SystemPrefs.lastBootId.name) !in prefs
-            prefs[ClockPrefs.timerVibrate] = if (neverRan && freshInstall()) {
+            prefs[ClockPrefs.timerVibrate] = if (neverRan && freshPackage) {
                 false
             } else {
                 prefs[booleanPreferencesKey(ClockPrefs.vibrate.name)] ?: ClockPrefs.vibrate.default
