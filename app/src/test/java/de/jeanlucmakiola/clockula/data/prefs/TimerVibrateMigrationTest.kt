@@ -42,12 +42,18 @@ class TimerVibrateMigrationTest {
         scope.coroutineContext.job.cancelAndJoin()
     }
 
-    private suspend fun TestScope.openPrefs(tempDir: Path, scope: CoroutineScope = newScope()): SettingsPrefs =
-        SettingsPrefs(PrefStore(createDataStore(scope = scope, produceFile = { file(tempDir) })))
+    /** [freshInstall] is the package manager's half: never updated since installed. */
+    private fun TestScope.openPrefs(
+        tempDir: Path,
+        freshInstall: Boolean = false,
+        scope: CoroutineScope = newScope(),
+    ): SettingsPrefs = SettingsPrefs(
+        PrefStore(createDataStore(scope = scope, produceFile = { file(tempDir) }, isFreshInstall = { freshInstall })),
+    )
 
     @Test
     fun `a fresh install does not vibrate its timers`(@TempDir tempDir: Path) = runTest {
-        val prefs = openPrefs(tempDir)
+        val prefs = openPrefs(tempDir, freshInstall = true)
 
         assertThat(prefs.currentDefaults().timerVibrate).isFalse()
         assertThat(prefs.currentDefaults().vibrate).isTrue()
@@ -58,10 +64,11 @@ class TimerVibrateMigrationTest {
         @TempDir tempDir: Path,
     ) = runTest {
         val firstLaunch = newScope()
-        openPrefs(tempDir, firstLaunch).setSnoozeMinutes(7)
+        openPrefs(tempDir, freshInstall = true, scope = firstLaunch).setSnoozeMinutes(7)
         firstLaunch.coroutineContext.job.cancelAndJoin()
 
-        val prefs = openPrefs(tempDir)
+        // Updated since, too: by now the key is there, and nothing asks again.
+        val prefs = openPrefs(tempDir, freshInstall = false)
 
         assertThat(prefs.currentDefaults().timerVibrate).isFalse()
     }
@@ -90,6 +97,21 @@ class TimerVibrateMigrationTest {
     }
 
     @Test
+    fun `an updated install with an empty store keeps vibrating its timers`(@TempDir tempDir: Path) = runTest {
+        // A store replaced after corruption, or never written: empty, but not new.
+        val prefs = openPrefs(tempDir, freshInstall = false)
+
+        assertThat(prefs.currentDefaults().timerVibrate).isTrue()
+    }
+
+    @Test
+    fun `a new install restored from Auto Backup keeps what the old device did`(@TempDir tempDir: Path) = runTest {
+        writeOldInstall(tempDir, alarmVibrate = true)
+
+        assertThat(openPrefs(tempDir, freshInstall = true).currentDefaults().timerVibrate).isTrue()
+    }
+
+    @Test
     fun `once migrated, the two settings move independently`(@TempDir tempDir: Path) = runTest {
         writeOldInstall(tempDir, alarmVibrate = true)
         val prefs = openPrefs(tempDir)
@@ -102,7 +124,7 @@ class TimerVibrateMigrationTest {
     @Test
     fun `a choice the user made is never overwritten`(@TempDir tempDir: Path) = runTest {
         val firstLaunch = newScope()
-        openPrefs(tempDir, firstLaunch).setTimerVibrate(true)
+        openPrefs(tempDir, freshInstall = true, scope = firstLaunch).setTimerVibrate(true)
         firstLaunch.coroutineContext.job.cancelAndJoin()
 
         assertThat(openPrefs(tempDir).currentDefaults().timerVibrate).isTrue()

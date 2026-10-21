@@ -46,7 +46,17 @@ object DataModule {
     ): DataStore<Preferences> = createDataStore(
         scope = CoroutineScope(io + SupervisorJob()),
         produceFile = { context.preferencesDataStoreFile(PREFS_NAME) },
+        isFreshInstall = { isFreshInstall(context) },
     )
+
+    /**
+     * Never updated since it was installed. Unknown reads as not fresh, which
+     * is the migrations' safe side: it keeps what an install already did.
+     */
+    private fun isFreshInstall(context: Context): Boolean = runCatching {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        info.firstInstallTime == info.lastUpdateTime
+    }.getOrDefault(false)
 
     @Provides
     @Singleton
@@ -65,13 +75,15 @@ object DataModule {
  * the alternative is an app that can only be fixed by clearing its data.
  *
  * Migrations run before the first read, so nothing ever sees a key they fill.
+ * [isFreshInstall] is asked only by them, and only once.
  */
 internal fun createDataStore(
     scope: CoroutineScope,
     produceFile: () -> File,
+    isFreshInstall: () -> Boolean,
 ): DataStore<Preferences> = PreferenceDataStoreFactory.create(
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
-    migrations = listOf(TimerVibrateMigration),
+    migrations = listOf(TimerVibrateMigration(isFreshInstall)),
     scope = scope,
     produceFile = produceFile,
 )

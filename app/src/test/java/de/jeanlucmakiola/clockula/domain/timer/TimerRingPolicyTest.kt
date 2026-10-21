@@ -102,6 +102,14 @@ class TimerRingPolicyTest {
         assertThat(ramped.sound().settings.rampSeconds).isEqualTo(20)
     }
 
+    @Test
+    fun `a new ring ramps, a handover between timers mid-ring does not`() {
+        val settings = decide(defaults = defaults.copy(timerVolumeRampSeconds = 20)).sound().settings
+
+        assertThat(settings.rampSecondsFor(handover = false)).isEqualTo(20)
+        assertThat(settings.rampSecondsFor(handover = true)).isEqualTo(0)
+    }
+
     /** §5.4 #8 */
     @Test
     fun `a session already sounding is not restarted`() {

@@ -1911,9 +1911,11 @@ alarm that should buzz the bed and a kitchen timer that should only beep are
 different questions. A fresh install has it **off**. An install from before
 the setting existed had its timers vibrate exactly when the alarm default did,
 so `TimerVibrateMigration` (a DataStore migration, run before the first read)
-writes that value once rather than silently changing what its timers do; it
-tells a fresh install by an empty store, since anything that has run has
-written its boot id. Silent with vibration off is still not silence:
+writes that value once rather than silently changing what its timers do. Only
+a package never updated since install *and* an empty store count as fresh;
+anything else (an update, an Auto Backup restore, a store replaced after
+corruption) keeps the old behaviour. A ring that hands over from one expired
+timer to another mid-ring does not start the ramp again. Silent with vibration off is still not silence:
 `AudioSourcePolicy` gives Silent no sources, and the player's `onSilenced`
 starts the vibrator regardless of the setting.
 

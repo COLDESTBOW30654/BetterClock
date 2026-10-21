@@ -300,7 +300,7 @@
     <string name="settings_section_timers">Timers</string>
     <string name="settings_timers_subtitle">Sound, vibration and gradual volume</string>
     <string name="settings_timer_defaults_hint">How timers ring. A timer can still pick its own sound in its editor.</string>
-    <string name="settings_timer_vibrate_hint">A timer set to silent vibrates either way</string>
+    <string name="settings_timer_vibrate_off">Off. A timer set to Silent still vibrates</string>
     <string name="settings_section_clock">Clock</string>
     <string name="settings_clock_subtitle">Home time zone</string>
     <string name="settings_clock_hint">World clocks show how far each city is from your home time zone.</string>

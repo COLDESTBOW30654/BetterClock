@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.ui.alarms.VolumeRampPicker
+import de.jeanlucmakiola.clockula.ui.alarms.vibrateText
 import de.jeanlucmakiola.clockula.ui.alarms.volumeRampText
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedRow
@@ -44,11 +45,15 @@ internal fun TimerDefaultsScreen(
             onClick = { viewModel.onOpenRingtonePicker(DefaultRingtoneKind.TIMER) },
         )
         // A switch, not the alarm screen's picker: there is no per-timer
-        // override for it to pick "app default" against. The summary says what
-        // the ring does with Silent and vibration both off — vibrates anyway.
+        // override for it to pick "app default" against. Off, the summary says
+        // what the ring does with Silent and vibration both off: vibrates anyway.
         GroupedRow(
             title = stringResource(R.string.editor_vibrate),
-            summary = stringResource(R.string.settings_timer_vibrate_hint),
+            summary = if (defaults.timerVibrate) {
+                vibrateText(on = true)
+            } else {
+                stringResource(R.string.settings_timer_vibrate_off)
+            },
             position = Position.Middle,
             trailing = {
                 Switch(

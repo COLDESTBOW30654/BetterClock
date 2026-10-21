@@ -17,6 +17,7 @@ import de.jeanlucmakiola.clockula.domain.ring.RingFallbackPolicy
 import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationState
 import de.jeanlucmakiola.clockula.domain.timer.TimerMode
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
+import de.jeanlucmakiola.clockula.domain.timer.rampSecondsFor
 import de.jeanlucmakiola.clockula.ring.RingAudioPlayer
 import de.jeanlucmakiola.clockula.ring.RingVibrator
 import de.jeanlucmakiola.clockula.timer.AlarmRingStatus
@@ -228,6 +229,7 @@ class TimerService : Service() {
                 // An unchanged decision does nothing: restarting the player on
                 // every emission would stutter the ring.
                 if (sounding == decision.subjectId) return
+                val handover = sounding != null
                 releaseRing()
                 sounding = decision.subjectId
                 acquireWakeLock()
@@ -240,7 +242,7 @@ class TimerService : Service() {
                 audio.start(
                     scope = scope,
                     ringtoneUri = decision.settings.ringtoneUri,
-                    rampSeconds = decision.settings.rampSeconds,
+                    rampSeconds = decision.settings.rampSecondsFor(handover),
                     // Silence is not one of the outcomes: with no audio source at
                     // all the timer vibrates even when vibration is switched off.
                     onSilenced = vibrator::start,

@@ -25,6 +25,7 @@ class DataModuleTest {
     private fun TestScope.newStore(file: File) = createDataStore(
         scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler) + Job()),
         produceFile = { file },
+        isFreshInstall = { false },
     )
 
     @Test
