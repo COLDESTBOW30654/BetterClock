@@ -228,6 +228,27 @@ class AlarmRingViewModelTest {
         }
 
     @Test
+    fun `a backup restore that replaces the ringing alarm finishes the screen`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val engine = engine(tempDir)
+            givenRinging(engine)
+            val viewModel = viewModel(engine)
+            advanceUntilIdle()
+
+            // The restore's order: the ring is stopped while its row still exists,
+            // so the screen must stay up in case the import fails and it resumes.
+            engine.suspendRingForImport()
+            advanceUntilIdle()
+            val whileSuspended = viewModel.state.value
+            // Replacing the rows cascades to the ring state.
+            stateDao.deleteAll()
+            advanceUntilIdle()
+
+            assertThat(whileSuspended).isInstanceOf(RingUiState.Ringing::class.java)
+            assertThat(viewModel.state.value).isEqualTo(RingUiState.Finished)
+        }
+
+    @Test
     fun `dismiss does nothing while the maths gate is closed`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val engine = engine(tempDir)

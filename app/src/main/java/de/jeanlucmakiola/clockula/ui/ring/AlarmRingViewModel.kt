@@ -15,6 +15,7 @@ import de.jeanlucmakiola.clockula.domain.time.WallClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 import javax.inject.Inject
@@ -53,12 +54,13 @@ class AlarmRingViewModel @Inject constructor(
             )
             render()
         }
-        // The ring ending is what closes this screen, whoever ended it — but the
-        // coordinator is seeded null in a fresh process, so storage settles it.
+        // The ring ending is what closes this screen, whoever ended it. Both
+        // sources count: the coordinator is seeded null in a fresh process, and a
+        // backup restore stops it before the ringing row is deleted, so only
+        // the two together say the ring is over.
         viewModelScope.launch {
-            ring.ringing.collect { alarmId ->
-                if (alarmId == null && engine.ringSession() == null) _state.value = RingUiState.Finished
-            }
+            combine(ring.ringing, engine.ringStored()) { alarmId, stored -> alarmId == null && !stored }
+                .collect { over -> if (over) _state.value = RingUiState.Finished }
         }
         // The escape earns itself over time, so the gate needs the clock read
         // again on a cadence rather than only when the user touches something.
