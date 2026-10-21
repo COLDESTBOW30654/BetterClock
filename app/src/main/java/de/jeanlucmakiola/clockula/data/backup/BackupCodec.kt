@@ -189,7 +189,7 @@ object BackupCodec {
         val settingsDto = settings
         if ((settingsDto.alarmRingtoneUri?.length ?: 0) > MAX_URI_CHARS ||
             (settingsDto.timerRingtoneUri?.length ?: 0) > MAX_URI_CHARS ||
-            settingsDto.timerPresets.size > 1_000
+            (settingsDto.timerPresets?.size ?: 0) > 1_000
         ) {
             return BackupResult.Failure("settings contain oversized values")
         }
@@ -206,7 +206,7 @@ object BackupCodec {
                 dismissChallenge = settingsDto.dismissChallenge.toEnum(DismissChallenge.NONE),
                 homeZoneId = settingsDto.homeZoneId?.let(Zones::normalise),
             ),
-            timerPresets = settingsDto.timerPresets.map { it.milliseconds },
+            timerPresets = settingsDto.timerPresets?.map { it.milliseconds } ?: TimerPresets.BUILT_IN,
         )
 
         return BackupResult.Success(

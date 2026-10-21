@@ -38,6 +38,12 @@ written here.
   `ClockPrefs`/`SettingsPrefs` already apply on every write, so a value from
   a future, more permissive version degrades to the nearest valid one instead
   of failing the import.
+- An alarm's own `snooze_minutes`, `snooze_limit` and `volume_ramp_seconds`
+  are clamped at parse time to the same ranges as the defaults they
+  override, and a timer's `duration_millis` to the setup range (1 second to
+  24 hours). Room has no clamp of its own, so this is where it happens.
+- A missing `timer_presets` keeps the built-in presets. An empty list is a
+  user who removed them all, and is imported as such.
 - An enum field with a name this version does not recognise (a `dismiss_
   challenge` or `theme_mode` from a future version, say) degrades to that
   field's default, the same forgiving-read posture `AlarmMapper` already uses

@@ -258,6 +258,19 @@ class BackupCodecTest {
     }
 
     @Test
+    fun `a file without timer presets keeps the built-in ones`() {
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        assertThat(settings.timerPresets).isEqualTo(TimerPresets.BUILT_IN)
+    }
+
+    @Test
+    fun `an empty preset list is honoured as all removed`() {
+        val json = minimalDocument().replace("\"settings\": {}", "\"settings\": {\"timer_presets\": []}")
+        val settings = (BackupCodec.decode(json) as BackupResult.Success).content.settings
+        assertThat(settings.timerPresets).isEmpty()
+    }
+
+    @Test
     fun `garbage text fails rather than throwing`() {
         assertThat(BackupCodec.decode("not json at all")).isInstanceOf(BackupResult.Failure::class.java)
     }
