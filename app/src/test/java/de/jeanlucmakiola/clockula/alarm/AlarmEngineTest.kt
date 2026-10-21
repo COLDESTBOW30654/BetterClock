@@ -913,23 +913,6 @@ class AlarmEngineTest {
     }
 
     @Test
-    fun `a backstop armed for a shorter window moves rather than firing early`(@TempDir dir: Path) = runTest {
-        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
-        wallClock.instant = sevenToday
-        val settings = settings(dir)
-        val engine = engineOver(settings)
-        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
-        settings.setAlarmSilenceAfterMinutes(25)
-        wallClock.instant = sevenToday + 10.minutes
-
-        engine.onAutoSilence(1L)
-
-        assertThat(ring.ringing.value).isEqualTo(1L)
-        assertThat(states.state(1L).ringingSince).isEqualTo(sevenToday)
-        assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday + 25.minutes, 1L))
-    }
-
-    @Test
     fun `raising silence-after mid-ring moves the backstop at once`(@TempDir dir: Path) = runTest {
         givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
         wallClock.instant = sevenToday

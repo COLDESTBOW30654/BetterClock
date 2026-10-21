@@ -31,7 +31,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import javax.inject.Inject
@@ -83,15 +82,12 @@ class AlarmEngine @Inject constructor(
 
     suspend fun onAutoSilence(alarmId: Long): Unit = lock.withLock {
         val state = states.state(alarmId)
-        val since = state.ringingSince ?: return@withLock
+        if (state.ringingSince == null) return@withLock
 
-        // A backstop armed for a shorter window than the one now chosen ("Silence
-        // after" was raised mid-ring): the ring still has time, so the backstop
-        // moves rather than ending it early. A negative age is a clock moved back
-        // behind the ring's start; the backstop was then armed a window from that
-        // moved clock, so the ring has had its window and closes.
-        val age = wallClock.now() - since
-        if (age >= Duration.ZERO && rearmIfInsideWindowLocked(alarmId, since)) return@withLock
+        // The backstop is always armed for the window in force: every writer of
+        // "Silence after" and every clock change re-arms it under this lock. So
+        // when it fires, the ring has had its window, whatever the wall clock
+        // now says about its age.
 
         // Missed, not snoozed: the ring stops, the cycle closes, the next
         // occurrence is scheduled. There is no missed-alarm notification in v1.
@@ -377,7 +373,7 @@ class AlarmEngine @Inject constructor(
      * run out ⇒ false, and the caller closes or drops it. Measured from when the
      * ring started, so neither a reboot nor a setting change buys it a fresh
      * window — or from now, if the clock has since moved back behind that
-     * start, so a clock change cannot stretch a ring past one window either.
+     * start, so a clock moved back adds at most the time already rung.
      */
     private suspend fun rearmIfInsideWindowLocked(alarmId: Long, since: Instant): Boolean {
         val now = wallClock.now()

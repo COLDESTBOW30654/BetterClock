@@ -107,6 +107,7 @@ object AlarmResolver {
                 nextFire = null,
                 source = FireSource.NONE,
                 state = working.copy(skippedOccurrence = null),
+                clearSkipFlag = alarm.skipNextOccurrence,
                 disableAlarm = true,
             )
         }
