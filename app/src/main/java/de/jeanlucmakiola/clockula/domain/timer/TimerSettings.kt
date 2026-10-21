@@ -21,11 +21,3 @@ fun Timer.resolveSettings(defaults: ClockDefaults): TimerSettings = TimerSetting
     rampSeconds = defaults.timerVolumeRampSeconds,
 )
 
-/**
- * The ramp a ring actually starts with. A [handover] — the sounding timer
- * changes while the ring goes on, because a second one expired and sorts first
- * or the first was stopped with another still expired — starts at full volume:
- * the user has already heard the ring, and starting the ramp over would drop it
- * to a whisper partway through.
- */
-fun TimerSettings.rampSecondsFor(handover: Boolean): Int = if (handover) 0 else rampSeconds

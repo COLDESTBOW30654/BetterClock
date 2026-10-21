@@ -16,8 +16,8 @@ import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.domain.ring.RingFallbackPolicy
 import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationState
 import de.jeanlucmakiola.clockula.domain.timer.TimerMode
+import de.jeanlucmakiola.clockula.domain.timer.TimerRing
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
-import de.jeanlucmakiola.clockula.domain.timer.rampSecondsFor
 import de.jeanlucmakiola.clockula.ring.RingAudioPlayer
 import de.jeanlucmakiola.clockula.ring.RingVibrator
 import de.jeanlucmakiola.clockula.timer.AlarmRingStatus
@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
 import kotlin.time.Instant
 import javax.inject.Inject
 
@@ -190,7 +191,7 @@ class TimerService : Service() {
             return
         }
 
-        applyRing(state.ring)
+        applyRing(state.ring, state.silenceIn)
         post(notification, sounding = state.ring is TimerRingDecision.Sound)
         scheduleDelays(state)
         progressRefresh?.cancel()
@@ -223,13 +224,12 @@ class TimerService : Service() {
         return engine.serviceState(alreadyAlerted)
     }
 
-    private fun applyRing(decision: TimerRingDecision) {
+    private fun applyRing(decision: TimerRingDecision, silenceIn: Duration?) {
         when (decision) {
             is TimerRingDecision.Sound -> {
                 // An unchanged decision does nothing: restarting the player on
                 // every emission would stutter the ring.
                 if (sounding == decision.subjectId) return
-                val handover = sounding != null
                 releaseRing()
                 sounding = decision.subjectId
                 acquireWakeLock()
@@ -242,7 +242,8 @@ class TimerService : Service() {
                 audio.start(
                     scope = scope,
                     ringtoneUri = decision.settings.ringtoneUri,
-                    rampSeconds = decision.settings.rampSecondsFor(handover),
+                    rampSeconds = decision.settings.rampSeconds,
+                    rampFrom = TimerRing.rampElapsed(silenceIn),
                     // Silence is not one of the outcomes: with no audio source at
                     // all the timer vibrates even when vibration is switched off.
                     onSilenced = vibrator::start,

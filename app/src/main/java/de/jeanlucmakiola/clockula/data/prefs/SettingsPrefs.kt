@@ -75,7 +75,8 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
         partial.copy(
             alarmRingtoneUri = alarmRingtoneUri,
             timerRingtoneUri = timerRingtoneUri,
-            timerVibrate = timerVibrate,
+            // Unsettled follows the alarm default, which is what it did before #22.
+            timerVibrate = timerVibrate ?: partial.vibrate,
             timerVolumeRampSeconds = timerVolumeRampSeconds,
             homeZoneId = homeZoneId,
         )
@@ -119,6 +120,27 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
     suspend fun setTimerRingtoneUri(uri: String?) = store.set(ClockPrefs.timerRingtoneUri, uri)
 
     suspend fun setTimerVibrate(enabled: Boolean) = store.set(ClockPrefs.timerVibrate, enabled)
+
+    /**
+     * Gives the timers' vibration a value of its own, once (#22). Until then a
+     * timer vibrated exactly when the alarm default said so, and an install
+     * from before keeps that: the alarm default is copied, so changing it
+     * later no longer drags the timers along. Only a fresh install — a
+     * [freshInstall] package *and* a store nothing has written yet — starts
+     * with it off. Either signal alone mistakes something for fresh (an Auto
+     * Backup restore; a store replaced after corruption), and that mistake
+     * would silently stop someone's timers buzzing.
+     *
+     * Best-effort by design: until it lands, and if it never does, the read
+     * side's fallback keeps the old behaviour, so a failed write costs nothing.
+     */
+    suspend fun settleTimerVibrate(freshInstall: Boolean) {
+        val untouched = store.data.first().asMap().isEmpty()
+        val alarmVibrate = store.get(ClockPrefs.vibrate)
+        store.update(ClockPrefs.timerVibrate) { stored ->
+            stored ?: if (untouched && freshInstall) false else alarmVibrate
+        }
+    }
 
     suspend fun setTimerVolumeRampSeconds(seconds: Int) = store.set(ClockPrefs.timerVolumeRampSeconds, seconds)
 

@@ -103,11 +103,14 @@ class TimerRingPolicyTest {
     }
 
     @Test
-    fun `a new ring ramps, a handover between timers mid-ring does not`() {
-        val settings = decide(defaults = defaults.copy(timerVolumeRampSeconds = 20)).sound().settings
-
-        assertThat(settings.rampSecondsFor(handover = false)).isEqualTo(20)
-        assertThat(settings.rampSecondsFor(handover = true)).isEqualTo(0)
+    fun `a ring restarted mid-session picks its ramp up where the window says it is`() {
+        assertThat(TimerRing.rampElapsed(silenceIn = null)).isEqualTo(Duration.ZERO)
+        assertThat(TimerRing.rampElapsed(silenceIn = TimerRing.AUTO_SILENCE_AFTER)).isEqualTo(Duration.ZERO)
+        assertThat(TimerRing.rampElapsed(silenceIn = TimerRing.AUTO_SILENCE_AFTER - 12.seconds))
+            .isEqualTo(12.seconds)
+        // A window longer than the constant (a clock change) never ramps backwards.
+        assertThat(TimerRing.rampElapsed(silenceIn = TimerRing.AUTO_SILENCE_AFTER + 5.seconds))
+            .isEqualTo(Duration.ZERO)
     }
 
     /** §5.4 #8 */

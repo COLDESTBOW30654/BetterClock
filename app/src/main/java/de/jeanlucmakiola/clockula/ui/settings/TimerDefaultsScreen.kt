@@ -56,10 +56,9 @@ internal fun TimerDefaultsScreen(
             },
             position = Position.Middle,
             trailing = {
-                Switch(
-                    checked = defaults.timerVibrate,
-                    onCheckedChange = viewModel::onTimerVibrateChanged,
-                )
+                // Display only: the row is the one control, so a screen reader
+                // stops on it once rather than on the row and then the switch.
+                Switch(checked = defaults.timerVibrate, onCheckedChange = null)
             },
             onClick = { viewModel.onTimerVibrateChanged(!defaults.timerVibrate) },
         )

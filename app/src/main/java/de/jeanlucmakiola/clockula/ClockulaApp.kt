@@ -4,6 +4,7 @@ import android.app.Application
 import dagger.hilt.android.HiltAndroidApp
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.ring.RingNotifications
+import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchEngine
 import de.jeanlucmakiola.clockula.stopwatch.service.StopwatchNotifications
 import de.jeanlucmakiola.clockula.timer.TimerEngine
@@ -12,6 +13,7 @@ import de.jeanlucmakiola.clockula.widget.WidgetSync
 import de.jeanlucmakiola.floret.crash.CrashConfig
 import de.jeanlucmakiola.floret.crash.CrashReporter
 import de.jeanlucmakiola.floret.di.ApplicationScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -42,6 +44,9 @@ class ClockulaApp : Application() {
     lateinit var widgetSync: WidgetSync
 
     @Inject
+    lateinit var settings: SettingsPrefs
+
+    @Inject
     @ApplicationScope
     lateinit var scope: CoroutineScope
 
@@ -67,6 +72,7 @@ class ClockulaApp : Application() {
         // a cold start caused by the fire broadcast must not interleave its
         // read-modify-write over `alarm_states` with the fire's own.
         scope.launch {
+            settleTimerVibrate()
             engine.onBootCompleted()
             // After the alarm engine's pass, and idempotent within a boot: the
             // boot-id gate makes the second repair a no-op, so neither engine
@@ -86,4 +92,26 @@ class ClockulaApp : Application() {
         // for as long as the process lives (M10, docs/PLAN.md §9).
         scope.launch { widgetSync.run() }
     }
+
+    /**
+     * Ahead of the engines' pass, because the boot gate writes the store and
+     * "nothing written yet" is half of how a fresh install is told apart. Never
+     * in the way of that pass: a failure here leaves the setting unsettled,
+     * which reads as the old behaviour (#22).
+     */
+    private suspend fun settleTimerVibrate() {
+        try {
+            settings.settleTimerVibrate(freshInstall = isFreshInstall())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Unsettled is safe; the next launch tries again.
+        }
+    }
+
+    /** Never updated since it was installed. Unknown reads as not fresh: the safe side. */
+    private fun isFreshInstall(): Boolean = runCatching {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        info.firstInstallTime == info.lastUpdateTime
+    }.getOrDefault(false)
 }
