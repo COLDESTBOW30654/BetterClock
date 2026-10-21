@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.domain.alarm
 
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
@@ -23,7 +24,7 @@ object AlarmRing {
      * window or this, whichever is longer, so a short window never makes a
      * promised snooze easier to lose.
      */
-    val SNOOZE_GRACE: Duration = 10.minutes
+    val SNOOZE_GRACE: Duration = SilenceAfter.DEFAULT_MINUTES.minutes
 
     /** How late a snooze may come due and still ring, given the ring window. */
     fun snoozeGrace(silenceAfter: Duration): Duration = maxOf(silenceAfter, SNOOZE_GRACE)

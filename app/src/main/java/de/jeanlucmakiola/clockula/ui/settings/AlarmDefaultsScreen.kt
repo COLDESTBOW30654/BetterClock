@@ -12,13 +12,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.ui.alarms.DismissChallengePicker
-import de.jeanlucmakiola.clockula.ui.alarms.SilenceAfterPicker
 import de.jeanlucmakiola.clockula.ui.alarms.SnoozeLengthPicker
 import de.jeanlucmakiola.clockula.ui.alarms.SnoozeLimitPicker
 import de.jeanlucmakiola.clockula.ui.alarms.VibratePicker
 import de.jeanlucmakiola.clockula.ui.alarms.VolumeRampPicker
 import de.jeanlucmakiola.clockula.ui.alarms.challengeText
-import de.jeanlucmakiola.clockula.ui.alarms.silenceAfterText
 import de.jeanlucmakiola.clockula.ui.alarms.snoozeLimitText
 import de.jeanlucmakiola.clockula.ui.alarms.snoozeMinutesText
 import de.jeanlucmakiola.clockula.ui.alarms.vibrateText

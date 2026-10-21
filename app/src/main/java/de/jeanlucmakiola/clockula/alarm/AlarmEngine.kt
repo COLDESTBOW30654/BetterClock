@@ -21,6 +21,7 @@ import de.jeanlucmakiola.clockula.domain.resolveSettings
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
 import de.jeanlucmakiola.clockula.system.RebootRepair
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -29,6 +30,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import javax.inject.Inject
@@ -84,8 +87,11 @@ class AlarmEngine @Inject constructor(
 
         // A backstop armed for a shorter window than the one now chosen ("Silence
         // after" was raised mid-ring): the ring still has time, so the backstop
-        // moves rather than ending it early.
-        if (rearmIfInsideWindowLocked(alarmId, since)) return@withLock
+        // moves rather than ending it early. A negative age is a clock moved back
+        // behind the ring's start; the backstop was then armed a window from that
+        // moved clock, so the ring has had its window and closes.
+        val age = wallClock.now() - since
+        if (age >= Duration.ZERO && rearmIfInsideWindowLocked(alarmId, since)) return@withLock
 
         // Missed, not snoozed: the ring stops, the cycle closes, the next
         // occurrence is scheduled. There is no missed-alarm notification in v1.
@@ -93,15 +99,25 @@ class AlarmEngine @Inject constructor(
     }
 
     /**
-     * "Silence after" changed. A ring in progress is measured against the new
+     * Writes the alarms' "Silence after" — the engine is its only writer outside
+     * a backup restore — and measures a ring in progress against the new
      * window at once: one already past it closes as missed, exactly as the
      * backstop would close it, and one still inside it has its backstop moved
      * to the new end. Measured from when the ring started, so changing the
      * setting back and forth cannot buy a ring a fresh window.
      */
-    suspend fun onSilenceAfterChanged(): Unit = lock.withLock {
-        val state = states.ringing() ?: return@withLock
-        val since = state.ringingSince ?: return@withLock
+    suspend fun setAlarmSilenceAfter(minutes: Int): Unit = withContext(NonCancellable) {
+        // Not cancellable: a write that lands without the re-measure would leave
+        // a ring in progress on the old window.
+        lock.withLock {
+            settings.setAlarmSilenceAfterMinutes(minutes)
+            remeasureRingLocked()
+        }
+    }
+
+    private suspend fun remeasureRingLocked() {
+        val state = states.ringing() ?: return
+        val since = state.ringingSince ?: return
         if (!rearmIfInsideWindowLocked(state.alarmId, since)) closeCycleLocked(state.alarmId, state)
     }
 
@@ -155,7 +171,15 @@ class AlarmEngine @Inject constructor(
         rescheduleLocked()
     }
 
-    suspend fun onSystemTimeOrZoneChanged(): ScheduledFire? = reschedule()
+    /**
+     * The backstop is a wall-clock registration, so a clock change moves it. A
+     * ring in progress is re-measured first: a clock moved forward past its
+     * window closes it, one moved back re-arms it a window from now at most.
+     */
+    suspend fun onSystemTimeOrZoneChanged(): ScheduledFire? = lock.withLock {
+        remeasureRingLocked()
+        rescheduleLocked()
+    }
 
     suspend fun onPackageReplaced(): ScheduledFire? = reschedule()
 
@@ -369,6 +393,9 @@ class AlarmEngine @Inject constructor(
      */
     private suspend fun persist(alarm: Alarm, before: AlarmRingState, resolution: AlarmResolution) {
         if (resolution.state != before) states.save(resolution.state)
+        // A snooze the resolver dropped (it never fired, or the alarm was
+        // switched off) takes its "Snoozed until" notification with it.
+        if (before.snoozedUntil != null && resolution.state.snoozedUntil == null) notifier.clearSnoozed(alarm.id)
         // The resolver closed a ring: its window ran out before the backstop
         // fired ("Silence after" was shortened mid-ring, or the clock jumped),
         // or the alarm was switched off while ringing. Storage now says it is

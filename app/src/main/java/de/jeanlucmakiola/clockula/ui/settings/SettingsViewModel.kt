@@ -146,8 +146,7 @@ class SettingsViewModel @Inject internal constructor(
 
     /** The engine re-measures a ring in progress against the new window at once. */
     fun onAlarmSilenceAfterChanged(minutes: Int) = viewModelScope.launch {
-        settings.setAlarmSilenceAfterMinutes(minutes)
-        alarmEngine.onSilenceAfterChanged()
+        alarmEngine.setAlarmSilenceAfter(minutes)
     }
 
     fun onTimerSilenceAfterChanged(minutes: Int) =

@@ -50,6 +50,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -937,8 +938,7 @@ class AlarmEngineTest {
         engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
         wallClock.instant = sevenToday + 3.minutes
 
-        settings.setAlarmSilenceAfterMinutes(SilenceAfter.NEVER)
-        engine.onSilenceAfterChanged()
+        engine.setAlarmSilenceAfter(SilenceAfter.NEVER)
 
         assertThat(ring.ringing.value).isEqualTo(1L)
         assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday + SilenceAfter.HARD_STOP, 1L))
@@ -953,8 +953,7 @@ class AlarmEngineTest {
         engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
         wallClock.instant = sevenToday + 5.minutes
 
-        settings.setAlarmSilenceAfterMinutes(1)
-        engine.onSilenceAfterChanged()
+        engine.setAlarmSilenceAfter(1)
 
         assertThat(ring.ringing.value).isNull()
         assertThat(states.state(1L).ringingSince).isNull()
@@ -969,8 +968,7 @@ class AlarmEngineTest {
         val settings = settings(dir)
         val engine = engineOver(settings)
 
-        settings.setAlarmSilenceAfterMinutes(1)
-        engine.onSilenceAfterChanged()
+        engine.setAlarmSilenceAfter(1)
 
         assertThat(ring.events).isEmpty()
         assertThat(scheduler.autoSilence).isNull()
@@ -1030,10 +1028,68 @@ class AlarmEngineTest {
         engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
         wallClock.instant = sevenToday - 30.minutes
 
-        settings.setAlarmSilenceAfterMinutes(5)
-        engine.onSilenceAfterChanged()
+        engine.setAlarmSilenceAfter(5)
 
         assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday - 30.minutes + 5.minutes, 1L))
+    }
+
+    @Test
+    fun `a backstop reached with the clock still behind the ring's start closes it`(@TempDir dir: Path) =
+        runTest {
+            givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+            wallClock.instant = sevenToday
+            val engine = engine(dir)
+            engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+            wallClock.instant = sevenToday - 20.minutes
+
+            engine.onAutoSilence(1L)
+
+            assertThat(ring.ringing.value).isNull()
+            assertThat(states.state(1L).ringingSince).isNull()
+        }
+
+    @Test
+    fun `a clock moved back mid-ring re-arms the backstop a window from now`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val engine = engine(dir)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        wallClock.instant = sevenToday - 1.hours
+
+        engine.onSystemTimeOrZoneChanged()
+
+        assertThat(ring.ringing.value).isEqualTo(1L)
+        assertThat(scheduler.autoSilence)
+            .isEqualTo(Registration(sevenToday - 1.hours + ClockDefaults().alarmSilenceAfter, 1L))
+    }
+
+    @Test
+    fun `a clock moved forward past the window closes the ring`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val engine = engine(dir)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        wallClock.instant = sevenToday + 1.hours
+
+        engine.onSystemTimeOrZoneChanged()
+
+        assertThat(ring.ringing.value).isNull()
+        assertThat(states.state(1L).ringingSince).isNull()
+        assertThat(scheduler.autoSilence).isNull()
+    }
+
+    @Test
+    fun `a snooze the resolver drops takes its notification with it`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        states.save(
+            ringState(snoozedUntil = sevenToday + 9.minutes, snoozeCount = 1, handledOccurrence = sevenToday),
+        )
+        wallClock.instant = sevenToday + 2.hours
+        val engine = engine(dir)
+
+        engine.reschedule()
+
+        assertThat(notifier.cleared).contains(1L)
     }
 
     // --- upcoming() ---
