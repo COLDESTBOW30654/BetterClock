@@ -298,8 +298,9 @@
     <string name="settings_alarms_subtitle">Sound, snooze and dismiss for new alarms</string>
     <string name="settings_alarm_defaults_hint">New alarms start with these. Each alarm can still change them in its editor.</string>
     <string name="settings_section_timers">Timers</string>
-    <string name="settings_timers_sound_subtitle">Sound for new timers</string>
-    <string name="settings_timer_sound_hint">New timers ring with this sound. Each timer can still change it in its editor.</string>
+    <string name="settings_timers_subtitle">Sound, vibration and gradual volume</string>
+    <string name="settings_timer_defaults_hint">How timers ring. A timer can still pick its own sound in its editor.</string>
+    <string name="settings_timer_vibrate_hint">A timer set to silent vibrates either way</string>
     <string name="settings_section_clock">Clock</string>
     <string name="settings_clock_subtitle">Home time zone</string>
     <string name="settings_clock_hint">World clocks show how far each city is from your home time zone.</string>

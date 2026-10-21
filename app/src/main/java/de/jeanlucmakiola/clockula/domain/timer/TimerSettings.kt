@@ -12,11 +12,11 @@ data class TimerSettings(
 
 /**
  * The ringtone is the timer's own when it has one, the app default otherwise;
- * vibration is app-wide, and the ramp is always zero — a timer's ring does not
- * ramp, so the ramp is not a setting to inherit (D11, D27).
+ * vibration and the ramp are the timers' own app-wide settings, never the
+ * alarms' (D27, #22). Neither has a per-timer override.
  */
 fun Timer.resolveSettings(defaults: ClockDefaults): TimerSettings = TimerSettings(
     ringtoneUri = ringtoneUri ?: defaults.timerRingtoneUri,
-    vibrate = defaults.vibrate,
-    rampSeconds = TimerRing.RAMP_SECONDS,
+    vibrate = defaults.timerVibrate,
+    rampSeconds = defaults.timerVolumeRampSeconds,
 )

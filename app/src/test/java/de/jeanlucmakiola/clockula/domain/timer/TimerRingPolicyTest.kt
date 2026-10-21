@@ -82,20 +82,24 @@ class TimerRingPolicyTest {
         assertThat(outcome.sound().settings.ringtoneUri).isEqualTo(Ringtones.SILENT_URI)
     }
 
-    /** §5.4 #6 */
+    /** §5.4 #6, #22: the timers' own vibration setting, never the alarms'. */
     @Test
-    fun `vibration comes from the app default`() {
-        val outcome = decide(defaults = defaults.copy(vibrate = false))
+    fun `vibration comes from the timer default, not the alarm default`() {
+        val off = decide(defaults = defaults.copy(vibrate = true, timerVibrate = false))
+        val on = decide(defaults = defaults.copy(vibrate = false, timerVibrate = true))
 
-        assertThat(outcome.sound().settings.vibrate).isFalse()
+        assertThat(off.sound().settings.vibrate).isFalse()
+        assertThat(on.sound().settings.vibrate).isTrue()
     }
 
-    /** §5.4 #7 */
+    /** §5.4 #7, #22: the timers' own ramp, never the alarms'. */
     @Test
-    fun `a timer's ring does not ramp`() {
-        val outcome = decide(defaults = defaults.copy(volumeRampSeconds = 30))
+    fun `the ramp comes from the timer default, not the alarm default`() {
+        val flat = decide(defaults = defaults.copy(volumeRampSeconds = 30, timerVolumeRampSeconds = 0))
+        val ramped = decide(defaults = defaults.copy(volumeRampSeconds = 0, timerVolumeRampSeconds = 20))
 
-        assertThat(outcome.sound().settings.rampSeconds).isEqualTo(TimerRing.RAMP_SECONDS)
+        assertThat(flat.sound().settings.rampSeconds).isEqualTo(0)
+        assertThat(ramped.sound().settings.rampSeconds).isEqualTo(20)
     }
 
     /** §5.4 #8 */

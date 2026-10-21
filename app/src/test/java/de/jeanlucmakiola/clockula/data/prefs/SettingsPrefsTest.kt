@@ -74,7 +74,13 @@ class SettingsPrefsTest {
             BackupSettings(
                 themeMode = ThemeMode.DARK,
                 dynamicColor = false,
-                defaults = ClockDefaults(snoozeMinutes = 99, volumeRampSeconds = 99, alarmRingtoneUri = "  "),
+                defaults = ClockDefaults(
+                    snoozeMinutes = 99,
+                    volumeRampSeconds = 99,
+                    alarmRingtoneUri = "  ",
+                    timerVibrate = true,
+                    timerVolumeRampSeconds = 99,
+                ),
                 timerPresets = listOf(5.minutes, 1.minutes, 5.minutes),
             ),
         )
@@ -84,6 +90,8 @@ class SettingsPrefsTest {
         assertThat(prefs.currentDefaults().snoozeMinutes).isEqualTo(60)
         assertThat(prefs.currentDefaults().volumeRampSeconds).isEqualTo(60)
         assertThat(prefs.currentDefaults().alarmRingtoneUri).isNull()
+        assertThat(prefs.currentDefaults().timerVibrate).isTrue()
+        assertThat(prefs.currentDefaults().timerVolumeRampSeconds).isEqualTo(60)
         assertThat(prefs.timerPresets.first()).containsExactly(1.minutes, 5.minutes).inOrder()
     }
 
@@ -141,6 +149,33 @@ class SettingsPrefsTest {
             expectNoEvents()
             cancel()
         }
+    }
+
+    // --- #22: the timers' own vibration and ramp ---
+
+    @Test
+    fun `the timer settings are their own, apart from the alarm ones`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.setVibrate(true)
+        prefs.setVolumeRampSeconds(30)
+        prefs.setTimerVibrate(false)
+        prefs.setTimerVolumeRampSeconds(10)
+
+        val defaults = prefs.currentDefaults()
+        assertThat(defaults.vibrate).isTrue()
+        assertThat(defaults.volumeRampSeconds).isEqualTo(30)
+        assertThat(defaults.timerVibrate).isFalse()
+        assertThat(defaults.timerVolumeRampSeconds).isEqualTo(10)
+    }
+
+    @Test
+    fun `the timer ramp is clamped like the alarm ramp`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.setTimerVolumeRampSeconds(-5)
+
+        assertThat(prefs.currentDefaults().timerVolumeRampSeconds).isEqualTo(0)
     }
 
     // --- M4: the one-shot notification permission request ---

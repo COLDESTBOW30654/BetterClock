@@ -6,7 +6,8 @@ import kotlin.time.Duration.Companion.minutes
 
 /**
  * The timer ring's constants. Values rather than settings: v1 does not offer
- * them to the user (docs/PLAN.md §5, slice plan D11).
+ * them to the user (docs/PLAN.md §5, slice plan D11). The ramp was one of them
+ * until it became `ClockDefaults.timerVolumeRampSeconds` (#22).
  */
 object TimerRing {
     /**
@@ -18,9 +19,6 @@ object TimerRing {
 
     /** What "+1 min" grants (D12). */
     val ADD_TIME: Duration = 1.minutes
-
-    /** A timer's ring does not ramp: it is set by someone awake (D11). */
-    const val RAMP_SECONDS: Int = 0
 
     /** The floor under every `delay` the service takes, so a rounding error cannot spin it. */
     val WAKE_FLOOR: Duration = 100.milliseconds

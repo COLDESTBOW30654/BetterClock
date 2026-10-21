@@ -12,6 +12,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import de.jeanlucmakiola.clockula.data.prefs.TimerVibrateMigration
 import de.jeanlucmakiola.floret.di.IoDispatcher
 import de.jeanlucmakiola.floret.prefs.PrefStore
 import kotlinx.coroutines.CoroutineDispatcher
@@ -62,12 +63,15 @@ object DataModule {
  * theme catches it. Replacing an unreadable file with empty preferences
  * costs the user their two appearance choices and keeps the app startable;
  * the alternative is an app that can only be fixed by clearing its data.
+ *
+ * Migrations run before the first read, so nothing ever sees a key they fill.
  */
 internal fun createDataStore(
     scope: CoroutineScope,
     produceFile: () -> File,
 ): DataStore<Preferences> = PreferenceDataStoreFactory.create(
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+    migrations = listOf(TimerVibrateMigration),
     scope = scope,
     produceFile = produceFile,
 )

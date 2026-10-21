@@ -2,31 +2,77 @@ package de.jeanlucmakiola.clockula.ui.settings
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.ui.alarms.VolumeRampPicker
+import de.jeanlucmakiola.clockula.ui.alarms.volumeRampText
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 
-/** What a new timer starts with: its sound. */
+/**
+ * How timers ring: the sound a new timer starts with, and the vibration and
+ * gradual volume every timer rings with. The latter two are the timers' own,
+ * not the alarms' (#22). The ringtone picker itself is ViewModel state, drawn
+ * by the hub.
+ */
 @Composable
 internal fun TimerDefaultsScreen(
     state: SettingsUiState.Loaded,
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
 ) {
+    val defaults = state.defaults
+    var showRampPicker by rememberSaveable { mutableStateOf(false) }
+
     CollapsingScaffold(title = stringResource(R.string.settings_section_timers), onBack = onBack) {
-        SettingsHint(stringResource(R.string.settings_timer_sound_hint))
+        SettingsHint(stringResource(R.string.settings_timer_defaults_hint))
         Spacer(Modifier.height(8.dp))
 
         GroupedRow(
             title = stringResource(R.string.editor_ringtone),
-            summary = ringtoneSummary(state.defaults.timerRingtoneUri),
-            position = Position.Alone,
+            summary = ringtoneSummary(defaults.timerRingtoneUri),
+            position = Position.Top,
             onClick = { viewModel.onOpenRingtonePicker(DefaultRingtoneKind.TIMER) },
+        )
+        // A switch, not the alarm screen's picker: there is no per-timer
+        // override for it to pick "app default" against. The summary says what
+        // the ring does with Silent and vibration both off — vibrates anyway.
+        GroupedRow(
+            title = stringResource(R.string.editor_vibrate),
+            summary = stringResource(R.string.settings_timer_vibrate_hint),
+            position = Position.Middle,
+            trailing = {
+                Switch(
+                    checked = defaults.timerVibrate,
+                    onCheckedChange = viewModel::onTimerVibrateChanged,
+                )
+            },
+            onClick = { viewModel.onTimerVibrateChanged(!defaults.timerVibrate) },
+        )
+        GroupedRow(
+            title = stringResource(R.string.editor_volume_ramp),
+            summary = volumeRampText(defaults.timerVolumeRampSeconds),
+            position = Position.Bottom,
+            onClick = { showRampPicker = true },
+        )
+    }
+
+    if (showRampPicker) {
+        VolumeRampPicker(
+            stored = defaults.timerVolumeRampSeconds,
+            default = defaults.timerVolumeRampSeconds,
+            includeAppDefault = false,
+            onSelect = { viewModel.onTimerVolumeRampChanged(it ?: defaults.timerVolumeRampSeconds) },
+            onDismiss = { showRampPicker = false },
         )
     }
 }
