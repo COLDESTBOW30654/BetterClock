@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.ui.ring
 
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -14,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import de.jeanlucmakiola.clockula.domain.alarm.VolumeKeyEffect
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 
 /**
@@ -71,6 +73,39 @@ class AlarmRingActivity : ComponentActivity() {
         }
     }
 
+    /** The volume keys whose press this screen claimed on the way down. */
+    private val claimedKeys = mutableSetOf<Int>()
+
+    /**
+     * The volume keys, when the user chose for them to snooze, dismiss or do
+     * nothing (#18). Both halves of the press are consumed so the volume does
+     * not move, and the action runs once, on release, however long the key is
+     * held. Whether a press is ours is decided on the way down and kept for the
+     * release, so a press that already moved the volume (the session was still
+     * loading) does not also snooze. "Change the volume" falls through to the
+     * system untouched.
+     */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode !in VOLUME_KEYS) return super.onKeyDown(keyCode, event)
+        if (event.repeatCount == 0) {
+            val ours = viewModel.volumeKeyEffect() != VolumeKeyEffect.PASS_THROUGH
+            if (ours) claimedKeys += keyCode else claimedKeys -= keyCode
+        }
+        return if (keyCode in claimedKeys) true else super.onKeyDown(keyCode, event)
+    }
+
+    /** A release that lands in another window must not leave its key claimed here. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) claimedKeys.clear()
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (!claimedKeys.remove(keyCode)) return super.onKeyUp(keyCode, event)
+        if (!event.isCanceled) viewModel.onVolumeKey()
+        return true
+    }
+
     /**
      * Shown over the lock screen with the display turned on: an alarm the user
      * has to unlock to silence is not an alarm. `minSdk` is 29, so the
@@ -84,5 +119,13 @@ class AlarmRingActivity : ComponentActivity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private companion object {
+        val VOLUME_KEYS = setOf(
+            KeyEvent.KEYCODE_VOLUME_UP,
+            KeyEvent.KEYCODE_VOLUME_DOWN,
+            KeyEvent.KEYCODE_VOLUME_MUTE,
+        )
     }
 }

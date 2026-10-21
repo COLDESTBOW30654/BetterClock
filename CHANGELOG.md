@@ -32,6 +32,11 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
 - A ring screen over the lock screen with snooze and dismiss. The dismiss
   challenge always gives you a way out, works with a screen reader, and Back
   can't silence an alarm.
+- Choose what the volume buttons do while an alarm rings: change the volume
+  (as before), snooze, dismiss or nothing. Dismiss still respects the dismiss
+  challenge by snoozing instead, and a snooze press with no snoozes left
+  changes the volume rather than ending the alarm. It works while the ring
+  screen is showing.
 - **Timers.** Run several at once, each with its own label, length and sound,
   set from a keypad with saved presets. Pause, resume, reset and +1 min work
   from the timer, from the live pill and from the notification. A finished

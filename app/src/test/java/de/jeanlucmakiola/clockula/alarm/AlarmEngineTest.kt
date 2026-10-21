@@ -516,6 +516,20 @@ class AlarmEngineTest {
         }
 
     @Test
+    fun `a refused snooze can keep the alarm ringing instead of dismissing it`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY, snoozeLimit = 0)
+        wallClock.instant = sevenToday
+        val engine = engine(dir)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+
+        val outcome = engine.snooze(1L, dismissIfRefused = false)
+
+        assertThat(outcome).isEqualTo(SnoozeOutcome.Refused(1L))
+        assertThat(ring.ringing.value).isEqualTo(1L)
+        assertThat(states.state(1L).ringingSince).isEqualTo(sevenToday)
+    }
+
+    @Test
     fun `a snooze limit of zero refuses the very first snooze`(@TempDir dir: Path) = runTest {
         givenAlarm(repeatDays = RepeatDays.EVERY_DAY, snoozeLimit = 0)
         wallClock.instant = sevenToday

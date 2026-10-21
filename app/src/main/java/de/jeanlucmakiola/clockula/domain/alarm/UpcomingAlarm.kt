@@ -23,6 +23,8 @@ data class RingSession(
     val settings: AlarmSettings,
     val startedAt: Instant,
     val canSnooze: Boolean,
+    /** The app-wide volume-button setting, read with the rest of the session. */
+    val volumeButtons: VolumeButtonAction = VolumeButtonAction.CONTROL_VOLUME,
 )
 
 sealed interface FireOutcome {
@@ -50,5 +52,9 @@ sealed interface SnoozeOutcome {
 
     /** The limit was already reached; the alarm was dismissed instead. */
     data class LimitReached(val alarmId: Long) : SnoozeOutcome
+
+    /** The limit was already reached and the caller asked for the alarm to keep ringing. */
+    data class Refused(val alarmId: Long) : SnoozeOutcome
+
     data object NotRinging : SnoozeOutcome
 }

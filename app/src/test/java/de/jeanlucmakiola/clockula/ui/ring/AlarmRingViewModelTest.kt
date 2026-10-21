@@ -10,6 +10,8 @@ import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.alarm.ChallengeGate
+import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
+import de.jeanlucmakiola.clockula.domain.alarm.VolumeKeyEffect
 import de.jeanlucmakiola.clockula.testing.BERLIN
 import de.jeanlucmakiola.clockula.testing.FakeAlarmDao
 import de.jeanlucmakiola.clockula.testing.FakeAlarmNotifier
@@ -66,6 +68,8 @@ class AlarmRingViewModelTest {
 
     private val sevenToday = offsetInstant("2026-06-10T07:00+02:00")
 
+    private lateinit var settings: SettingsPrefs
+
     private fun TestScope.engine(tempDir: Path): AlarmEngine = AlarmEngine(
         alarms = alarms,
         states = states,
@@ -76,7 +80,7 @@ class AlarmRingViewModelTest {
                     produceFile = { tempDir.resolve("clockula_prefs_test.preferences_pb").toFile() },
                 ),
             ),
-        ),
+        ).also { settings = it },
         scheduler = scheduler,
         ring = ring,
         notifier = notifier,
@@ -477,6 +481,126 @@ class AlarmRingViewModelTest {
             advanceUntilIdle()
 
             assertThat(states.state(1L).ringingSince).isNotNull()
+        }
+
+    @Test
+    fun `volume keys change the volume by default`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val engine = engine(tempDir)
+        givenRinging(engine)
+        val viewModel = viewModel(engine)
+        advanceUntilIdle()
+
+        assertThat(viewModel.volumeKeyEffect()).isEqualTo(VolumeKeyEffect.PASS_THROUGH)
+    }
+
+    @Test
+    fun `a volume key snoozes when asked to`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val engine = engine(tempDir)
+        settings.setVolumeButtons(VolumeButtonAction.SNOOZE)
+        givenRinging(engine)
+        val viewModel = viewModel(engine)
+        advanceUntilIdle()
+
+        viewModel.onVolumeKey()
+        advanceUntilIdle()
+
+        assertThat(states.state(1L).snoozedUntil).isNotNull()
+        assertThat(viewModel.state.value).isEqualTo(RingUiState.Finished)
+    }
+
+    @Test
+    fun `a volume key dismisses an alarm without a challenge`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val engine = engine(tempDir)
+            settings.setVolumeButtons(VolumeButtonAction.DISMISS)
+            givenRinging(engine, challenge = DismissChallenge.NONE)
+            val viewModel = viewModel(engine)
+            advanceUntilIdle()
+
+            viewModel.onVolumeKey()
+            advanceUntilIdle()
+
+            val state = states.state(1L)
+            assertThat(listOf(state.ringingSince, state.snoozedUntil, viewModel.state.value))
+                .containsExactly(null, null, RingUiState.Finished)
+                .inOrder()
+        }
+
+    @Test
+    fun `a volume key set to dismiss snoozes past a challenge instead`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val engine = engine(tempDir)
+            settings.setVolumeButtons(VolumeButtonAction.DISMISS)
+            givenRinging(engine, challenge = DismissChallenge.MATH)
+            val viewModel = viewModel(engine)
+            advanceUntilIdle()
+
+            viewModel.onVolumeKey()
+            advanceUntilIdle()
+
+            assertThat(states.state(1L).snoozedUntil).isNotNull()
+        }
+
+    @Test
+    fun `a volume key never dismisses past a challenge with no snoozes left`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val engine = engine(tempDir)
+            settings.setVolumeButtons(VolumeButtonAction.DISMISS)
+            givenRinging(engine, challenge = DismissChallenge.HOLD, snoozeLimit = 0)
+            val viewModel = viewModel(engine)
+            advanceUntilIdle()
+
+            viewModel.onVolumeKey()
+            advanceUntilIdle()
+
+            assertThat(states.state(1L).ringingSince).isNotNull()
+            assertThat(viewModel.state.value).isInstanceOf(RingUiState.Ringing::class.java)
+        }
+
+    @Test
+    fun `a volume key snooze past a limit lowered mid-ring keeps the alarm ringing`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val engine = engine(tempDir)
+            settings.setVolumeButtons(VolumeButtonAction.SNOOZE)
+            givenRinging(engine)
+            val viewModel = viewModel(engine)
+            advanceUntilIdle()
+            check(viewModel.ringing().canSnooze)
+
+            settings.setSnoozeLimit(0)
+            viewModel.onVolumeKey()
+            advanceUntilIdle()
+
+            assertThat(states.state(1L).ringingSince).isNotNull()
+            assertThat(viewModel.ringing().canSnooze).isFalse()
+        }
+
+    @Test
+    fun `volume keys are left alone once another alarm has taken over the ring`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val engine = engine(tempDir)
+            settings.setVolumeButtons(VolumeButtonAction.DISMISS)
+            givenRinging(engine)
+            val viewModel = viewModel(engine)
+            advanceUntilIdle()
+
+            ring.startRinging(2L)
+
+            assertThat(viewModel.volumeKeyEffect()).isEqualTo(VolumeKeyEffect.PASS_THROUGH)
+        }
+
+    @Test
+    fun `volume keys are left alone until the session has loaded`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val engine = engine(tempDir)
+            settings.setVolumeButtons(VolumeButtonAction.DISMISS)
+            givenRinging(engine)
+            advanceUntilIdle()
+            val viewModel = viewModel(engine)
+            check(viewModel.state.value == RingUiState.Loading)
+
+            assertThat(viewModel.volumeKeyEffect()).isEqualTo(VolumeKeyEffect.PASS_THROUGH)
         }
 
     /** The prompt is `"47 + 38"`; the answer is what it says. */

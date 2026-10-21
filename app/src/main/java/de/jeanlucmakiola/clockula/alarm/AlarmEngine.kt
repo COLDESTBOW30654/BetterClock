@@ -87,9 +87,18 @@ class AlarmEngine @Inject constructor(
         closeCycleLocked(alarmId, state)
     }
 
-    /** [minutesOverride] is a one-off, already clamped; it is never persisted anywhere (M9 D15). */
-    suspend fun snooze(alarmId: Long, minutesOverride: Int? = null): SnoozeOutcome =
-        lock.withLock { snoozeLocked(alarmId, minutesOverride) }
+    /**
+     * [minutesOverride] is a one-off, already clamped; it is never persisted anywhere (M9 D15).
+     *
+     * A snooze past the limit dismisses, unless [dismissIfRefused] is false:
+     * then nothing changes and the alarm keeps ringing. A volume key passes
+     * false (#18), since the press is blind and must not end the alarm.
+     */
+    suspend fun snooze(
+        alarmId: Long,
+        minutesOverride: Int? = null,
+        dismissIfRefused: Boolean = true,
+    ): SnoozeOutcome = lock.withLock { snoozeLocked(alarmId, minutesOverride, dismissIfRefused) }
 
     /**
      * The `AlarmClock` contract's dismissal, and the chooser dialog's (M9 D14).
@@ -158,12 +167,14 @@ class AlarmEngine @Inject constructor(
         val since = state.ringingSince ?: return@withLock null
         val alarm = alarms.find(state.alarmId) ?: return@withLock null
 
-        val resolved: AlarmSettings = alarm.resolveSettings(settings.currentDefaults())
+        val defaults = settings.currentDefaults()
+        val resolved: AlarmSettings = alarm.resolveSettings(defaults)
         RingSession(
             alarm = alarm,
             settings = resolved,
             startedAt = since,
             canSnooze = state.snoozeCount < resolved.snoozeLimit,
+            volumeButtons = defaults.volumeButtons,
         )
     }
 
@@ -274,7 +285,11 @@ class AlarmEngine @Inject constructor(
         return FireOutcome.Ringing(alarmId)
     }
 
-    private suspend fun snoozeLocked(alarmId: Long, minutesOverride: Int? = null): SnoozeOutcome {
+    private suspend fun snoozeLocked(
+        alarmId: Long,
+        minutesOverride: Int?,
+        dismissIfRefused: Boolean,
+    ): SnoozeOutcome {
         val state = states.state(alarmId)
         if (state.ringingSince == null) return SnoozeOutcome.NotRinging
         val alarm = alarms.find(alarmId) ?: return SnoozeOutcome.NotRinging
@@ -282,7 +297,11 @@ class AlarmEngine @Inject constructor(
         val resolved = alarm.resolveSettings(settings.currentDefaults())
         // A limit of 0 means snoozing is off, not unlimited — and a refused
         // snooze dismisses, so the dismiss path can never strand the user.
+        // The one exception is a caller that asked to keep ringing (a blind
+        // volume-key press, #18): it is told so and must keep the alarm's own
+        // way out on screen.
         if (state.snoozeCount >= resolved.snoozeLimit) {
+            if (!dismissIfRefused) return SnoozeOutcome.Refused(alarmId)
             closeCycleLocked(alarmId, state)
             return SnoozeOutcome.LimitReached(alarmId)
         }

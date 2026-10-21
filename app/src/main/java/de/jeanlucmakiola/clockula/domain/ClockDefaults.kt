@@ -1,8 +1,12 @@
 package de.jeanlucmakiola.clockula.domain
 
+import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
+
 /**
  * The app-wide defaults an alarm or timer inherits when it has no override.
- * Backed by DataStore, edited in M10's settings screen.
+ * Backed by DataStore, edited in M10's settings screen. [volumeButtons] has no
+ * per-alarm override; it lives here because it is edited and backed up with
+ * the rest of the alarm settings.
  */
 data class ClockDefaults(
     val snoozeMinutes: Int = 10,
@@ -13,6 +17,7 @@ data class ClockDefaults(
     val timerRingtoneUri: String? = null,
     val dismissChallenge: DismissChallenge = DismissChallenge.NONE,
     val homeZoneId: String? = null,
+    val volumeButtons: VolumeButtonAction = VolumeButtonAction.CONTROL_VOLUME,
 )
 
 /**

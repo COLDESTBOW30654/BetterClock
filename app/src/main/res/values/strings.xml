@@ -297,6 +297,13 @@
     <string name="settings_section_alarms">Alarms</string>
     <string name="settings_alarms_subtitle">Sound, snooze and dismiss for new alarms</string>
     <string name="settings_alarm_defaults_hint">New alarms start with these. Each alarm can still change them in its editor.</string>
+    <!-- #18: what the volume buttons do while an alarm rings -->
+    <string name="settings_volume_buttons">Volume buttons while ringing</string>
+    <string name="settings_volume_buttons_hint">Applies to every alarm while its ring screen is showing. With a dismiss challenge set, Dismiss snoozes instead, so the challenge still has to be done. When a snooze is called for but none are left, the buttons change the volume instead and the alarm keeps ringing.</string>
+    <string name="volume_buttons_control_volume">Change the volume</string>
+    <string name="volume_buttons_snooze">Snooze</string>
+    <string name="volume_buttons_dismiss">Dismiss</string>
+    <string name="volume_buttons_nothing">Do nothing</string>
     <string name="settings_section_timers">Timers</string>
     <string name="settings_timers_sound_subtitle">Sound for new timers</string>
     <string name="settings_timer_sound_hint">New timers ring with this sound. Each timer can still change it in its editor.</string>

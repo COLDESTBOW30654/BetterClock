@@ -5,6 +5,7 @@ import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.domain.backup.BackupAlarm
 import de.jeanlucmakiola.clockula.domain.backup.BackupContent
 import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
@@ -60,6 +61,7 @@ class BackupCodecTest {
                 timerRingtoneUri = "content://media/2",
                 dismissChallenge = DismissChallenge.HOLD,
                 homeZoneId = "America/New_York",
+                volumeButtons = VolumeButtonAction.SNOOZE,
             ),
             timerPresets = listOf(1.minutes, 2.minutes, 10.minutes),
         ),
@@ -232,6 +234,24 @@ class BackupCodecTest {
         assertThat(result).isInstanceOf(BackupResult.Success::class.java)
         val content = (result as BackupResult.Success).content
         assertThat(content.alarms.single().dismissChallenge).isEqualTo(DismissChallenge.NONE)
+    }
+
+    @Test
+    fun `a file without the volume-button setting keeps the volume keys as they were`() {
+        val result = BackupCodec.decode(minimalDocument())
+        val defaults = (result as BackupResult.Success).content.settings.defaults
+        assertThat(defaults.volumeButtons).isEqualTo(VolumeButtonAction.CONTROL_VOLUME)
+    }
+
+    @Test
+    fun `an unrecognised volume-button setting degrades rather than rejecting`() {
+        val json = minimalDocument().replace(
+            "\"settings\": {}",
+            "\"settings\": {\"volume_buttons_while_ringing\": \"SOME_FUTURE_ACTION\"}",
+        )
+        val result = BackupCodec.decode(json)
+        val defaults = (result as BackupResult.Success).content.settings.defaults
+        assertThat(defaults.volumeButtons).isEqualTo(VolumeButtonAction.CONTROL_VOLUME)
     }
 
     @Test

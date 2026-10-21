@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.ui.alarms.DismissChallengePicker
 import de.jeanlucmakiola.clockula.ui.alarms.SnoozeLengthPicker
 import de.jeanlucmakiola.clockula.ui.alarms.SnoozeLimitPicker
@@ -23,10 +24,11 @@ import de.jeanlucmakiola.clockula.ui.alarms.vibrateText
 import de.jeanlucmakiola.clockula.ui.alarms.volumeRampText
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedRow
+import de.jeanlucmakiola.floret.components.OptionPicker
 import de.jeanlucmakiola.floret.components.Position
 
 /** Which of the alarm-default pickers is open. Mirrors [de.jeanlucmakiola.clockula.ui.alarms.AlarmEditorScreen]'s shape. */
-private enum class OpenAlarmPicker { VIBRATE, VOLUME_RAMP, SNOOZE_LENGTH, SNOOZE_LIMIT, CHALLENGE }
+private enum class OpenAlarmPicker { VIBRATE, VOLUME_RAMP, SNOOZE_LENGTH, SNOOZE_LIMIT, CHALLENGE, VOLUME_BUTTONS }
 
 /**
  * What every new alarm starts with: how it sounds, how it snoozes, and how it
@@ -85,6 +87,17 @@ internal fun AlarmDefaultsScreen(
             position = Position.Alone,
             onClick = { openPicker = OpenAlarmPicker.CHALLENGE },
         )
+
+        // Not a default: no alarm overrides it, so it sits apart from the
+        // groups above and says so in its own hint.
+        Spacer(Modifier.height(24.dp))
+        GroupedRow(
+            title = stringResource(R.string.settings_volume_buttons),
+            summary = volumeButtonsText(defaults.volumeButtons),
+            position = Position.Alone,
+            onClick = { openPicker = OpenAlarmPicker.VOLUME_BUTTONS },
+        )
+        SettingsHint(stringResource(R.string.settings_volume_buttons_hint))
     }
 
     when (openPicker) {
@@ -124,5 +137,23 @@ internal fun AlarmDefaultsScreen(
             onSelect = { viewModel.onDismissChallengeChanged(it ?: defaults.dismissChallenge) },
             onDismiss = { openPicker = null },
         )
+        OpenAlarmPicker.VOLUME_BUTTONS -> OptionPicker(
+            title = stringResource(R.string.settings_volume_buttons),
+            options = VolumeButtonAction.entries,
+            selected = defaults.volumeButtons,
+            label = { volumeButtonsText(it) },
+            onSelect = viewModel::onVolumeButtonsChanged,
+            onDismiss = { openPicker = null },
+        )
     }
 }
+
+@Composable
+private fun volumeButtonsText(action: VolumeButtonAction): String = stringResource(
+    when (action) {
+        VolumeButtonAction.CONTROL_VOLUME -> R.string.volume_buttons_control_volume
+        VolumeButtonAction.SNOOZE -> R.string.volume_buttons_snooze
+        VolumeButtonAction.DISMISS -> R.string.volume_buttons_dismiss
+        VolumeButtonAction.NOTHING -> R.string.volume_buttons_nothing
+    },
+)
