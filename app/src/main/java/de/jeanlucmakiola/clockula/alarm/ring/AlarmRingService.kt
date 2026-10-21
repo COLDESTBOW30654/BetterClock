@@ -121,7 +121,7 @@ class AlarmRingService : Service() {
         startForeground(
             RingNotifications.ringing(
                 context = this,
-                alarm = session.alarm,
+                session = session,
                 presentation = presentation(),
             ),
         )
