@@ -17,6 +17,7 @@ class AlarmIntentsTest {
         AlarmIntents.ACTION_DISMISS,
         AlarmIntents.ACTION_UPCOMING_CHECK,
         AlarmIntents.ACTION_DISMISS_UPCOMING,
+        AlarmIntents.ACTION_UPCOMING_SWIPED,
     )
 
     @Test
@@ -33,6 +34,7 @@ class AlarmIntentsTest {
             AlarmIntents.REQUEST_UPCOMING_CHECK,
             AlarmIntents.REQUEST_DISMISS_UPCOMING,
             AlarmIntents.REQUEST_SHOW_UPCOMING,
+            AlarmIntents.REQUEST_UPCOMING_SWIPED,
         )
     }
 

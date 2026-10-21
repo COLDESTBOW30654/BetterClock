@@ -128,7 +128,11 @@ class AlarmEngine @Inject constructor(
      * already one switch away in the editor, unchallenged.
      */
     suspend fun dismissUpcomingOccurrence(alarmId: Long, fireAt: Instant): DismissOutcome = lock.withLock {
-        val alarm = alarms.find(alarmId)?.takeIf { it.enabled } ?: return@withLock DismissOutcome.NotFound
+        val alarm = alarms.find(alarmId)?.takeIf { it.enabled } ?: run {
+            // Its notice, if one is still up, is put right on the way out.
+            rescheduleLocked()
+            return@withLock DismissOutcome.NotFound
+        }
         val now = wallClock.now()
         // Read-only: the resolver's state is discarded, and the reschedule below
         // persists whatever it should. `fireAt > now` because the resolver keeps

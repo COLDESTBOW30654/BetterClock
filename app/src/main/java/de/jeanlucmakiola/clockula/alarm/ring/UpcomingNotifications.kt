@@ -16,8 +16,10 @@ import de.jeanlucmakiola.clockula.domain.alarm.UpcomingNotice
 /**
  * "Upcoming alarm" with a Dismiss, posted while an alarm is inside its window
  * (#16). Silent and low-importance: it is a way out for someone already awake,
- * not a second alarm. Its Dismiss is the engine's `dismissUpcoming` for the one
- * occurrence it names, so it can never end a ring that has already started.
+ * not a second alarm. Its Dismiss is the engine's `dismissUpcomingOccurrence`
+ * for the one occurrence it names, so it can never end a ring that has already
+ * started; it asks for an unlock first, so a locked phone cannot be talked out
+ * of its alarm by whoever picks it up.
  */
 object UpcomingNotifications {
 
@@ -61,13 +63,42 @@ object UpcomingNotifications {
             // Several alarms in the window read in the order they ring.
             .setSortKey(notice.fireAt.toEpochMilliseconds().toString().padStart(SORT_KEY_WIDTH, '0'))
             .setContentIntent(showAlarmsPendingIntent(context))
+            .setDeleteIntent(swipedPendingIntent(context, notice))
             .addAction(
-                R.drawable.ic_notification,
-                context.getString(R.string.alarm_action_dismiss),
-                dismissPendingIntent(context, notice),
+                NotificationCompat.Action.Builder(
+                    R.drawable.ic_notification,
+                    context.getString(R.string.alarm_action_dismiss),
+                    dismissPendingIntent(context, notice),
+                ).setAuthenticationRequired(true).build(),
             )
             .build()
     }
+
+    /**
+     * The `id@fireAt` notices the user swiped away. Recorded only from the
+     * delete intent, which fires for a swipe or "clear all" and never for the
+     * app's own cancel, a reboot or a blocked channel — so a reschedule, even in
+     * a new process, never brings back a notice the user got rid of, and a
+     * notice the system took away does come back.
+     */
+    fun swipedKeys(context: Context): Set<String> =
+        prefs(context).getStringSet(SWIPED_KEY, emptySet()).orEmpty()
+
+    fun recordSwiped(context: Context, alarmId: Long, fireAtMillis: Long) {
+        val keys = swipedKeys(context) + key(alarmId, fireAtMillis)
+        prefs(context).edit().putStringSet(SWIPED_KEY, keys).apply()
+    }
+
+    /** Drops the keys for occurrences no longer noticed, so the record stays small. */
+    fun retainSwiped(context: Context, keys: Set<String>) {
+        prefs(context).edit().putStringSet(SWIPED_KEY, keys).apply()
+    }
+
+    fun key(notice: UpcomingNotice): String = key(notice.alarm.id, notice.fireAt.toEpochMilliseconds())
+
+    private fun key(alarmId: Long, fireAtMillis: Long): String = "$alarmId@$fireAtMillis"
+
+    private fun prefs(context: Context) = context.getSharedPreferences(RECORD_FILE, Context.MODE_PRIVATE)
 
     /** The alarms list, the same door the status-bar alarm icon opens. */
     private fun showAlarmsPendingIntent(context: Context): PendingIntent = PendingIntent.getActivity(
@@ -93,6 +124,22 @@ object UpcomingNotifications {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+
+    private fun swipedPendingIntent(context: Context, notice: UpcomingNotice): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            AlarmIntents.REQUEST_UPCOMING_SWIPED * REQUEST_CODE_STRIDE +
+                (notice.alarm.id % REQUEST_CODE_STRIDE).toInt(),
+            Intent(context, AlarmActionReceiver::class.java).apply {
+                action = AlarmIntents.ACTION_UPCOMING_SWIPED
+                putExtra(AlarmIntents.EXTRA_ALARM_ID, notice.alarm.id)
+                putExtra(AlarmIntents.EXTRA_FIRE_AT, notice.fireAt.toEpochMilliseconds())
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private const val RECORD_FILE = "alarm_upcoming_notices"
+    private const val SWIPED_KEY = "swiped"
 
     /** Matches `RingNotifications`: keeps a derived request code clear of the small ones. */
     private const val REQUEST_CODE_STRIDE = 100_000
