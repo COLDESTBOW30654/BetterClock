@@ -84,7 +84,7 @@ class RingAudioPlayer(private val context: Context) {
         val rampFor = rampSeconds.coerceAtLeast(0).seconds
         scope.launch {
             val audible = startMedia(ring, scope, ringtoneUri, rampFor, onSilenced) ||
-                startPlayer(ring, scope, ringtoneUri, rampFor)
+                startPlayer(ring, scope, ringtoneUri, rampFor, onSilenced)
             if (!audible && ring == generation) onSilenced()
         }
     }
@@ -138,15 +138,22 @@ class RingAudioPlayer(private val context: Context) {
      * Prepares on IO, because [MediaPlayer.prepare] is blocking I/O and the
      * moment the alarm rings is the worst possible moment to block the main
      * thread with it.
+     *
+     * A player that errors once it is playing (the media server died, the file
+     * went away) hands the ring to the sources after its own, unramped, and to
+     * [onSilenced] when none is left — a ring never goes quiet mid-alarm.
      */
     private suspend fun startPlayer(
         ring: Int,
         scope: CoroutineScope,
         ringtoneUri: String?,
         rampFor: Duration,
+        onSilenced: () -> Unit,
+        from: Int = 0,
     ): Boolean {
         if (ring != generation) return false
-        for (uri in sources(ringtoneUri)) {
+        for ((index, uri) in sources(ringtoneUri).withIndex()) {
+            if (index < from) continue
             val prepared = withContext(Dispatchers.IO) { prepare(uri) } ?: continue
             // Stopped while preparing: never start an obsolete ring.
             if (ring != generation) {
@@ -165,6 +172,20 @@ class RingAudioPlayer(private val context: Context) {
                 continue
             }
             player = prepared
+            prepared.setOnErrorListener { failed, _, _ ->
+                if (player === failed && ring == generation) {
+                    ramp?.cancel()
+                    ramp = null
+                    player = null
+                    release(failed)
+                    abandonFocus()
+                    scope.launch {
+                        val next = startPlayer(ring, scope, ringtoneUri, Duration.ZERO, onSilenced, index + 1)
+                        if (!next && ring == generation) onSilenced()
+                    }
+                }
+                true
+            }
             ramp = launchRamp(scope, rampFor) { level -> runCatching { player?.setVolume(level, level) } }
             return true
         }
@@ -200,7 +221,7 @@ class RingAudioPlayer(private val context: Context) {
             ramp = null
             media.stop()
             mediaRing = null
-            if (!startPlayer(ring, scope, ringtoneUri, Duration.ZERO) && ring == generation) onSilenced()
+            if (!startPlayer(ring, scope, ringtoneUri, Duration.ZERO, onSilenced) && ring == generation) onSilenced()
         }
     }
 
