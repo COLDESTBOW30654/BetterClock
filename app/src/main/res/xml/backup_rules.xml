@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- No file-based backups; settings live in DataStore which is backed up by default. -->
+    <!-- Everything is backed up (the database and DataStore) except a pending
+         crash report, which belongs to the device it happened on and would
+         otherwise prompt again after a restore. Keep in step with
+         data_extraction_rules.xml. -->
+    <exclude domain="file" path="crash/" />
 </full-backup-content>
