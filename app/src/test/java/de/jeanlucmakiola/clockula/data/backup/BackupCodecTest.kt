@@ -60,6 +60,7 @@ class BackupCodecTest {
                 timerRingtoneUri = "content://media/2",
                 dismissChallenge = DismissChallenge.HOLD,
                 homeZoneId = "America/New_York",
+                automaticLocalClock = false,
             ),
             timerPresets = listOf(1.minutes, 2.minutes, 10.minutes),
         ),
@@ -261,6 +262,17 @@ class BackupCodecTest {
     fun `a file without timer presets keeps the built-in ones`() {
         val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
         assertThat(settings.timerPresets).isEqualTo(TimerPresets.BUILT_IN)
+    }
+
+    @Test
+    fun `a file from before the automatic local clock keeps it on`() {
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        assertThat(settings.defaults.automaticLocalClock).isTrue()
+    }
+
+    @Test
+    fun `the automatic local clock is written under its on-disk key`() {
+        assertThat(BackupCodec.encode(sampleContent())).contains("\"automatic_local_clock\": false")
     }
 
     @Test

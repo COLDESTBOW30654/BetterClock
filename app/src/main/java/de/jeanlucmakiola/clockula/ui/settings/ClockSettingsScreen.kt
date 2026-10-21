@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.ui.settings
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -25,8 +26,32 @@ internal fun ClockSettingsScreen(
         GroupedRow(
             title = stringResource(R.string.settings_home_zone),
             summary = state.defaults.homeZoneId ?: stringResource(R.string.zone_picker_device_zone),
-            position = Position.Alone,
+            position = Position.Top,
             onClick = viewModel::onOpenHomeZonePicker,
+        )
+        // Home that follows the device is always local time, so the row this
+        // switches can never appear. The switch stays live (the choice is
+        // remembered for when a home is set) and the hint says why it is idle.
+        val followsDevice = state.defaults.homeZoneId == null
+        val automaticLocalClock = state.defaults.automaticLocalClock
+        GroupedRow(
+            title = stringResource(R.string.settings_automatic_local_clock),
+            summary = stringResource(
+                if (followsDevice) {
+                    R.string.settings_automatic_local_clock_needs_home
+                } else {
+                    R.string.settings_automatic_local_clock_hint
+                },
+            ),
+            position = Position.Bottom,
+            dimmed = followsDevice,
+            trailing = {
+                Switch(
+                    checked = automaticLocalClock,
+                    onCheckedChange = viewModel::onAutomaticLocalClockChanged,
+                )
+            },
+            onClick = { viewModel.onAutomaticLocalClockChanged(!automaticLocalClock) },
         )
     }
 }

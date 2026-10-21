@@ -114,6 +114,13 @@ fun WorldClockScreen(
         if (loaded != null) {
             HomeFace(home = loaded.home, formatTime = formatTime)
 
+            // Above the saved cities and outside their column: it is not one
+            // of them, and a drag must not be able to land between the two.
+            loaded.local?.let { local ->
+                LocalClockRow(row = local, formatTime = formatTime)
+                Spacer(Modifier.height(8.dp))
+            }
+
             if (loaded.rows.isEmpty()) {
                 EmptyWorldClocks()
             } else {

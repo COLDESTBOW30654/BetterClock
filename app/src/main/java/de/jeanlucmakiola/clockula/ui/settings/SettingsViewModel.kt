@@ -258,6 +258,9 @@ class SettingsViewModel @Inject internal constructor(
         viewModelScope.launch { settings.setHomeZoneId(null) }
     }
 
+    fun onAutomaticLocalClockChanged(value: Boolean) =
+        viewModelScope.launch { settings.setAutomaticLocalClock(value) }
+
     private companion object {
         const val SUBSCRIPTION_GRACE_MS = 5_000L
     }

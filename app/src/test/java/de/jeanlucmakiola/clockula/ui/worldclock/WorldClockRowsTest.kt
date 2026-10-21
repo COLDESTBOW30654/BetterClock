@@ -243,4 +243,17 @@ class WorldClockRowsTest {
         assertThat(night.dayFraction).isWithin(0.001f).of(0f)
         assertThat(day.dayFraction).isWithin(0.001f).of(1f)
     }
+
+    // --- local (#24) ---
+
+    @Test
+    fun `the local row is the device's zone, read against home, never stored`() {
+        val local = WorldClockRows.local(ZoneId.of(newYork), BERLIN, january, entries, emptyMap())
+
+        assertThat(local.id).isEqualTo(WorldClockRows.LOCAL_ROW_ID)
+        assertThat(local.name).isEqualTo("New York")
+        assertThat(local.offset).isEqualTo(OffsetLabel.Behind(6, 0))
+        assertThat(local.time).isEqualTo(LocalTime.of(7, 0))
+        assertThat(local.known).isTrue()
+    }
 }

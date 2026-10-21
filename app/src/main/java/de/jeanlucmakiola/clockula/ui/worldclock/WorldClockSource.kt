@@ -8,6 +8,7 @@ import de.jeanlucmakiola.clockula.domain.time.Ticker
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
 import de.jeanlucmakiola.clockula.domain.worldclock.HomeZone
+import de.jeanlucmakiola.clockula.domain.worldclock.LocalClock
 import de.jeanlucmakiola.clockula.domain.worldclock.WorldClocks
 import de.jeanlucmakiola.clockula.domain.worldclock.ZoneEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,11 +38,15 @@ internal class WorldClockSource @Inject constructor(
     private val storedHomeZoneId: Flow<String?> =
         settings.defaults.map { it.homeZoneId }.distinctUntilChanged()
 
+    private val automaticLocalClock: Flow<Boolean> =
+        settings.defaults.map { it.automaticLocalClock }.distinctUntilChanged()
+
     /**
      * The tab's state. Both the instant and the device zone are re-read on
      * **every tick**, which is what makes `TIME_SET` and `TIMEZONE_CHANGED`
      * free: the tab self-heals within one tick and `SystemEventReceiver` needs
-     * no new branch (D2).
+     * no new branch (D2). The same read is what brings the automatic local
+     * clock (#24) in and out as the device's zone changes under an open tab.
      *
      * The cost of a 200 ms cadence is paid back by the state being stable —
      * the face is truncated to the second and the rows to the minute — so
@@ -50,9 +55,9 @@ internal class WorldClockSource @Inject constructor(
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun state(): Flow<WorldClockUiState.Loaded> =
-        combine(worldClocks.worldClocks(), storedHomeZoneId, ::Pair)
-            .flatMapLatest { (clocks, storedHome) ->
-                ticker.ticks(WorldClockDefaults.Tick).map { build(clocks, storedHome) }
+        combine(worldClocks.worldClocks(), storedHomeZoneId, automaticLocalClock, ::Triple)
+            .flatMapLatest { (clocks, storedHome, localClock) ->
+                ticker.ticks(WorldClockDefaults.Tick).map { build(clocks, storedHome, localClock) }
             }
             .distinctUntilChanged()
 
@@ -101,10 +106,19 @@ internal class WorldClockSource @Inject constructor(
     private suspend fun build(
         clocks: List<WorldClock>,
         storedHome: String?,
+        localClock: Boolean,
     ): WorldClockUiState.Loaded {
         val now = wallClock.now()
-        val homeZone = HomeZone.resolve(storedHome, zones.current())
-        val zoneIds = (clocks.map { it.zoneId } + homeZone.id).distinct()
+        val deviceZone = zones.current()
+        val homeZone = HomeZone.resolve(storedHome, deviceZone)
+        val localZone = LocalClock.zoneToShow(
+            enabled = localClock,
+            storedHomeZoneId = storedHome,
+            deviceZone = deviceZone,
+            savedZoneIds = clocks.map { it.zoneId },
+            at = now,
+        )
+        val zoneIds = (clocks.map { it.zoneId } + homeZone.id + listOfNotNull(localZone?.id)).distinct()
         // Both memos live inside the directory, keyed on the locale it reports:
         // a cache here would survive a per-app language change and keep every
         // city in the old language while the ICU zone name switched. Both are
@@ -115,6 +129,7 @@ internal class WorldClockSource @Inject constructor(
             home = WorldClockRows.home(homeZone, now, entries, zoneNames),
             rows = WorldClockRows.from(clocks, homeZone, now, entries, zoneNames),
             canAdd = clocks.size < WorldClocks.MAX,
+            local = localZone?.let { WorldClockRows.local(it, homeZone, now, entries, zoneNames) },
         )
     }
 

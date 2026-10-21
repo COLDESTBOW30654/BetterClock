@@ -220,6 +220,8 @@
     <string name="world_clock_limit">Add up to %1$d cities</string>
     <string name="world_clock_home_action">Home time zone</string>
     <string name="world_clock_home">Home</string>
+    <!-- #24: labels the temporary row for the device's own time zone while it differs from home. -->
+    <string name="world_clock_local">Local time</string>
     <string name="world_clock_empty_hint">Add a city to compare its time with your own.</string>
     <string name="world_clock_offset_same">Same time as home</string>
     <string name="world_clock_ahead">%1$s ahead</string>
@@ -304,6 +306,9 @@
     <string name="settings_clock_subtitle">Home time zone</string>
     <string name="settings_clock_hint">World clocks show how far each city is from your home time zone.</string>
     <string name="settings_home_zone">Home time zone</string>
+    <string name="settings_automatic_local_clock">Automatic local clock</string>
+    <string name="settings_automatic_local_clock_hint">While you’re somewhere the time differs from home, show the local time under the home clock.</string>
+    <string name="settings_automatic_local_clock_needs_home">Needs a home time zone. Home follows the device now, so it’s always local time.</string>
     <string name="settings_self_check">Why might my alarm not ring?</string>
     <string name="settings_self_check_title">Why might my alarm not ring?</string>
     <string name="settings_self_check_summary">Check exact-alarm, notification and battery settings</string>
