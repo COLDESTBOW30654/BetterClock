@@ -117,17 +117,23 @@ fun WorldClockScreen(
             if (loaded.rows.isEmpty()) {
                 EmptyWorldClocks()
             } else {
+                // The column is handed ids, not rows: it re-seeds its working
+                // order whenever its items change, and rows that tick (every
+                // second with seconds on) would snap a drag back mid-gesture.
+                val rowsById = loaded.rows.associateBy { it.id }
                 ReorderableColumn(
-                    items = loaded.rows,
-                    keyOf = { it.id },
-                    onReorder = { rows -> viewModel.onReorder(rows.map { it.id }) },
+                    items = loaded.rows.map { it.id },
+                    keyOf = { it },
+                    onReorder = viewModel::onReorder,
                     modifier = Modifier.fillMaxWidth(),
                     rowHeight = 80.dp,
-                ) { row, position, dragHandle, isDragging ->
+                ) { id, position, dragHandle, isDragging ->
+                    val row = rowsById[id] ?: return@ReorderableColumn
                     WorldClockRow(
                         row = row,
                         position = position,
                         formatTime = formatTime,
+                        showSeconds = loaded.showSeconds,
                         dragHandle = dragHandle,
                         isDragging = isDragging,
                         onMoveUp = { viewModel.onMoveUp(row.id) },

@@ -4,6 +4,7 @@ import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockRepository
 import de.jeanlucmakiola.clockula.data.zones.ZoneDirectory
 import de.jeanlucmakiola.clockula.domain.WorldClock
+import de.jeanlucmakiola.clockula.domain.time.ClockChanges
 import de.jeanlucmakiola.clockula.domain.time.Ticker
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,6 +32,7 @@ internal class WorldClockSource @Inject constructor(
     private val zones: ZoneProvider,
     private val wallClock: WallClock,
     private val ticker: Ticker,
+    private val clockChanges: ClockChanges,
 ) {
     /** What the picker needs before it can draw a row; null while it is still being built. */
     private data class Catalog(val entries: List<ZoneEntry>, val deviceCity: String)
@@ -42,9 +45,10 @@ internal class WorldClockSource @Inject constructor(
 
     /**
      * The tab's state. Both the instant and the device zone are re-read on
-     * **every tick**, which is what makes `TIME_SET` and `TIMEZONE_CHANGED`
-     * free: the tab self-heals within one tick and `SystemEventReceiver` needs
-     * no new branch (D2).
+     * **every tick**, and [ClockChanges] is a tick of its own, so `TIME_SET`
+     * and `TIMEZONE_CHANGED` show at once rather than at the next minute, and
+     * `TIME_TICK` catches the minute up after a deep sleep stretched a `delay`.
+     * `SystemEventReceiver` still needs no new branch (D2).
      *
      * The tick is aligned to the wall clock and only as fine as the readouts:
      * once a minute, or once a second when the user turned seconds on (#23).
@@ -55,7 +59,7 @@ internal class WorldClockSource @Inject constructor(
     fun state(): Flow<WorldClockUiState.Loaded> =
         combine(worldClocks.worldClocks(), storedHomeZoneId, showSeconds, ::Triple)
             .flatMapLatest { (clocks, storedHome, seconds) ->
-                ticker.alignedTicks(WorldClockDefaults.tickFor(seconds))
+                merge(ticker.alignedTicks(WorldClockDefaults.tickFor(seconds)), clockChanges.changes())
                     .map { build(clocks, storedHome, seconds) }
             }
             .distinctUntilChanged()

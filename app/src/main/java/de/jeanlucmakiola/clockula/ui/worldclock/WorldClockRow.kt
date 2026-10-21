@@ -52,6 +52,7 @@ internal fun WorldClockRow(
     row: WorldClockRowState,
     position: Position,
     formatTime: (LocalTime) -> String,
+    showSeconds: Boolean,
     dragHandle: Modifier,
     isDragging: Boolean,
     onMoveUp: () -> Unit,
@@ -134,7 +135,15 @@ internal fun WorldClockRow(
                     text = time,
                     // Tabular, because M7 made the headline role tabular
                     // app-wide: a column of times must not jitter as it ticks.
-                    style = MaterialTheme.typography.headlineMedium,
+                    // A size down with seconds, which add three or more glyphs
+                    // the city name would otherwise pay for.
+                    style = if (showSeconds) {
+                        MaterialTheme.typography.headlineSmall
+                    } else {
+                        MaterialTheme.typography.headlineMedium
+                    },
+                    maxLines = 1,
+                    softWrap = false,
                     fontWeight = FontWeight.Bold,
                     color = if (isDragging) {
                         MaterialTheme.colorScheme.primary

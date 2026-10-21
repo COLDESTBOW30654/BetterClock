@@ -399,6 +399,21 @@ class WorldClockViewModelTest {
             assertThat(harness.loaded()).isEqualTo(before)
         }
 
+    /** #23: a minute-long cadence must not make a zone change wait a minute. */
+    @Test
+    fun `a zone change shows at once even between minute ticks`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(worldClockHarness(tempDir))
+            advanceUntilIdle()
+            assertThat(harness.loaded().home.zoneId).isEqualTo("Europe/Berlin")
+
+            harness.zones.zone = ZoneId.of("Asia/Tokyo")
+            harness.clockChanges.fire()
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().home.zoneId).isEqualTo("Asia/Tokyo")
+        }
+
     /** §5.9 #20, with #23's seconds on. */
     @Test
     fun `a second of wall clock moves the face and the rows when seconds are on`(@TempDir tempDir: Path) =

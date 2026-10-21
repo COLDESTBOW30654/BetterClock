@@ -11,7 +11,6 @@ import de.jeanlucmakiola.clockula.domain.worldclock.ZoneEntry
 import de.jeanlucmakiola.clockula.domain.worldclock.ZoneOffsetFormat
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 
@@ -74,7 +73,7 @@ internal object WorldClockRows {
         now: Instant,
         entries: Map<String, ZoneEntry>,
         zoneNames: Map<String, String?>,
-        showSeconds: Boolean = false,
+        showSeconds: Boolean,
     ): List<WorldClockRowState> = clocks.map { clock ->
         val known = clock.isKnownZone
         val comparison = if (known) {
@@ -86,7 +85,7 @@ internal object WorldClockRows {
             id = clock.id,
             zoneId = clock.zoneId,
             name = clock.label ?: cityOf(clock.zoneId, entries),
-            time = comparison?.localDateTime?.toLocalTime()?.truncatedTo(unitFor(showSeconds)),
+            time = comparison?.localDateTime?.toLocalTime()?.truncatedTo(WorldClockDefaults.unitFor(showSeconds)),
             offset = comparison?.let { ZoneOffsetFormat.labelFor(it.offsetMinutes) },
             day = comparison?.let { ZoneOffsetFormat.dayLabelFor(it.dayDifference) },
             zoneName = zoneNames[clock.zoneId],
@@ -100,11 +99,11 @@ internal object WorldClockRows {
         now: Instant,
         entries: Map<String, ZoneEntry>,
         zoneNames: Map<String, String?>,
-        showSeconds: Boolean = false,
+        showSeconds: Boolean,
     ): HomeFaceState {
         // To the unit shown, as the rows are. Without seconds the face has no
         // second hand, so its hands and its readout move once a minute.
-        val local = now.toJavaInstant().atZone(homeZone).toLocalTime().truncatedTo(unitFor(showSeconds))
+        val local = now.toJavaInstant().atZone(homeZone).toLocalTime().truncatedTo(WorldClockDefaults.unitFor(showSeconds))
         return HomeFaceState(
             zoneId = homeZone.id,
             city = cityOf(homeZone.id, entries),
@@ -113,9 +112,6 @@ internal object WorldClockRows {
             dayFraction = DayNight.fractionAt(local),
         )
     }
-
-    private fun unitFor(showSeconds: Boolean): ChronoUnit =
-        if (showSeconds) ChronoUnit.SECONDS else ChronoUnit.MINUTES
 
     private fun cityOf(zoneId: String, entries: Map<String, ZoneEntry>): String =
         entries[zoneId]?.city ?: ZoneCatalog.cityFallbackFor(zoneId)

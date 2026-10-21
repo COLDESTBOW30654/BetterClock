@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.testing
 
+import de.jeanlucmakiola.clockula.domain.time.ClockChanges
 import de.jeanlucmakiola.clockula.domain.time.Ticker
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -42,5 +43,18 @@ class FakeTicker : Ticker {
     /** One tick to every live collector. */
     suspend fun tick() {
         streams.toList().forEach { it.emit(Unit) }
+    }
+}
+
+/** [ClockChanges] a test fires by hand, standing in for the system's broadcasts. */
+class FakeClockChanges : ClockChanges {
+
+    private val stream = MutableSharedFlow<Unit>(extraBufferCapacity = 64)
+
+    override fun changes(): Flow<Unit> = stream
+
+    /** One `TIME_SET`/`TIMEZONE_CHANGED`/`TIME_TICK` to every collector. */
+    suspend fun fire() {
+        stream.emit(Unit)
     }
 }

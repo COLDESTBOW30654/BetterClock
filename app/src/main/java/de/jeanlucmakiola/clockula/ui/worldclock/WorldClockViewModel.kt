@@ -38,7 +38,7 @@ class WorldClockViewModel @Inject internal constructor(
 
     /** `WhileSubscribed(5_000)`, seeded [WorldClockUiState.Loading]. */
     internal val state: StateFlow<WorldClockUiState> = source.state()
-        // `WhileSubscribed`, not `Eagerly`: the upstream is a 200 ms ticker and
+        // `WhileSubscribed`, not `Eagerly`: the upstream is a ticker and
         // eager sharing would keep it running with nobody looking. The timeout
         // is what gives rotation its resilience, as on every other tab.
         .stateIn(

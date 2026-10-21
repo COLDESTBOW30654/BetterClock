@@ -49,3 +49,13 @@ interface Ticker {
      */
     fun alignedTicks(unit: Duration): Flow<Unit>
 }
+
+/**
+ * The system saying the wall clock may not read what a readout last drew: the
+ * time was set, the zone changed, or a minute passed while the device was
+ * awake. A readout on a long cadence merges this in so it does not wait out
+ * its own period to catch up. Emits only while collected.
+ */
+interface ClockChanges {
+    fun changes(): Flow<Unit>
+}

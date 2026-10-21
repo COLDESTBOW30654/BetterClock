@@ -243,7 +243,7 @@ class WorldClockRowsTest {
     /** §5.7 #16 */
     @Test
     fun `the hero face is home, to the minute`() {
-        val home = WorldClockRows.home(BERLIN, T0, entries, emptyMap())
+        val home = WorldClockRows.home(BERLIN, T0, entries, emptyMap(), showSeconds = false)
 
         assertThat(home.zoneId).isEqualTo(berlin)
         assertThat(home.city).isEqualTo("Berlin")
@@ -261,7 +261,7 @@ class WorldClockRowsTest {
     /** §5.7 #17 */
     @Test
     fun `a home zone with no entry falls back to its last segment`() {
-        val home = WorldClockRows.home(ZoneId.of("Asia/Ho_Chi_Minh"), T0, entries, emptyMap())
+        val home = WorldClockRows.home(ZoneId.of("Asia/Ho_Chi_Minh"), T0, entries, emptyMap(), showSeconds = false)
 
         assertThat(home.city).isEqualTo("Ho Chi Minh")
         assertThat(home.zoneName).isNull()
@@ -270,8 +270,8 @@ class WorldClockRowsTest {
     /** §5.7 #18 */
     @Test
     fun `the dial's morph carries whether it is the middle of the night there`() {
-        val night = WorldClockRows.home(BERLIN, T0, entries, emptyMap())
-        val day = WorldClockRows.home(UTC_ZONE, midday, entries, emptyMap())
+        val night = WorldClockRows.home(BERLIN, T0, entries, emptyMap(), showSeconds = false)
+        val day = WorldClockRows.home(UTC_ZONE, midday, entries, emptyMap(), showSeconds = false)
 
         assertThat(night.dayFraction).isWithin(0.001f).of(0f)
         assertThat(day.dayFraction).isWithin(0.001f).of(1f)

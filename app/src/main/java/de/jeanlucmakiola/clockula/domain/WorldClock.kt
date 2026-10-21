@@ -17,8 +17,8 @@ object Zones {
 
     /**
      * Snapshotted once. `ZoneId.getAvailableZoneIds()` builds a fresh ~600-entry
-     * `HashSet` on every call, and the world clock asks per row per 200 ms tick
-     * — twenty-four cities would be a hundred and twenty-five throwaway sets a
+     * `HashSet` on every call, and the world clock asks per row per tick —
+     * with seconds on, twenty-four cities would be twenty-five throwaway sets a
      * second. The device's tzdata arrives as an APEX module that takes effect
      * at reboot, so the answer cannot change under a running process.
      */
