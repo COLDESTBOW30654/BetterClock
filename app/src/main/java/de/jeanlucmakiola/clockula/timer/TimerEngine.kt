@@ -289,7 +289,11 @@ class TimerEngine @Inject constructor(
 
         val sounding = outcome.decision as? TimerRingDecision.Sound
         return TimerServiceState(
-            notification = TimerNotificationPolicy.stateFor(active, alreadyAlerted),
+            notification = TimerNotificationPolicy.stateFor(
+                active,
+                alreadyAlerted,
+                ringSuppressed = outcome.decision is TimerRingDecision.Suppressed,
+            ),
             ring = outcome.decision,
             // Floored, so a rounding error cannot spin the service's loop (D20).
             expiresIn = TimerExpiry.nextDeadline(rows, now, wallNow)

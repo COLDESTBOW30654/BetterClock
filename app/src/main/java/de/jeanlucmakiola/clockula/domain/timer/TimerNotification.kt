@@ -22,10 +22,16 @@ data class TimerNotificationState(
 
 /** One notification for however many timers: the subject, and a count (D17). */
 object TimerNotificationPolicy {
-    /** Null when nothing is active. [active] is [TimerReadings.active]'s output. */
+    /**
+     * Null when nothing is active. [active] is [TimerReadings.active]'s output.
+     * [ringSuppressed] is a ringing alarm holding the timer's ring back: its
+     * heads-up waits too, rather than popping over the alarm's screen and
+     * then, when the alarm ends, a second time.
+     */
     fun stateFor(
         active: List<TimerReading>,
         alreadyAlerted: Boolean,
+        ringSuppressed: Boolean = false,
     ): TimerNotificationState? {
         val subject = TimerReadings.subject(active) ?: return null
         return TimerNotificationState(
@@ -46,7 +52,7 @@ object TimerNotificationPolicy {
             actions = actionsFor(subject.mode),
             // An expiry heads-ups exactly once; a countdown update never does,
             // and there is no second notification and no channel gymnastics.
-            alertOnce = subject.mode != TimerMode.EXPIRED || alreadyAlerted,
+            alertOnce = subject.mode != TimerMode.EXPIRED || alreadyAlerted || ringSuppressed,
         )
     }
 

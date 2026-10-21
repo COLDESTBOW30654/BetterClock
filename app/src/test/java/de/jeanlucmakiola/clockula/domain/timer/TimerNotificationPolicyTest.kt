@@ -144,6 +144,17 @@ class TimerNotificationPolicyTest {
         assertThat(state.alertOnce).isTrue()
     }
 
+    @Test
+    fun `an expiry held back by a ringing alarm does not heads-up yet`() {
+        val state = TimerNotificationPolicy.stateFor(
+            listOf(expired()),
+            alreadyAlerted = false,
+            ringSuppressed = true,
+        )!!
+
+        assertThat(state.alertOnce).isTrue()
+    }
+
     /** §5.5 #11 */
     @Test
     fun `a countdown never alerts`() {
