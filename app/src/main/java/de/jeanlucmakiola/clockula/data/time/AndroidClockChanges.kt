@@ -10,7 +10,6 @@ import de.jeanlucmakiola.clockula.domain.time.ClockChanges
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -28,11 +27,6 @@ class AndroidClockChanges @Inject constructor(
     override fun changes(): Flow<Unit> = callbackFlow {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                // The process's cached default zone is reset by a separate
-                // one-way call that can land after this broadcast; resetting it
-                // here too (as ActivityThread does) means the rebuild this
-                // triggers reads the new zone, not the old one.
-                if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) TimeZone.setDefault(null)
                 trySend(Unit)
             }
         }

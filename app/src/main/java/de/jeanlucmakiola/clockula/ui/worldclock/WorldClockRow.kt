@@ -175,6 +175,8 @@ internal data class RowTimeStyle(val style: TextStyle, val maxWidth: Dp) {
     val capped: Boolean get() = maxWidth != Dp.Infinity
 }
 
+private const val FitMargin = 0.95f
+
 /** Wide enough for "12:59:59 PM" at the default scale; the city keeps the rest. */
 private val SecondsMaxWidth = 168.dp
 
@@ -209,7 +211,8 @@ internal fun rememberRowTimeStyle(showSeconds: Boolean, formatTime: (LocalTime) 
         val fitted = if (width <= cap) {
             style
         } else {
-            style.copy(fontSize = with(density) { (style.fontSize.toPx() * cap / width).toSp() })
+            // A few percent spare: hinted glyph advances do not scale exactly.
+            style.copy(fontSize = with(density) { (style.fontSize.toPx() * FitMargin * cap / width).toSp() })
         }
         RowTimeStyle(fitted, SecondsMaxWidth)
     }

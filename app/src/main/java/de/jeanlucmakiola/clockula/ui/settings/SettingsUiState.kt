@@ -15,7 +15,7 @@ internal sealed interface SettingsUiState {
         val defaults: ClockDefaults,
         val selfCheckProblemCount: Int? = null,
         /** The world clock's "Display time with seconds" (#23); not a clock default. */
-        val worldClockSeconds: Boolean = false,
+        val worldClockSeconds: Boolean,
     ) : SettingsUiState
 }
 
