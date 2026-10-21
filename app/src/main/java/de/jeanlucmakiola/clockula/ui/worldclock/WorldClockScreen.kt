@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Home
@@ -81,6 +82,7 @@ fun WorldClockScreen(
     val formatTime = rememberLocalTimeFormatter(withSeconds = loaded?.showSeconds == true)
     // What TalkBack is given, always to the minute: see WorldClockRow.
     val formatSpokenTime = rememberLocalTimeFormatter()
+    val rowTimeStyle = rememberRowTimeStyle(showSeconds = loaded?.showSeconds == true, formatTime = formatTime)
 
     // Saveable, not remembered: a rotation mid-confirmation must not lose the
     // question it was asking (D13).
@@ -151,7 +153,7 @@ fun WorldClockScreen(
                         position = position,
                         formatTime = formatTime,
                         formatSpokenTime = formatSpokenTime,
-                        showSeconds = loaded.showSeconds,
+                        timeStyle = rowTimeStyle,
                         dragHandle = dragHandle,
                         isDragging = isDragging,
                         onMoveUp = { viewModel.onMoveUp(row.id) },
@@ -246,6 +248,14 @@ private fun HomeFace(
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
+                // With seconds, one line that shrinks to fit rather than a
+                // readout that wraps, and moves the list, as the hour widens.
+                maxLines = if (showSeconds) 1 else Int.MAX_VALUE,
+                autoSize = if (showSeconds) {
+                    TextAutoSize.StepBased(maxFontSize = MaterialTheme.typography.displaySmall.fontSize)
+                } else {
+                    null
+                },
                 modifier = Modifier
                     .padding(bottom = 8.dp)
                     .clearAndSetSemantics { text = AnnotatedString(spokenTime) },

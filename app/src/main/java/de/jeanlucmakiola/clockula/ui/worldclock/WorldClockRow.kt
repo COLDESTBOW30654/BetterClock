@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.worldclock.DayLabel
@@ -59,7 +61,7 @@ internal fun WorldClockRow(
     position: Position,
     formatTime: (LocalTime) -> String,
     formatSpokenTime: (LocalTime) -> String,
-    showSeconds: Boolean,
+    timeStyle: RowTimeStyle,
     dragHandle: Modifier,
     isDragging: Boolean,
     onMoveUp: () -> Unit,
@@ -141,28 +143,18 @@ internal fun WorldClockRow(
                 )
             }
             if (time != null) {
-                val timeStyle = fittedTimeStyle(
-                    base = if (showSeconds) {
-                        MaterialTheme.typography.headlineSmall
-                    } else {
-                        MaterialTheme.typography.headlineMedium
-                    },
-                    formatTime = formatTime,
-                )
                 Text(
                     text = time,
                     // Tabular, because M7 made the headline role tabular
                     // app-wide: a column of times must not jitter as it ticks.
-                    // A size down with seconds, which add three or more glyphs
-                    // the city name would otherwise pay for.
-                    style = timeStyle,
+                    style = timeStyle.style,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                     // The row's description already says the time, to the
                     // minute; the ticking text itself stays out of the tree.
                     modifier = Modifier
-                        .widthIn(max = TimeMaxWidth)
+                        .widthIn(max = timeStyle.maxWidth)
                         .clearAndSetSemantics {},
                     color = if (isDragging) {
                         MaterialTheme.colorScheme.primary
@@ -175,27 +167,41 @@ internal fun WorldClockRow(
     }
 }
 
-/** Wide enough for "12:59:59 PM" at the default scale; the city keeps the rest. */
-private val TimeMaxWidth = 168.dp
+/** How a row draws its time; the same for every row, so the screen builds it once. */
+@Immutable
+internal data class RowTimeStyle(val style: TextStyle, val maxWidth: Dp)
 
-/** A wide time in every format: two-digit hour, eights, and PM where there is one. */
-private val WidestSample: LocalTime = LocalTime.of(22, 58, 58)
+/** Wide enough for "12:59:59 PM" at the default scale; the city keeps the rest. */
+private val SecondsMaxWidth = 168.dp
 
 /**
- * [base], bold, shrunk just enough that [WidestSample] fits [TimeMaxWidth], so
- * at a large font scale the time cannot take the whole row and leave the city
- * name no width at all. Measured once per format and scale rather than per
- * tick: the digits are tabular, so every time is as wide as the sample.
+ * Wide times in every format: a two-digit hour, eights, and each day period,
+ * since a locale's AM marker can be wider than its PM one.
+ */
+private val WidestSamples: List<LocalTime> = listOf(LocalTime.of(10, 58, 58), LocalTime.of(22, 58, 58))
+
+/**
+ * Without seconds, the row's time exactly as it always was: `headlineMedium`,
+ * bold, uncapped. With seconds, a size down, and shrunk further only if the
+ * widest sample would not fit [SecondsMaxWidth], so at a large font scale the
+ * time cannot take the whole row and leave the city no width at all.
+ * Measured once per format, style and density, never per tick: the digits are
+ * tabular, so no time is wider than the samples.
  */
 @Composable
-private fun fittedTimeStyle(base: TextStyle, formatTime: (LocalTime) -> String): TextStyle {
+internal fun rememberRowTimeStyle(showSeconds: Boolean, formatTime: (LocalTime) -> String): RowTimeStyle {
+    val base = if (showSeconds) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
-    return remember(base, formatTime, density) {
+    return remember(showSeconds, base, formatTime, density) {
         val style = base.copy(fontWeight = FontWeight.Bold)
-        val width = measurer.measure(formatTime(WidestSample), style, maxLines = 1, softWrap = false).size.width
-        val cap = with(density) { TimeMaxWidth.toPx() }
-        if (width <= cap) style else style.copy(fontSize = style.fontSize * (cap / width))
+        if (!showSeconds) return@remember RowTimeStyle(style, Dp.Infinity)
+        val width = WidestSamples.maxOf { sample ->
+            measurer.measure(formatTime(sample), style, maxLines = 1, softWrap = false).size.width
+        }
+        val cap = with(density) { SecondsMaxWidth.toPx() }
+        val fitted = if (width <= cap) style else style.copy(fontSize = style.fontSize * (cap / width))
+        RowTimeStyle(fitted, SecondsMaxWidth)
     }
 }
 

@@ -52,10 +52,9 @@ interface Ticker {
 
 /**
  * The system saying the wall clock may not read what a readout last drew: the
- * time was set, the zone changed, or the screen came back on after a sleep
- * that a `delay` does not count. A readout on a long cadence restarts its tick
- * on this, so it does not wait out its own period to catch up. Emits only
- * while collected.
+ * time was set or the zone changed. A readout on a long cadence restarts its
+ * tick on this, so it does not wait out its own period to catch up. Emits
+ * only while collected.
  */
 interface ClockChanges {
     fun changes(): Flow<Unit>

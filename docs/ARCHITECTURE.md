@@ -579,9 +579,11 @@ Lap is refused rather than recorded below the last one.
 **M8 adds a wall-clock surface.** The world clock is a calendar fact about
 somewhere else, so it reads `WallClock.now()` and never `ElapsedRealtimeClock`,
 the same column of the table above that alarms sit in. **Both the instant and the
-device zone are re-read on every tick**, from the injected `WallClock` and `ZoneProvider`. That is what
-makes `TIME_SET` and `TIMEZONE_CHANGED` free for this tab: it self-heals
-within one tick, and `SystemEventReceiver` needs no new branch. The zone never
+device zone are re-read on every tick**, from the injected `WallClock` and `ZoneProvider`. Since #23 the
+tick is a minute long unless seconds are on, so `TIME_SET` and
+`TIMEZONE_CHANGED` also restart it through `ClockChanges`, a receiver the tab
+registers while it collects (§16, "The cadence"); `SystemEventReceiver` still
+needs no new branch. The zone never
 comes from `ZoneId.systemDefault()` at a call site; a build rule (§8) fails on
 one anywhere under `domain/` or `ui/`.
 
@@ -2460,24 +2462,22 @@ it switches the cadence at once through the same `flatMapLatest`.
 A minute is too long to wait for `TIME_SET` or `TIMEZONE_CHANGED`, which can
 arrive with the tab on screen (a network zone change on landing, split
 screen). So `ClockChanges` (`AndroidClockChanges`, a receiver registered only
-while the tab collects) restarts the tick: those two, plus `SCREEN_ON`, make
-the state re-read the clock and the zone at once, and the restarted ticker
-measures its next wait against the clock as it now reads. On
-`TIMEZONE_CHANGED` the receiver also resets the process's cached default
-zone itself, since the system's own reset is a separate call that can land
-after the broadcast. `SCREEN_ON` covers the one gap an aligned `delay` has, a
-deep sleep inside the five-second `WhileSubscribed` grace, which stretches
-the wait because the main looper's clock stops while the device sleeps.
-(`TIME_TICK` would also do, but it fires on the same boundary as the minute
-tick and would build every minute twice.) The signal is combined
+while the tab collects) restarts the tick: those two make the state re-read
+the clock and the zone at once, and the restarted ticker measures its next
+wait against the clock as it now reads. On `TIMEZONE_CHANGED` the receiver
+also resets the process's cached default zone itself, since the system's own
+reset is a separate call that can land after the broadcast. The signal is combined
 with the stored list, the home zone and the setting *outside* the
 `flatMapLatest`, so the receiver is registered once per subscription, not
 once per list edit. Each broadcast costs one extra `build`, which
 `distinctUntilChanged` drops when nothing moved. The screen also sends a
-refresh on every resume, merged into the same signal: a per-app language
+refresh on every resume, merged into the same signal. A per-app language
 change recreates the activity but not the ViewModel and is announced by no
-broadcast, and the city names (§16 above) would otherwise wait for the next
-minute to change language.
+broadcast, so the city names would otherwise wait for the next minute to
+change language. And an aligned `delay` has one gap of its own, a deep sleep
+inside the five-second `WhileSubscribed` grace, which stretches the wait
+because the main looper's clock stops while the device sleeps; the tab
+cannot be seen again without a resume, which re-reads the clock.
 
 TalkBack is given the time to the minute even with seconds on: the row's
 description and the home readout's semantics use the minute formatter, and

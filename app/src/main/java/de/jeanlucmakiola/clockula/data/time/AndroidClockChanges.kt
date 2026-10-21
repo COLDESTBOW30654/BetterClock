@@ -15,12 +15,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * `TIME_SET`, `TIMEZONE_CHANGED` and `SCREEN_ON`, through a receiver that is
- * registered only while somebody collects. The first two already have their
- * manifest receiver (`SystemEventReceiver`) for the alarm engine; this one is
- * for a readout. `SCREEN_ON` cannot be declared in the manifest at all, and is
- * here because a `delay` on the main looper does not count deep sleep: a
- * readout left subscribed through a sleep would otherwise wake stale.
+ * `TIME_SET` and `TIMEZONE_CHANGED`, through a receiver that is registered
+ * only while somebody collects. Both already have their manifest receiver
+ * (`SystemEventReceiver`) for the alarm engine; this one is for a readout on
+ * screen, which must not wait out its cadence to show either.
  */
 @Singleton
 class AndroidClockChanges @Inject constructor(
@@ -41,7 +39,6 @@ class AndroidClockChanges @Inject constructor(
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
-            addAction(Intent.ACTION_SCREEN_ON)
         }
         // Protected system broadcasts still arrive at a non-exported receiver,
         // and nothing else on the device gets to poke the tab.
