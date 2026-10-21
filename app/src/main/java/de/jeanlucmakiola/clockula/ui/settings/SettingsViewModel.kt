@@ -57,9 +57,9 @@ class SettingsViewModel @Inject internal constructor(
 ) : ViewModel() {
 
     /**
-     * Null until the one-off self-check read completes. Not live/ticking —
-     * the row only needs to be right when the hub is opened; the self-check
-     * screen itself re-reads on every visit.
+     * Null until the first self-check read completes. Not live/ticking:
+     * the hub re-reads it on every `ON_RESUME` ([refreshSelfCheck]), so a fix
+     * made in the self-check screen or in system settings shows on return.
      */
     private val selfCheckProblemCount = MutableStateFlow<Int?>(null)
 
@@ -80,12 +80,16 @@ class SettingsViewModel @Inject internal constructor(
     internal val launcherIcon: StateFlow<LauncherIcon> = _launcherIcon.asStateFlow()
 
     init {
+        refreshSelfCheck()
+        viewModelScope.launch {
+            _launcherIcon.value = withContext(io) { launcherIcons.current() }
+        }
+    }
+
+    fun refreshSelfCheck() {
         viewModelScope.launch {
             val results = SelfCheck.evaluate(deviceState.read())
             selfCheckProblemCount.value = results.count { it.status == CheckStatus.PROBLEM }
-        }
-        viewModelScope.launch {
-            _launcherIcon.value = withContext(io) { launcherIcons.current() }
         }
     }
 
