@@ -12,12 +12,9 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +27,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.timer.TimerDurationEntry
+import de.jeanlucmakiola.clockula.ui.common.UndoSnackbarEffect
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.identity.animateItemMotion
@@ -59,22 +57,14 @@ fun TimersScreen(
     val pendingUndo by viewModel.pendingUndo.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val undoMessage = stringResource(R.string.timer_deleted)
-    val undoLabel = stringResource(R.string.action_undo)
 
-    // Keyed on the deletion, so a newer one replaces the snackbar on screen and
-    // the older delete stands.
-    LaunchedEffect(pendingUndo) {
-        val deleted = pendingUndo ?: return@LaunchedEffect
-        val result = snackbar.showSnackbar(
-            message = undoMessage,
-            actionLabel = undoLabel,
-            duration = SnackbarDuration.Long,
-        )
-        when (result) {
-            SnackbarResult.ActionPerformed -> viewModel.onUndoDelete(deleted)
-            SnackbarResult.Dismissed -> viewModel.onUndoExpired(deleted)
-        }
-    }
+    UndoSnackbarEffect(
+        pending = pendingUndo,
+        host = snackbar,
+        message = undoMessage,
+        onUndo = viewModel::onUndoDelete,
+        onExpired = viewModel::onUndoExpired,
+    )
 
     val loaded = state as? TimersUiState.Loaded
     val rows = loaded?.rows

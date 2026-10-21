@@ -218,6 +218,9 @@ class AlarmEditorViewModel @Inject internal constructor(
         // this ViewModel, and a delete cut off half-way would leave the slot
         // registered for an alarm that is no longer there.
         appScope.launch {
+            // The label still in flight goes in first, so the Undo brings back
+            // what the user typed rather than what had been written so far.
+            labelWrites.value?.let { text -> alarms.edit(alarmId) { it.copy(label = text) } }
             engine.delete(alarmId)?.let(undo::offer)
             _state.value = AlarmEditorUiState.Gone
         }

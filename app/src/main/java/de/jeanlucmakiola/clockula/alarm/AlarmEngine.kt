@@ -23,6 +23,7 @@ import de.jeanlucmakiola.clockula.domain.resolveSettings
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
 import de.jeanlucmakiola.clockula.system.RebootRepair
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import javax.inject.Inject
@@ -141,10 +143,15 @@ class AlarmEngine @Inject constructor(
      * a ringing alarm's service and auto-silence backstop are global slots
      * only the engine may touch, and a snoozed alarm's notification would
      * otherwise outlive the row it belongs to. The ring state goes with the row
-     * (the foreign key cascades).
+     * (the foreign key cascades). Non-cancellable, like [restore]: a caller
+     * cancelled half-way must not leave the slot registered for a deleted row.
      */
     suspend fun delete(alarmId: Long): DeletedAlarm? = lock.withLock {
-        val alarm = alarms.find(alarmId) ?: return@withLock null
+        withContext(NonCancellable) { deleteLocked(alarmId) }
+    }
+
+    private suspend fun deleteLocked(alarmId: Long): DeletedAlarm? {
+        val alarm = alarms.find(alarmId) ?: return null
         val state = states.state(alarmId)
         if (state.ringingSince != null) {
             ring.stopRinging(alarmId)
@@ -153,24 +160,31 @@ class AlarmEngine @Inject constructor(
         notifier.clearSnoozed(alarmId)
         alarms.delete(alarmId)
         rescheduleLocked()
-        AlarmDeletion.snapshot(alarm, state)
+        return AlarmDeletion.snapshot(alarm, state)
     }
 
     /**
      * The Undo: the row back under its own id, its ring state with it, and the
      * slot re-resolved, which is what re-registers it with AlarmManager. False
-     * when the id has been taken since (a backup restore in between).
+     * when the id is taken, which writes nothing.
      *
      * A snooze comes back with its notification, but only if the resolver
      * still holds it pending once the slot is re-resolved: one that lapsed
      * while the alarm was gone is closed there, like any other.
+     *
+     * Non-cancellable: a row restored but never rescheduled would be an alarm
+     * on the list that AlarmManager does not know about.
      */
     suspend fun restore(deleted: DeletedAlarm): Boolean = lock.withLock {
-        if (!alarms.restore(deleted.alarm)) return@withLock false
+        withContext(NonCancellable) { restoreLocked(deleted) }
+    }
+
+    private suspend fun restoreLocked(deleted: DeletedAlarm): Boolean {
+        if (!alarms.restore(deleted.alarm)) return false
         if (deleted.state != AlarmRingState.initial(deleted.alarm.id)) states.save(deleted.state)
         rescheduleLocked()
         states.state(deleted.alarm.id).snoozedUntil?.let { until -> notifier.showSnoozed(deleted.alarm, until) }
-        true
+        return true
     }
 
     /** Boot repair (timers + stopwatch), then resume any interrupted ring, then reschedule. */

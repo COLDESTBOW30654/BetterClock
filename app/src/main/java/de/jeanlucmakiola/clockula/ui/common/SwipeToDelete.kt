@@ -14,6 +14,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -36,7 +37,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * A card the user can swipe away towards the **end** edge to delete.
@@ -71,6 +74,8 @@ internal fun SwipeToDelete(
     // How far the card has travelled towards the end edge: 0 at rest, never negative.
     val travel = remember { Animatable(0f) }
     var width by remember { mutableIntStateOf(0) }
+    // Derived, so a drag recomposes this once as the red appears, not per frame.
+    val revealed by remember { derivedStateOf { travel.value > 0f } }
 
     Box(
         modifier = modifier
@@ -80,15 +85,20 @@ internal fun SwipeToDelete(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val velocity = VelocityTracker()
                     velocity.addPointerInputChange(down)
+                    var slopOvershoot = 0f
                     val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
                         // Unconsumed, the detection keeps waiting and the pager
                         // gets its chance at the same drag.
-                        if (overSlop * direction > 0f) change.consume()
+                        if (overSlop * direction > 0f) {
+                            change.consume()
+                            slopOvershoot = overSlop * direction
+                        }
                     } ?: return@awaitEachGesture
+                    velocity.addPointerInputChange(start)
 
                     // Accumulated here, not read back from [travel]: a snap is
                     // launched, so the next delta can arrive before it lands.
-                    var position = travel.value
+                    var position = (travel.value + slopOvershoot).coerceIn(0f, width.toFloat())
                     var armed = position >= width * DeleteFraction
                     horizontalDrag(start.id) { change ->
                         velocity.addPointerInputChange(change)
@@ -104,11 +114,24 @@ internal fun SwipeToDelete(
                         change.consume()
                     }
 
-                    val flung = velocity.calculateVelocity().x * direction >= flingVelocity
+                    // A fling decides on its own, either way: a card thrown back
+                    // towards the start is kept however far it had gone.
+                    val towardsEnd = velocity.calculateVelocity().x * direction
+                    val delete = when {
+                        towardsEnd >= flingVelocity -> position > 0f
+                        towardsEnd <= -flingVelocity -> false
+                        else -> armed
+                    }
                     scope.launch {
-                        if (width > 0 && (armed || (flung && position > 0f))) {
+                        if (width > 0 && delete) {
                             travel.animateTo(width.toFloat(), settleSpec)
                             currentOnDelete()
+                            // Normally the row has left the list long before this.
+                            // If it is still here (the delete found nothing, or an
+                            // Undo brought the same item back), it slides home
+                            // rather than staying off-screen over the red.
+                            delay(RestoreAfter)
+                            travel.animateTo(0f, settleSpec)
                         } else {
                             travel.animateTo(0f, settleSpec)
                         }
@@ -116,7 +139,7 @@ internal fun SwipeToDelete(
                 }
             },
     ) {
-        if (travel.value > 0f) {
+        if (revealed) {
             Box(
                 contentAlignment = Alignment.CenterStart,
                 modifier = Modifier
@@ -143,5 +166,8 @@ internal fun SwipeToDelete(
 /** Past this share of the card's width, letting go deletes. */
 private const val DeleteFraction = 0.4f
 
-/** A fling at least this fast towards the end deletes, however short the drag. */
+/** A fling at least this fast deletes (towards the end) or keeps (back), however far the drag. */
 private val FlingVelocity = 800.dp
+
+/** How long a deleted card waits to have left the list before it slides back. */
+private val RestoreAfter = 1.seconds

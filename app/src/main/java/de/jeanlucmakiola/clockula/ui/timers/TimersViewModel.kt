@@ -85,8 +85,8 @@ class TimersViewModel @Inject internal constructor(
 
     /**
      * The deleted timer the snackbar offers to bring back. Null when none. Held
-     * here, not in the screen, so a rotation or a trip to another tab re-shows
-     * the snackbar rather than losing the Undo; a newer delete replaces it.
+     * here, not in the screen, so a rotation re-shows the snackbar rather than
+     * losing the Undo; a newer delete replaces it.
      */
     val pendingUndo: StateFlow<Timer?> = undoSlot.asStateFlow()
 

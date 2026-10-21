@@ -15,9 +15,9 @@ interface AlarmRepository {
 
     /**
      * Puts a deleted alarm back under its own id, timestamps and all — the
-     * Undo after a delete. False when that id is taken (a backup restore
-     * landed in between), in which case nothing is written. `alarms.id` is
-     * `AUTOINCREMENT`, so a new alarm can never have claimed it.
+     * Undo after a delete. `alarms.id` is `AUTOINCREMENT`, so no new alarm can
+     * have claimed it; should the id be taken all the same, nothing is written
+     * and the answer is false, rather than a crash or an overwrite.
      */
     suspend fun restore(alarm: Alarm): Boolean
     suspend fun setEnabled(id: Long, enabled: Boolean)

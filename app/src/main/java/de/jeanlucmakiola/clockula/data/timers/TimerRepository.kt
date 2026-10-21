@@ -15,8 +15,8 @@ interface TimerRepository {
 
     /**
      * Puts a deleted timer back under its own id, anchors and place in the
-     * list — the Undo after a delete. False when that id is taken (a backup
-     * restore landed in between), in which case nothing is written.
+     * list — the Undo after a delete. False, writing nothing, should that id
+     * be taken (`timers.id` is `AUTOINCREMENT`, so no new timer can have it).
      */
     suspend fun restore(timer: Timer): Boolean
 

@@ -16,9 +16,11 @@ import de.jeanlucmakiola.clockula.domain.timer.TimerRing
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingPolicy
 import de.jeanlucmakiola.clockula.system.RebootRepair
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 import kotlin.time.Instant
 import javax.inject.Inject
@@ -185,24 +187,29 @@ class TimerEngine @Inject constructor(
      * path deliberately: the wrong call should be impossible to write.
      *
      * Returns what an Undo would put back ([TimerDeletion.snapshot]), or null
-     * when there is nothing to put back.
+     * when there is nothing to put back. Non-cancellable, like [restore]: a
+     * caller cancelled half-way must not leave the slot or the service behind.
      */
     suspend fun delete(timerId: Long): Timer? = lock.withLock {
-        val timer = timers.find(timerId)
-        timers.delete(timerId)
-        resyncLocked()
-        timer?.let { TimerDeletion.snapshot(it, elapsed.elapsedRealtime(), wall.now()) }
+        withContext(NonCancellable) {
+            val timer = timers.find(timerId)
+            timers.delete(timerId)
+            resyncLocked()
+            timer?.let { TimerDeletion.snapshot(it, elapsed.elapsedRealtime(), wall.now()) }
+        }
     }
 
     /**
      * The Undo: the row back under its own id, then the same resync every verb
      * ends with, which hands the expiry slot and the service the restored timer.
-     * False when the id has been taken since (a backup restore in between).
+     * False when the id is taken, which writes nothing.
      */
     suspend fun restore(timer: Timer): Boolean = lock.withLock {
-        if (!timers.restore(timer)) return@withLock false
-        resyncLocked()
-        true
+        withContext(NonCancellable) {
+            if (!timers.restore(timer)) return@withContext false
+            resyncLocked()
+            true
+        }
     }
 
     /**

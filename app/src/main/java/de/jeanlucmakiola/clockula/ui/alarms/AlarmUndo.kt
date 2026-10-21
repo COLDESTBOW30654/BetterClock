@@ -14,8 +14,8 @@ import javax.inject.Singleton
  * are not the place that offers the Undo. The editor is popped the moment its
  * alarm is gone, so its ViewModel is cleared before any snackbar could be
  * answered; the list underneath shows the snackbar instead, and reads the
- * deletion from here. Held until the snackbar is answered or times out, so a
- * rotation or a trip to another tab re-shows it rather than losing it.
+ * deletion from here. Held until the snackbar is answered, times out or is
+ * left unanswered ([de.jeanlucmakiola.clockula.ui.common.UndoSnackbarEffect]).
  *
  * Memory only, deliberately: an Undo that survived process death would be
  * offered with no snackbar anyone remembers.

@@ -15,10 +15,8 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.ui.common.UndoSnackbarEffect
 import de.jeanlucmakiola.clockula.ui.common.rememberAlarmTimeFormatter
 import de.jeanlucmakiola.clockula.ui.ring.AlarmRingActivity
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
@@ -69,7 +68,6 @@ fun AlarmsScreen(
     val snackbar = remember { SnackbarHostState() }
     val formatTime = rememberAlarmTimeFormatter()
     val undoMessage = pendingUndo?.let { stringResource(R.string.alarm_deleted, formatTime(it.alarm.time)) }
-    val undoLabel = stringResource(R.string.action_undo)
 
     LaunchedEffect(viewModel) {
         // The FAB creates the alarm and the editor edits a persisted row, so
@@ -77,22 +75,15 @@ fun AlarmsScreen(
         viewModel.openEditor.collectLatest(onCreateAlarm)
     }
 
-    // Keyed on the deletion, so a newer one replaces the snackbar on screen
-    // (and the older delete stands). The deletion lives in a singleton, not
-    // here: one made in the editor arrives after the editor has gone, and one
-    // whose snackbar a rotation or another tab interrupted is shown again.
-    LaunchedEffect(pendingUndo) {
-        val deleted = pendingUndo ?: return@LaunchedEffect
-        val result = snackbar.showSnackbar(
-            message = undoMessage.orEmpty(),
-            actionLabel = undoLabel,
-            duration = SnackbarDuration.Long,
-        )
-        when (result) {
-            SnackbarResult.ActionPerformed -> viewModel.onUndoDelete(deleted)
-            SnackbarResult.Dismissed -> viewModel.onUndoExpired(deleted)
-        }
-    }
+    // The deletion lives in a singleton, not here: one made in the editor
+    // arrives after the editor has gone.
+    UndoSnackbarEffect(
+        pending = pendingUndo,
+        host = snackbar,
+        message = undoMessage.orEmpty(),
+        onUndo = viewModel::onUndoDelete,
+        onExpired = viewModel::onUndoExpired,
+    )
 
     CollapsingScaffold(
         title = stringResource(R.string.tab_alarms),
