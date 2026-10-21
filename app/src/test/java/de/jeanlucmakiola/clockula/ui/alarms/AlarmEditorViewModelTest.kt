@@ -39,7 +39,6 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.time.DayOfWeek
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * The editor over the **real** alarm engine: every control writes at once
@@ -475,7 +474,7 @@ class AlarmEditorViewModelTest {
         }
 
     @Test
-    fun `the same countdown again leaves the standing notice alone`(@TempDir tempDir: Path) =
+    fun `an alarm switched off by another path is not announced as set`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val harness = alarmEngineHarness(tempDir, now = fiveToday)
             harness.givenAlarmWith(hour = 7)
@@ -483,14 +482,11 @@ class AlarmEditorViewModelTest {
             advanceUntilIdle()
             viewModel.onTimePicked(6, 45)
             advanceUntilIdle()
-            val first = viewModel.alarmSetNotice.first()
 
-            // A snackbar taken down and put straight back would flicker.
-            elapsed.advance(1.seconds)
-            viewModel.onTimePicked(6, 45)
-            advanceUntilIdle()
+            // The ring screen, a notification or an intent: none of them retracts.
+            harness.alarms.setEnabled(1L, enabled = false)
 
-            assertThat(viewModel.alarmSetNotice.first()).isSameInstanceAs(first)
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
         }
 
     // --- label ---

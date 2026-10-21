@@ -74,17 +74,23 @@ internal class AlarmSetAnnouncer @Inject constructor(
      */
     private val lock = Mutex()
 
-    /** The request still settling, and the alarm it is about. Guarded by `this`. */
-    private var pending: Job? = null
-    private var pendingFor: Long? = null
+    /**
+     * Requests still settling, one per alarm: a request about one alarm must
+     * not cancel another's — switching B off in the list would otherwise
+     * swallow the repeat days just set on A. Guarded by `this`.
+     */
+    private val pending = mutableMapOf<Long, Job>()
 
     /**
      * The notice to show, or null. Past [FRESH_FOR] it is dropped unshown: a
      * countdown that surfaced when the user came back to the app a while later
-     * would be wrong, and about something they did long ago.
+     * would be wrong, and about something they did long ago. It is checked
+     * against the engine again on the way out, so an alarm switched off or
+     * deleted by any path — the ring screen, a notification, an intent, a
+     * restore — is never announced as set.
      */
     val notice: Flow<AlarmSetNotice?> = current.map { notice ->
-        notice?.takeIf { elapsed.elapsedRealtime() - it.announcedAt < FRESH_FOR }
+        notice?.takeIf { isFresh(it) && stillRings(it) }
     }
 
     /**
@@ -96,25 +102,26 @@ internal class AlarmSetAnnouncer @Inject constructor(
      */
     fun announce(alarmId: Long, settle: Duration = Duration.ZERO) {
         synchronized(this) {
-            pending?.cancel()
-            pendingFor = alarmId
-            pending = appScope.launch {
+            pending.remove(alarmId)?.cancel()
+            val job = appScope.launch {
                 delay(settle)
                 publish(alarmId)
             }
+            pending[alarmId] = job
+            job.invokeOnCompletion { synchronized(this) { pending.remove(alarmId, job) } }
         }
     }
 
-    /** Takes back anything said or about to be said about [alarmId]: it was deleted or dismissed. */
-    fun retract(alarmId: Long) {
-        synchronized(this) {
-            if (pendingFor == alarmId) {
-                pending?.cancel()
-                pending = null
-                pendingFor = null
-            }
+    /**
+     * Takes back anything said or about to be said about [alarmId]: it was
+     * deleted or dismissed. Under the same lock as [publish], so a publish
+     * already past its read cannot put the notice back afterwards.
+     */
+    suspend fun retract(alarmId: Long) {
+        synchronized(this) { pending.remove(alarmId)?.cancel() }
+        lock.withLock {
+            current.update { notice -> notice?.takeUnless { it.alarmId == alarmId } }
         }
-        current.update { notice -> notice?.takeUnless { it.alarmId == alarmId } }
     }
 
     /** [notice] was shown until it timed out or was swiped away. */
@@ -123,20 +130,26 @@ internal class AlarmSetAnnouncer @Inject constructor(
     }
 
     private suspend fun publish(alarmId: Long) = lock.withLock {
-        // One `now` for both ends of the countdown, or a resolve that lands a
-        // hair past the occurrence would read as a day and an hour.
-        val now = wall.now()
-        val countdown = AlarmSetCountdown.of(engine.upcomingFor(alarmId, now), now)
+        val countdown = countdownOf(alarmId)
         current.update { standing ->
             when {
-                // The same words about the same alarm stay as they are, rather
-                // than taking the snackbar down and putting it straight back.
-                countdown != null && standing?.alarmId == alarmId && standing.countdown == countdown -> standing
                 countdown != null -> AlarmSetNotice(alarmId, countdown, elapsed.elapsedRealtime())
                 standing?.alarmId == alarmId -> null
                 else -> standing
             }
         }
+    }
+
+    private fun isFresh(notice: AlarmSetNotice): Boolean =
+        elapsed.elapsedRealtime() - notice.announcedAt < FRESH_FOR
+
+    private suspend fun stillRings(notice: AlarmSetNotice): Boolean = countdownOf(notice.alarmId) != null
+
+    private suspend fun countdownOf(alarmId: Long): NextFireLabel? {
+        // One `now` for both ends of the countdown, or a resolve that lands a
+        // hair past the occurrence would read as a day and an hour.
+        val now = wall.now()
+        return AlarmSetCountdown.of(engine.upcomingFor(alarmId, now), now)
     }
 
     private companion object {
@@ -169,7 +182,9 @@ internal fun AlarmSetSnackbarEffect(
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             notice.collectLatest { current ->
                 if (current == null) return@collectLatest
-                host.showSnackbar(alarmSetMessage(resources, current.countdown) ?: return@collectLatest)
+                // A notice with nothing to say is used up all the same, so it
+                // cannot sit pending for ever.
+                alarmSetMessage(resources, current.countdown)?.let { host.showSnackbar(it) }
                 shown(current)
             }
         }

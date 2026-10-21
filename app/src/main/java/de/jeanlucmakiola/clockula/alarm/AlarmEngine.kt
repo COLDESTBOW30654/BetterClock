@@ -197,13 +197,18 @@ class AlarmEngine @Inject constructor(
 
     /**
      * One alarm's [upcoming] entry, resolved against [now]. Read-only like
-     * [upcoming], and for the same reason it takes no lock: it writes nothing.
-     * Null for an id no alarm has. A caller that measures a countdown passes
-     * the `now` it measures from, so both ends of it are the same instant.
+     * [upcoming]; null for an id no alarm has. A caller that measures a
+     * countdown passes the `now` it measures from, so both ends of it are the
+     * same instant.
+     *
+     * It writes nothing, but it does take [lock]: the alarm and its ring state
+     * are two reads, and a fire landing between them would pair an alarm with
+     * a state that is not its own. `upcoming()` gets the same consistency from
+     * combining the two flows.
      */
-    suspend fun upcomingFor(alarmId: Long, now: Instant = wallClock.now()): UpcomingAlarm? {
-        val alarm = alarms.find(alarmId) ?: return null
-        return preview(alarm, states.state(alarmId), now, zones.current())
+    suspend fun upcomingFor(alarmId: Long, now: Instant = wallClock.now()): UpcomingAlarm? = lock.withLock {
+        val alarm = alarms.find(alarmId) ?: return@withLock null
+        preview(alarm, states.state(alarmId), now, zones.current())
     }
 
     /**

@@ -146,7 +146,9 @@ class AlarmEditorViewModel @Inject internal constructor(
     }
 
     fun onSkipNextChanged(skip: Boolean) {
-        viewModelScope.launch {
+        // On the application scope, like every write that moves a fire time:
+        // see [edit].
+        appScope.launch {
             alarms.setSkipNextOccurrence(alarmId, skip)
             engine.reschedule()
             // Skipping moves the next ring a day or more out, which is exactly
@@ -265,9 +267,13 @@ class AlarmEditorViewModel @Inject internal constructor(
     /**
      * Every editor write. [reschedule] is on only for a change that can move a
      * fire time — so fiddling with sound settings costs no AlarmManager traffic
-     * (M5 D12). [announces] is on for the same changes, after [settle] — on
-     * the announcer's application scope, so leaving the editor while the
-     * repeat days settle still has them said, for the list to show (#19).
+     * (M5 D12). [announces] is on for the same changes, after [settle] (#19).
+     *
+     * A change that moves a fire time runs on the application scope. Pick →
+     * OK → back is the usual way to set an alarm, and back clears this
+     * ViewModel: on its own scope the reschedule — and the "Alarm set for …"
+     * the list is meant to pick up — could be cancelled half-way, leaving a
+     * stored time the system had not been given yet.
      */
     private fun edit(
         reschedule: Boolean = false,
@@ -275,7 +281,7 @@ class AlarmEditorViewModel @Inject internal constructor(
         settle: Duration = Duration.ZERO,
         transform: (Alarm) -> Alarm,
     ) {
-        viewModelScope.launch {
+        (if (reschedule) appScope else viewModelScope).launch {
             alarms.edit(alarmId, transform)
             if (reschedule) engine.reschedule()
             if (announces) announcer.announce(alarmId, settle)
