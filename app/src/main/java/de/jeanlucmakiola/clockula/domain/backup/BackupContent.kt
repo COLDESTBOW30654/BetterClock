@@ -57,6 +57,6 @@ data class BackupSettings(
     val dynamicColor: Boolean,
     val defaults: ClockDefaults,
     val timerPresets: List<Duration>,
-    /** Absent from older backups, which restore it as [BedtimeSettings]' defaults (off). */
-    val bedtime: BedtimeSettings = BedtimeSettings(),
+    /** Null for a file written before bedtime existed: restoring it keeps the current schedule. */
+    val bedtime: BedtimeSettings? = null,
 )

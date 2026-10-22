@@ -78,7 +78,7 @@ data class SettingsDto(
      * built-in ones.
      */
     @SerialName("timer_presets") val timerPresets: List<Long>? = null,
-    /** Absent from files written before issue #1; restores as "off" with the default schedule. */
+    /** Absent from files written before issue #1; restoring one keeps the current bedtime settings. */
     val bedtime: BedtimeDto? = null,
 )
 

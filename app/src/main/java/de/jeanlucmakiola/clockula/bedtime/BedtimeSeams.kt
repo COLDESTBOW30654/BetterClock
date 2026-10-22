@@ -9,7 +9,11 @@ import kotlin.time.Instant
  * registration.
  */
 interface BedtimeScheduler {
-    fun schedule(at: Instant)
+    /**
+     * [urgent] is the one event a night that may draw on the platform's
+     * allow-while-idle ration: the wake-up that ends the mode.
+     */
+    fun schedule(at: Instant, urgent: Boolean)
 
     fun cancel()
 }

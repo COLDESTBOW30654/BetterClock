@@ -98,13 +98,12 @@ class BackupEngine @Inject constructor(
                 // The bedtime settings came with the rest (or were rolled back
                 // with them), so the slot and the Do Not Disturb rule follow.
                 // Its platform calls are guarded already; a failure here is
-                // not a failed import. Nothing to follow if they never changed.
-                // Forced only when the bedtime settings really changed, so a
-                // restore of the same schedule leaves a hand-switched mode be.
-                if (settingsApplied) {
-                    // After a rollback the stored settings are the previous ones.
-                    val changed = rowsReplaced && previousSettings.bedtime != content.settings.bedtime
-                    runCatching { bedtimeEngine.resync(refreshRule = changed) }
+                // not a failed import. The engine compares against what was
+                // stored before (after a rollback, the same again), so only a
+                // real change to the schedule or the rule re-asserts the mode.
+                val previousBedtime = previousSettings.bedtime
+                if (settingsApplied && previousBedtime != null) {
+                    runCatching { bedtimeEngine.resyncAfterRestore(previousBedtime) }
                 }
             }
         }

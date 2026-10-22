@@ -61,6 +61,9 @@ object BedtimePrefs {
     /** A rule rewrite the system refused, still owed; device state like the above. */
     val ruleStale: Pref<Boolean> = booleanPref("bedtime_rule_stale", false)
 
+    /** A state change the system refused, still owed; device state like the above. */
+    val stateOwed: Pref<Boolean> = booleanPref("bedtime_state_owed", false)
+
     /** Minutes since midnight on disk, clamped into a day both ways. */
     private fun Pref<Int>.asTimeOfDay(): Pref<TimeOfDay> = map(
         decode = { minutes ->

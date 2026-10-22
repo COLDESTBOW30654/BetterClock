@@ -96,7 +96,8 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
             prefs[ClockPrefs.dismissChallenge] = backup.defaults.dismissChallenge
             prefs[ClockPrefs.homeZoneId] = backup.defaults.homeZoneId
             prefs[TimerPrefs.presets] = backup.timerPresets
-            prefs.putBedtime(backup.bedtime)
+            // Absent from a file written before bedtime existed: keep it.
+            backup.bedtime?.let { prefs.putBedtime(it) }
         }
     }
 
@@ -185,6 +186,10 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
     suspend fun bedtimeRuleStale(): Boolean = store.get(BedtimePrefs.ruleStale)
 
     suspend fun setBedtimeRuleStale(stale: Boolean) = store.set(BedtimePrefs.ruleStale, stale)
+
+    suspend fun bedtimeStateOwed(): Boolean = store.get(BedtimePrefs.stateOwed)
+
+    suspend fun setBedtimeStateOwed(owed: Boolean) = store.set(BedtimePrefs.stateOwed, owed)
 
     private fun MutablePreferences.putBedtime(settings: BedtimeSettings) {
         this[BedtimePrefs.enabled] = settings.enabled

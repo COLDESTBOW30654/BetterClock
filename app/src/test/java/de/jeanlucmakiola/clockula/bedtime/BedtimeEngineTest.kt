@@ -314,6 +314,39 @@ class BedtimeEngineTest {
     }
 
     @Test
+    fun `a refused state change arms a retry and does not hide the next boundary`(@TempDir tempDir: Path) =
+        runTest {
+            val h = harness(tempDir)
+            h.engine.update(nightly)
+            h.mode.refuseState = true
+
+            h.wallClock.instant = instantAt(BERLIN, "2026-06-10T23:00")
+            h.engine.onSlotFired()
+
+            assertThat(h.mode.on).isFalse()
+            assertThat(h.scheduler.armedAt).isEqualTo(instantAt(BERLIN, "2026-06-10T23:15"))
+
+            h.mode.refuseState = false
+            h.wallClock.instant = instantAt(BERLIN, "2026-06-10T23:15")
+            h.engine.onSlotFired()
+            assertThat(h.mode.on).isTrue()
+            assertThat(h.scheduler.armedAt).isEqualTo(offsetInstant("2026-06-11T07:00+02:00"))
+        }
+
+    @Test
+    fun `only the wake-up that ends the mode is urgent`(@TempDir tempDir: Path) = runTest {
+        val h = harness(tempDir)
+        h.engine.update(nightly)
+        assertThat(h.scheduler.urgent).isFalse()
+
+        h.wallClock.instant = instantAt(BERLIN, "2026-06-10T23:00")
+        h.engine.onSlotFired()
+
+        assertThat(h.scheduler.armedAt).isEqualTo(offsetInstant("2026-06-11T07:00+02:00"))
+        assertThat(h.scheduler.urgent).isTrue()
+    }
+
+    @Test
     fun `changing only the reminder does not rewrite the rule`(@TempDir tempDir: Path) = runTest {
         val h = harness(tempDir)
         h.engine.update(nightly)

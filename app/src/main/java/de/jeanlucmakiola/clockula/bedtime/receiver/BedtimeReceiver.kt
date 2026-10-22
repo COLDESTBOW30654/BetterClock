@@ -1,6 +1,5 @@
 package de.jeanlucmakiola.clockula.bedtime.receiver
 
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import dagger.hilt.android.AndroidEntryPoint
@@ -13,11 +12,10 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * The bedtime slot arriving, and Do Not Disturb access changing. The second
- * is sent by the system to this package only, so an unexported receiver gets
- * it: granting access creates the rule at once, and revoking it leaves the
- * slot running for the reminder (Settings removes the rule itself when the
- * user revokes access there).
+ * The bedtime slot arriving. Do Not Disturb access changing is not heard
+ * here: the platform delivers `ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED`
+ * to runtime-registered receivers only, so the bedtime screen re-reads access
+ * on every `ON_RESUME` instead, and any later pass picks a grant up.
  */
 @AndroidEntryPoint
 class BedtimeReceiver : HiltBroadcastReceiver() {
@@ -38,13 +36,7 @@ class BedtimeReceiver : HiltBroadcastReceiver() {
             try {
                 // Guarded: a platform refusal here must not crash the process,
                 // which is the process an alarm may be about to ring in.
-                runCatching {
-                    when (action) {
-                        BedtimeIntents.ACTION_SLOT -> engine.onSlotFired()
-                        NotificationManager.ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED ->
-                            engine.resync(refreshRule = true)
-                    }
-                }
+                if (action == BedtimeIntents.ACTION_SLOT) runCatching { engine.onSlotFired() }
             } finally {
                 pendingResult.finish()
             }

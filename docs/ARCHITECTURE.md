@@ -602,7 +602,7 @@ Four slices:
 | Stopwatch run record (M2) | `stopwatch_state`, `stopwatch_started_elapsed_millis`, `stopwatch_accumulated_millis`, `stopwatch_last_lap_cumulative_millis` (M7 is the first caller of the last, for the in-progress lap's split) | `StopwatchPrefs`, behind `StopwatchStateStore` |
 | System facts (M3) | `last_boot_id` | `SystemPrefs`, behind `BootStateStore`, the persisted half of the reboot gate |
 | Timers (M6) | `timer_presets`, `timer_ring_sounding_since_millis` | `TimerPrefs`: the presets surfaced as `SettingsPrefs.timerPresets`, the ring session's anchor behind `TimerRingStateStore` |
-| Bedtime (issue #1) | `bedtime_enabled`, `bedtime_start_minutes`, `bedtime_wake_minutes`, `bedtime_days`, `bedtime_reminder_minutes`, `bedtime_effect_grayscale`, `bedtime_effect_dim_wallpaper`, `bedtime_effect_dark_theme`, `bedtime_effect_hide_aod`, `bedtime_applied_active`, `bedtime_rule_stale` | `BedtimePrefs`, surfaced as `SettingsPrefs.bedtime: Flow<BedtimeSettings>` and written as one record by `BedtimeEngine` only. Times clamp into a day, the reminder into 0–120 minutes, the days through `RepeatDays.fromMask`. The system rule's id is **not** stored (§18) |
+| Bedtime (issue #1) | `bedtime_enabled`, `bedtime_start_minutes`, `bedtime_wake_minutes`, `bedtime_days`, `bedtime_reminder_minutes`, `bedtime_effect_grayscale`, `bedtime_effect_dim_wallpaper`, `bedtime_effect_dark_theme`, `bedtime_effect_hide_aod`, `bedtime_applied_active`, `bedtime_rule_stale`, `bedtime_state_owed` | `BedtimePrefs`, surfaced as `SettingsPrefs.bedtime: Flow<BedtimeSettings>` and written as one record by `BedtimeEngine` only. Times clamp into a day, the reminder into 0–120 minutes, the days through `RepeatDays.fromMask`. The system rule's id is **not** stored (§18) |
 
 The stopwatch's *run* is a single record, so it lives in DataStore rather than
 as a one-row table (`PLAN.md` §5); its *laps* are a list, so they live in Room.
@@ -2759,17 +2759,16 @@ engines (`ArchitectureRulesTest` holds it to no `android.*` import):
 - `BedtimeScheduler`, **one** AlarmManager slot of its own. Its PendingIntent
   targets `BedtimeReceiver` with its own action and request code, so arming or
   cancelling it cannot replace or cancel an alarm's or a timer's registration.
-  It is `RTC_WAKEUP` and `setExact` (a ten-minute `setWindow` without
-  exact-alarm access, since plain `set`'s slack grows with the distance),
-  and deliberately **not** allow-while-idle: Android rations allow-while-idle
-  wake-ups per app in doze (one per nine minutes on Android 10 and 11, and for
-  the inexact fallback without exact-alarm access), and the timer's expiry slot
-  and the alarm's fallback draw on that same ration, so a 07:00 wake-up fire
-  could hold back a timer at 07:04 or a fallback alarm at 07:05. In deep doze
-  the slot therefore waits for a maintenance window or for the next alarm
-  clock to wake the device. That can move a mode boundary, never a ring. It
-  never uses `setAlarmClock` either: that slot is the status bar's next
-  *alarm*.
+  It is `RTC_WAKEUP`. Only the wake-up that ends the mode is allow-while-idle
+  (`setExactAndAllowWhileIdle`, falling back to `setAndAllowWhileIdle`), so
+  Do Not Disturb cannot linger hours into the morning behind a doze deferral.
+  That is one such fire a night, well inside the per-app allow-while-idle
+  ration the timer's expiry slot also draws on (alarms themselves use
+  `setAlarmClock`, which is not rationed). Bedtime's start, the reminder and
+  retries are `setExact` (a ten-minute `setWindow` without exact-alarm
+  access), so they never spend that ration; in deep doze they wait for a
+  maintenance window, which only delays a start in a phone nobody is using.
+  It never uses `setAlarmClock`: that slot is the status bar's next *alarm*.
 - `BedtimeMode`, the rule. Every call is guarded and a no-op without access.
 - `BedtimeNotifier`, the reminder, on its own `bedtime_reminder` channel.
 
@@ -2791,19 +2790,22 @@ reminder and the next window's start.
 | `update(transform)` | the bedtime screen, on the application scope so leaving the screen cannot cut a write short | stores the settings, rewrites the rule if a field it carries changed, and when the schedule or the rule changed sets the mode to what it says now (on at 23:30 for a 23:00 bedtime starts it at once; a reminder edit leaves a hand-switched mode alone), arms the slot. The screen's writes start undispatched, so they queue on the engine's fair lock in the order they were made. Off removes the rule, which ends the mode, cancels the slot and clears the reminder |
 | `onSlotFired()` | `BedtimeReceiver` | follows any boundary crossed, posts a due reminder, arms the next event. A reminder fire alone crosses no boundary, so it leaves a mode switched on by hand alone |
 | `resync()` | `ClockulaApp.onCreate` (a force stop clears the slot), `SystemEventReceiver` (boot, app update, clock or zone change, exact-alarm permission) | creates the rule if it is missing, follows any boundary crossed, arms the slot |
-| `resync(refreshRule = true)` | Do Not Disturb access changing (the screen's `ON_RESUME` check and the broadcast), a backup restore | the same, but also rewrites the rule and re-asserts the mode's state. A restore re-runs it only if it got as far as applying settings |
+| `resync(refreshRule = true)` | Do Not Disturb access changing (the screen's `ON_RESUME` check) | the same, but also rewrites the rule and re-asserts the mode's state |
+| `resyncAfterRestore(previous)` | a backup restore that got as far as applying settings | compares what is stored now with what was stored before, field by field as an edit does, so restoring the same schedule, or one that differs only in its reminder, leaves a hand-switched mode alone |
 
 "Follows any boundary crossed" is the one rule that lets a hand-switched mode
 coexist with a schedule. The last state Clockula set is persisted
 (`bedtime_applied_active`, device state, not in the JSON backup), and a pass
 that is not an edit switches the mode only when the schedule now says
 something different, or when the rule was just recreated (a new rule starts
-off) or rewritten (Android 10 to 14 clear the condition on an update). A
-refused state change records the opposite state, so the next pass sees a
-difference and retries; a refused rule rewrite is remembered
-(`bedtime_rule_stale`) and retried by every pass until it lands; and a refused
-removal when turning bedtime off keeps the slot armed fifteen minutes out as
-its retry. A launch in the afternoon leaves a mode the user turned
+off) or rewritten (Android 10 to 14 clear the condition on an update). Only
+what the system accepted is recorded as applied. A refused state change is
+remembered as owed (`bedtime_state_owed`) and a refused rule rewrite as stale
+(`bedtime_rule_stale`), and every pass forces them until they land; meanwhile
+the slot is pulled in to a retry fifteen minutes out, and a refused removal
+when turning bedtime off keeps the slot armed the same way. The slot is armed
+in a `finally`, so a throwing step (a DataStore write, a cancel) cannot leave
+it unarmed. A launch in the afternoon leaves a mode the user turned
 on alone; a launch after a force stop that slept through the wake-up time
 turns it off. Each pass reads the clock **once**, so the mode's state and the
 next slot always agree about which side of a boundary "now" is on. A posted
@@ -2834,9 +2836,10 @@ onboarding row while it is missing, deep-linking to
 `Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS`, and re-reads access on
 every `ON_RESUME`; a change found there runs `resync(refreshRule = true)` at
 once (also when access is there but no rule exists yet, for a grant made while
-the screen was closed), so coming back from granting it creates the mode without waiting for the
-system's `ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED` (which
-`BedtimeReceiver` also answers). Without access the schedule still runs for the
+the screen was closed), so coming back from granting it creates the mode.
+The system's `ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED` is not
+listened for: it reaches runtime-registered receivers only, and the next
+slot fire or launch picks a grant up anyway. Without access the schedule still runs for the
 reminder. Revoking access in Settings removes the app's rules with it (that is
 Settings' own confirmation dialog), and Clockula cannot remove a rule without
 access, so a rule left by a revoke from outside Settings is the platform's.
@@ -2848,8 +2851,8 @@ still checks that no rule of Clockula's is left).
 ### Backup
 
 The settings travel in the backup's `settings.bedtime` object
-(`docs/BACKUP.md`); a file from before issue #1 restores bedtime as off, and
-one with no nights at all restores every night.
-`BackupEngine.import` resyncs the engine after the replace, or after rolling
-it back.
+(`docs/BACKUP.md`); a file from before issue #1 carries no `bedtime` and
+keeps the device's current bedtime settings, and one with no nights at all
+restores every night. `BackupEngine.import` hands the engine what was stored
+before (`resyncAfterRestore`), after the replace or after rolling it back.
 

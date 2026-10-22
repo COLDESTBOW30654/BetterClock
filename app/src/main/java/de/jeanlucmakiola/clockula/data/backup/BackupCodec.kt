@@ -131,7 +131,7 @@ object BackupCodec {
         dismissChallenge = defaults.dismissChallenge.name,
         homeZoneId = defaults.homeZoneId,
         timerPresets = timerPresets.map { it.inWholeMilliseconds },
-        bedtime = bedtime.toDto(),
+        bedtime = bedtime?.toDto(),
     )
 
     private fun BedtimeSettings.toDto() = BedtimeDto(
@@ -274,7 +274,7 @@ object BackupCodec {
                 homeZoneId = settingsDto.homeZoneId?.let(Zones::normalise),
             ),
             timerPresets = settingsDto.timerPresets?.map { it.milliseconds } ?: TimerPresets.BUILT_IN,
-            bedtime = settingsDto.bedtime?.toBedtime() ?: BedtimeSettings(),
+            bedtime = settingsDto.bedtime?.toBedtime(),
         )
 
         return BackupResult.Success(

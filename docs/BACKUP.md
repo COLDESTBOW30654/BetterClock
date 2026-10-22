@@ -155,7 +155,8 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
 since local midnight, `days` is the same 7-bit mask as an alarm's
 `repeat_days` (the nights bedtime is for, named by their evening), and `reminder_minutes` 0 means no
 reminder. A file without `bedtime` (any file written before it existed)
-restores bedtime as off with the default schedule. Like the other settings it
+leaves the device's current bedtime settings as they are, the one setting a
+restore does not replace when its file is silent about it. Like the other settings it
 is clamped rather than rejected: times into a day, the reminder into 0–120
 minutes, and a `days` of 0 (which the screen never allows) into every night. The id of the Do Not Disturb rule a device created is not part of it;
 the importing device creates its own (`docs/ARCHITECTURE.md` §18).

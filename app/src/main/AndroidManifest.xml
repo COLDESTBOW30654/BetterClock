@@ -279,16 +279,11 @@
             </intent-filter>
         </receiver>
 
-        <!-- The bedtime slot arriving, and Do Not Disturb access changing. The
-             second is a system broadcast addressed to this package, so the
-             receiver stays unexported (issue #1). -->
+        <!-- The bedtime slot arriving (issue #1). Unexported, like the alarm's
+             and the timer's: only the PendingIntent the app made reaches it. -->
         <receiver
             android:name=".bedtime.receiver.BedtimeReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.app.action.NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED" />
-            </intent-filter>
-        </receiver>
+            android:exported="false" />
 
         <!-- Persists the per-app language on API < 33, where the platform
              per-app-languages API is unavailable. On 33+ this is a no-op. -->

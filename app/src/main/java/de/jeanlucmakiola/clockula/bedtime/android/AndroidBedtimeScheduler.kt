@@ -16,16 +16,14 @@ import javax.inject.Singleton
  * One wall-clock slot for the schedule's next event. Never `setAlarmClock`:
  * that slot is the status bar's "next alarm", and bedtime is not an alarm.
  *
- * And never *allow-while-idle*. Android rations allow-while-idle wake-ups
- * per app while the device dozes (one per nine minutes on Android 10 and 11,
- * and for the inexact fallback without exact-alarm access), and the timer's
- * expiry slot and the alarm's fallback draw on the same ration. A 07:00
- * wake-up fire would hold back a timer due at 07:04 or a fallback alarm at
- * 07:05. So the slot is exact but doze-deferrable: in deep doze it waits for
- * the next maintenance window or for the next alarm clock to wake the device,
- * which only moves a mode boundary, never a ring. It is its own PendingIntent
- * (its own receiver, action and request code), so arming or cancelling it can
- * never touch an alarm's or a timer's registration.
+ * Only the wake-up that ends the mode is allow-while-idle, so Do Not Disturb
+ * cannot linger hours into the morning behind a doze deferral. That is one
+ * such fire a night, well within the per-app ration the timer's expiry slot
+ * also uses (alarms themselves use `setAlarmClock`, which is not rationed).
+ * Bedtime's start, the reminder and retries are exact but doze-deferrable:
+ * a late start in a dozing, untouched phone costs nothing. It is its own
+ * PendingIntent (its own receiver, action and request code), so arming or
+ * cancelling it can never touch an alarm's or a timer's registration.
  */
 @Singleton
 class AndroidBedtimeScheduler @Inject constructor(
@@ -34,9 +32,16 @@ class AndroidBedtimeScheduler @Inject constructor(
 
     private val manager: AlarmManager = context.getSystemService(AlarmManager::class.java)
 
-    override fun schedule(at: Instant) {
+    override fun schedule(at: Instant, urgent: Boolean) {
         val millis = at.toEpochMilliseconds()
         val pendingIntent = slotPendingIntent()
+        if (urgent) {
+            val exact = runCatching {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pendingIntent)
+            }.isSuccess
+            if (!exact) runCatching { manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pendingIntent) }
+            return
+        }
         val exact = runCatching { manager.setExact(AlarmManager.RTC_WAKEUP, millis, pendingIntent) }.isSuccess
         // Guarded too: bedtime losing its slot is survivable, a crash in the
         // receiver's process is not.

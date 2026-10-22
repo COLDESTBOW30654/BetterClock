@@ -11,13 +11,17 @@ import kotlin.time.Instant
 class FakeBedtimeScheduler : BedtimeScheduler {
     var armedAt: Instant? = null
         private set
+    var urgent: Boolean = false
+        private set
 
-    override fun schedule(at: Instant) {
+    override fun schedule(at: Instant, urgent: Boolean) {
         armedAt = at
+        this.urgent = urgent
     }
 
     override fun cancel() {
         armedAt = null
+        urgent = false
     }
 }
 

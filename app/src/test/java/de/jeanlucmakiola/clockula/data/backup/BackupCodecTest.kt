@@ -279,9 +279,9 @@ class BackupCodecTest {
     }
 
     @Test
-    fun `a file from before bedtime existed restores it off`() {
+    fun `a file from before bedtime existed carries no bedtime, so restoring it keeps the current one`() {
         val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
-        assertThat(settings.bedtime).isEqualTo(BedtimeSettings())
+        assertThat(settings.bedtime).isNull()
     }
 
     @Test
@@ -291,7 +291,7 @@ class BackupCodecTest {
             "\"settings\": {\"bedtime\": {\"enabled\": true, \"bedtime_minutes\": 99999, " +
                 "\"wake_minutes\": -5, \"days\": 255, \"reminder_minutes\": 999}}",
         )
-        val bedtime = (BackupCodec.decode(json) as BackupResult.Success).content.settings.bedtime
+        val bedtime = (BackupCodec.decode(json) as BackupResult.Success).content.settings.bedtime!!
         assertThat(bedtime.enabled).isTrue()
         assertThat(bedtime.bedtime).isEqualTo(TimeOfDay(23, 59))
         assertThat(bedtime.wakeTime).isEqualTo(TimeOfDay(0, 0))
