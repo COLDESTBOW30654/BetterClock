@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.testing.offsetInstant
 import de.jeanlucmakiola.clockula.testing.upcomingAlarm
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -66,8 +67,6 @@ class UpcomingNoticesTest {
     fun `the next check is when the earliest window still to open opens`() {
         val plan = UpcomingNotices.plan(
             listOf(
-                // Already open: noticed now, needs no check.
-                upcomingAlarm(id = 1L, nextFire = now + 30.minutes),
                 upcomingAlarm(id = 2L, nextFire = now + 5.hours),
                 upcomingAlarm(id = 3L, nextFire = now + 3.hours),
                 // A snooze's own notification covers it; no window to wait for.
@@ -77,6 +76,34 @@ class UpcomingNoticesTest {
         )
 
         assertThat(plan.nextCheckAt).isEqualTo(now + 1.hours)
+    }
+
+    @Test
+    fun `a noticed occurrence is looked at again once its fire grace has run out`() {
+        val fireAt = now + 30.minutes
+        val plan = UpcomingNotices.plan(
+            listOf(
+                upcomingAlarm(id = 1L, nextFire = fireAt),
+                upcomingAlarm(id = 2L, nextFire = now + 5.hours),
+            ),
+            now,
+        )
+
+        // So a notice whose fire came late does not outlive its alarm.
+        assertThat(plan.nextCheckAt).isEqualTo(fireAt + AlarmRing.FIRE_GRACE)
+    }
+
+    @Test
+    fun `an armed skip is looked at again once its occurrence has gone by`() {
+        val skipped = now + 40.minutes
+        val plan = UpcomingNotices.plan(
+            listOf(upcomingAlarm(id = 1L, nextFire = now + 1.days)),
+            now,
+            pendingSkips = listOf(skipped),
+        )
+
+        // So the skip is spent then, not at tomorrow's window.
+        assertThat(plan.nextCheckAt).isEqualTo(skipped + AlarmRing.FIRE_GRACE)
     }
 
     @Test

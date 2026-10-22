@@ -11,7 +11,6 @@ import de.jeanlucmakiola.clockula.domain.alarm.AlarmRing
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmRingState
 import de.jeanlucmakiola.clockula.domain.alarm.DismissOutcome
 import de.jeanlucmakiola.clockula.domain.alarm.FireOutcome
-import de.jeanlucmakiola.clockula.domain.alarm.FireSource
 import de.jeanlucmakiola.clockula.domain.alarm.RingSession
 import de.jeanlucmakiola.clockula.domain.alarm.ScheduledFire
 import de.jeanlucmakiola.clockula.domain.alarm.SnoozeOutcome
@@ -139,7 +138,7 @@ class AlarmEngine @Inject constructor(
         // a just-passed occurrence through the fire grace: one already due is
         // the fire's, not the notice's.
         val resolution = AlarmResolver.resolve(alarm, states.state(alarmId), now, zones.current())
-        if (resolution.source != FireSource.OCCURRENCE || resolution.nextFire != fireAt || fireAt <= now) {
+        if (resolution.nextFire != fireAt || !UpcomingNotices.isInWindow(fireAt, resolution.source, now)) {
             // Whatever posted the stale notice is put right on the way out.
             rescheduleLocked()
             return@withLock DismissOutcome.Stale
@@ -232,17 +231,19 @@ class AlarmEngine @Inject constructor(
      * instead of syncing them, for a caller with something more urgent to do
      * first (the fire path).
      */
-    private suspend fun rescheduleLocked(deferUpcomingTo: MutableList<UpcomingAlarm>? = null): ScheduledFire? {
+    private suspend fun rescheduleLocked(deferUpcomingTo: MutableList<UpcomingSync>? = null): ScheduledFire? {
         val now = wallClock.now()
         val zone = zones.current()
 
         var earliest: Pair<Alarm, AlarmResolution>? = null
         val resolved = mutableListOf<UpcomingAlarm>()
+        val pendingSkips = mutableListOf<Instant>()
         for (alarm in alarms.alarms().first()) {
             val state = states.state(alarm.id)
             val resolution = AlarmResolver.resolve(alarm, state, now, zone)
             persist(alarm, state, resolution)
             resolved += UpcomingAlarm(alarm, resolution.nextFire, resolution.source)
+            resolution.state.skippedOccurrence?.let { pendingSkips += it }
 
             val fireAt = resolution.nextFire ?: continue
             val best = earliest
@@ -262,7 +263,8 @@ class AlarmEngine @Inject constructor(
             ScheduledFire(winner.first.id, fireAt, winner.second.source, mode)
         }
         // After the real registration, never before it.
-        if (deferUpcomingTo == null) syncUpcomingLocked(resolved, now) else deferUpcomingTo += resolved
+        val upcoming = UpcomingSync(resolved, pendingSkips)
+        if (deferUpcomingTo == null) syncUpcomingLocked(upcoming, now) else deferUpcomingTo += upcoming
         return scheduled
     }
 
@@ -275,9 +277,9 @@ class AlarmEngine @Inject constructor(
      * Nothing here may cost an alarm, so a failure is swallowed rather than
      * thrown into whichever entry point is rescheduling.
      */
-    private fun syncUpcomingLocked(resolved: List<UpcomingAlarm>, now: Instant) {
+    private fun syncUpcomingLocked(upcoming: UpcomingSync, now: Instant) {
         runCatching {
-            val plan = UpcomingNotices.plan(resolved, now)
+            val plan = UpcomingNotices.plan(upcoming.resolved, now, upcoming.pendingSkips)
             notifier.showUpcoming(plan.notices)
             val next = plan.nextCheckAt
             if (next == null) scheduler.cancelUpcomingCheck() else scheduler.scheduleUpcomingCheck(next)
@@ -313,16 +315,15 @@ class AlarmEngine @Inject constructor(
         // delivered late (after a reboot, or by Doze) still rings. Rejecting it
         // here would only re-register the same past instant and fire again.
         val lateBy = if (isSnoozeFire) AlarmRing.AUTO_SILENCE_AFTER else AlarmRing.FIRE_GRACE
-        // An occurrence already accounted for: skipped in advance (#16) — armed or,
-        // once a reschedule spent the skip, recorded as handled — or a duplicate
-        // of one that already rang. A fire already on its way when that was
-        // written must not ring it. Equality only: a watermark ahead of a clock
-        // moved backwards must never silence an earlier occurrence.
-        val accountedFor = !isSnoozeFire &&
-            (scheduledFor == state.skippedOccurrence || scheduledFor == state.handledOccurrence)
-        // Deleted, switched off, accounted for, or a PendingIntent so stale the
-        // moment has gone: re-resolve the slot and stay quiet.
-        if (alarm == null || !alarm.enabled || accountedFor || now - scheduledFor > lateBy) {
+        // A skip armed on this very occurrence after its fire was already on its
+        // way: the user dismissed it in advance (#16), so it must not ring.
+        // Only the armed skip, not the handled-occurrence watermark: the
+        // resolver deliberately re-arms a handled occurrence that a clock moved
+        // backwards has put back in the future, and that one must ring.
+        val skipped = !isSnoozeFire && scheduledFor == state.skippedOccurrence
+        // Deleted, switched off, skipped, or a PendingIntent so stale the moment
+        // has gone: re-resolve the slot and stay quiet.
+        if (alarm == null || !alarm.enabled || skipped || now - scheduledFor > lateBy) {
             rescheduleLocked()
             return FireOutcome.Ignored
         }
@@ -348,7 +349,7 @@ class AlarmEngine @Inject constructor(
         notifier.clearSnoozed(alarmId)
         // The upcoming notices wait until the ring has started: their binder
         // calls must not stand between the fire and the sound.
-        val upcoming = mutableListOf<UpcomingAlarm>()
+        val upcoming = mutableListOf<UpcomingSync>()
         rescheduleLocked(deferUpcomingTo = upcoming)
 
         try {
@@ -356,7 +357,7 @@ class AlarmEngine @Inject constructor(
             ring.startRinging(alarmId)
             scheduler.scheduleAutoSilence(now + AlarmRing.AUTO_SILENCE_AFTER, alarmId)
         } finally {
-            syncUpcomingLocked(upcoming, now)
+            upcoming.forEach { syncUpcomingLocked(it, now) }
         }
         return FireOutcome.Ringing(alarmId)
     }
@@ -450,3 +451,10 @@ class AlarmEngine @Inject constructor(
         rescheduleLocked()
     }
 }
+
+/** What one reschedule pass hands the upcoming-alarm sync (#16). */
+private class UpcomingSync(
+    val resolved: List<UpcomingAlarm>,
+    /** Armed skips' watermarks, so a check can spend each one on time. */
+    val pendingSkips: List<Instant>,
+)

@@ -1238,7 +1238,12 @@ the alarm's row for whoever opens the app instead.
 - **Kept true in one place.** Every path that moves an alarm already ends in
   `rescheduleLocked`, so that is where the notices are synced and the third
   slot is armed for the earliest window still to open, *after* the real
-  registration. The sync is wrapped so a notification failure costs nothing,
+  registration. The check also wakes once a noticed occurrence's fire grace has
+  run out (so a notice cannot outlive a fire that came late) and once an armed
+  skip's has (so a skip dismissed in advance is spent on time, and the list
+  stops saying "skipping next" about an occurrence already gone). Both wait out
+  the grace rather than land on the alarm's own instant, so they never race its
+  fire. The sync is wrapped so a notification failure costs nothing,
   and on the fire path it is deferred until the ring has started, so its binder
   calls never stand between the fire and the sound. The check's receiver just
   calls `onUpcomingWindow()`, which is `reschedule()`.
@@ -1250,10 +1255,11 @@ the alarm's row for whoever opens the app instead.
   round its challenge. When it matches, it takes `dismissUpcoming`'s own
   branches: a repeating alarm skips that occurrence, a one-shot is switched off
   (or deleted, if transient). A fire broadcast already in flight when a skip
-  was armed is `Ignored` by `onFire`: a natural fire whose instant *equals*
-  the skip or the handled-occurrence watermark is already accounted for.
-  Equality, not order, so a watermark left ahead of a clock moved backwards
-  never silences an earlier occurrence. A repeating alarm's resolution is
+  was armed is `Ignored` by `onFire`, which checks the armed skip watermark
+  against the instant it carries. Only the skip: the handled-occurrence
+  watermark is left to the resolver, which deliberately re-arms a handled
+  occurrence that a clock moved backwards has put back in the future. A
+  repeating alarm's resolution is
   persisted before the skip is armed, so an old skip that has gone by but was
   never spent cannot absorb the new one.
 - **No dismiss challenge before the ring**, as in Google Clock. The challenge

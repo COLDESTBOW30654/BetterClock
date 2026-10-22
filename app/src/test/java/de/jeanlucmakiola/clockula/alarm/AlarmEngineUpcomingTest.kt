@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.alarm
 
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.domain.RepeatDays
+import de.jeanlucmakiola.clockula.domain.alarm.AlarmRing
 import de.jeanlucmakiola.clockula.domain.alarm.DismissOutcome
 import de.jeanlucmakiola.clockula.domain.alarm.FireOutcome
 import de.jeanlucmakiola.clockula.domain.alarm.UpcomingNotices
@@ -51,7 +52,8 @@ class AlarmEngineUpcomingTest {
         harness.engine.onUpcomingWindow()
 
         assertThat(harness.notifier.upcoming.map { it.alarm.id }).containsExactly(1L, 2L).inOrder()
-        assertThat(harness.scheduler.upcomingCheck).isNull()
+        // Next: the first notice's alarm, gone by.
+        assertThat(harness.scheduler.upcomingCheck).isEqualTo(sixThirty + AlarmRing.FIRE_GRACE)
     }
 
     @Test
@@ -69,7 +71,12 @@ class AlarmEngineUpcomingTest {
             assertThat(alarm.skipNextOccurrence).isTrue()
             assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirtyTomorrow)
             assertThat(harness.notifier.upcoming).isEmpty()
-            assertThat(harness.scheduler.upcomingCheck).isEqualTo(sixThirtyTomorrow - UpcomingNotices.LEAD)
+            // Back once the skipped occurrence has gone by, to spend the skip.
+            assertThat(harness.scheduler.upcomingCheck).isEqualTo(sixThirty + AlarmRing.FIRE_GRACE)
+            harness.wallClock.instant = sixThirty + AlarmRing.FIRE_GRACE
+            harness.engine.onUpcomingWindow()
+            assertThat(harness.alarms.find(1L)!!.skipNextOccurrence).isFalse()
+            assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirtyTomorrow)
         }
 
     @Test
@@ -210,21 +217,21 @@ class AlarmEngineUpcomingTest {
     }
 
     @Test
-    fun `a fire that lands after the dismissed skip was spent still does not ring`(@TempDir tempDir: Path) =
-        runTest {
-            val harness = alarmEngineHarness(tempDir)
-            harness.givenAlarm(id = 1L, hour = 6, minute = 30, repeatDays = RepeatDays.EVERY_DAY)
-            harness.engine.reschedule()
-            harness.engine.dismissUpcomingOccurrence(1L, sixThirty)
+    fun `a handled occurrence a clock moved backwards re-armed still rings`(@TempDir tempDir: Path) = runTest {
+        val harness = alarmEngineHarness(tempDir)
+        harness.givenAlarm(id = 1L, hour = 6, minute = 30, repeatDays = RepeatDays.EVERY_DAY)
+        harness.engine.reschedule()
+        harness.givenRinging(alarmId = 1L, at = sixThirty)
+        harness.engine.dismiss(1L)
 
-            // Another entry point reschedules first and spends the skip.
-            harness.wallClock.instant = sixThirty
-            harness.engine.reschedule()
-            val outcome = harness.engine.onFire(1L, sixThirty)
+        // The clock is set back under the dismissed alarm; the resolver re-arms it.
+        harness.wallClock.instant = sixThirty - 15.minutes
+        harness.engine.onSystemTimeOrZoneChanged()
+        assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirty)
 
-            assertThat(outcome).isEqualTo(FireOutcome.Ignored)
-            assertThat(harness.ring.events).isEmpty()
-        }
+        harness.wallClock.instant = sixThirty
+        assertThat(harness.engine.onFire(1L, sixThirty)).isEqualTo(FireOutcome.Ringing(1L))
+    }
 
     @Test
     fun `an old skip gone by but not yet spent does not swallow the new dismissal`(@TempDir tempDir: Path) =

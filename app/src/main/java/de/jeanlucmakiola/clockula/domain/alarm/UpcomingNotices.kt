@@ -14,7 +14,7 @@ data class UpcomingNotice(
 
 /**
  * What the upcoming-alarm surface should show now, and when it next has to
- * look again. [nextCheckAt] is null when no alarm's window is still to open.
+ * look again. [nextCheckAt] is null when there is nothing left to look at.
  */
 data class UpcomingNoticePlan(
     val notices: List<UpcomingNotice>,
@@ -44,17 +44,37 @@ object UpcomingNotices {
     fun isInWindow(nextFire: Instant?, source: FireSource, now: Instant, lead: Duration = LEAD): Boolean =
         source == FireSource.OCCURRENCE && nextFire != null && nextFire > now && nextFire - now <= lead
 
-    /** Notices ordered by when they ring, then id; the next check is the earliest window still to open. */
-    fun plan(upcoming: List<UpcomingAlarm>, now: Instant, lead: Duration = LEAD): UpcomingNoticePlan {
+    /**
+     * Notices ordered by when they ring, then id. The next check is the
+     * earliest of three instants still to come:
+     *
+     * - a window opening, so its notice goes up;
+     * - a noticed occurrence's fire grace running out, so a notice whose fire
+     *   came late (Doze, no exact alarms) does not outlive its alarm;
+     * - an armed skip's ([pendingSkips]) fire grace running out, so a skip
+     *   dismissed in advance is spent on time and the list stops saying
+     *   "skipping next" about an occurrence that has gone by.
+     *
+     * The last two wait out the grace rather than land on the alarm's own
+     * instant, so they never race its fire.
+     */
+    fun plan(
+        upcoming: List<UpcomingAlarm>,
+        now: Instant,
+        pendingSkips: List<Instant> = emptyList(),
+        lead: Duration = LEAD,
+        fireGrace: Duration = AlarmRing.FIRE_GRACE,
+    ): UpcomingNoticePlan {
         val notices = upcoming
             .filter { isInWindow(it.nextFire, it.source, now, lead) }
             .map { UpcomingNotice(it.alarm, it.nextFire!!) }
             .sortedWith(compareBy({ it.fireAt }, { it.alarm.id }))
-        val nextCheckAt = upcoming
+        val openings = upcoming
             .filter { it.source == FireSource.OCCURRENCE }
             .mapNotNull { entry -> entry.nextFire?.let { it - lead } }
-            .filter { it > now }
-            .minOrNull()
+        val closings = notices.map { it.fireAt + fireGrace }
+        val skipsSpent = pendingSkips.map { it + fireGrace }
+        val nextCheckAt = (openings + closings + skipsSpent).filter { it > now }.minOrNull()
         return UpcomingNoticePlan(notices, nextCheckAt)
     }
 }
