@@ -117,17 +117,22 @@ class BedtimeEngine @Inject constructor(
             if (!force && !refreshRule && !settings.bedtimeAppliedActive() &&
                 (!mode.hasAccess() || mode.ruleId() == null)
             ) {
+                scheduler.cancel()
                 return
             }
-            scheduler.cancel()
             notifier.cancelReminder()
             // Removing the rule ends the mode if it is on. Without access there
             // is nothing Clockula may remove; revoking access in Settings
             // already removed the rule.
-            // Recorded only once the rule is really gone, so a refused removal
-            // is retried by the next pass instead of leaving the mode on.
             val removed = !mode.hasAccess() || mode.uninstall()
-            if (removed) settings.setBedtimeAppliedActive(false)
+            if (removed) {
+                settings.setBedtimeAppliedActive(false)
+                scheduler.cancel()
+            } else {
+                // Refused: keep the slot as the retry, so the mode cannot stay
+                // on until some unrelated launch or reboot happens along.
+                scheduler.schedule(now + RETRY_AFTER)
+            }
             return
         }
         val active = BedtimeSchedule.activeWindow(current, now, zone) != null
@@ -137,15 +142,29 @@ class BedtimeEngine @Inject constructor(
         if (mode.hasAccess()) {
             // A rule that was just (re)created starts off, whatever was last
             // applied to its predecessor, so it is switched regardless.
-            val created = mode.install(current, refresh = refreshRule)
-            if (force || created || active != settings.bedtimeAppliedActive()) {
-                // Recorded only once the system took it, so a refused call is
-                // retried by the next pass rather than forgotten.
-                if (mode.setActive(active)) settings.setBedtimeAppliedActive(active)
+            // A rewrite that failed is remembered and retried by every pass
+            // until it lands, rather than resting on the one caller that asked.
+            val stale = refreshRule || settings.bedtimeRuleStale()
+            val outcome = mode.install(current, refresh = stale)
+            if (stale) settings.setBedtimeRuleStale(outcome == InstallOutcome.FAILED)
+            // A rule that was just (re)created or rewritten may start off
+            // (Android 10 to 14 clear the condition on an update), so it is
+            // switched regardless of what was last applied.
+            val reset = outcome == InstallOutcome.CREATED || outcome == InstallOutcome.UPDATED
+            if (force || reset || active != settings.bedtimeAppliedActive()) {
+                // A refused call records the opposite, so the next pass sees a
+                // difference and retries instead of trusting a state that never
+                // reached the system.
+                val accepted = mode.setActive(active)
+                settings.setBedtimeAppliedActive(if (accepted) active else !active)
             }
         }
         val next = BedtimeSchedule.nextEvent(current, now, zone)
         if (next == null) scheduler.cancel() else scheduler.schedule(next)
+    }
+
+    private companion object {
+        val RETRY_AFTER = 15.minutes
     }
 
     /** What the system rule is built from; the reminder is not part of it. */

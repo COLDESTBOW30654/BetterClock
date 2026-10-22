@@ -28,11 +28,10 @@ interface BedtimeMode {
     val supportsEffects: Boolean
 
     /**
-     * Creates the rule when it is missing, and returns whether it did. [refresh]
-     * also rewrites an existing one from [settings]; otherwise an existing
-     * rule is left exactly as it is.
+     * Creates the rule when it is missing. [refresh] also rewrites an existing
+     * one from [settings]; otherwise an existing rule is left exactly as it is.
      */
-    fun install(settings: BedtimeSettings, refresh: Boolean): Boolean
+    fun install(settings: BedtimeSettings, refresh: Boolean): InstallOutcome
 
     /** Turns the mode on or off; false when there is no rule or the system refused. */
     fun setActive(active: Boolean): Boolean
@@ -43,6 +42,9 @@ interface BedtimeMode {
     /** The rule's id, for a deep link into the system's settings; null when there is none. */
     fun ruleId(): String?
 }
+
+/** What [BedtimeMode.install] did. */
+enum class InstallOutcome { UNCHANGED, CREATED, UPDATED, FAILED }
 
 /** The reminder notification. */
 interface BedtimeNotifier {

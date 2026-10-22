@@ -182,6 +182,10 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
 
     suspend fun setBedtimeAppliedActive(active: Boolean) = store.set(BedtimePrefs.appliedActive, active)
 
+    suspend fun bedtimeRuleStale(): Boolean = store.get(BedtimePrefs.ruleStale)
+
+    suspend fun setBedtimeRuleStale(stale: Boolean) = store.set(BedtimePrefs.ruleStale, stale)
+
     private fun MutablePreferences.putBedtime(settings: BedtimeSettings) {
         this[BedtimePrefs.enabled] = settings.enabled
         this[BedtimePrefs.bedtime] = settings.bedtime

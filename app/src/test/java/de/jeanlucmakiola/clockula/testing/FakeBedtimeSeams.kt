@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.testing
 import de.jeanlucmakiola.clockula.bedtime.BedtimeMode
 import de.jeanlucmakiola.clockula.bedtime.BedtimeNotifier
 import de.jeanlucmakiola.clockula.bedtime.BedtimeScheduler
+import de.jeanlucmakiola.clockula.bedtime.InstallOutcome
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import kotlin.time.Instant
 
@@ -37,23 +38,27 @@ class FakeBedtimeMode(
 
     override fun hasAccess(): Boolean = access
 
-    override fun install(settings: BedtimeSettings, refresh: Boolean): Boolean {
-        if (!access) return false
+    /** The system refusing a rewrite or a state change. */
+    var refuseUpdate: Boolean = false
+    var refuseState: Boolean = false
+
+    override fun install(settings: BedtimeSettings, refresh: Boolean): InstallOutcome {
+        if (!access) return InstallOutcome.FAILED
         if (rule == null) {
             rule = settings
             // A new rule starts off, as the platform's does.
             on = false
-            return true
+            return InstallOutcome.CREATED
         }
-        if (refresh) {
-            rule = settings
-            refreshes++
-        }
-        return false
+        if (!refresh) return InstallOutcome.UNCHANGED
+        if (refuseUpdate) return InstallOutcome.FAILED
+        rule = settings
+        refreshes++
+        return InstallOutcome.UPDATED
     }
 
     override fun setActive(active: Boolean): Boolean {
-        if (!access || rule == null) return false
+        if (!access || rule == null || refuseState) return false
         on = active
         return true
     }

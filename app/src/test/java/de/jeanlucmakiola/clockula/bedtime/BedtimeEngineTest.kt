@@ -269,6 +269,51 @@ class BedtimeEngineTest {
     }
 
     @Test
+    fun `a refused removal at night keeps a retry slot`(@TempDir tempDir: Path) = runTest {
+        val h = harness(tempDir, now = instantAt(BERLIN, "2026-06-10T23:30"))
+        h.engine.update(nightly)
+        h.mode.refuseRemoval = true
+
+        h.engine.update { it.copy(enabled = false) }
+
+        assertThat(h.scheduler.armedAt).isEqualTo(instantAt(BERLIN, "2026-06-10T23:45"))
+        h.mode.refuseRemoval = false
+        h.wallClock.instant = instantAt(BERLIN, "2026-06-10T23:45")
+        h.engine.onSlotFired()
+        assertThat(h.mode.rule).isNull()
+        assertThat(h.scheduler.armedAt).isNull()
+    }
+
+    @Test
+    fun `a refused state change is retried by the next pass`(@TempDir tempDir: Path) = runTest {
+        val h = harness(tempDir)
+        h.engine.update(nightly)
+        h.mode.refuseState = true
+        h.wallClock.instant = instantAt(BERLIN, "2026-06-10T23:00")
+        h.engine.onSlotFired()
+        assertThat(h.mode.on).isFalse()
+
+        h.mode.refuseState = false
+        h.engine.resync()
+
+        assertThat(h.mode.on).isTrue()
+    }
+
+    @Test
+    fun `a refused rule rewrite is retried by the next pass`(@TempDir tempDir: Path) = runTest {
+        val h = harness(tempDir)
+        h.engine.update(nightly)
+        h.mode.refuseUpdate = true
+        h.engine.update { it.copy(effects = it.effects.copy(grayscale = false)) }
+        assertThat(h.mode.rule?.effects?.grayscale).isTrue()
+
+        h.mode.refuseUpdate = false
+        h.engine.resync()
+
+        assertThat(h.mode.rule?.effects?.grayscale).isFalse()
+    }
+
+    @Test
     fun `changing only the reminder does not rewrite the rule`(@TempDir tempDir: Path) = runTest {
         val h = harness(tempDir)
         h.engine.update(nightly)

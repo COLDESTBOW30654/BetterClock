@@ -14,6 +14,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import de.jeanlucmakiola.clockula.MainActivity
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.bedtime.BedtimeMode
+import de.jeanlucmakiola.clockula.bedtime.InstallOutcome
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import java.time.LocalTime
@@ -60,8 +61,8 @@ class AndroidBedtimeMode @Inject constructor(
 
     override fun hasAccess(): Boolean = guarded(false) { manager.isNotificationPolicyAccessGranted }
 
-    override fun install(settings: BedtimeSettings, refresh: Boolean): Boolean =
-        guarded(false) {
+    override fun install(settings: BedtimeSettings, refresh: Boolean): InstallOutcome =
+        guarded(InstallOutcome.FAILED) {
             val ours = ownRules()
             // Only ever one. A second (two passes racing on another process,
             // say) is removed rather than left to fight the first.
@@ -69,7 +70,7 @@ class AndroidBedtimeMode @Inject constructor(
             val existing = ours.entries.firstOrNull()
             if (existing == null) {
                 manager.addAutomaticZenRule(rule(settings, enabled = true))
-                return@guarded true
+                return@guarded InstallOutcome.CREATED
             }
             if (refresh) {
                 // Keeps what the user set for the rule in Settings: its on/off
@@ -80,8 +81,9 @@ class AndroidBedtimeMode @Inject constructor(
                     existing.key,
                     rule(settings, enabled = existing.value.isEnabled, kept = existing.value.zenPolicy),
                 )
+                return@guarded InstallOutcome.UPDATED
             }
-            false
+            InstallOutcome.UNCHANGED
         }
 
     override fun setActive(active: Boolean): Boolean =
