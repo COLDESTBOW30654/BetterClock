@@ -113,7 +113,10 @@ object AlarmResolver {
         }
 
         val watermark = working.skippedOccurrence ?: candidates(alarm, working, now, zone, fireGrace).first()
-        val consumed = watermark <= now
+        // Spent only once the skipped occurrence is out of the fire grace too:
+        // a fire for it can still be accepted until then, and the engine refuses
+        // that fire by this very watermark (#16).
+        val consumed = watermark + fireGrace <= now
         return AlarmResolution(
             alarmId = alarm.id,
             // Always the candidate *after* the watermark, so a skipped occurrence

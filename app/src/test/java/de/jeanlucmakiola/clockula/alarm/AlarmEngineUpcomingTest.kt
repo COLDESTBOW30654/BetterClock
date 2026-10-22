@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The upcoming-alarm notification (#16). The harness starts at 05:00 Berlin, so
@@ -189,8 +190,12 @@ class AlarmEngineUpcomingTest {
             assertThat(outcome).isEqualTo(FireOutcome.Ignored)
             assertThat(harness.ring.events).isEmpty()
             assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirtyTomorrow)
-            // The skip is spent on the one occurrence, not on tomorrow's.
+            // The skip is spent on the one occurrence once its grace is over,
+            // not on tomorrow's.
+            harness.wallClock.instant = sixThirty + AlarmRing.FIRE_GRACE
+            harness.engine.onUpcomingWindow()
             assertThat(harness.alarms.find(1L)!!.skipNextOccurrence).isFalse()
+            assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirtyTomorrow)
         }
 
     @Test
@@ -215,6 +220,24 @@ class AlarmEngineUpcomingTest {
 
         assertThat(harness.engine.dismissUpcomingOccurrence(1L, sixThirty)).isEqualTo(DismissOutcome.NotFound)
     }
+
+    @Test
+    fun `a fire for the dismissed occurrence is refused even after another reschedule`(@TempDir tempDir: Path) =
+        runTest {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 6, minute = 30, repeatDays = RepeatDays.EVERY_DAY)
+            harness.engine.reschedule()
+            harness.engine.dismissUpcomingOccurrence(1L, sixThirty)
+
+            // Another entry point reschedules inside the fire grace, before the
+            // fire already on its way is processed: the skip is not spent yet.
+            harness.wallClock.instant = sixThirty + 30.seconds
+            harness.engine.reschedule()
+            val outcome = harness.engine.onFire(1L, sixThirty)
+
+            assertThat(outcome).isEqualTo(FireOutcome.Ignored)
+            assertThat(harness.ring.events).isEmpty()
+        }
 
     @Test
     fun `a handled occurrence a clock moved backwards re-armed still rings`(@TempDir tempDir: Path) = runTest {

@@ -250,10 +250,12 @@ so the skip eats a second alarm. With the watermark:
   one after;
 - watermark still in the future ⇒ fire the first candidate after it; write
   nothing;
-- watermark at or before now ⇒ consumed: clear the flag and the watermark,
-  record the skipped occurrence as the handled one, and *still* return the
-  first candidate after it, so the skipped occurrence cannot ring on its way
-  out through the grace window, on this pass or the next (#16).
+- watermark and its fire grace both behind now ⇒ consumed: clear the flag and
+  the watermark, record the skipped occurrence as the handled one, and *still*
+  return the first candidate after it, so the skipped occurrence cannot ring on
+  this pass or the next. Not spent during the grace itself (#16): a late fire
+  for the skipped occurrence can still be accepted until then, and `onFire`
+  refuses it by the armed watermark.
 
 Arming is deferred while a snooze is pending, and a **non-repeating** alarm with
 the flag set is *disabled* rather than skipped: a one-shot has exactly one

@@ -250,7 +250,11 @@ class AlarmResolverTest {
         val alarm = alarmAt(hour = 7, repeatDays = RepeatDays.EVERY_DAY, skipNextOccurrence = true)
         val watermark = offsetInstant("2026-06-10T07:00+02:00")
 
-        val resolution = resolve(alarm, ringState(skippedOccurrence = watermark), now = watermark + 30.seconds)
+        val resolution = resolve(
+            alarm,
+            ringState(skippedOccurrence = watermark),
+            now = watermark + AlarmRing.FIRE_GRACE + 30.seconds,
+        )
 
         assertThat(resolution.clearSkipFlag).isTrue()
         assertThat(resolution.state.skippedOccurrence).isNull()
@@ -261,17 +265,34 @@ class AlarmResolverTest {
     fun `a consumed skip cannot ring on the next pass through the fire grace`() {
         val alarm = alarmAt(hour = 7, repeatDays = RepeatDays.EVERY_DAY, skipNextOccurrence = true)
         val watermark = offsetInstant("2026-06-10T07:00+02:00")
-        val first = resolve(alarm, ringState(skippedOccurrence = watermark), now = watermark + 30.seconds)
+        val first = resolve(
+            alarm,
+            ringState(skippedOccurrence = watermark),
+            now = watermark + AlarmRing.FIRE_GRACE + 30.seconds,
+        )
 
         // The engine persists the first pass: the flag cleared, the state saved.
         val second = resolve(
             alarm.copy(skipNextOccurrence = false),
             first.state,
-            now = watermark + 40.seconds,
+            now = watermark + AlarmRing.FIRE_GRACE + 40.seconds,
         )
 
         assertThat(first.state.handledOccurrence).isEqualTo(watermark)
         assertThat(second.nextFire).isEqualTo(offsetInstant("2026-06-11T07:00+02:00"))
+    }
+
+    @Test
+    fun `a skip stays armed through its occurrence's fire grace`() {
+        val alarm = alarmAt(hour = 7, repeatDays = RepeatDays.EVERY_DAY, skipNextOccurrence = true)
+        val watermark = offsetInstant("2026-06-10T07:00+02:00")
+
+        val resolution = resolve(alarm, ringState(skippedOccurrence = watermark), now = watermark + 30.seconds)
+
+        // A fire for it can still arrive; the engine refuses it by this watermark.
+        assertThat(resolution.clearSkipFlag).isFalse()
+        assertThat(resolution.state.skippedOccurrence).isEqualTo(watermark)
+        assertThat(resolution.nextFire).isEqualTo(offsetInstant("2026-06-11T07:00+02:00"))
     }
 
     @Test

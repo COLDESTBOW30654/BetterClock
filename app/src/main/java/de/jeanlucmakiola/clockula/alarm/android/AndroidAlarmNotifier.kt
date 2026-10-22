@@ -68,7 +68,11 @@ class AndroidAlarmNotifier @Inject constructor(
                 .filter { it.tag == UpcomingNotifications.TAG }
                 .map { it.id }
                 .toSet()
-            onScreen.filterNot { it in wantedIds }.forEach { notifications.cancel(UpcomingNotifications.TAG, it) }
+            // Also what this process posted: a notify is asynchronous, so one
+            // posted a moment ago may not be listed as active yet.
+            (onScreen + lastPosted.keys.map(UpcomingNotifications::notificationId))
+                .filterNot { it in wantedIds }
+                .forEach { notifications.cancel(UpcomingNotifications.TAG, it) }
             lastPosted.keys.retainAll(notices.map { it.alarm.id }.toSet())
 
             // A swipe is the user's word for that occurrence; the record keeps
