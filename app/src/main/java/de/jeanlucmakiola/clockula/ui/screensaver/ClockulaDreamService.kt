@@ -10,7 +10,9 @@ import javax.inject.Inject
  * Clockula's screen saver, as the system starts it — on a charger or a dock,
  * from Settings → Display → Screen saver. Non-interactive: any touch wakes
  * the device, as a screen saver should. Night mode turns the display down to
- * the system's dim level ([setScreenBright]) on top of the dimmed colours.
+ * the system's dim level ([setScreenBright]) and the window's own
+ * brightness to the same near-zero the in-app host uses, on top of the
+ * dimmed colours.
  *
  * Lives in `ui/` because it hosts Compose. Its `ComposeView` finds its
  * lifecycle, view-model store and saved-state owners on the window's decor
@@ -32,14 +34,20 @@ class ClockulaDreamService : DreamService() {
         isFullscreen = true
         // Dim until the settings say otherwise (ScreenSaverRoot).
         isScreenBright = false
+        window.applyScreenSaverBrightness(nightMode = true)
 
         val owner = DreamViewOwner().also { owner = it }
         owner.create(window.decorView)
         setContentView(
-            ComposeView(this).apply {
+            // The window's context, not the service's: a Service is not a UI
+            // context, and the window's knows its display's density and size.
+            ComposeView(window.context).apply {
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
                 setContent {
-                    ScreenSaverRoot(source, onNightModeChanged = { night -> isScreenBright = !night })
+                    ScreenSaverRoot(source, onNightModeChanged = { night ->
+                        isScreenBright = !night
+                        window.applyScreenSaverBrightness(night)
+                    })
                 }
             },
         )

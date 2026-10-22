@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -80,15 +81,18 @@ internal fun ScreenSaverContent(state: ScreenSaverUiState, modifier: Modifier = 
             animationSpec = if (reduceMotion) snap() else tween(ScreenSaverDefaults.MOVE_MILLIS),
             label = "drift",
         ) { shown ->
-            Drifting(shown.position) { Clock(shown, side) }
+            // The outgoing minute is only a picture while it fades: a screen
+            // reader finds one time on screen, never two.
+            val semantics = if (shown == state) Modifier else Modifier.clearAndSetSemantics {}
+            Drifting(shown.position, semantics) { Clock(shown, side) }
         }
     }
 }
 
 /** Places its one child at [position]'s fractions of the space the child leaves free. */
 @Composable
-private fun Drifting(position: ScreenSaverDrift.Position, content: @Composable () -> Unit) {
-    Layout(content = content, modifier = Modifier.fillMaxSize()) { measurables, constraints ->
+private fun Drifting(position: ScreenSaverDrift.Position, modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier.fillMaxSize()) { measurables, constraints ->
         val placeable = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
         layout(constraints.maxWidth, constraints.maxHeight) {
             placeable.place(

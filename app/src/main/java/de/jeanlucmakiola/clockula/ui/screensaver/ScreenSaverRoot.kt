@@ -1,5 +1,7 @@
 package de.jeanlucmakiola.clockula.ui.screensaver
 
+import android.view.Window
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +14,21 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.ui.theme.ScreenSaverTheme
 import de.jeanlucmakiola.floret.prefs.Appearance
+
+/** Near the bottom of the panel's range; not 0, which some panels take as "off". */
+private const val NIGHT_BRIGHTNESS = 0.01f
+
+/**
+ * Both hosts' display brightness for [nightMode]: almost nothing at night,
+ * the user's own otherwise. The same window setting for the dream and the
+ * activity, so the system's screen saver is no brighter at night than the
+ * one opened from the menu.
+ */
+internal fun Window.applyScreenSaverBrightness(nightMode: Boolean) {
+    attributes = attributes.apply {
+        screenBrightness = if (nightMode) NIGHT_BRIGHTNESS else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+    }
+}
 
 /**
  * What both hosts set as their content: [source]'s state in the screen

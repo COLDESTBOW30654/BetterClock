@@ -307,13 +307,14 @@
             android:theme="@style/Theme.Clockula" />
 
         <!-- The same screen saver on demand, from the tabs' overflow menu: an
-             app cannot start the system's dream itself. Not exported, and
-             no history: leaving it by Home or Recents finishes it, so the app
-             never comes back to a dim screen saver instead of its tabs. -->
+             app cannot start the system's dream itself. Not exported; it
+             finishes itself once no longer shown. Rotating into a dock or a
+             stand re-lays it out rather than recreating it, which would
+             flash black and reset its brightness. -->
         <activity
             android:name=".ui.screensaver.ScreenSaverActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"
-            android:noHistory="true"
             android:theme="@style/Theme.Clockula.ScreenSaver" />
 
         <!-- Persists the per-app language on API < 33, where the platform

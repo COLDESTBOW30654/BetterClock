@@ -48,13 +48,13 @@ class ScreenSaverActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON)
-        applyNightBrightness(true)
+        window.applyScreenSaverBrightness(nightMode = true)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-        setContent { ScreenSaverRoot(source, onNightModeChanged = ::applyNightBrightness) }
+        setContent { ScreenSaverRoot(source, onNightModeChanged = window::applyScreenSaverBrightness) }
     }
 
     override fun onStart() {
@@ -73,6 +73,11 @@ class ScreenSaverActivity : ComponentActivity() {
     override fun onStop() {
         unregisterReceiver(powerReceiver)
         super.onStop()
+        // Gone once it is no longer shown — Home, Recents, or the screen
+        // timing out on battery — as a dream ends, so the next wake shows the
+        // lock screen and the next launch the app, never a screen saver left
+        // behind. A rotation recreates nothing (configChanges in the manifest).
+        if (!isChangingConfigurations) finish()
     }
 
     override fun onUserInteraction() {
@@ -89,16 +94,5 @@ class ScreenSaverActivity : ComponentActivity() {
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
-    }
-
-    private fun applyNightBrightness(nightMode: Boolean) {
-        window.attributes = window.attributes.apply {
-            screenBrightness = if (nightMode) NIGHT_BRIGHTNESS else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-        }
-    }
-
-    private companion object {
-        /** Near the bottom of the panel's range; not 0, which some panels take as "off". */
-        const val NIGHT_BRIGHTNESS = 0.01f
     }
 }
