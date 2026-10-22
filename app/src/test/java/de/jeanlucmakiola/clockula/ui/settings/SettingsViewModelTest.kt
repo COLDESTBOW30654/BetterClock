@@ -130,18 +130,15 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `the world clock's seconds switch writes through, apart from the defaults`(@TempDir tempDir: Path) =
+    fun `the world clock's seconds switch writes through`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val viewModel = collecting(newViewModel(tempDir))
             advanceUntilIdle()
-            val defaultsBefore = (viewModel.state.value as SettingsUiState.Loaded).defaults
 
             viewModel.onWorldClockSecondsChanged(true)
             advanceUntilIdle()
 
-            val loaded = viewModel.state.value as SettingsUiState.Loaded
-            assertThat(loaded.worldClockSeconds).isTrue()
-            assertThat(loaded.defaults).isEqualTo(defaultsBefore)
+            assertThat((viewModel.state.value as SettingsUiState.Loaded).worldClockSeconds).isTrue()
         }
 
     @Test

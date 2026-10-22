@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -158,9 +159,11 @@ fun WorldClockScreen(
                         timeStyle = rowTimeStyle,
                         dragHandle = dragHandle,
                         isDragging = isDragging,
-                        onMoveUp = { viewModel.onMoveUp(row.id) },
-                        onMoveDown = { viewModel.onMoveDown(row.id) },
-                        onRemove = { pendingRemoval = row.id },
+                        // Remembered per id: a row that ticks every second must
+                        // not hand TalkBack new custom actions every second.
+                        onMoveUp = remember(id) { { viewModel.onMoveUp(id) } },
+                        onMoveDown = remember(id) { { viewModel.onMoveDown(id) } },
+                        onRemove = remember(id) { { pendingRemoval = id } },
                     )
                 }
             }

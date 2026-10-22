@@ -90,10 +90,11 @@ class ClockPrefsTest {
             assertThat(awaitItem()).isEqualTo(ClockDefaults())
 
             prefs.setWorldClockSeconds(true)
-            // Wait until the write is visible to a reader, so a re-emission of
-            // the defaults would have had its chance to arrive.
-            prefs.worldClockSeconds.first { it }
+            // A barrier on this same flow: the next item must be this write,
+            // so a re-emission caused by the seconds write would come first.
+            prefs.setSnoozeMinutes(7)
 
+            assertThat(awaitItem()).isEqualTo(ClockDefaults(snoozeMinutes = 7))
             expectNoEvents()
             cancel()
         }

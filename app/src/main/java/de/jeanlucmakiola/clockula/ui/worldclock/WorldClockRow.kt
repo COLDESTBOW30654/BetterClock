@@ -83,20 +83,27 @@ internal fun WorldClockRow(
     } else {
         stringResource(R.string.world_clock_row_description_unknown, row.name, summary)
     }
-    val actions = listOf(
-        CustomAccessibilityAction(stringResource(R.string.world_clock_row_move_up)) {
-            onMoveUp()
-            true
-        },
-        CustomAccessibilityAction(stringResource(R.string.world_clock_row_move_down)) {
-            onMoveDown()
-            true
-        },
-        CustomAccessibilityAction(stringResource(R.string.world_clock_row_remove)) {
-            onRemove()
-            true
-        },
-    )
+    val moveUpLabel = stringResource(R.string.world_clock_row_move_up)
+    val moveDownLabel = stringResource(R.string.world_clock_row_move_down)
+    val removeLabel = stringResource(R.string.world_clock_row_remove)
+    // Remembered, so a row that ticks every second keeps equal actions and its
+    // semantics only change when what TalkBack would say changes.
+    val actions = remember(moveUpLabel, moveDownLabel, removeLabel, onMoveUp, onMoveDown, onRemove) {
+        listOf(
+            CustomAccessibilityAction(moveUpLabel) {
+                onMoveUp()
+                true
+            },
+            CustomAccessibilityAction(moveDownLabel) {
+                onMoveDown()
+                true
+            },
+            CustomAccessibilityAction(removeLabel) {
+                onRemove()
+                true
+            },
+        )
+    }
 
     GroupedSurface(
         position = position,

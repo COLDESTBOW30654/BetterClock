@@ -20,6 +20,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.ZoneId
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -412,6 +413,25 @@ class WorldClockViewModelTest {
             advanceUntilIdle()
 
             assertThat(harness.loaded().home.zoneId).isEqualTo("Asia/Tokyo")
+        }
+
+    /** #23: a set clock shows at once, and the tick restarts against the new time. */
+    @Test
+    fun `a clock set shows at once and restarts the minute tick`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(worldClockHarness(tempDir))
+            advanceUntilIdle()
+            val before = harness.loaded().home.time
+
+            harness.wallClock.advance(5.minutes)
+            harness.clockChanges.fire()
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().home.time).isEqualTo(before.plusMinutes(5))
+            assertThat(harness.ticker.requestedUnits).containsExactly(
+                WorldClockDefaults.tickFor(showSeconds = false),
+                WorldClockDefaults.tickFor(showSeconds = false),
+            )
         }
 
     /** §5.9 #20, with #23's seconds on. */
