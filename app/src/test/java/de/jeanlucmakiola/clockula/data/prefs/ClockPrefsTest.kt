@@ -53,6 +53,7 @@ class ClockPrefsTest {
         prefs.setTimerRingtoneUri("content://t")
         prefs.setDismissChallenge(DismissChallenge.HOLD)
         prefs.setHomeZoneId("Europe/Berlin")
+        prefs.setAutomaticLocalClock(false)
 
         assertThat(prefs.defaults.first()).isEqualTo(
             ClockDefaults(
@@ -64,6 +65,7 @@ class ClockPrefsTest {
                 timerRingtoneUri = "content://t",
                 dismissChallenge = DismissChallenge.HOLD,
                 homeZoneId = "Europe/Berlin",
+                automaticLocalClock = false,
             ),
         )
     }

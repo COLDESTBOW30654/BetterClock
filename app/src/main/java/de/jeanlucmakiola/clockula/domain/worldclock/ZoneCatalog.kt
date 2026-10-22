@@ -57,7 +57,8 @@ object ZoneCatalog {
 
     /**
      * The last `/`-segment with underscores replaced by spaces, trimmed; the
-     * input trimmed when that is blank. Never throws.
+     * input trimmed when that is blank. `Etc/GMT±n` is the exception: it is
+     * named by its real offset instead. Never throws.
      */
     fun cityFallbackFor(zoneId: String): String {
         etcOffsetName(zoneId)?.let { return it }
@@ -74,10 +75,11 @@ object ZoneCatalog {
     private fun etcOffsetName(zoneId: String): String? {
         val match = ETC_OFFSET.matchEntire(zoneId.trim()) ?: return null
         val hours = match.groupValues[2].toInt()
-        if (hours == 0) return "GMT"
-        val sign = if (match.groupValues[1] == "-") "+" else "-"
-        return "GMT$sign$hours"
+        val sign = if (match.groupValues[1] == "-") 1 else -1
+        return ZoneOffsetFormat.gmtLabel(sign * hours * MINUTES_PER_HOUR)
     }
+
+    private const val MINUTES_PER_HOUR = 60
 
     private val ETC_OFFSET = Regex("""Etc/GMT([+-])(\d{1,2})""")
 

@@ -18,7 +18,7 @@ import kotlin.time.toJavaInstant
 internal data class WorldClockRowState(
     val id: Long,
     val zoneId: String,
-    /** The user's label when set, else the ICU city, else the id's last segment. Never blank. */
+    /** The user's label when set, else the ICU city, else `ZoneCatalog.cityFallbackFor`. Never blank. */
     val name: String,
     /** Truncated to the minute. Non-null **exactly** when [known]. */
     val time: LocalTime?,
