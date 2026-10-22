@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.data.alarms.AlarmMapper
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.RepeatDays
+import de.jeanlucmakiola.clockula.domain.RingtoneOption
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.testing.AlarmEngineHarness
@@ -520,6 +521,25 @@ class AlarmEditorViewModelTest {
                 picker?.options?.filterIsInstance<RingtoneChoice.Sound>()?.map { it.uri } to
                     picker?.deviceHasNoSounds,
             ).isEqualTo(listOf("content://docs/a") to true)
+        }
+
+    @Test
+    fun `a device whose only sound is the bundled one still says it has none`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            catalog.tones = listOf(RingtoneOption(Ringtones.TIMER_EXPIRED_URI, "Timer expired"))
+            harness.givenAlarmWith()
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onOpenRingtonePicker()
+            advanceUntilIdle()
+
+            val picker = viewModel.ringtonePicker.value
+            assertThat(
+                picker?.options?.filterIsInstance<RingtoneChoice.Sound>()?.map { it.uri } to
+                    picker?.deviceHasNoSounds,
+            ).isEqualTo(listOf(Ringtones.TIMER_EXPIRED_URI) to true)
         }
 
     @Test
