@@ -99,7 +99,11 @@ internal fun ScheduleDatePickerDialog(
     }
 }
 
-/** Picks the days a repeating alarm stays quiet on. A start with no end is a one-day pause. */
+/**
+ * Picks the days a repeating alarm stays quiet on. A start with no end is a
+ * one-day pause. A pause already under way keeps its start, so reopening it
+ * to check or extend it does not rewrite the days already behind it.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PauseRangePickerDialog(
@@ -109,14 +113,15 @@ internal fun PauseRangePickerDialog(
     onRemove: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    val selectable = remember(today) { PickerDates.from(today) }
-    val start = initial?.start?.let { maxOf(it, today) }
+    val start = initial?.start
     val end = initial?.end?.takeUnless { it.isBefore(today) }
+    val earliest = start?.let { minOf(it, today) } ?: today
+    val selectable = remember(earliest) { PickerDates.from(earliest) }
     val state = rememberDateRangePickerState(
         initialSelectedStartDateMillis = start?.let(PickerDates::toMillis),
         initialSelectedEndDateMillis = end?.let(PickerDates::toMillis),
-        initialDisplayedMonthMillis = PickerDates.toMillis(start ?: today),
-        yearRange = PickerDates.yearRange(today),
+        initialDisplayedMonthMillis = PickerDates.toMillis(maxOf(start ?: today, today)),
+        yearRange = PickerDates.yearRange(earliest),
         selectableDates = selectable,
     )
     val pickedStart = state.selectedStartDateMillis

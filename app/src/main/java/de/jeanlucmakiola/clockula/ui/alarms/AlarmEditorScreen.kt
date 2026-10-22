@@ -39,6 +39,7 @@ import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.InlineTextField
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.components.positionOf
+import java.time.LocalDate
 
 /** Which override picker is open. Null is "none"; the ringtone picker is the ViewModel's. */
 private enum class OpenPicker { SCHEDULE_DATE, PAUSE, VIBRATE, VOLUME_RAMP, SNOOZE_LENGTH, SNOOZE_LIMIT, CHALLENGE }
@@ -144,6 +145,17 @@ private fun AlarmEditorContent(
     // about losing a half-entered time).
     var openPicker by rememberSaveable { mutableStateOf<OpenPicker?>(null) }
     var pickingTime by rememberSaveable { mutableStateOf(openTimePicker) }
+    // Epoch days, so they survive a rotation; read from the clock when a date
+    // picker opens, never from a render that may be minutes old.
+    var earliestDay by rememberSaveable { mutableStateOf(editing.earliestScheduleDate.toEpochDay()) }
+    var todayDay by rememberSaveable { mutableStateOf(editing.today.toEpochDay()) }
+    val openDatePicker = { picker: OpenPicker ->
+        val bounds = viewModel.datePickerBounds()
+        earliestDay = bounds.earliestScheduleDate.toEpochDay()
+        todayDay = bounds.today.toEpochDay()
+        viewModel.onOpenDatePicker()
+        openPicker = picker
+    }
 
     TimeCard(time = editing.time, onClick = { pickingTime = true })
     Spacer(Modifier.height(16.dp))
@@ -165,10 +177,7 @@ private fun AlarmEditorContent(
             summary = editing.pause?.let { pauseRangeText(it) }
                 ?: stringResource(R.string.editor_pause_none),
             position = positionOf(1, repeatRows),
-            onClick = {
-                viewModel.onOpenDatePicker()
-                openPicker = OpenPicker.PAUSE
-            },
+            onClick = { openDatePicker(OpenPicker.PAUSE) },
         )
         GroupedRow(
             title = stringResource(R.string.editor_skip_next),
@@ -188,10 +197,7 @@ private fun AlarmEditorContent(
             summary = editing.scheduledDate?.let { scheduledDateText(it) }
                 ?: stringResource(R.string.editor_schedule_none),
             position = positionOf(1, repeatRows),
-            onClick = {
-                viewModel.onOpenDatePicker()
-                openPicker = OpenPicker.SCHEDULE_DATE
-            },
+            onClick = { openDatePicker(OpenPicker.SCHEDULE_DATE) },
         )
     }
 
@@ -258,7 +264,7 @@ private fun AlarmEditorContent(
         null -> Unit
         OpenPicker.SCHEDULE_DATE -> ScheduleDatePickerDialog(
             initial = editing.scheduledDate,
-            earliest = editing.earliestScheduleDate,
+            earliest = LocalDate.ofEpochDay(earliestDay),
             onConfirm = {
                 viewModel.onScheduledDateChosen(it)
                 openPicker = null
@@ -273,7 +279,7 @@ private fun AlarmEditorContent(
         )
         OpenPicker.PAUSE -> PauseRangePickerDialog(
             initial = editing.pause,
-            today = editing.today,
+            today = LocalDate.ofEpochDay(todayDay),
             onConfirm = {
                 viewModel.onPauseChosen(it)
                 openPicker = null

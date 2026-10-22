@@ -163,16 +163,25 @@ class AlarmEditorViewModel @Inject internal constructor(
     /** null ends the pause. Only a repeating alarm can pause; a pause wholly in the past is refused. */
     fun onPauseChosen(pause: PauseRange?) {
         val today = AlarmSchedule.today(wallClock.now(), zones.current())
-        viewModelScope.launch {
-            alarms.edit(alarmId) { alarm ->
-                when {
-                    !alarm.repeatDays.isRepeating -> alarm
-                    pause != null && pause.end.isBefore(today) -> alarm
-                    else -> alarm.copy(pause = pause)
-                }
+        edit(reschedule = true) { alarm ->
+            when {
+                !alarm.repeatDays.isRepeating -> alarm
+                pause != null && pause.end.isBefore(today) -> alarm
+                else -> alarm.copy(pause = pause)
             }
-            engine.onPauseChanged(alarmId)
         }
+    }
+
+    /** The two pickers' lower bounds, read from the clock now rather than from the last render. */
+    fun datePickerBounds(): DatePickerBounds {
+        val now = wallClock.now()
+        val zone = zones.current()
+        val time = (_state.value as? AlarmEditorUiState.Editing)?.time
+        val today = AlarmSchedule.today(now, zone)
+        return DatePickerBounds(
+            earliestScheduleDate = time?.let { AlarmSchedule.earliestDate(it, now, zone) } ?: today,
+            today = today,
+        )
     }
 
     /**
@@ -311,7 +320,9 @@ class AlarmEditorViewModel @Inject internal constructor(
     private fun edit(reschedule: Boolean = false, transform: (Alarm) -> Alarm) {
         viewModelScope.launch {
             alarms.edit(alarmId, transform)
-            if (reschedule) engine.reschedule()
+            // A change that can move a fire time also re-arms a pending skip
+            // on the sequence as it now is (#21).
+            if (reschedule) engine.onScheduleEdited(alarmId)
         }
     }
 

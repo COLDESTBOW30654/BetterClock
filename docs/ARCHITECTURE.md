@@ -1329,11 +1329,12 @@ occurrence ring late through the grace window. The resolver reports
 and the engine writes them as column-targeted `UPDATE`s conditional on the
 stored value still being the one it resolved, so a pause the editor has just
 picked is never cleared by a resolution of the old one, and no other column is
-rewritten. Changing a pause calls `AlarmEngine.onPauseChanged`, which drops a
-skip watermark still in the future so the resolver re-arms it on the new
-sequence: removing a pause must not leave the skip on the first ring after the
-old one, and adding a pause over the skipped day must not spend the skip on a
-day already silent.
+rewritten. Every editor write that can move a fire time (time, days, date,
+pause) goes through `AlarmEngine.onScheduleEdited`, which drops a skip
+watermark still in the future so the resolver re-arms it on the new sequence:
+removing a pause must not leave the skip on the first ring after the old one,
+adding a pause over the skipped day must not spend the skip on a day already
+silent, and moving the time must not let the skipped day ring at the new time.
 
 The surfaces never show a stale one in the meantime: `AlarmSchedule` shows a
 date only while its occurrence is still ahead and a pause only while its last

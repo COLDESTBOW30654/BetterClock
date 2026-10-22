@@ -128,13 +128,13 @@ class AlarmEngine @Inject constructor(
     }
 
     /**
-     * The alarm's pause just changed: a skip armed on the old shape of its
-     * sequence is re-armed on the new one, so "skip next" still means the
-     * next ring — not one the old pause jumped to, nor one the new pause
-     * already silences. A watermark already due is left for the resolver to
-     * consume as usual.
+     * The alarm's time, days or pause were just edited: a skip armed on the
+     * old shape of its sequence is re-armed on the new one, so "skip next"
+     * still means the next ring — not one the old pause jumped to, an
+     * occurrence of the old time, nor one a new pause already silences. A
+     * watermark already due is left for the resolver to consume as usual.
      */
-    suspend fun onPauseChanged(alarmId: Long): ScheduledFire? = lock.withLock {
+    suspend fun onScheduleEdited(alarmId: Long): ScheduledFire? = lock.withLock {
         val state = states.state(alarmId)
         val armed = state.skippedOccurrence
         if (armed != null && armed > wallClock.now()) states.save(state.copy(skippedOccurrence = null))

@@ -263,4 +263,20 @@ class AlarmEditorScheduleTest {
 
         assertThat(harness.scheduler.next?.fireAt).isEqualTo(offsetInstant("2026-06-14T07:00+02:00"))
     }
+
+    @Test
+    fun `moving the time re-arms a pending skip, so the skipped day stays quiet at the new time`(
+        @TempDir tempDir: Path,
+    ) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir, now = fiveToday)
+        harness.given(alarmAt(hour = 7, repeatDays = RepeatDays.EVERY_DAY, skipNextOccurrence = true))
+        harness.engine.reschedule()
+        val viewModel = editor(harness)
+        advanceUntilIdle()
+
+        viewModel.onTimePicked(8, 0)
+        advanceUntilIdle()
+
+        assertThat(harness.scheduler.next?.fireAt).isEqualTo(offsetInstant("2026-06-11T08:00+02:00"))
+    }
 }

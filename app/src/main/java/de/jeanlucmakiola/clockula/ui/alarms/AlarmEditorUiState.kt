@@ -62,3 +62,6 @@ sealed interface AlarmEditorUiState {
         val defaults: ClockDefaults,
     ) : AlarmEditorUiState
 }
+
+/** What a date picker may offer, as of the moment it opens. */
+data class DatePickerBounds(val earliestScheduleDate: LocalDate, val today: LocalDate)

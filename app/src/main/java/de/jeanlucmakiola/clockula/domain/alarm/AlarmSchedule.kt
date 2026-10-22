@@ -53,7 +53,6 @@ object AlarmSchedule {
      */
     fun earliestDate(time: TimeOfDay, now: Instant, zone: ZoneId): LocalDate {
         // Every day matches RepeatDays.NONE, so the sequence is never empty.
-        val next = AlarmOccurrences.next(time, RepeatDays.NONE, now, zone) ?: now
-        return today(next, zone)
+        return today(AlarmOccurrences.sequence(time, RepeatDays.NONE, now, zone).first(), zone)
     }
 }
