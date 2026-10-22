@@ -2759,11 +2759,16 @@ engines (`ArchitectureRulesTest` holds it to no `android.*` import):
 - `BedtimeScheduler`, **one** AlarmManager slot of its own. Its PendingIntent
   targets `BedtimeReceiver` with its own action and request code, so arming or
   cancelling it cannot replace or cancel an alarm's or a timer's registration.
-  It is `RTC_WAKEUP`, exact while idle when the platform allows it and
-  `setAndAllowWhileIdle` otherwise, the timer slot's two branches. It never
-  uses `setAlarmClock`: that slot is the status bar's next *alarm*. Alarms
-  themselves use `setAlarmClock`, which the while-idle quota does not touch,
-  and bedtime adds at most three fires a night.
+  It is `RTC_WAKEUP` and `setExact` (plain `set` without exact-alarm access),
+  and deliberately **not** allow-while-idle: Android rations allow-while-idle
+  wake-ups per app in doze (one per nine minutes on Android 10 and 11, and for
+  the inexact fallback without exact-alarm access), and the timer's expiry slot
+  and the alarm's fallback draw on that same ration, so a 07:00 wake-up fire
+  could hold back a timer at 07:04 or a fallback alarm at 07:05. In deep doze
+  the slot therefore waits for a maintenance window or for the next alarm
+  clock to wake the device. That can move a mode boundary, never a ring. It
+  never uses `setAlarmClock` either: that slot is the status bar's next
+  *alarm*.
 - `BedtimeMode`, the rule. Every call is guarded and a no-op without access.
 - `BedtimeNotifier`, the reminder, on its own `bedtime_reminder` channel.
 

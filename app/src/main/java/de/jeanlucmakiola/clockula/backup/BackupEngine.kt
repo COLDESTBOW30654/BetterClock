@@ -99,7 +99,12 @@ class BackupEngine @Inject constructor(
                 // with them), so the slot and the Do Not Disturb rule follow.
                 // Its platform calls are guarded already; a failure here is
                 // not a failed import. Nothing to follow if they never changed.
-                if (settingsApplied) runCatching { bedtimeEngine.resync(refreshRule = true) }
+                // Forced only when the bedtime settings really changed, so a
+                // restore of the same schedule leaves a hand-switched mode be.
+                if (settingsApplied) {
+                    val changed = previousSettings.bedtime != content.settings.bedtime
+                    runCatching { bedtimeEngine.resync(refreshRule = changed) }
+                }
             }
         }
         failure?.let { throw it }
