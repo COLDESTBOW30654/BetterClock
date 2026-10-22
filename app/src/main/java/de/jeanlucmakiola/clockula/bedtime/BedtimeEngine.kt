@@ -114,7 +114,11 @@ class BedtimeEngine @Inject constructor(
         if (!current.enabled) {
             // Already off and cleaned up: nothing to do, which keeps every
             // launch and boot of a user who never turned bedtime on cheap.
-            if (!force && !refreshRule && !settings.bedtimeAppliedActive()) return
+            if (!force && !refreshRule && !settings.bedtimeAppliedActive() &&
+                (!mode.hasAccess() || mode.ruleId() == null)
+            ) {
+                return
+            }
             scheduler.cancel()
             notifier.cancelReminder()
             // Removing the rule ends the mode if it is on. Without access there

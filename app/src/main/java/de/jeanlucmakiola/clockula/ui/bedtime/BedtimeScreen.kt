@@ -225,7 +225,8 @@ fun BedtimeScreen(
         )
         BedtimePicker.REMINDER -> OptionPicker(
             title = stringResource(R.string.bedtime_reminder),
-            options = BedtimeLimits.REMINDER_CHOICES,
+            // A restored value the picker does not offer stays choosable.
+            options = (BedtimeLimits.REMINDER_CHOICES + settings.reminderMinutes).distinct().sorted(),
             selected = settings.reminderMinutes,
             label = { reminderText(it) },
             onSelect = {

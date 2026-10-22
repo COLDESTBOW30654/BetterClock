@@ -58,8 +58,11 @@ class FakeBedtimeMode(
         return true
     }
 
+    /** The system refusing `removeAutomaticZenRule`, as an OEM build might. */
+    var refuseRemoval: Boolean = false
+
     override fun uninstall(): Boolean {
-        if (!access) return false
+        if (!access || refuseRemoval) return false
         rule = null
         on = false
         return true

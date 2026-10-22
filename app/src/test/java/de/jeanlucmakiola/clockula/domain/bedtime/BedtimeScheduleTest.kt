@@ -157,6 +157,19 @@ class BedtimeScheduleTest {
     }
 
     @Test
+    fun `a day sleeper's morning bedtime stays on the day picked`() {
+        val daySleep = everyNight.copy(
+            bedtime = TimeOfDay(8, 0),
+            wakeTime = TimeOfDay(16, 0),
+            days = RepeatDays.of(DayOfWeek.MONDAY),
+        )
+
+        // 2026-06-15 is a Monday.
+        assertThat(BedtimeSchedule.activeWindow(daySleep, instantAt(BERLIN, "2026-06-15T09:00"), BERLIN))
+            .isNotNull()
+    }
+
+    @Test
     fun `no nights means nothing to schedule`() {
         val none = everyNight.copy(days = RepeatDays.NONE)
 

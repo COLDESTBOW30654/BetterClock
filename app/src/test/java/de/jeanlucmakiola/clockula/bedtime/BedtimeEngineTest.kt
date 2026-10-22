@@ -255,6 +255,20 @@ class BedtimeEngineTest {
     }
 
     @Test
+    fun `a removal refused in the daytime is retried by the next pass`(@TempDir tempDir: Path) = runTest {
+        val h = harness(tempDir)
+        h.engine.update(nightly)
+        h.mode.refuseRemoval = true
+        h.engine.update { it.copy(enabled = false) }
+        assertThat(h.mode.rule).isNotNull()
+
+        h.mode.refuseRemoval = false
+        h.engine.resync()
+
+        assertThat(h.mode.rule).isNull()
+    }
+
+    @Test
     fun `changing only the reminder does not rewrite the rule`(@TempDir tempDir: Path) = runTest {
         val h = harness(tempDir)
         h.engine.update(nightly)

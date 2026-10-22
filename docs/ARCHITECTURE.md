@@ -2769,9 +2769,9 @@ engines (`ArchitectureRulesTest` holds it to no `android.*` import):
 
 Every entry point is an idempotent pass over "where does the schedule stand
 now", computed by `BedtimeSchedule`: a night's window runs from the bedtime on
-one of the chosen nights (named by its evening, so a bedtime before noon such as
-00:30 falls on the next calendar day: "Thursday night" at 00:30 is early
-Friday) to the first wake time after it (an earlier wake time is
+one of the chosen nights (named by its evening, so a bedtime in the small hours, before 06:00, falls
+on the next calendar day: "Thursday night" at 00:30 is early Friday, while a
+day sleeper's 08:00 stays on the day picked) to the first wake time after it (an earlier wake time is
 the next morning, decided on the local times so a bedtime in a spring-forward
 gap cannot push a same-night wake time a day later; an equal one is no window
 at all, since a day-long window on every night would be a Do Not Disturb that
@@ -2832,7 +2832,8 @@ Settings' own confirmation dialog), and Clockula cannot remove a rule without
 access, so a rule left by a revoke from outside Settings is the platform's.
 Turning bedtime off removes the rule cleanly; the "last applied" state is
 cleared only once the removal succeeded, so a refused removal is retried by the
-next pass rather than leaving the mode on.
+next pass rather than leaving the mode on (an off schedule's cheap early return
+still checks that no rule of Clockula's is left).
 
 ### Backup
 

@@ -23,8 +23,9 @@ object BedtimeSchedule {
     /**
      * The window for the night of [date], if [date] is one of the schedule's
      * nights. A night is named by its evening, as people name it: a bedtime
-     * before noon (00:30, say) is the small hours *after* that evening, so
-     * "Thursday night" at 00:30 starts on Friday's calendar date. It ends at the first wake time after it starts, so a wake time
+     * in the small hours (before 06:00; 00:30, say) is *after* that evening,
+     * so "Thursday night" at 00:30 starts on Friday's calendar date. A later
+     * one (a day sleeper's 08:00) is on the day itself. It ends at the first wake time after it starts, so a wake time
      * before the bedtime means the next morning. An equal bedtime and wake
      * time is no window at all: read as a whole day, every night selected
      * would join into a Do Not Disturb that never ends.
@@ -34,7 +35,7 @@ object BedtimeSchedule {
         // Next morning or same day is decided on the local times, before DST
         // resolution: a bedtime in a spring-forward gap shifts later and must
         // not push a same-night wake time to the following day.
-        val startDate = if (settings.bedtime.minutesOfDay < NOON) date.plusDays(1) else date
+        val startDate = if (settings.bedtime.minutesOfDay < SMALL_HOURS_END) date.plusDays(1) else date
         val endDate =
             if (settings.wakeTime.minutesOfDay > settings.bedtime.minutesOfDay) startDate else startDate.plusDays(1)
         val start = AlarmOccurrences.at(startDate, settings.bedtime, zone)
@@ -94,7 +95,7 @@ object BedtimeSchedule {
     private fun reminderAt(settings: BedtimeSettings, window: BedtimeWindow): Instant =
         window.start - settings.reminderMinutes.minutes
 
-    private const val NOON = 12 * 60
+    private const val SMALL_HOURS_END = 6 * 60
 
     private fun today(now: Instant, zone: ZoneId): LocalDate = now.toJavaInstant().atZone(zone).toLocalDate()
 }
