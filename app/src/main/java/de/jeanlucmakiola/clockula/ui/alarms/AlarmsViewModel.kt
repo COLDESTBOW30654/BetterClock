@@ -93,7 +93,9 @@ class AlarmsViewModel @Inject internal constructor(
     fun onDelete(alarmId: Long) {
         // Never a ringing alarm: the card leads to its ring screen then, and the
         // engine re-checks under its lock in case the ring began mid-swipe.
-        viewModelScope.launch { engine.delete(alarmId, unlessRinging = true)?.let(undo::offer) }
+        // On the application scope: the card has already been thrown away, so
+        // a back press while the engine lock is busy must not drop the delete.
+        appScope.launch { engine.delete(alarmId, unlessRinging = true)?.let(undo::offer) }
     }
 
     /**

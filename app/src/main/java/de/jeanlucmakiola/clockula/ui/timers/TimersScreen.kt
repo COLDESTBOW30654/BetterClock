@@ -75,7 +75,14 @@ fun TimersScreen(
         title = stringResource(R.string.tab_timers),
         modifier = modifier,
         scrollable = false,
-        snackbarHost = { SnackbarHost(snackbar) },
+        // Above the pill: over a list the FAB (padded by the same inset) lifts
+        // the snackbar, but an empty tab has no FAB to stand on.
+        snackbarHost = {
+            SnackbarHost(
+                snackbar,
+                modifier = Modifier.padding(bottom = if (rows.isNullOrEmpty()) pillInset else 0.dp),
+            )
+        },
         actions = {
             IconButton(onClick = onOpenSettings) {
                 Icon(

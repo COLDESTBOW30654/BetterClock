@@ -208,8 +208,8 @@ class AlarmEditorViewModel @Inject internal constructor(
     }
 
     /**
-     * Deletes through the engine, which silences a ring first (M5 D11), and the
-     * state becomes [AlarmEditorUiState.Gone]. No confirmation: the editor pops
+     * Deletes through the engine, and the state becomes
+     * [AlarmEditorUiState.Gone]. A ringing alarm is left alone. No confirmation: the editor pops
      * and the list underneath offers the Undo, through [AlarmUndo] because this
      * ViewModel is about to be cleared.
      */
@@ -221,8 +221,13 @@ class AlarmEditorViewModel @Inject internal constructor(
             // The label still in flight goes in first, so the Undo brings back
             // what the user typed rather than what had been written so far.
             labelWrites.value?.let { text -> alarms.edit(alarmId) { it.copy(label = text) } }
-            engine.delete(alarmId)?.let(undo::offer)
-            _state.value = AlarmEditorUiState.Gone
+            // A ringing alarm is not deleted from here either: with no
+            // confirmation in the way, one tap would silence it round its
+            // dismiss challenge. Its ring screen is the way out.
+            engine.delete(alarmId, unlessRinging = true)?.let { deleted ->
+                undo.offer(deleted)
+                _state.value = AlarmEditorUiState.Gone
+            }
         }
     }
 

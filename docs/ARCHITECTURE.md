@@ -1682,14 +1682,15 @@ auto-silence backstop are single *global* slots (§11), touched only by
 `closeCycleLocked`, and `onAutoSilence` returns early once `ringingSince` is
 null. So switching off or deleting a ringing alarm from this screen would clear
 its state and leave it **sounding until the 15-minute wake-lock timeout, with
-the backstop disarmed by its own guard**. Both ViewModels therefore call
+the backstop disarmed by its own guard**. The list therefore calls
 
 ```kotlin
 if (engine.ringSession()?.alarm?.id == alarmId) engine.dismiss(alarmId)
 ```
 
-before `setEnabled(id, false)`. Deleting goes further and is an engine verb of
-its own (`AlarmEngine.delete`, below), which stops the ring itself. The check reads storage under
+before `setEnabled(id, false)`. Deleting is an engine verb of its own
+(`AlarmEngine.delete`, below), which stops a ring itself but, from the list and
+the editor, refuses a ringing alarm outright. The check reads storage under
 the engine's own mutex, so it cannot race the fire it is asking about, and it is
 deliberately **conditional**: dismissing unconditionally would also drop a
 merely *snoozed* alarm's pending snooze, which is wrong for a label edit.
@@ -1722,7 +1723,9 @@ asks first. A *ringing* card offers neither the swipe nor the action: it leads
 to the ring screen, and a swipe must not become a way round its dismiss
 challenge. The engine re-checks under its lock (`delete(id, unlessRinging = true)`),
 so a swipe released just as the alarm fires, before the list has caught up,
-deletes nothing and the card slides back. Each is followed by a snackbar on the list ("07:00 alarm deleted",
+deletes nothing and the card slides back. The editor's Delete passes the same
+flag: with its confirmation gone, one tap there would otherwise do what the
+swipe is kept from doing, so a ringing alarm is dealt with on its ring screen. Each is followed by a snackbar on the list ("07:00 alarm deleted",
 **Undo**), as in Google Clock. v1 asked before instead, on the argument that a
 mistaken delete is found at 07:00 rather than now. But a dialog catches no more
 than the snackbar does: both only catch the slip noticed in the moment, and a

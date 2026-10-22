@@ -94,6 +94,8 @@ internal fun SwipeToDelete(
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    // Thrown away and waiting to leave the list: not a card to swipe.
+                    if (travel.value >= width) return@awaitEachGesture
                     val velocity = VelocityTracker()
                     velocity.addPointerInputChange(down)
                     var slopOvershoot = 0f
