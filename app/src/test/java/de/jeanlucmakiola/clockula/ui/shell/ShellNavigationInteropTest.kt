@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.ui.shell
 
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
+import de.jeanlucmakiola.clockula.bedtime.BedtimeIntents
 import de.jeanlucmakiola.clockula.domain.interop.AlarmClockContract
 import de.jeanlucmakiola.clockula.interop.InteropIntents
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchIntents
@@ -121,5 +122,13 @@ class ShellNavigationInteropTest {
 
         assertThat(InteropIntents.ACTIONS.intersect(others.toSet())).isEmpty()
         assertThat(InteropIntents.ACTIONS).containsNoDuplicates()
+    }
+
+    @Test
+    fun `the bedtime reminder and the mode's settings page both open the bedtime screen`() {
+        assertThat(ShellNavigation.requestFor(BedtimeIntents.ACTION_SHOW_BEDTIME, null, emptyList()))
+            .isEqualTo(ShellRequest.OpenBedtime)
+        assertThat(ShellNavigation.requestFor(BedtimeIntents.ACTION_AUTOMATIC_ZEN_RULE, null, emptyList()))
+            .isEqualTo(ShellRequest.OpenBedtime)
     }
 }

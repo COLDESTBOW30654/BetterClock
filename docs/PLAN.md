@@ -162,9 +162,11 @@ notification whose content intent is the ring activity.
 A "**Why might my alarm not ring?**" screen that reports actual device state, not
 generic advice: exact-alarm permission, notification permission, full-screen-intent
 permission, battery-optimisation exemption, **whether DND currently blocks alarms**
-(read via `NotificationManager.getCurrentInterruptionFilter()`; Clockula never
-requests `ACCESS_NOTIFICATION_POLICY` or changes DND itself, it only reports what the
-user already has), whether the OEM has Clockula under an aggressive app-killer, and
+(read via `NotificationManager.getCurrentInterruptionFilter()`; the self-check never
+changes DND itself, it only reports what the user already has. The one place Clockula
+touches DND is the opt-in bedtime mode added after v1, which needs the user to grant
+`ACCESS_NOTIFICATION_POLICY` by hand and always lets alarms through; see
+`ARCHITECTURE.md` §18), whether the OEM has Clockula under an aggressive app-killer, and
 the next scheduled fire time as the system sees it (`getNextAlarmClock()`), compared
 against the next fire Clockula itself computed. Where possible each row deep-links to
 the exact settings page. This screen is a v1 feature, not a support afterthought.

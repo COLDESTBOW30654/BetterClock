@@ -1,0 +1,78 @@
+package de.jeanlucmakiola.clockula.testing
+
+import de.jeanlucmakiola.clockula.bedtime.BedtimeMode
+import de.jeanlucmakiola.clockula.bedtime.BedtimeNotifier
+import de.jeanlucmakiola.clockula.bedtime.BedtimeScheduler
+import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
+import kotlin.time.Instant
+
+/** The bedtime slot: the instant it is armed for, or null when it is not. */
+class FakeBedtimeScheduler : BedtimeScheduler {
+    var armedAt: Instant? = null
+        private set
+
+    override fun schedule(at: Instant) {
+        armedAt = at
+    }
+
+    override fun cancel() {
+        armedAt = null
+    }
+}
+
+/**
+ * The Do Not Disturb rule as the platform would hold it: at most one, with its
+ * last-written settings and whether its condition is true. Without [access],
+ * every write is a no-op, as `AndroidBedtimeMode`'s guarded calls are.
+ */
+class FakeBedtimeMode(
+    var access: Boolean = true,
+    override val supportsEffects: Boolean = true,
+) : BedtimeMode {
+    /** The settings the rule was last written from; null when there is no rule. */
+    var rule: BedtimeSettings? = null
+    var on: Boolean = false
+    var refreshes: Int = 0
+        private set
+
+    override fun hasAccess(): Boolean = access
+
+    override fun install(settings: BedtimeSettings, refresh: Boolean) {
+        if (!access) return
+        if (rule == null) {
+            rule = settings
+        } else if (refresh) {
+            rule = settings
+            refreshes++
+        }
+    }
+
+    override fun setActive(active: Boolean) {
+        if (!access || rule == null) return
+        on = active
+    }
+
+    override fun uninstall() {
+        if (!access) return
+        rule = null
+        on = false
+    }
+
+    override fun ruleId(): String? = if (access && rule != null) "rule" else null
+}
+
+class FakeBedtimeNotifier : BedtimeNotifier {
+    /** Each reminder posted, as (window start, minutes before). */
+    val reminders: MutableList<Pair<Instant, Int>> = mutableListOf()
+    var showing: Boolean = false
+        private set
+
+    override fun showReminder(start: Instant, minutesBefore: Int) {
+        reminders += start to minutesBefore
+        showing = true
+    }
+
+    override fun cancelReminder() {
+        showing = false
+    }
+}

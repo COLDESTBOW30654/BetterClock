@@ -231,6 +231,10 @@ class ManifestRulesTest {
             "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
             "android.permission.WAKE_LOCK",
             "android.permission.VIBRATE",
+            // Issue #1's opt-in bedtime mode. Install-time and harmless on its
+            // own: it only lists Clockula under Do Not Disturb access, which
+            // the user still has to grant by hand.
+            "android.permission.ACCESS_NOTIFICATION_POLICY",
         )
     }
 }

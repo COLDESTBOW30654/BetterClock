@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.backup
 
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
+import de.jeanlucmakiola.clockula.bedtime.BedtimeEngine
 import de.jeanlucmakiola.clockula.data.backup.BackupRepository
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.domain.backup.BackupContent
@@ -26,6 +27,7 @@ class BackupEngine @Inject constructor(
     private val settings: SettingsPrefs,
     private val alarmEngine: AlarmEngine,
     private val timerEngine: TimerEngine,
+    private val bedtimeEngine: BedtimeEngine,
     private val wallClock: WallClock,
 ) {
 
@@ -93,6 +95,11 @@ class BackupEngine @Inject constructor(
                     }
                     if (failure == null) failure = reported else failure?.addSuppressed(reported)
                 }
+                // The bedtime settings came with the rest (or were rolled back
+                // with them), so the slot and the Do Not Disturb rule follow.
+                // Its platform calls are guarded already; a failure here is
+                // not a failed import.
+                runCatching { bedtimeEngine.resync(refreshRule = true) }
             }
         }
         failure?.let { throw it }
@@ -103,5 +110,6 @@ class BackupEngine @Inject constructor(
         dynamicColor = settings.dynamicColor.first(),
         defaults = settings.currentDefaults(),
         timerPresets = settings.timerPresets.first(),
+        bedtime = settings.currentBedtime(),
     )
 }

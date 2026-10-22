@@ -136,9 +136,29 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
   "default_timer_ringtone_uri": null,
   "default_dismiss_challenge": "NONE",
   "home_zone_id": null,
-  "timer_presets": [60000, 120000, 180000, 300000, 600000, 900000, 1800000, 3600000]
+  "timer_presets": [60000, 120000, 180000, 300000, 600000, 900000, 1800000, 3600000],
+  "bedtime": {
+    "enabled": false,
+    "bedtime_minutes": 1350,
+    "wake_minutes": 420,
+    "days": 127,
+    "reminder_minutes": 0,
+    "grayscale": true,
+    "dim_wallpaper": true,
+    "dark_theme": true,
+    "hide_always_on_display": false
+  }
 }
 ```
+
+`bedtime` is the opt-in bedtime schedule (issue #1). Its times are minutes
+since local midnight, `days` is the same 7-bit mask as an alarm's
+`repeat_days` (the nights bedtime starts on), and `reminder_minutes` 0 means no
+reminder. A file without `bedtime` (any file written before it existed)
+restores bedtime as off with the default schedule. Like the other settings it
+is clamped rather than rejected: times into a day, the reminder into 0–120
+minutes. The id of the Do Not Disturb rule a device created is not part of it;
+the importing device creates its own (`docs/ARCHITECTURE.md` §18).
 
 Field names mirror `ClockPrefs`'/`SettingsPrefs`' own on-disk keys. Older
 files may also carry `default_timer_duration_millis`, from a default timer

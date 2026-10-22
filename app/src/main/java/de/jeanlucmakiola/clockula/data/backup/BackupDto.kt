@@ -77,4 +77,23 @@ data class SettingsDto(
      * built-in ones.
      */
     @SerialName("timer_presets") val timerPresets: List<Long>? = null,
+    /** Absent from files written before issue #1; restores as "off" with the default schedule. */
+    val bedtime: BedtimeDto? = null,
+)
+
+/**
+ * The bedtime schedule (issue #1). Times are minutes since midnight, like the
+ * `BedtimePrefs` keys; `days` is the same 7-bit mask an alarm's `repeat_days` is.
+ */
+@Serializable
+data class BedtimeDto(
+    val enabled: Boolean = false,
+    @SerialName("bedtime_minutes") val bedtimeMinutes: Int = 22 * 60 + 30,
+    @SerialName("wake_minutes") val wakeMinutes: Int = 7 * 60,
+    val days: Int = 0b111_1111,
+    @SerialName("reminder_minutes") val reminderMinutes: Int = 0,
+    val grayscale: Boolean = true,
+    @SerialName("dim_wallpaper") val dimWallpaper: Boolean = true,
+    @SerialName("dark_theme") val darkTheme: Boolean = true,
+    @SerialName("hide_always_on_display") val hideAlwaysOnDisplay: Boolean = false,
 )

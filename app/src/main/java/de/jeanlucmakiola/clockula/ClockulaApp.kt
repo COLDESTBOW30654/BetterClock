@@ -4,6 +4,8 @@ import android.app.Application
 import dagger.hilt.android.HiltAndroidApp
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.ring.RingNotifications
+import de.jeanlucmakiola.clockula.bedtime.BedtimeEngine
+import de.jeanlucmakiola.clockula.bedtime.android.AndroidBedtimeNotifier
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchEngine
 import de.jeanlucmakiola.clockula.stopwatch.service.StopwatchNotifications
 import de.jeanlucmakiola.clockula.timer.TimerEngine
@@ -39,6 +41,9 @@ class ClockulaApp : Application() {
     lateinit var stopwatchEngine: StopwatchEngine
 
     @Inject
+    lateinit var bedtimeEngine: BedtimeEngine
+
+    @Inject
     lateinit var widgetSync: WidgetSync
 
     @Inject
@@ -61,6 +66,7 @@ class ClockulaApp : Application() {
         RingNotifications.createChannels(this)
         TimerNotifications.createChannel(this)
         StopwatchNotifications.createChannel(this)
+        AndroidBedtimeNotifier.createChannel(this)
 
         // The same three steps as a BOOT_COMPLETED, and taken through the engine
         // rather than one by one so the whole pass runs under the engine's lock:
@@ -80,6 +86,10 @@ class ClockulaApp : Application() {
             // and if this is a new boot the gate above has already repaired the
             // run, leaving it paused at what it banked (M7 D17).
             stopwatchEngine.onBootCompleted()
+            // Last and guarded, like every bedtime call on a shared path: a
+            // force stop clears its AlarmManager slot too, so the slot is
+            // re-armed here. The mode's own state is left as it is.
+            runCatching { bedtimeEngine.rearm() }
         }
 
         // Never completes on its own — it is the widgets' one refresh trigger
