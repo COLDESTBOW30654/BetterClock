@@ -147,7 +147,9 @@ fun WorldClockScreen(
                     modifier = Modifier.fillMaxWidth(),
                     rowHeight = 80.dp,
                 ) { id, position, dragHandle, isDragging ->
-                    val row = rowsById.getValue(id)
+                    // Always present while the column re-seeds in composition;
+                    // drawn as nothing rather than crashing if that ever lags.
+                    val row = rowsById[id] ?: return@ReorderableColumn
                     WorldClockRow(
                         row = row,
                         position = position,

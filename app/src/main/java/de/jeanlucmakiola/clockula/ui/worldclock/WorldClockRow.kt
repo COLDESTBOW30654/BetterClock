@@ -18,6 +18,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -177,8 +178,14 @@ internal data class RowTimeStyle(val style: TextStyle, val maxWidth: Dp) {
 
 private const val FitMargin = 0.95f
 
-/** Wide enough for "12:59:59 PM" at the default scale; the city keeps the rest. */
-private val SecondsMaxWidth = 168.dp
+/**
+ * The least the time may take: wide enough for "12:59:59 PM" at the default
+ * scale. On a wider window the cap grows with it, to [SecondsMaxShare] of the
+ * window, so a larger font scale is honoured wherever there is room for it.
+ */
+private val SecondsMinCap = 168.dp
+
+private const val SecondsMaxShare = 0.45f
 
 /**
  * Wide times in every format: a two-digit hour, eights, and each day period,
@@ -189,7 +196,7 @@ private val WidestSamples: List<LocalTime> = listOf(LocalTime.of(10, 58, 58), Lo
 /**
  * Without seconds, the row's time exactly as it always was: `headlineMedium`,
  * bold, uncapped. With seconds, a size down, and shrunk further only if the
- * widest sample would not fit [SecondsMaxWidth], so at a large font scale the
+ * widest sample would not fit the cap, so at a large font scale the
  * time cannot take the whole row and leave the city no width at all.
  * Measured once per format, style and density, never per tick: the digits are
  * tabular, so no time is wider than the samples.
@@ -199,13 +206,15 @@ internal fun rememberRowTimeStyle(showSeconds: Boolean, formatTime: (LocalTime) 
     val base = if (showSeconds) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
-    return remember(showSeconds, base, formatTime, density) {
+    val windowWidth = LocalConfiguration.current.screenWidthDp.dp
+    val maxWidth = maxOf(SecondsMinCap, windowWidth * SecondsMaxShare)
+    return remember(showSeconds, base, formatTime, density, measurer, maxWidth) {
         val style = base.copy(fontWeight = FontWeight.Bold)
         if (!showSeconds) return@remember RowTimeStyle(style, Dp.Infinity)
         val width = WidestSamples.maxOf { sample ->
             measurer.measure(formatTime(sample), style, maxLines = 1, softWrap = false).size.width
         }
-        val cap = with(density) { SecondsMaxWidth.toPx() }
+        val cap = with(density) { maxWidth.toPx() }
         // Through px and back, not by scaling the sp value: from Android 14
         // large font scales are non-linear, so sp and px are not proportional.
         val fitted = if (width <= cap) {
@@ -214,7 +223,7 @@ internal fun rememberRowTimeStyle(showSeconds: Boolean, formatTime: (LocalTime) 
             // A few percent spare: hinted glyph advances do not scale exactly.
             style.copy(fontSize = with(density) { (style.fontSize.toPx() * FitMargin * cap / width).toSp() })
         }
-        RowTimeStyle(fitted, SecondsMaxWidth)
+        RowTimeStyle(fitted, maxWidth)
     }
 }
 

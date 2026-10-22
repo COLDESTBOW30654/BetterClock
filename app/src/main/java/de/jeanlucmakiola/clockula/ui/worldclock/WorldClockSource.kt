@@ -46,16 +46,16 @@ internal class WorldClockSource @Inject constructor(
      * **every tick**. [ClockChanges] restarts the tick, so `TIME_SET` and
      * `TIMEZONE_CHANGED` show at once rather than at the next minute, and the
      * restarted ticker measures its next wait against the clock as it now
-     * reads. It sits
-     * outside the `flatMapLatest`, so its receiver is registered once per
-     * subscription rather than once per list edit, and `onStart` lets the
-     * first state through without waiting for a broadcast. [refreshes] does
-     * the same for what no broadcast announces: the screen sends one on every
-     * resume, which covers a per-app language change (the activity is
-     * recreated, the ViewModel and this flow are not) and a `delay` stretched
-     * by a deep sleep (the main looper's clock stops while the device sleeps)
-     * without waiting for the next minute.
+     * reads. It sits outside the `flatMapLatest`, so its receiver is
+     * registered once per subscription rather than once per list edit, and
+     * `onStart` lets the first state through without waiting for a broadcast.
      * `SystemEventReceiver` still needs no new branch (D2).
+     *
+     * [refreshes] does the same for what no broadcast announces: the screen
+     * sends one on every resume, which covers a per-app language change (the
+     * activity is recreated, the ViewModel and this flow are not) and a
+     * `delay` stretched by a deep sleep (the main looper's clock stops while
+     * the device sleeps) without waiting for the next minute.
      *
      * The tick is aligned to the wall clock and only as fine as the readouts:
      * once a minute, or once a second when the user turned seconds on (#23).
