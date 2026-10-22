@@ -121,4 +121,20 @@ class AlarmEngineScheduleTest {
 
         assertThat(harness.alarmDao.stored.single().pauseStart).isNull()
     }
+
+    @Test
+    fun `a one-shot given a date while snoozed stays on when the snooze is dismissed`(@TempDir tempDir: Path) =
+        runTest {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(hour = 7)
+            harness.engine.reschedule()
+            harness.givenRinging(alarmId = 1L, at = offsetInstant("2026-06-10T07:00+02:00"))
+            harness.engine.snooze(1L)
+            harness.alarms.edit(1L) { it.copy(scheduledDate = june18) }
+
+            harness.engine.dismiss(1L)
+
+            assertThat(harness.alarms.find(1L)!!.enabled).isTrue()
+            assertThat(harness.scheduler.next).isEqualTo(Registration(offsetInstant("2026-06-18T07:00+02:00"), 1L))
+        }
 }
