@@ -122,8 +122,8 @@
     <string name="alarm_scheduled_for">Scheduled for %1$s</string>
     <!-- %1$s is a date range such as "Oct 26 – 28" -->
     <string name="alarm_paused_dates">Paused %1$s</string>
-    <!-- %1$s is the first date the alarm rings again, such as "Thu, Oct 29": the pause has already begun -->
-    <string name="alarm_paused_back_on">Paused, back on %1$s</string>
+    <!-- %1$s is the pause's last day, such as "Wed, Oct 28", which is itself still paused: the pause has already begun -->
+    <string name="alarm_paused_through">Paused through %1$s</string>
     <string name="alarm_summary_separator" translatable="false">" \u00b7 "</string>
 
     <!-- M5: the alarm editor -->

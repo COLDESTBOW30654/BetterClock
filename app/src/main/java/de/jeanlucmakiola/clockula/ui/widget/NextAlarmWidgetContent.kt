@@ -139,7 +139,7 @@ private fun timeLabel(context: Context, model: NextAlarmWidgetModel): String {
 
 private fun dayLabel(context: Context, model: NextAlarmWidgetModel): String = when {
     model.isToday -> context.getString(R.string.widget_next_alarm_today)
-    model.date != null -> Locale.getDefault().let { locale ->
+    model.date != null -> currentLocale(context).let { locale ->
         // The year only when it is not this one, as the alarm list does.
         val skeleton = if (model.dateNeedsYear) "yEEEMMMd" else "EEEMMMd"
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(model.date)

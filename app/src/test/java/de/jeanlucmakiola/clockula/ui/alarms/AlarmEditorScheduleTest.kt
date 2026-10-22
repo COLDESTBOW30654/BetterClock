@@ -279,4 +279,20 @@ class AlarmEditorScheduleTest {
 
         assertThat(harness.scheduler.next?.fireAt).isEqualTo(offsetInstant("2026-06-11T08:00+02:00"))
     }
+
+    @Test
+    fun `scheduling a date on a switched-off alarm switches it on`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.given(alarmAt(hour = 7, enabled = false))
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onScheduledDateChosen(june18)
+            advanceUntilIdle()
+
+            assertThat(harness.stored().enabled).isTrue()
+            assertThat(harness.scheduler.next)
+                .isEqualTo(Registration(offsetInstant("2026-06-18T07:00+02:00"), 1L))
+        }
 }

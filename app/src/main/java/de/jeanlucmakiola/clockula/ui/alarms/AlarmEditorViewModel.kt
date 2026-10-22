@@ -146,6 +146,9 @@ class AlarmEditorViewModel @Inject internal constructor(
     /**
      * null removes the date. A date the picker should not have offered — one
      * on which this alarm's time is already past — is refused, not stored.
+     * Picking a date switches the alarm on: a date is a request for it to
+     * ring then, and a switched-off alarm would show "Scheduled for" and stay
+     * silent.
      */
     fun onScheduledDateChosen(date: LocalDate?) {
         val now = wallClock.now()
@@ -155,7 +158,7 @@ class AlarmEditorViewModel @Inject internal constructor(
                 alarm.repeatDays.isRepeating -> alarm
                 date == null -> alarm.copy(scheduledDate = null)
                 !AlarmSchedule.isAhead(date, alarm.time, now, zone) -> alarm
-                else -> alarm.copy(scheduledDate = date)
+                else -> alarm.copy(scheduledDate = date, enabled = true)
             }
         }
     }

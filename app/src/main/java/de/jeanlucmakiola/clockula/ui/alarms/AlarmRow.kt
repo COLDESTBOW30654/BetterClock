@@ -157,16 +157,17 @@ internal fun scheduleSummaryText(row: AlarmRowState): String {
 }
 
 /**
- * "Paused Oct 26 – 28" while the pause is still ahead, "Paused, back on Thu,
- * Oct 29" once it has begun: by then its start is history, and naming the
- * pause's last day would read as the day it ends *before*.
+ * "Paused Oct 26 – 28" while the pause is still ahead, "Paused through Wed,
+ * Oct 28" once it has begun: by then its start is history. "Through", not
+ * "until", because the last day is itself paused; and the last day rather than
+ * the day after, which for a weekday alarm need not be a day it rings.
  */
 @Composable
 private fun pausedText(pause: PauseRange, begun: Boolean): String =
     if (!begun) {
         stringResource(R.string.alarm_paused_dates, pauseRangeText(pause))
     } else {
-        stringResource(R.string.alarm_paused_back_on, scheduledDateText(pause.end.plusDays(1)))
+        stringResource(R.string.alarm_paused_through, scheduledDateText(pause.end))
     }
 
 /** Ringing and snoozed say so; anything else is the countdown, or nothing. */

@@ -126,6 +126,9 @@ internal fun PauseRangePickerDialog(
     )
     val pickedStart = state.selectedStartDateMillis
     val pickedEnd = state.selectedEndDateMillis ?: pickedStart
+    // A begun pause may keep its start in the past, but a range that is over
+    // before today would pause nothing, so it cannot be confirmed.
+    val confirmable = pickedEnd != null && !PickerDates.toDate(pickedEnd).isBefore(today)
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -135,7 +138,7 @@ internal fun PauseRangePickerDialog(
                         onConfirm(PauseRange.ordered(PickerDates.toDate(pickedStart), PickerDates.toDate(pickedEnd)))
                     }
                 },
-                enabled = pickedStart != null,
+                enabled = confirmable,
             ) { Text(stringResource(R.string.action_ok)) }
         },
         dismissButton = { DismissButtons(onRemove = onRemove, onDismiss = onDismiss) },

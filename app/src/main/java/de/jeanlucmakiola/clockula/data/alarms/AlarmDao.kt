@@ -43,10 +43,14 @@ abstract class AlarmDao {
     )
     abstract suspend fun clearScheduledDate(id: Long, expected: Long, updatedAt: Long)
 
-    /** Clears the pause only while it is still [expectedStart]..[expectedEnd]. */
+    /**
+     * Clears the pause only while it is still [expectedStart]..[expectedEnd],
+     * in either order: the mapper reads a reversed row as the ordered range.
+     */
     @Query(
         "UPDATE alarms SET pause_start = NULL, pause_end = NULL, updated_at = :updatedAt " +
-            "WHERE id = :id AND pause_start = :expectedStart AND pause_end = :expectedEnd",
+            "WHERE id = :id AND MIN(pause_start, pause_end) = :expectedStart " +
+            "AND MAX(pause_start, pause_end) = :expectedEnd",
     )
     abstract suspend fun clearPause(id: Long, expectedStart: Long, expectedEnd: Long, updatedAt: Long)
 

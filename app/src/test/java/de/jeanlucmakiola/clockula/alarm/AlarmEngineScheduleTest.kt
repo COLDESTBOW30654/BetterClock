@@ -107,4 +107,18 @@ class AlarmEngineScheduleTest {
         // A read never writes: the ended pause waits for the next reschedule.
         assertThat(harness.alarms.find(1L)!!.pause).isEqualTo(pause)
     }
+
+    @Test
+    fun `a spent pause stored with its ends reversed is cleared too`(@TempDir tempDir: Path) = runTest {
+        val harness = alarmEngineHarness(tempDir, now = instantAt(BERLIN, "2026-06-20T05:00"))
+        val entity = AlarmMapper.toEntity(alarmAt(hour = 7, repeatDays = RepeatDays.EVERY_DAY)).copy(
+            pauseStart = LocalDate.of(2026, 6, 12).toEpochDay(),
+            pauseEnd = LocalDate.of(2026, 6, 10).toEpochDay(),
+        )
+        harness.alarmDao.insert(entity)
+
+        harness.engine.reschedule()
+
+        assertThat(harness.alarmDao.stored.single().pauseStart).isNull()
+    }
 }

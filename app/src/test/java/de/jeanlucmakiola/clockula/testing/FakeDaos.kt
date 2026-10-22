@@ -80,7 +80,11 @@ open class FakeAlarmDao(
     override suspend fun clearPause(id: Long, expectedStart: Long, expectedEnd: Long, updatedAt: Long) {
         rows.update { rows ->
             rows.map {
-                if (it.id == id && it.pauseStart == expectedStart && it.pauseEnd == expectedEnd) {
+                val start = it.pauseStart
+                val end = it.pauseEnd
+                val matches = start != null && end != null &&
+                    minOf(start, end) == expectedStart && maxOf(start, end) == expectedEnd
+                if (it.id == id && matches) {
                     it.copy(pauseStart = null, pauseEnd = null, updatedAt = updatedAt)
                 } else {
                     it
