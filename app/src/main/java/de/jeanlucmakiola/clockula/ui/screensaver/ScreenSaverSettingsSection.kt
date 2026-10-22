@@ -3,27 +3,34 @@ package de.jeanlucmakiola.clockula.ui.screensaver
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
 import de.jeanlucmakiola.floret.components.GroupedRow
+import de.jeanlucmakiola.floret.components.GroupedSectionHeader
 import de.jeanlucmakiola.floret.components.OptionPicker
 import de.jeanlucmakiola.floret.components.Position
 
 /**
  * The screen saver's settings as a run of grouped rows: its style, night
- * mode, and a way to see it now. [inApp] adds a last row into Android's own
- * screen saver settings, where Clockula is chosen and its start condition
- * set; the system's settings screen opens this one, so there it is left out.
+ * mode, and a way to see it now. [inApp] — Settings → Clock — puts them
+ * under their own header, and adds a last row into Android's own screen
+ * saver settings, where Clockula is chosen and its start condition set; the
+ * system's settings screen opens this one, so there both are left out.
+ * Nothing is drawn, header included, until the settings have been read.
  */
 @Composable
 internal fun ScreenSaverSettingsSection(
@@ -34,6 +41,11 @@ internal fun ScreenSaverSettingsSection(
     val current = settings ?: return
     val context = LocalContext.current
     var showStyle by rememberSaveable { mutableStateOf(false) }
+
+    if (inApp) {
+        Spacer(Modifier.height(16.dp))
+        GroupedSectionHeader(stringResource(R.string.screen_saver_title))
+    }
 
     GroupedRow(
         title = stringResource(R.string.screen_saver_style),

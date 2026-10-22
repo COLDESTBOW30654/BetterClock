@@ -87,6 +87,7 @@ class BackupCodecTest {
                 dynamicColor = true,
                 defaults = ClockDefaults(),
                 timerPresets = emptyList(),
+                screenSaver = ScreenSaverSettings(),
             ),
         )
         val decoded = BackupCodec.decode(BackupCodec.encode(original))

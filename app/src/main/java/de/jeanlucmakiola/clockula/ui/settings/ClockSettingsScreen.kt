@@ -10,7 +10,6 @@ import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.ui.screensaver.ScreenSaverSettingsSection
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedRow
-import de.jeanlucmakiola.floret.components.GroupedSectionHeader
 import de.jeanlucmakiola.floret.components.Position
 
 /**
@@ -35,8 +34,6 @@ internal fun ClockSettingsScreen(
             onClick = viewModel::onOpenHomeZonePicker,
         )
 
-        Spacer(Modifier.height(16.dp))
-        GroupedSectionHeader(stringResource(R.string.screen_saver_title))
         ScreenSaverSettingsSection(inApp = true)
     }
 }

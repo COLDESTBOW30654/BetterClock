@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.domain.widget
 
 import de.jeanlucmakiola.clockula.domain.alarm.UpcomingAlarm
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.time.Instant
@@ -10,7 +11,8 @@ import kotlin.time.toJavaInstant
 /**
  * What the next-alarm widget shows. [hour]/[minute]/[dayOfWeek] are absolute —
  * never a relative "in 3h" — so the widget cannot go stale between the writes
- * that refresh it (`docs/PLAN.md` §9).
+ * that refresh it (`docs/PLAN.md` §9). [date] is the fire's local date, for
+ * the screen saver, which names an alarm a week or more away by its date.
  */
 data class NextAlarmWidgetModel(
     val hasAlarm: Boolean,
@@ -19,6 +21,7 @@ data class NextAlarmWidgetModel(
     val dayOfWeek: DayOfWeek? = null,
     val isToday: Boolean = false,
     val label: String = "",
+    val date: LocalDate? = null,
 )
 
 object NextAlarmWidgetPresenter {
@@ -36,6 +39,7 @@ object NextAlarmWidgetPresenter {
             dayOfWeek = zonedFire.dayOfWeek,
             isToday = zonedFire.toLocalDate() == zonedNow.toLocalDate(),
             label = next.alarm.label,
+            date = zonedFire.toLocalDate(),
         )
     }
 }

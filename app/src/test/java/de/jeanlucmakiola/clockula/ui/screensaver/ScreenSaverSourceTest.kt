@@ -11,6 +11,7 @@ import de.jeanlucmakiola.clockula.testing.BERLIN
 import de.jeanlucmakiola.clockula.testing.NEW_YORK
 import de.jeanlucmakiola.clockula.testing.alarmEngineHarness
 import de.jeanlucmakiola.clockula.testing.instantAt
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.toList
@@ -33,6 +34,7 @@ import kotlin.time.Duration.Companion.seconds
  * run to idle: an idle scheduler would skip through minute after minute of
  * virtual time.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ScreenSaverSourceTest {
 
     private class FakeClockChanges : ClockChanges {

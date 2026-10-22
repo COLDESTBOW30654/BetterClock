@@ -57,5 +57,5 @@ data class BackupSettings(
     val dynamicColor: Boolean,
     val defaults: ClockDefaults,
     val timerPresets: List<Duration>,
-    val screenSaver: ScreenSaverSettings = ScreenSaverSettings(),
+    val screenSaver: ScreenSaverSettings,
 )

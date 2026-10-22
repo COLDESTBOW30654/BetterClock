@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The screen saver's entry in Settings → Display → Screen saver: the gear
-     beside it opens ScreenSaverSettingsActivity. -->
+     beside it opens ScreenSaverSettingsActivity. The class name alone, with
+     no "package/" prefix, so Settings pairs it with the installed build's own
+     package (the debug and releaseTest builds add an applicationId suffix). -->
 <dream xmlns:android="http://schemas.android.com/apk/res/android"
-    android:settingsActivity="de.jeanlucmakiola.clockula/.ui.screensaver.ScreenSaverSettingsActivity" />
+    android:settingsActivity="de.jeanlucmakiola.clockula.ui.screensaver.ScreenSaverSettingsActivity" />
