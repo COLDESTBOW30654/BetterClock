@@ -209,11 +209,13 @@ class AlarmsInstrumentedTest {
 
         // No confirmation: the list underneath offers the Undo instead.
         composeTestRule.onNodeWithContentDescription(string(R.string.editor_delete)).performClick()
+        // The delete runs on the application scope, which Compose's idling
+        // does not track, so the test waits for storage rather than for idle.
+        composeTestRule.waitUntil(STORAGE_TIMEOUT_MS) { stored(id) == null }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Work").assertDoesNotExist()
         composeTestRule.onNodeWithText(string(R.string.action_undo)).assertIsDisplayed()
-        assertThat(stored(id)).isNull()
     }
 
     @OptIn(ExperimentalTestApi::class)
@@ -225,13 +227,18 @@ class AlarmsInstrumentedTest {
 
         composeTestRule.onNodeWithText("Work")
             .performCustomAccessibilityActionWithLabel(string(R.string.action_delete))
+        composeTestRule.waitUntil(STORAGE_TIMEOUT_MS) { stored(id) == null }
         composeTestRule.waitForIdle()
-        assertThat(stored(id)).isNull()
 
         composeTestRule.onNodeWithText(string(R.string.action_undo)).performClick()
+        composeTestRule.waitUntil(STORAGE_TIMEOUT_MS) { stored(id) != null }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Work").assertIsDisplayed()
-        assertThat(stored(id)).isNotNull()
+    }
+
+    private companion object {
+        /** Delete and restore run on the application scope, outside Compose's idling. */
+        const val STORAGE_TIMEOUT_MS = 5_000L
     }
 }

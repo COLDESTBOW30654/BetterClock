@@ -100,8 +100,10 @@ class TimersViewModel @Inject internal constructor(
      * Through the engine, so a *ringing* timer cannot be deleted into a stuck
      * ring (D2). Still no confirmation; the snackbar's Undo now covers the slip.
      */
-    fun onDelete(timerId: Long) = launchOnEngine {
-        engine.delete(timerId)?.let(undo::offer)
+    fun onDelete(timerId: Long) {
+        // On the application scope, as the alarm list's is: a back press while
+        // the engine lock is busy must not drop a delete the user saw happen.
+        appScope.launch { engine.delete(timerId)?.let(undo::offer) }
     }
 
     /**
