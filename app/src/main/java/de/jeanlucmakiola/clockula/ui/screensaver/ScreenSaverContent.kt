@@ -80,7 +80,7 @@ internal fun ScreenSaverContent(state: ScreenSaverUiState, modifier: Modifier = 
         // The last frame drawn at each spot, so the outgoing copy keeps its
         // own minute while it fades. Two are all a crossfade ever shows.
         val frames = remember { RecentFrames() }
-        frames[state.position] = state
+        frames.record(state)
         Crossfade(
             targetState = state.position,
             animationSpec = if (reduceMotion) snap() else tween(ScreenSaverDefaults.MOVE_MILLIS),
@@ -98,6 +98,16 @@ internal fun ScreenSaverContent(state: ScreenSaverUiState, modifier: Modifier = 
 
 /** The newest two frames by position; older ones have finished fading. */
 private class RecentFrames : LinkedHashMap<ScreenSaverDrift.Position, ScreenSaverUiState>() {
+    /**
+     * Re-inserted, not just replaced, so a spot the clock returns to (the
+     * time set back a minute) counts as newest and the frame fading out is
+     * never the one evicted.
+     */
+    fun record(state: ScreenSaverUiState) {
+        remove(state.position)
+        put(state.position, state)
+    }
+
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<ScreenSaverDrift.Position, ScreenSaverUiState>?): Boolean =
         size > 2
 }
