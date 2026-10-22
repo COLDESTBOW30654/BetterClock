@@ -29,10 +29,13 @@ object BedtimeSchedule {
      */
     fun windowOn(settings: BedtimeSettings, date: LocalDate, zone: ZoneId): BedtimeWindow? {
         if (date.dayOfWeek !in settings.days || settings.bedtime == settings.wakeTime) return null
+        // Next morning or same day is decided on the local times, before DST
+        // resolution: a bedtime in a spring-forward gap shifts later and must
+        // not push a same-night wake time to the following day.
+        val endDate = if (settings.wakeTime.minutesOfDay > settings.bedtime.minutesOfDay) date else date.plusDays(1)
         val start = AlarmOccurrences.at(date, settings.bedtime, zone)
-        val sameDayEnd = AlarmOccurrences.at(date, settings.wakeTime, zone)
-        val end = if (sameDayEnd > start) sameDayEnd else AlarmOccurrences.at(date.plusDays(1), settings.wakeTime, zone)
-        return BedtimeWindow(start, end)
+        val end = AlarmOccurrences.at(endDate, settings.wakeTime, zone)
+        return if (end > start) BedtimeWindow(start, end) else null
     }
 
     /** The window [now] falls in, or null when it is daytime or the schedule is off. */

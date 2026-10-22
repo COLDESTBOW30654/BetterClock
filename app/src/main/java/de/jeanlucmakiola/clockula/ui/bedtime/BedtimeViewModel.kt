@@ -9,6 +9,7 @@ import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.floret.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -87,7 +88,9 @@ class BedtimeViewModel @Inject internal constructor(
      * and arming the slot or creating the rule.
      */
     private fun update(transform: (BedtimeSettings) -> BedtimeSettings) {
-        appScope.launch {
+        // Undispatched, so each change queues on the engine's (fair) lock in
+        // the order the user made it: two quick taps cannot land reversed.
+        appScope.launch(start = CoroutineStart.UNDISPATCHED) {
             runCatching { engine.update(transform) }
             ruleId.value = engine.ruleId()
         }

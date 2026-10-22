@@ -46,19 +46,20 @@ class BedtimeEngine @Inject constructor(
     /**
      * A change made on the bedtime screen: stored, then applied at once. The
      * rule is rewritten when a field it carries changed. When the schedule
-     * itself changed, the mode is switched to what it says now, so turning
-     * bedtime on at 23:30 for a 23:00 bedtime starts it straight away; an
-     * edit that cannot move a boundary (the reminder, an effect) leaves a
-     * mode switched by hand alone.
+     * or the rule changed, the mode is switched to what it says now, so
+     * turning bedtime on at 23:30 for a 23:00 bedtime starts it straight away
+     * (and a rewritten rule cannot be left off if the platform reset its
+     * state); a reminder edit leaves a mode switched by hand alone.
      */
     suspend fun update(transform: (BedtimeSettings) -> BedtimeSettings) = lock.withLock {
         val previous = settings.currentBedtime()
         val updated = transform(previous)
         settings.setBedtime(updated)
+        val refreshRule = previous.ruleFields() != updated.ruleFields()
         apply(
             updated,
-            refreshRule = previous.ruleFields() != updated.ruleFields(),
-            force = previous.scheduleFields() != updated.scheduleFields(),
+            refreshRule = refreshRule,
+            force = refreshRule || previous.scheduleFields() != updated.scheduleFields(),
         )
     }
 
@@ -111,6 +112,9 @@ class BedtimeEngine @Inject constructor(
         zone: ZoneId = zones.current(),
     ) {
         if (!current.enabled) {
+            // Already off and cleaned up: nothing to do, which keeps every
+            // launch and boot of a user who never turned bedtime on cheap.
+            if (!force && !refreshRule && !settings.bedtimeAppliedActive()) return
             scheduler.cancel()
             notifier.cancelReminder()
             // Removing the rule ends the mode if it is on. Without access there

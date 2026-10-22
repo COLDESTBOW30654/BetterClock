@@ -9,6 +9,7 @@ import de.jeanlucmakiola.clockula.testing.offsetInstant
 import org.junit.jupiter.api.Test
 import java.time.DayOfWeek
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 /** 2026-06-10 is a Wednesday. */
 class BedtimeScheduleTest {
@@ -117,6 +118,16 @@ class BedtimeScheduleTest {
 
         assertThat(window.end - window.start).isEqualTo(9.hours)
         assertThat(window.end).isEqualTo(offsetInstant("2026-10-25T07:00+01:00"))
+    }
+
+    @Test
+    fun `a bedtime in a spring-forward gap keeps its same-night wake time`() {
+        // Berlin springs forward on 2026-03-29: 02:30 does not exist.
+        val nightShift = everyNight.copy(bedtime = TimeOfDay(2, 30), wakeTime = TimeOfDay(3, 15))
+
+        assertThat(BedtimeSchedule.windowOn(nightShift, java.time.LocalDate.of(2026, 3, 29), BERLIN)).isNull()
+        val ordinary = BedtimeSchedule.windowOn(nightShift, java.time.LocalDate.of(2026, 3, 30), BERLIN)!!
+        assertThat(ordinary.end - ordinary.start).isEqualTo(45.minutes)
     }
 
     @Test

@@ -243,6 +243,18 @@ class BedtimeEngineTest {
     }
 
     @Test
+    fun `an effect edit at night re-asserts the mode`(@TempDir tempDir: Path) = runTest {
+        val h = harness(tempDir, now = instantAt(BERLIN, "2026-06-10T23:30"))
+        h.engine.update(nightly)
+        // As if rewriting the rule reset its state.
+        h.mode.on = false
+
+        h.engine.update { it.copy(effects = it.effects.copy(grayscale = false)) }
+
+        assertThat(h.mode.on).isTrue()
+    }
+
+    @Test
     fun `changing only the reminder does not rewrite the rule`(@TempDir tempDir: Path) = runTest {
         val h = harness(tempDir)
         h.engine.update(nightly)

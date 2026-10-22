@@ -448,6 +448,7 @@
     <string name="bedtime_enabled">Bedtime mode</string>
     <string name="bedtime_enabled_on">On, %1$s to %2$s</string>
     <string name="bedtime_enabled_off">Off</string>
+    <string name="bedtime_enabled_same_time">Bedtime and wake-up are the same time, so it never starts</string>
     <string name="bedtime_access_title">Allow Do Not Disturb access</string>
     <string name="bedtime_access_summary">Clockula needs it to turn its bedtime mode on and off. Find Clockula in the list and allow it. Without it, only the reminder works.</string>
     <string name="bedtime_access_allow">Allow</string>

@@ -98,8 +98,8 @@ class BackupEngine @Inject constructor(
                 // The bedtime settings came with the rest (or were rolled back
                 // with them), so the slot and the Do Not Disturb rule follow.
                 // Its platform calls are guarded already; a failure here is
-                // not a failed import.
-                runCatching { bedtimeEngine.resync(refreshRule = true) }
+                // not a failed import. Nothing to follow if they never changed.
+                if (settingsApplied) runCatching { bedtimeEngine.resync(refreshRule = true) }
             }
         }
         failure?.let { throw it }

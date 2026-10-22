@@ -88,10 +88,15 @@ fun BedtimeScreen(
 
         GroupedRow(
             title = stringResource(R.string.bedtime_enabled),
-            summary = if (settings.enabled) {
-                stringResource(R.string.bedtime_enabled_on, formatTime(settings.bedtime), formatTime(settings.wakeTime))
-            } else {
-                stringResource(R.string.bedtime_enabled_off)
+            summary = when {
+                !settings.enabled -> stringResource(R.string.bedtime_enabled_off)
+                // No window at all (BedtimeSchedule): say so rather than "On".
+                settings.bedtime == settings.wakeTime -> stringResource(R.string.bedtime_enabled_same_time)
+                else -> stringResource(
+                    R.string.bedtime_enabled_on,
+                    formatTime(settings.bedtime),
+                    formatTime(settings.wakeTime),
+                )
             },
             position = Position.Alone,
             trailing = {
