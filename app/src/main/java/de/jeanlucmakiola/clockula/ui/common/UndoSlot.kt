@@ -21,12 +21,17 @@ open class UndoSlot<T : Any>(private val clock: ElapsedRealtimeClock) {
     @Volatile
     private var offeredAt: Duration = Duration.ZERO
 
+    /** The offer a snackbar has already been put up for, which can no longer go stale. */
+    @Volatile
+    private var shown: T? = null
+
     /** Null when there is nothing to undo. */
     val pending: StateFlow<T?> = slot.asStateFlow()
 
     /** A newer deletion replaces an older one: only the latest snackbar is on screen. */
     fun offer(deleted: T) {
         offeredAt = clock.elapsedRealtime()
+        shown = null
         slot.value = deleted
     }
 
@@ -41,10 +46,19 @@ open class UndoSlot<T : Any>(private val clock: ElapsedRealtimeClock) {
      * Whether [deleted] was offered too long ago to put a snackbar up for now.
      * A delete can land while no list is on screen to show it (the app sent
      * to the background the moment the editor's Delete was tapped); offered
-     * hours later, its Undo would restore a snapshot out of any context.
+     * hours later, its Undo would restore a snapshot out of any context. Never
+     * true once [markShown].
      */
     fun isStale(deleted: T): Boolean =
-        slot.value == deleted && clock.elapsedRealtime() - offeredAt > SHOW_WITHIN
+        slot.value == deleted && shown != deleted && clock.elapsedRealtime() - offeredAt > SHOW_WITHIN
+
+    /**
+     * A snackbar is up for [deleted]. From now on only its answer settles it, so
+     * a rotation after a long accessibility timeout still shows it again.
+     */
+    fun markShown(deleted: T) {
+        if (slot.value == deleted) shown = deleted
+    }
 
     private companion object {
         /** Comfortably longer than a rotation, far shorter than a forgotten app. */

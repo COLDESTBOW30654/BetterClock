@@ -122,6 +122,9 @@ class TimersViewModel @Inject internal constructor(
     /** Offered too long ago to show a snackbar for now ([UndoSlot.isStale]). */
     fun isUndoStale(timer: Timer): Boolean = undo.isStale(timer)
 
+    /** The snackbar is up; only its answer settles the deletion now. */
+    fun onUndoShown(timer: Timer) = undo.markShown(timer)
+
     fun onSavePreset(duration: Duration) {
         viewModelScope.launch { settings.addTimerPreset(duration) }
     }

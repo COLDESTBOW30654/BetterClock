@@ -91,7 +91,9 @@ class AlarmsViewModel @Inject internal constructor(
      * delete the user meant.
      */
     fun onDelete(alarmId: Long) {
-        viewModelScope.launch { engine.delete(alarmId)?.let(undo::offer) }
+        // Never a ringing alarm: the card leads to its ring screen then, and the
+        // engine re-checks under its lock in case the ring began mid-swipe.
+        viewModelScope.launch { engine.delete(alarmId, unlessRinging = true)?.let(undo::offer) }
     }
 
     /**
@@ -111,6 +113,9 @@ class AlarmsViewModel @Inject internal constructor(
 
     /** Offered too long ago to show a snackbar for now ([AlarmUndo.isStale]). */
     fun isUndoStale(deleted: DeletedAlarm): Boolean = undo.isStale(deleted)
+
+    /** The snackbar is up; only its answer settles the deletion now. */
+    fun onUndoShown(deleted: DeletedAlarm) = undo.markShown(deleted)
 
     /** Dismisses a ring first when switching off (M5 D11), then re-resolves. */
     fun onToggleEnabled(alarmId: Long, enabled: Boolean) {

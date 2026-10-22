@@ -90,6 +90,18 @@ class AlarmEngineDeleteTest {
     }
 
     @Test
+    fun `the list's delete leaves a ringing alarm ringing`(@TempDir dir: Path) = runTest {
+        val harness = alarmEngineHarness(dir)
+        harness.givenAlarm(id = 1L, hour = 7)
+        harness.givenRinging(alarmId = 1L, at = sevenToday)
+
+        val deleted = harness.engine.delete(1L, unlessRinging = true)
+
+        assertThat(listOf(deleted, harness.ring.ringing.value, harness.alarms.find(1L)?.id))
+            .isEqualTo(listOf(null, 1L, 1L))
+    }
+
+    @Test
     fun `a ringing one-shot comes back switched off and silent`(@TempDir dir: Path) = runTest {
         val harness = alarmEngineHarness(dir)
         harness.givenAlarm(id = 1L, hour = 7)

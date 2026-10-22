@@ -37,4 +37,13 @@ class UndoSlotTest {
 
         assertThat(fresh to slot.isStale("07:00")).isEqualTo(false to true)
     }
+
+    @Test
+    fun `an offer already on screen never goes stale`() {
+        slot.offer("07:00")
+        slot.markShown("07:00")
+        clock.advance(10.minutes)
+
+        assertThat(slot.isStale("07:00")).isFalse()
+    }
 }

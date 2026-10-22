@@ -32,7 +32,8 @@ internal fun <T : Any> UndoSnackbarEffect(
     message: String,
     onUndo: (T) -> Unit,
     onExpired: (T) -> Unit,
-    isStale: (T) -> Boolean = { false },
+    isStale: (T) -> Boolean,
+    onShown: (T) -> Unit,
 ) {
     val activity = LocalActivity.current
     val undoLabel = stringResource(R.string.action_undo)
@@ -44,6 +45,7 @@ internal fun <T : Any> UndoSnackbarEffect(
             currentOnExpired(deleted)
             return@LaunchedEffect
         }
+        onShown(deleted)
         val result = try {
             host.showSnackbar(message = message, actionLabel = undoLabel, duration = SnackbarDuration.Long)
         } catch (cancelled: CancellationException) {

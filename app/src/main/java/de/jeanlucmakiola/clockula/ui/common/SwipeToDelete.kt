@@ -138,7 +138,9 @@ internal fun SwipeToDelete(
                     }
                     scope.launch {
                         if (width > 0 && delete) {
-                            travel.animateTo(width.toFloat(), settleSpec)
+                            // Past its own width: the card sits inset from the
+                            // edge, and stopping at its width would leave a sliver.
+                            travel.animateTo(width * ThrowFraction, settleSpec)
                             // Re-read after the animation: the card may have been
                             // disabled meanwhile (its alarm started ringing).
                             if (currentEnabled) currentOnDelete()
@@ -178,6 +180,9 @@ internal fun SwipeToDelete(
         }
     }
 }
+
+/** How far a deleted card is thrown, as a share of its width, to clear the screen edge. */
+private const val ThrowFraction = 1.25f
 
 /** Past this share of the card's width, letting go deletes. */
 private const val DeleteFraction = 0.4f

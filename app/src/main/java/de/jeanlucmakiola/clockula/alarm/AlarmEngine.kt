@@ -145,14 +145,20 @@ class AlarmEngine @Inject constructor(
      * otherwise outlive the row it belongs to. The ring state goes with the row
      * (the foreign key cascades). Non-cancellable, like [restore]: a caller
      * cancelled half-way must not leave the slot registered for a deleted row.
+     *
+     * [unlessRinging] is the list's delete: a swipe released just as the alarm
+     * fired, before the list knew, must not silence it round its dismiss
+     * challenge, so it writes nothing and returns null. Checked here, under the
+     * lock, because only here is the answer not already stale.
      */
-    suspend fun delete(alarmId: Long): DeletedAlarm? = lock.withLock {
-        withContext(NonCancellable) { deleteLocked(alarmId) }
+    suspend fun delete(alarmId: Long, unlessRinging: Boolean = false): DeletedAlarm? = lock.withLock {
+        withContext(NonCancellable) { deleteLocked(alarmId, unlessRinging) }
     }
 
-    private suspend fun deleteLocked(alarmId: Long): DeletedAlarm? {
+    private suspend fun deleteLocked(alarmId: Long, unlessRinging: Boolean): DeletedAlarm? {
         val alarm = alarms.find(alarmId) ?: return null
         val state = states.state(alarmId)
+        if (unlessRinging && state.isRinging) return null
         silenceLocked(alarmId, state)
         alarms.delete(alarmId)
         rescheduleLocked()

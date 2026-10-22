@@ -1720,7 +1720,9 @@ An alarm is deleted by swiping its card towards the end edge, by the card's
 access, where there is no swipe), or from the editor's top bar. None of them
 asks first. A *ringing* card offers neither the swipe nor the action: it leads
 to the ring screen, and a swipe must not become a way round its dismiss
-challenge. Each is followed by a snackbar on the list ("07:00 alarm deleted",
+challenge. The engine re-checks under its lock (`delete(id, unlessRinging = true)`),
+so a swipe released just as the alarm fires, before the list has caught up,
+deletes nothing and the card slides back. Each is followed by a snackbar on the list ("07:00 alarm deleted",
 **Undo**), as in Google Clock. v1 asked before instead, on the argument that a
 mistaken delete is found at 07:00 rather than now. But a dialog catches no more
 than the snackbar does: both only catch the slip noticed in the moment, and a

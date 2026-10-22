@@ -424,7 +424,7 @@ class AlarmsViewModelTest {
     }
 
     @Test
-    fun `swiping away the ringing alarm silences it, and undo does not ring it again`(@TempDir tempDir: Path) =
+    fun `a ringing alarm cannot be swiped away round its ring screen`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val harness = alarmEngineHarness(tempDir)
             harness.givenAlarm(id = 1L, hour = 7, repeatDays = RepeatDays.EVERY_DAY)
@@ -434,17 +434,9 @@ class AlarmsViewModelTest {
 
             viewModel.onDelete(1L)
             advanceUntilIdle()
-            viewModel.onUndoDelete(checkNotNull(viewModel.pendingUndo.value))
-            advanceUntilIdle()
 
-            assertThat(
-                listOf(
-                    harness.ring.events.last(),
-                    harness.ring.ringing.value,
-                    harness.scheduler.autoSilence,
-                    harness.scheduler.next?.fireAt,
-                ),
-            ).isEqualTo(listOf(RingEvent.Stopped(1L), null, null, offsetInstant("2026-06-11T07:00+02:00")))
+            assertThat(listOf(harness.ring.ringing.value, harness.alarms.find(1L)?.id, viewModel.pendingUndo.value))
+                .isEqualTo(listOf(1L, 1L, null))
         }
 
     // --- M9: the AlarmClock contract's dismissal, and the chooser dialog's ---

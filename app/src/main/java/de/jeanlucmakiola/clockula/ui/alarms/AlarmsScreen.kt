@@ -84,6 +84,7 @@ fun AlarmsScreen(
         onUndo = viewModel::onUndoDelete,
         onExpired = viewModel::onUndoExpired,
         isStale = viewModel::isUndoStale,
+        onShown = viewModel::onUndoShown,
     )
 
     CollapsingScaffold(
