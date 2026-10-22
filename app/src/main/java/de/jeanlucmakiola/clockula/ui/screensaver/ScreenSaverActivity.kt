@@ -25,7 +25,12 @@ import javax.inject.Inject
  * Any touch closes it, as it would end a dream. It keeps the screen on only
  * while the phone is charging: on battery the display times out as it
  * normally would, so a screen saver left open in a bag does not drain it.
- * Night mode turns the window's own brightness down to almost nothing.
+ * Kept on or not, the phone still locks on its usual timeout
+ * (`FLAG_ALLOW_LOCK_WHILE_SCREEN_ON`, as DeskClock's screen saver does) and
+ * the screen saver carries on over the lock screen, so a phone left on the
+ * charger overnight is not left unlocked; a touch then lands on the keyguard.
+ * Night mode turns the window's own brightness down to almost nothing; the
+ * window starts that way, until the settings are known.
  */
 @AndroidEntryPoint
 class ScreenSaverActivity : ComponentActivity() {
@@ -38,6 +43,9 @@ class ScreenSaverActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setShowWhenLocked(true)
+        window.addFlags(WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON)
+        applyNightBrightness(true)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())

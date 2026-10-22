@@ -19,18 +19,25 @@ import de.jeanlucmakiola.floret.prefs.Appearance
  * a backgrounded activity stops waking for the minute as well.
  *
  * [onNightModeChanged] hands the night-mode choice back to the host, which
- * owns the window and so the display's brightness.
+ * owns the window and so the display's brightness — only once it is known:
+ * both hosts start dim, so a night-mode screen saver never lights a dark room
+ * for the moment its settings take to load. Until the settings and the
+ * appearance have both arrived the screen stays black, rather than showing a
+ * frame in colours that are about to change.
  */
 @Composable
 internal fun ScreenSaverRoot(source: ScreenSaverSource, onNightModeChanged: (Boolean) -> Unit) {
-    val appearance by source.appearance.collectAsStateWithLifecycle(initialValue = Appearance())
+    val appearance by source.appearance.collectAsStateWithLifecycle<Appearance?>(initialValue = null)
     val state by remember(source) { source.state() }.collectAsStateWithLifecycle(initialValue = null)
-    val nightMode = state?.settings?.nightMode ?: false
-    LaunchedEffect(nightMode) { onNightModeChanged(nightMode) }
+    val nightMode = state?.settings?.nightMode
+    LaunchedEffect(nightMode) { nightMode?.let(onNightModeChanged) }
 
-    ScreenSaverTheme(nightMode = nightMode, dynamicColor = appearance.dynamicColor) {
-        // Black until the first state lands, rather than a frame of anything else.
-        state?.let { ScreenSaverContent(it) }
-            ?: Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    ScreenSaverTheme(nightMode = nightMode ?: true, dynamicColor = appearance?.dynamicColor ?: false) {
+        val ready = state
+        if (ready != null && appearance != null) {
+            ScreenSaverContent(ready)
+        } else {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        }
     }
 }

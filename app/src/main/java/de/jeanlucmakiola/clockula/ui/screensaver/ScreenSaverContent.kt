@@ -1,6 +1,5 @@
 package de.jeanlucmakiola.clockula.ui.screensaver
 
-import android.text.format.DateFormat
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -44,15 +43,14 @@ import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverDrift
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
 import de.jeanlucmakiola.clockula.domain.widget.NextAlarmWidgetModel
 import de.jeanlucmakiola.clockula.domain.worldclock.DayNight
+import de.jeanlucmakiola.clockula.ui.common.localTimePattern
 import de.jeanlucmakiola.clockula.ui.worldclock.WorldClockFace
 import de.jeanlucmakiola.floret.identity.rememberReduceMotion
 import de.jeanlucmakiola.floret.locale.currentLocale
+import de.jeanlucmakiola.floret.locale.localizedDateFormatter
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeFormatterBuilder
-import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -131,10 +129,12 @@ private fun Clock(state: ScreenSaverUiState, side: Dp) {
 private fun DigitalTime(time: LocalTime, use24Hour: Boolean, locale: Locale, side: Dp) {
     val parts = remember(time, use24Hour, locale) { timeParts(time, use24Hour, locale) }
     // About 0.6em per tabular digit or colon, the marker at its own smaller
-    // size, so the readout fills ~90 % of the shorter side at any length.
+    // size, so the readout spans DIGITS_FRACTION of the shorter side at any
+    // length — never all of it, or upright on a phone there would be no room
+    // left across the screen to drift into.
     val ems = (parts.before.length + parts.after.length + parts.marker.length * MARKER_SCALE)
         .coerceAtLeast(4f) * 0.6f
-    val size = minOf(side * 0.9f / ems, side * 0.4f)
+    val size = minOf(side * DIGITS_FRACTION / ems, side * 0.32f)
     val fontSize = with(LocalDensity.current) { size.toSp() }
     val text = buildAnnotatedString {
         append(parts.before)
@@ -203,27 +203,18 @@ private fun NextAlarm(model: NextAlarmWidgetModel, now: LocalDateTime, use24Hour
 /** The AM/PM marker's size against the digits'. */
 private const val MARKER_SCALE = 0.3f
 
-/**
- * The app's one 12/24-hour rule, as `rememberLocalTimeFormatter` applies it:
- * `HH:mm`, or the locale's own short time. Spelled as a pattern here because
- * the numerals need it split around the AM/PM marker; the same pattern, so the
- * screen saver never writes a time the alarm list writes differently.
- */
-private fun timePattern(use24Hour: Boolean, locale: Locale): String =
-    if (use24Hour) {
-        "HH:mm"
-    } else {
-        DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, FormatStyle.SHORT, IsoChronology.INSTANCE, locale)
-    }
+/** The digital readout's share of the screen's shorter side. */
+private const val DIGITS_FRACTION = 0.7f
 
+/** The app's one 12/24-hour rule ([localTimePattern]), so the screen saver never writes a time the alarm list writes differently. */
 private fun timeFormatter(use24Hour: Boolean, locale: Locale): DateTimeFormatter =
-    DateTimeFormatter.ofPattern(timePattern(use24Hour, locale), locale)
+    DateTimeFormatter.ofPattern(localTimePattern(use24Hour, locale), locale)
 
 /** A time split around its AM/PM marker; [marker] is empty in 24-hour time. */
 private data class TimeParts(val before: String, val marker: String, val after: String)
 
 private fun timeParts(time: LocalTime, use24Hour: Boolean, locale: Locale): TimeParts {
-    val pattern = timePattern(use24Hour, locale)
+    val pattern = localTimePattern(use24Hour, locale)
     val markerAt = pattern.indexOf('a')
     if (markerAt < 0) return TimeParts(format(time, pattern, locale), "", "")
     return runCatching {
@@ -240,20 +231,20 @@ private fun format(time: LocalTime, pattern: String, locale: Locale): String =
 
 /** The locale's own full weekday-and-date form, "Thursday, October 22". */
 private fun dateLabel(now: LocalDateTime, locale: Locale): String =
-    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd"), locale).format(now)
+    localizedDateFormatter(locale, "EEEEMMMMd").format(now)
 
 /**
  * The next alarm as the platform's own screen saver writes it: the short
- * weekday and the time, "Tue 7:00 AM". The weekday is always there, so a
- * time alone can never be read as today's, and an alarm a week or more away
- * carries its date too ([ScreenSaverAlarmDay]), "Thu, Oct 29 7:00 AM".
+ * weekday and the time, "Tue 7:00 AM", laid out in the locale's own order.
+ * The weekday is always there, so a time alone can never be read as today's,
+ * and an alarm a week or more away carries its date too
+ * ([ScreenSaverAlarmDay]), "Thu, Oct 29, 7:00 AM".
  */
 private fun nextAlarmLabel(model: NextAlarmWidgetModel, now: LocalDateTime, use24Hour: Boolean, locale: Locale): String {
-    val date = model.date ?: now.toLocalDate()
-    val daySkeleton = if (ScreenSaverAlarmDay.weekdayIsEnough(date, now.toLocalDate())) "EEE" else "EEEMMMd"
-    val day = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, daySkeleton), locale).format(date)
-    val time = timeFormatter(use24Hour, locale).format(LocalTime.of(model.hour, model.minute))
-    return "$day $time"
+    val date = model.date ?: return ""
+    val day = if (ScreenSaverAlarmDay.weekdayIsEnough(date, now.toLocalDate())) "EEE" else "EEEMMMd"
+    val time = if (use24Hour) "HHmm" else "hmma"
+    return localizedDateFormatter(locale, day + time).format(date.atTime(model.hour, model.minute))
 }
 
 private object ScreenSaverDefaults {

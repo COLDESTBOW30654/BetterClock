@@ -30,6 +30,8 @@ class ClockulaDreamService : DreamService() {
         super.onAttachedToWindow()
         isInteractive = false
         isFullscreen = true
+        // Dim until the settings say otherwise (ScreenSaverRoot).
+        isScreenBright = false
 
         val owner = DreamViewOwner().also { owner = it }
         owner.create(window.decorView)

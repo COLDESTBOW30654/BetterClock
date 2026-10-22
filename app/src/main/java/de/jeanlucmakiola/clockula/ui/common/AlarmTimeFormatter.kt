@@ -7,8 +7,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import java.time.LocalTime
+import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
+import java.util.Locale
 
 /**
  * Honours the user's 12/24-hour setting. Deliberately not unit-tested: it is
@@ -24,18 +27,26 @@ internal fun rememberLocalTimeFormatter(): (LocalTime) -> String {
     // choice rides the same configuration, so both are re-read with it.
     val configuration = LocalConfiguration.current
     val formatter = remember(configuration) {
-        // The device's 12/24-hour choice, then the locale's own short form —
-        // the same two-step the ring notification already formats with.
-        if (DateFormat.is24HourFormat(context)) {
-            DateTimeFormatter.ofPattern("HH:mm")
-        } else {
-            DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-        }
+        val locale = Locale.getDefault(Locale.Category.FORMAT)
+        DateTimeFormatter.ofPattern(localTimePattern(DateFormat.is24HourFormat(context), locale), locale)
     }
     return remember(formatter) {
         { time -> formatter.format(time) }
     }
 }
+
+/**
+ * The rule itself, as a pattern: the device's 12/24-hour choice, then the
+ * locale's own short form — the same two-step the ring notification already
+ * formats with. A pattern rather than a formatter for the screen saver, which
+ * splits it around the AM/PM marker to draw that smaller.
+ */
+internal fun localTimePattern(is24Hour: Boolean, locale: Locale): String =
+    if (is24Hour) {
+        "HH:mm"
+    } else {
+        DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, FormatStyle.SHORT, IsoChronology.INSTANCE, locale)
+    }
 
 /** Delegates to [rememberLocalTimeFormatter]. Unchanged for every existing caller. */
 @Composable
