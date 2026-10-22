@@ -1,10 +1,10 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
+import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,8 +50,12 @@ internal object PickerDates {
         override fun isSelectableYear(year: Int): Boolean = year >= earliest.year
     }
 
-    fun yearRange(earliest: LocalDate): IntRange =
-        earliest.year..maxOf(earliest.year, DatePickerDefaults.YearRange.last)
+    /**
+     * Up to [AlarmDates.MAX], not the picker's default 2100: an imported date
+     * past the default would be an initial selection outside the range,
+     * which the picker state refuses by throwing.
+     */
+    fun yearRange(earliest: LocalDate): IntRange = earliest.year..AlarmDates.MAX.year
 }
 
 /**
@@ -182,12 +186,23 @@ private fun formatDates(start: LocalDate, end: LocalDate, extraFlags: Int): Stri
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     return remember(start, end, extraFlags, configuration) {
+        AlarmDateText.format(context, Locale.getDefault(), start, end, extraFlags)
+    }
+}
+
+/** The platform's localised dates, for the list, the editor and the widget alike. */
+internal object AlarmDateText {
+    /** "Wed, Oct 28"; the year only when it is not this one. */
+    fun weekdayDate(context: Context, locale: Locale, date: LocalDate): String =
+        format(context, locale, date, date, DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY)
+
+    fun format(context: Context, locale: Locale, start: LocalDate, end: LocalDate, extraFlags: Int): String {
         // Noon, not midnight: an end at exactly midnight reads to the platform
         // as "up to the start of that day" and would lose the range's last day.
         val noon = DateUtils.HOUR_IN_MILLIS * 12
-        DateUtils.formatDateRange(
+        return DateUtils.formatDateRange(
             context,
-            Formatter(StringBuilder(), Locale.getDefault()),
+            Formatter(StringBuilder(), locale),
             PickerDates.toMillis(start) + noon,
             PickerDates.toMillis(end) + noon,
             DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or extraFlags,

@@ -105,7 +105,7 @@ One object per row of `alarms`, config only:
 A date that does not parse, lies outside 2000-01-01..9999-12-31, a pause with
 only one end, or a pause ending before it starts rejects the whole file, like
 an out-of-range `hour`. A date on a repeating alarm or a pause on a one-shot is
-dropped rather than rejected, which is what the editor would do with it.
+ignored unread, valid or not, which is what the editor would do with it.
 
 **Not exported:** the `alarm_states` ring-state table (snooze/ringing/handled-
 occurrence bookkeeping). It is volatile, per-device state, not configuration,

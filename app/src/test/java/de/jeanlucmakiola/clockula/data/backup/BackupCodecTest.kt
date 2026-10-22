@@ -230,6 +230,15 @@ class BackupCodecTest {
         assertThat(pausedOneShot.content.alarms.single().pause).isNull()
     }
 
+    @Test
+    fun `a malformed leftover on the wrong kind of alarm is dropped, not fatal`() {
+        val repeating = BackupCodec.decode(alarmDocument("\"repeat_days\":31,\"scheduled_date\":\"2026-13-01\""))
+        val oneShot = BackupCodec.decode(alarmDocument("\"pause_start\":\"2026-10-26\""))
+
+        assertThat(repeating).isInstanceOf(BackupResult.Success::class.java)
+        assertThat(oneShot).isInstanceOf(BackupResult.Success::class.java)
+    }
+
     private fun alarmDocument(fields: String): String = minimalDocument(version = 2).replace(
         "\"alarms\": []",
         "\"alarms\": [{\"hour\":7,\"minute\":0,$fields}]",

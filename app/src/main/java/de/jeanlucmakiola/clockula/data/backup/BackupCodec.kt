@@ -165,12 +165,12 @@ object BackupCodec {
                     "alarms[$index]: label or ringtone URI is too long",
                 )
             }
-            val dates = dto.dates()
+            val repeatDays = RepeatDays.fromMask(dto.repeatDays)
+            val dates = dto.dates(repeatDays.isRepeating)
                 ?: return BackupResult.Failure(
                     BackupProblem.INVALID_DATA,
                     "alarms[$index]: scheduled_date or pause is not a valid date range",
                 )
-            val repeatDays = RepeatDays.fromMask(dto.repeatDays)
             alarms += BackupAlarm(
                 time = TimeOfDay(dto.hour, dto.minute),
                 label = dto.label,
@@ -186,10 +186,8 @@ object BackupCodec {
                 volumeRampSeconds = dto.volumeRampSeconds?.coerceIn(ClockLimits.VOLUME_RAMP_SECONDS),
                 dismissChallenge = dto.dismissChallenge?.toEnum(DismissChallenge.NONE),
                 deleteAfterUse = dto.deleteAfterUse,
-                // The same exclusivity the mapper reads with: a date belongs
-                // to a one-shot alarm, a pause to a repeating one.
-                scheduledDate = dates.scheduledDate.takeUnless { repeatDays.isRepeating },
-                pause = dates.pause.takeIf { repeatDays.isRepeating },
+                scheduledDate = dates.scheduledDate,
+                pause = dates.pause,
             )
         }
 
@@ -271,20 +269,24 @@ object BackupCodec {
      * Null when a date is present but malformed, out of [AlarmDates]' range, or
      * a pause has only one end or ends before it starts. Strict, like the
      * alarm's own hour and minute: a date is the alarm's meaning, not a
-     * preference that can degrade to a default.
+     * preference that can degrade to a default. Only the fields the alarm can
+     * carry are read — a date belongs to a one-shot, a pause to a repeating
+     * alarm, as the mapper reads them — so a leftover on the other kind is
+     * dropped unread rather than able to reject the file.
      */
-    private fun AlarmDto.dates(): AlarmDatesContent? {
-        val scheduled = scheduledDate?.let { parseDate(it) ?: return null }
-        if ((pauseStart == null) != (pauseEnd == null)) return null
-        val start = pauseStart?.let { parseDate(it) ?: return null }
-        val end = pauseEnd?.let { parseDate(it) ?: return null }
-        val pause = if (start != null && end != null) {
-            if (end.isBefore(start)) return null
-            PauseRange(start, end)
-        } else {
-            null
+    private fun AlarmDto.dates(repeating: Boolean): AlarmDatesContent? {
+        if (!repeating) {
+            val scheduled = scheduledDate?.let { parseDate(it) ?: return null }
+            return AlarmDatesContent(scheduled, null)
         }
-        return AlarmDatesContent(scheduled, pause)
+        val startText = pauseStart
+        val endText = pauseEnd
+        if (startText == null && endText == null) return AlarmDatesContent(null, null)
+        if (startText == null || endText == null) return null
+        val start = parseDate(startText) ?: return null
+        val end = parseDate(endText) ?: return null
+        if (end.isBefore(start)) return null
+        return AlarmDatesContent(null, PauseRange(start, end))
     }
 
     private fun parseDate(text: String): LocalDate? = try {

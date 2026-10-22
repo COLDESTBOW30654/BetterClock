@@ -26,8 +26,6 @@ data class NextAlarmWidgetModel(
      * the coming week, where "Thursday" can only mean one day.
      */
     val date: LocalDate? = null,
-    /** [date] falls in another year than today, so it needs the year to be read right. */
-    val dateNeedsYear: Boolean = false,
 )
 
 object NextAlarmWidgetPresenter {
@@ -50,7 +48,6 @@ object NextAlarmWidgetPresenter {
             label = next.alarm.label,
             date = zonedFire.toLocalDate()
                 .takeUnless { it.isBefore(zonedNow.toLocalDate().plusDays(DAYS_A_WEEKDAY_NAMES)) },
-            dateNeedsYear = zonedFire.year != zonedNow.year,
         )
     }
 }

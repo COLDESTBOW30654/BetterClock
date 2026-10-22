@@ -21,6 +21,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
+import de.jeanlucmakiola.clockula.ui.alarms.AlarmDateText
 import de.jeanlucmakiola.clockula.domain.widget.NextAlarmWidgetModel
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -139,11 +140,9 @@ private fun timeLabel(context: Context, model: NextAlarmWidgetModel): String {
 
 private fun dayLabel(context: Context, model: NextAlarmWidgetModel): String = when {
     model.isToday -> context.getString(R.string.widget_next_alarm_today)
-    model.date != null -> currentLocale(context).let { locale ->
-        // The year only when it is not this one, as the alarm list does.
-        val skeleton = if (model.dateNeedsYear) "yEEEMMMd" else "EEEMMMd"
-        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(model.date)
-    }
+    // The alarm list's own formatter, so both read alike — the year included
+    // only when it is not this one.
+    model.date != null -> AlarmDateText.weekdayDate(context, currentLocale(context), model.date)
     model.dayOfWeek != null -> model.dayOfWeek.getDisplayName(JavaTextStyle.FULL, Locale.getDefault())
     else -> ""
 }

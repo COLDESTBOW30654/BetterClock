@@ -95,18 +95,8 @@ class NextAlarmWidgetModelTest {
         val model = NextAlarmWidgetPresenter.present(rows, T0, zone)
 
         assertThat(model.date).isEqualTo(fireAt.toJavaTime(zone).toLocalDate())
-        assertThat(model.dateNeedsYear).isFalse()
     }
 
-    @Test
-    fun `a date in another year says so`() {
-        // T0 is 2023-11-14; seven weeks on is 2024.
-        val rows = listOf(upcomingAlarm(nextFire = T0 + 49.days))
-
-        val model = NextAlarmWidgetPresenter.present(rows, T0, zone)
-
-        assertThat(model.dateNeedsYear).isTrue()
-    }
 
     private fun Instant.toJavaTime(zone: ZoneId): ZonedDateTime =
         ZonedDateTime.ofInstant(toJavaInstant(), zone)

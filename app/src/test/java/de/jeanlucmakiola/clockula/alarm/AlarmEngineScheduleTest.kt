@@ -137,4 +137,25 @@ class AlarmEngineScheduleTest {
             assertThat(harness.alarms.find(1L)!!.enabled).isTrue()
             assertThat(harness.scheduler.next).isEqualTo(Registration(offsetInstant("2026-06-18T07:00+02:00"), 1L))
         }
+
+    @Test
+    fun `moving the time of a snoozed dated alarm later that day does not make it ring twice`(
+        @TempDir tempDir: Path,
+    ) = runTest {
+        val harness = alarmEngineHarness(tempDir)
+        harness.alarmDao.insert(
+            AlarmMapper.toEntity(alarmAt(hour = 7).copy(scheduledDate = LocalDate.of(2026, 6, 10))),
+        )
+        harness.engine.reschedule()
+        harness.givenRinging(alarmId = 1L, at = offsetInstant("2026-06-10T07:00+02:00"))
+        harness.engine.snooze(1L)
+        harness.alarms.edit(1L) { it.copy(time = de.jeanlucmakiola.clockula.domain.TimeOfDay(9, 0)) }
+
+        harness.engine.dismiss(1L)
+
+        val alarm = harness.alarms.find(1L)!!
+        assertThat(alarm.enabled).isFalse()
+        assertThat(alarm.scheduledDate).isNull()
+        assertThat(harness.scheduler.next).isNull()
+    }
 }
