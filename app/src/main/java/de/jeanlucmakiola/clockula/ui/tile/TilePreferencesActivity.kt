@@ -22,8 +22,6 @@ import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.tile.NextAlarmTileService
-import de.jeanlucmakiola.clockula.tile.QuickTimerTileService
-import de.jeanlucmakiola.clockula.tile.requestTileUpdate
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 import de.jeanlucmakiola.clockula.ui.widget.config.QuickTimerPicker
 import de.jeanlucmakiola.clockula.ui.widget.openAppIntent
@@ -56,8 +54,8 @@ class TilePreferencesActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Exported for System UI, so anything else that starts it explicitly
-        // is turned away rather than shown a settings screen.
+        // Answers only the action System UI sends. Not access control —
+        // nothing behind it needs any: it is one setting, changed by a tap.
         if (intent?.action != TileService.ACTION_QS_TILE_PREFERENCES) {
             finish()
             return
@@ -98,8 +96,6 @@ class TilePreferencesActivity : ComponentActivity() {
         saving = true
         lifecycleScope.launch {
             withContext(NonCancellable) { settingsPrefs.setQuickTileDuration(duration) }
-            // The one write to the tile's state that `WidgetSync` doesn't watch.
-            requestTileUpdate(this@TilePreferencesActivity, QuickTimerTileService::class.java)
             finish()
         }
     }

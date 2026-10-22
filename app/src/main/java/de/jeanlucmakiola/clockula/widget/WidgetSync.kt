@@ -10,6 +10,7 @@ import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockRepository
 import de.jeanlucmakiola.clockula.tile.NextAlarmTileService
 import de.jeanlucmakiola.clockula.tile.QuickTimerTileService
 import de.jeanlucmakiola.clockula.tile.requestTileUpdate
+import de.jeanlucmakiola.clockula.timer.QuickTileTimer
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
@@ -39,12 +40,11 @@ import kotlin.time.Duration.Companion.milliseconds
  * (`widget/QuickTimerWidget.kt`). The analog clock reads none of them; its
  * date is kept current by [MidnightRefresh].
  *
- * The two Quick Settings tiles (#26) ride the same collectors: both are
- * *active* tiles, so nothing redraws them outside a click unless the app asks
- * the system to bind them, which is what a change here does. The quick-timer
- * tile follows the timers, as the quick-timer widget does; its duration is
- * written only by `ui/tile/TilePreferencesActivity.kt`, which asks for its
- * own redraw.
+ * The two Quick Settings tiles (#26) are kept here too: both are *active*
+ * tiles, so nothing redraws them outside a click unless the app asks the
+ * system to bind them, which is what a change here does. The next-alarm tile
+ * rides the next-alarm widget's flow; the quick-timer tile follows its own
+ * model, which covers its timer, its remembered id and its duration.
  *
  * Started once, from [de.jeanlucmakiola.clockula.ClockulaApp.onCreate], in the
  * app's `@ApplicationScope` — never driven by a `Ticker`, so an idle home
@@ -58,11 +58,15 @@ class WidgetSync @Inject constructor(
     private val timers: TimerRepository,
     private val stopwatch: StopwatchRepository,
     private val worldClocks: WorldClockRepository,
+    private val quickTile: QuickTileTimer,
 ) {
 
     suspend fun run(): Unit = coroutineScope {
         sync(alarmEngine.upcoming(), NextAlarmWidget(), tiles = listOf(NextAlarmTileService::class.java))
-        sync(timers.timers(), TimerWidget(), QuickTimerWidget(), tiles = listOf(QuickTimerTileService::class.java))
+        sync(timers.timers(), TimerWidget(), QuickTimerWidget())
+        // The tile's own model rather than the timers alone: its duration
+        // (a pick, or a restored backup) and its timer id are part of it too.
+        sync(quickTile.model, tiles = listOf(QuickTimerTileService::class.java))
         // A lap leaves the run untouched, so the lap count is watched too.
         sync(combine(stopwatch.run(), stopwatch.laps()) { run, laps -> run to laps.size }, StopwatchWidget())
         sync(worldClocks.worldClocks(), ClockWidget())

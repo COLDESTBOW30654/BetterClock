@@ -17,36 +17,27 @@ import kotlin.time.Instant
  */
 sealed interface QuickTimerTileModel {
 
-    /** What a tap does now. */
-    val action: QuickTimerTileAction
+    /** Offering to start a timer of [duration]; a tap starts one. */
+    data class AtRest(val duration: Duration) : QuickTimerTileModel
 
-    /** Offering to start a timer of [duration]. */
-    data class AtRest(val duration: Duration) : QuickTimerTileModel {
-        override val action get() = QuickTimerTileAction.START
+    /**
+     * Its timer [timerId] active. A tap resets it — which, for a transient
+     * timer, stops it (or its ring) and deletes it, as the widget's second
+     * tap does.
+     */
+    sealed interface Active : QuickTimerTileModel {
+        val timerId: Long
     }
 
     /** Its timer counting down, due at [endsAt]. */
-    data class Running(val timerId: Long, val endsAt: Instant) : QuickTimerTileModel {
-        override val action get() = QuickTimerTileAction.RESET
-    }
+    data class Running(override val timerId: Long, val endsAt: Instant) : Active
 
     /** Its timer paused with [remaining] left. */
-    data class Paused(val timerId: Long, val remaining: Duration) : QuickTimerTileModel {
-        override val action get() = QuickTimerTileAction.RESET
-    }
+    data class Paused(override val timerId: Long, val remaining: Duration) : Active
 
     /** Its timer ringing. */
-    data class Expired(val timerId: Long) : QuickTimerTileModel {
-        override val action get() = QuickTimerTileAction.RESET
-    }
+    data class Expired(override val timerId: Long) : Active
 }
-
-/**
- * A tap at rest starts; a tap on an active timer resets it — which, for a
- * transient timer, stops it (or its ring) and deletes it, exactly as the
- * widget's second tap does.
- */
-enum class QuickTimerTileAction { START, RESET }
 
 object QuickTimerTilePresenter {
 

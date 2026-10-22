@@ -14,11 +14,10 @@ import kotlin.time.Duration.Companion.seconds
 class QuickTimerTileModelTest {
 
     @Test
-    fun `nothing started is at rest on its duration, and a tap starts`() {
+    fun `nothing started is at rest on its duration`() {
         val model = QuickTimerTilePresenter.present(5.minutes, null, listOf(runningTimerWith(id = 1, left = 1.minutes)), Duration.ZERO, T0)
 
         assertThat(model).isEqualTo(QuickTimerTileModel.AtRest(5.minutes))
-        assertThat(model.action).isEqualTo(QuickTimerTileAction.START)
     }
 
     @Test
@@ -28,23 +27,20 @@ class QuickTimerTileModelTest {
         val model = QuickTimerTilePresenter.present(5.minutes, 2L, timers, Duration.ZERO, T0)
 
         assertThat(model).isEqualTo(QuickTimerTileModel.Running(2L, T0 + 90.seconds))
-        assertThat(model.action).isEqualTo(QuickTimerTileAction.RESET)
     }
 
     @Test
-    fun `paused shows what is left, and a tap resets`() {
+    fun `paused shows what is left`() {
         val model = QuickTimerTilePresenter.present(5.minutes, 1L, listOf(pausedTimer(id = 1, remaining = 2.minutes)), Duration.ZERO, T0)
 
         assertThat(model).isEqualTo(QuickTimerTileModel.Paused(1L, 2.minutes))
-        assertThat(model.action).isEqualTo(QuickTimerTileAction.RESET)
     }
 
     @Test
-    fun `expired is done, and a tap resets`() {
+    fun `expired is done`() {
         val model = QuickTimerTilePresenter.present(5.minutes, 1L, listOf(expiredTimer(id = 1)), Duration.ZERO, T0)
 
         assertThat(model).isEqualTo(QuickTimerTileModel.Expired(1L))
-        assertThat(model.action).isEqualTo(QuickTimerTileAction.RESET)
     }
 
     @Test

@@ -4,6 +4,7 @@ import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.timers.QuickTileStateStore
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.domain.TimerDraft
+import de.jeanlucmakiola.clockula.domain.TimerState
 import de.jeanlucmakiola.clockula.domain.tile.QuickTimerTileModel
 import de.jeanlucmakiola.clockula.domain.tile.QuickTimerTilePresenter
 import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
@@ -55,6 +56,7 @@ class QuickTileTimer @Inject constructor(
     suspend fun onTap(): Unit = mutex.withLock {
         when (val current = model.first()) {
             is QuickTimerTileModel.AtRest -> {
+                dropStrandedTimer()
                 val id = timers.create(TimerDraft(duration = current.duration, deleteAfterUse = true))
                 // Remembered before it starts, so a start that throws, or a
                 // process that dies in between, never leaves a running timer
@@ -63,10 +65,20 @@ class QuickTileTimer @Inject constructor(
                 state.setTimerId(id)
                 engine.start(id)
             }
-            is QuickTimerTileModel.Running -> reset(current.timerId)
-            is QuickTimerTileModel.Paused -> reset(current.timerId)
-            is QuickTimerTileModel.Expired -> reset(current.timerId)
+            is QuickTimerTileModel.Active -> reset(current.timerId)
         }
+    }
+
+    /**
+     * A transient timer the tile created but never got running — a start that
+     * threw, or a process that died in between — would sit idle in the Timers
+     * list for good, since only a reset deletes one and a reset of an idle
+     * timer does nothing. The next tap clears it before making another.
+     */
+    private suspend fun dropStrandedTimer() {
+        val id = state.currentTimerId() ?: return
+        val timer = timers.find(id) ?: return
+        if (timer.deleteAfterUse && timer.state == TimerState.IDLE) engine.delete(id)
     }
 
     private suspend fun reset(timerId: Long) {

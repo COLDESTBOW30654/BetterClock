@@ -75,6 +75,20 @@ class QuickTileTimerTest {
     }
 
     @Test
+    fun `a transient timer it created but never started is cleared by the next tap`(@TempDir tempDir: Path) = runTest {
+        val harness = timerEngineHarness(tempDir)
+        val (tile, state) = harness.quickTile()
+        val stranded = harness.timers.create(TimerDraft(duration = 5.minutes, deleteAfterUse = true))
+        state.setTimerId(stranded)
+
+        tile.onTap()
+
+        val left = harness.timers.timers().first().single()
+        assertThat(left.id).isNotEqualTo(stranded)
+        assertThat(left.state).isEqualTo(TimerState.RUNNING)
+    }
+
+    @Test
     fun `two taps at once start one timer and reset it, never two`(@TempDir tempDir: Path) = runTest {
         val harness = timerEngineHarness(tempDir)
         val (tile, _) = harness.quickTile()
