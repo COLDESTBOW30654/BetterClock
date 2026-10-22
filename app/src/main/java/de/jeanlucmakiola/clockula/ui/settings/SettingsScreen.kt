@@ -385,5 +385,6 @@ private fun selfCheckSummary(problemCount: Int?): String = when {
 internal fun ringtoneSummary(uri: String?): String = when {
     uri == null -> stringResource(R.string.ringtone_device_default)
     Ringtones.isSilent(uri) -> stringResource(R.string.ringtone_silent)
+    Ringtones.isBundled(uri) -> stringResource(R.string.ringtone_timer_expired)
     else -> stringResource(R.string.settings_ringtone_custom)
 }
