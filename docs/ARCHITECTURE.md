@@ -1261,13 +1261,21 @@ the alarm's row for whoever opens the app instead.
   occurrence that a clock moved backwards has put back in the future. A
   repeating alarm's resolution is
   persisted before the skip is armed, so an old skip that has gone by but was
-  never spent cannot absorb the new one.
+  never spent cannot absorb the new one. One window is left open on purpose: a Dismiss
+  whose handling straddles the occurrence by milliseconds, with another
+  reschedule spending the skip before the fire already in flight is handled,
+  can still let that fire ring. Closing it means keeping a skip tombstone apart
+  from the flag, and each attempt to do so opened a worse window elsewhere (a
+  skip switched off or re-armed inside the grace); a dismissed alarm ringing in
+  a millisecond race costs less than either.
 - **No dismiss challenge before the ring**, as in Google Clock. The challenge
   proves you are awake while an alarm sounds; before it, skipping is already one
   unchallenged switch away in the editor. The notification's Dismiss does ask
   for an **unlock** (`setAuthenticationRequired`), so a locked phone cannot be
   talked out of its alarm by whoever picks it up. That flag needs Android 12;
   below it the notice is `VISIBILITY_SECRET`, kept off the secure lock screen.
+  It is local-only, so it is never bridged to a watch, where the unlock would
+  not apply.
 - **Denied notifications** cost the notice and nothing else; the row's chip
   still works. A swipe is recorded as an `id@fireAt` key in a small
   SharedPreferences file through the notification's delete intent, which fires

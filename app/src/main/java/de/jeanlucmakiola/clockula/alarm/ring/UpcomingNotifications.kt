@@ -68,6 +68,8 @@ object UpcomingNotifications {
                 },
             )
             .setOnlyAlertOnce(true)
+            // Not bridged to a watch, where its Dismiss would skip the unlock.
+            .setLocalOnly(true)
             .setSilent(true)
             .setShowWhen(false)
             // Several alarms in the window read in the order they ring.

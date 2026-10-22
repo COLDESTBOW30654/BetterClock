@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The upcoming-alarm notification (#16). The harness starts at 05:00 Berlin, so
@@ -53,7 +54,7 @@ class AlarmEngineUpcomingTest {
 
         assertThat(harness.notifier.upcoming.map { it.alarm.id }).containsExactly(1L, 2L).inOrder()
         // Next: the first notice's alarm, gone by.
-        assertThat(harness.scheduler.upcomingCheck).isEqualTo(sixThirty + AlarmRing.FIRE_GRACE)
+        assertThat(harness.scheduler.upcomingCheck).isEqualTo(sixThirty + AlarmRing.FIRE_GRACE + 1.seconds)
     }
 
     @Test
@@ -72,8 +73,8 @@ class AlarmEngineUpcomingTest {
             assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirtyTomorrow)
             assertThat(harness.notifier.upcoming).isEmpty()
             // Back once the skipped occurrence's grace is over, to spend the skip.
-            assertThat(harness.scheduler.upcomingCheck).isEqualTo(sixThirty + AlarmRing.FIRE_GRACE)
-            harness.wallClock.instant = sixThirty + AlarmRing.FIRE_GRACE
+            assertThat(harness.scheduler.upcomingCheck).isEqualTo(sixThirty + AlarmRing.FIRE_GRACE + 1.seconds)
+            harness.wallClock.instant = sixThirty + AlarmRing.FIRE_GRACE + 1.seconds
             harness.engine.onUpcomingWindow()
             assertThat(harness.alarms.find(1L)!!.skipNextOccurrence).isFalse()
             assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirtyTomorrow)

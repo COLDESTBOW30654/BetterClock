@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.domain.alarm
 import de.jeanlucmakiola.clockula.domain.Alarm
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** One alarm about to ring, offered for dismissal before it does (#16). */
@@ -73,8 +74,11 @@ object UpcomingNotices {
         val openings = upcoming
             .filter { it.source == FireSource.OCCURRENCE }
             .mapNotNull { entry -> entry.nextFire?.let { it - lead } }
-        val closings = notices.map { it.fireAt + fireGrace }
-        val nextCheckAt = (openings + closings + pendingSkips.map { it + fireGrace }).filter { it > now }.minOrNull()
+        // Strictly past the grace: `onFire` still accepts a fire at exactly it.
+        val afterGrace = fireGrace + 1.seconds
+        val closings = notices.map { it.fireAt + afterGrace }
+        val skipsSpent = pendingSkips.map { it + afterGrace }
+        val nextCheckAt = (openings + closings + skipsSpent).filter { it > now }.minOrNull()
         return UpcomingNoticePlan(notices, nextCheckAt)
     }
 }
