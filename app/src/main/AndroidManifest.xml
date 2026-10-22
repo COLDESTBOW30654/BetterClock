@@ -308,12 +308,13 @@
 
         <!-- The same screen saver on demand, from the tabs' overflow menu: an
              app cannot start the system's dream itself. Not exported; it
-             finishes itself once no longer shown. Rotating into a dock or a
-             stand re-lays it out rather than recreating it, which would
-             flash black and reset its brightness. -->
+             finishes itself once no longer shown. Rotating it into a stand,
+             docking it, or the dark-theme schedule firing re-lays it out
+             rather than recreating it, which would flash black and reset its
+             brightness. -->
         <activity
             android:name=".ui.screensaver.ScreenSaverActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density|fontScale|locale|layoutDirection"
             android:exported="false"
             android:theme="@style/Theme.Clockula.ScreenSaver" />
 

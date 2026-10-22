@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.floret.locale.currentLocale
 import java.time.LocalTime
 import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
@@ -26,8 +27,8 @@ internal fun rememberLocalTimeFormatter(): (LocalTime) -> String {
     // The locale can change under a running activity, and the 12/24-hour
     // choice rides the same configuration, so both are re-read with it.
     val configuration = LocalConfiguration.current
-    val formatter = remember(configuration) {
-        val locale = Locale.getDefault(Locale.Category.FORMAT)
+    val locale = currentLocale()
+    val formatter = remember(configuration, locale) {
         DateTimeFormatter.ofPattern(localTimePattern(DateFormat.is24HourFormat(context), locale), locale)
     }
     return remember(formatter) {

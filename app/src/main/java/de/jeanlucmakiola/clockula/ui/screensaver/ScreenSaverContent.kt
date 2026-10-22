@@ -61,7 +61,8 @@ import kotlin.math.roundToInt
  * moves once a minute ([ScreenSaverDrift]) so nothing stays lit in one place.
  * The move is a slow crossfade rather than a slide, as DeskClock's is, and
  * a cut under reduce motion: the old minute fades out where it was as the
- * new one fades in at its new spot.
+ * new one fades in at its new spot. Only a move fades: a new next alarm or
+ * a settings change redraws in place.
  */
 @Composable
 internal fun ScreenSaverContent(state: ScreenSaverUiState, modifier: Modifier = Modifier) {
@@ -76,17 +77,29 @@ internal fun ScreenSaverContent(state: ScreenSaverUiState, modifier: Modifier = 
         // Sized from the screen's shorter side, so the clock is as large in
         // landscape on a bedside dock as it is upright in the hand.
         val side = minOf(maxWidth, maxHeight)
+        // The last frame drawn at each spot, so the outgoing copy keeps its
+        // own minute while it fades. Two are all a crossfade ever shows.
+        val frames = remember { RecentFrames() }
+        frames[state.position] = state
         Crossfade(
-            targetState = state,
+            targetState = state.position,
             animationSpec = if (reduceMotion) snap() else tween(ScreenSaverDefaults.MOVE_MILLIS),
             label = "drift",
-        ) { shown ->
+        ) { position ->
+            val current = position == state.position
+            val shown = if (current) state else frames[position] ?: state
             // The outgoing minute is only a picture while it fades: a screen
             // reader finds one time on screen, never two.
-            val semantics = if (shown == state) Modifier else Modifier.clearAndSetSemantics {}
-            Drifting(shown.position, semantics) { Clock(shown, side) }
+            val semantics = if (current) Modifier else Modifier.clearAndSetSemantics {}
+            Drifting(position, semantics) { Clock(shown, side) }
         }
     }
+}
+
+/** The newest two frames by position; older ones have finished fading. */
+private class RecentFrames : LinkedHashMap<ScreenSaverDrift.Position, ScreenSaverUiState>() {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<ScreenSaverDrift.Position, ScreenSaverUiState>?): Boolean =
+        size > 2
 }
 
 /** Places its one child at [position]'s fractions of the space the child leaves free. */
@@ -221,7 +234,7 @@ private data class TimeParts(val before: String, val marker: String, val after: 
 
 private fun timeParts(time: LocalTime, use24Hour: Boolean, locale: Locale): TimeParts {
     val pattern = localTimePattern(use24Hour, locale)
-    val markerAt = pattern.indexOf('a')
+    val markerAt = markerIndex(pattern)
     if (markerAt < 0) return TimeParts(format(time, pattern, locale), "", "")
     return runCatching {
         TimeParts(
@@ -230,6 +243,18 @@ private fun timeParts(time: LocalTime, use24Hour: Boolean, locale: Locale): Time
             after = format(time, pattern.substring(markerAt + 1), locale),
         )
     }.getOrElse { TimeParts(format(time, pattern, locale), "", "") }
+}
+
+/** Where the pattern's AM/PM field is, skipping quoted literal text; -1 when it has none. */
+private fun markerIndex(pattern: String): Int {
+    var quoted = false
+    pattern.forEachIndexed { index, char ->
+        when {
+            char == '\'' -> quoted = !quoted
+            !quoted && char == 'a' -> return index
+        }
+    }
+    return -1
 }
 
 private fun format(time: LocalTime, pattern: String, locale: Locale): String =
