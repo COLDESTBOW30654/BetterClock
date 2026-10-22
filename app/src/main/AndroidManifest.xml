@@ -444,7 +444,7 @@
              for System UI to bind it, and BIND_QUICK_SETTINGS_TILE — a
              signature permission only System UI holds — keeps anyone else
              from binding it. Both are active tiles: they are redrawn only
-             when the app asks (`tile/TileSync.kt`), never on every panel
+             when the app asks (`widget/WidgetSync.kt`), never on every panel
              open. -->
         <service
             android:name=".tile.NextAlarmTileService"
@@ -478,12 +478,14 @@
 
         <!-- What long-pressing either tile opens: the quick-timer tile's
              duration, or the Alarms tab for the next-alarm one. Exported
-             because System UI starts it, and guarded to that one action, as
-             the widget configurators are to theirs. -->
+             because System UI starts it; it answers that one action and
+             closes on any other. A task of its own, so finishing it returns
+             to wherever the user was, not into an open Clockula. -->
         <activity
             android:name=".ui.tile.TilePreferencesActivity"
             android:exported="true"
             android:excludeFromRecents="true"
+            android:taskAffinity=""
             android:theme="@style/Theme.Clockula">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />

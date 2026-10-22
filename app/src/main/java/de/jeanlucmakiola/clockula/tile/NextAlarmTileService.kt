@@ -28,7 +28,8 @@ import javax.inject.Inject
  * It reads the next-alarm widget's own model ([NextAlarmWidgetPresenter]),
  * so the tile, the widget and the Alarms tab cannot disagree about which
  * alarm is next. The day is always the weekday's name, never "Today": an
- * active tile is redrawn only when an alarm changes (`tile/TileSync.kt`), and
+ * active tile is redrawn only when an alarm changes (`widget/WidgetSync.kt`)
+ * or the clock or zone does (`SystemEventReceiver`), and
  * "Today" would go stale at midnight with nothing to redraw it.
  */
 @AndroidEntryPoint

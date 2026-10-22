@@ -65,7 +65,10 @@ object QuickTimerTilePresenter {
         val active = QuickTimerWidgetPresenter.present(duration, timerId, timers, elapsedRealtime, wallClock).active
             ?: return QuickTimerTileModel.AtRest(duration)
         return when (active.mode) {
-            TimerMode.RUNNING -> QuickTimerTileModel.Running(active.id, wallClock + active.remaining)
+            // The stored end, which the engine re-anchors on a clock change,
+            // rather than one re-derived per read: two clocks read a moment
+            // apart would make every emission a "change".
+            TimerMode.RUNNING -> QuickTimerTileModel.Running(active.id, active.endsAtWallClock ?: (wallClock + active.remaining))
             TimerMode.PAUSED -> QuickTimerTileModel.Paused(active.id, active.remaining)
             TimerMode.EXPIRED -> QuickTimerTileModel.Expired(active.id)
             // Never active, so never reached; at rest is the honest reading.

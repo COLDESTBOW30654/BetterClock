@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.ui.tile
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
+import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,13 +18,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
-import de.jeanlucmakiola.clockula.MainActivity
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.tile.NextAlarmTileService
+import de.jeanlucmakiola.clockula.tile.QuickTimerTileService
+import de.jeanlucmakiola.clockula.tile.requestTileUpdate
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 import de.jeanlucmakiola.clockula.ui.widget.config.QuickTimerPicker
+import de.jeanlucmakiola.clockula.ui.widget.openAppIntent
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.isDark
 import kotlinx.coroutines.NonCancellable
@@ -53,17 +56,19 @@ class TilePreferencesActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Exported for System UI, so anything else that starts it explicitly
+        // is turned away rather than shown a settings screen.
+        if (intent?.action != TileService.ACTION_QS_TILE_PREFERENCES) {
+            finish()
+            return
+        }
         // Guarded like `MainActivity.requestFrom`: this activity is exported,
         // and reading an extra unparcels the whole bundle.
         val tile = runCatching {
             IntentCompat.getParcelableExtra(intent, Intent.EXTRA_COMPONENT_NAME, ComponentName::class.java)
         }.getOrNull()
         if (tile?.className == NextAlarmTileService::class.java.name) {
-            startActivity(
-                Intent(this, MainActivity::class.java)
-                    .setAction(AlarmIntents.ACTION_SHOW_ALARMS)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            )
+            startActivity(openAppIntent(this, AlarmIntents.ACTION_SHOW_ALARMS))
             finish()
             return
         }
@@ -93,6 +98,8 @@ class TilePreferencesActivity : ComponentActivity() {
         saving = true
         lifecycleScope.launch {
             withContext(NonCancellable) { settingsPrefs.setQuickTileDuration(duration) }
+            // The one write to the tile's state that `WidgetSync` doesn't watch.
+            requestTileUpdate(this@TilePreferencesActivity, QuickTimerTileService::class.java)
             finish()
         }
     }

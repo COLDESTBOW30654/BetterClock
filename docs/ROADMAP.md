@@ -615,7 +615,7 @@ Deferred deliberately, in rough priority order:
   tab (after an unlock, on a locked device); "Quick timer" is the quick-timer
   widget's twin, with its own duration (long-press to choose; in the backup),
   and works on a locked device as the timer notification does. Both are active
-  tiles, redrawn by `TileSync` on a write rather than bound on every panel
+  tiles, redrawn by `WidgetSync` on a write rather than bound on every panel
   open. No new permission.
 - **Bedtime / sleep schedule**: wind-down and wake, with DND handoff. A feature
   in its own right, realistically v2.

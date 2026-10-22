@@ -1,11 +1,15 @@
 package de.jeanlucmakiola.clockula.widget
 
 import android.content.Context
+import android.service.quicksettings.TileService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.data.stopwatch.StopwatchRepository
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockRepository
+import de.jeanlucmakiola.clockula.tile.NextAlarmTileService
+import de.jeanlucmakiola.clockula.tile.QuickTimerTileService
+import de.jeanlucmakiola.clockula.tile.requestTileUpdate
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
@@ -35,9 +39,17 @@ import kotlin.time.Duration.Companion.milliseconds
  * (`widget/QuickTimerWidget.kt`). The analog clock reads none of them; its
  * date is kept current by [MidnightRefresh].
  *
+ * The two Quick Settings tiles (#26) ride the same collectors: both are
+ * *active* tiles, so nothing redraws them outside a click unless the app asks
+ * the system to bind them, which is what a change here does. The quick-timer
+ * tile follows the timers, as the quick-timer widget does; its duration is
+ * written only by `ui/tile/TilePreferencesActivity.kt`, which asks for its
+ * own redraw.
+ *
  * Started once, from [de.jeanlucmakiola.clockula.ClockulaApp.onCreate], in the
  * app's `@ApplicationScope` — never driven by a `Ticker`, so an idle home
- * screen costs nothing between writes.
+ * screen costs nothing between writes. Every process start emits once, which
+ * is also the tiles' redraw after a reboot or a process death.
  */
 @Singleton
 class WidgetSync @Inject constructor(
@@ -49,21 +61,28 @@ class WidgetSync @Inject constructor(
 ) {
 
     suspend fun run(): Unit = coroutineScope {
-        sync(alarmEngine.upcoming(), NextAlarmWidget())
-        sync(timers.timers(), TimerWidget(), QuickTimerWidget())
+        sync(alarmEngine.upcoming(), NextAlarmWidget(), tiles = listOf(NextAlarmTileService::class.java))
+        sync(timers.timers(), TimerWidget(), QuickTimerWidget(), tiles = listOf(QuickTimerTileService::class.java))
         // A lap leaves the run untouched, so the lap count is watched too.
         sync(combine(stopwatch.run(), stopwatch.laps()) { run, laps -> run to laps.size }, StopwatchWidget())
         sync(worldClocks.worldClocks(), ClockWidget())
     }
 
     @OptIn(FlowPreview::class)
-    private fun CoroutineScope.sync(source: Flow<*>, vararg widgets: GlanceAppWidget) = launch {
+    private fun CoroutineScope.sync(
+        source: Flow<*>,
+        vararg widgets: GlanceAppWidget,
+        tiles: List<Class<out TileService>> = emptyList(),
+    ) = launch {
         source
             .distinctUntilChanged()
             // A burst of writes (an import's replace-all, a reorder) collapses
             // to one redraw rather than one per row.
             .debounce(DEBOUNCE)
-            .collect { widgets.forEach { it.updateAll(context) } }
+            .collect {
+                tiles.forEach { requestTileUpdate(context, it) }
+                widgets.forEach { it.updateAll(context) }
+            }
     }
 
     private companion object {

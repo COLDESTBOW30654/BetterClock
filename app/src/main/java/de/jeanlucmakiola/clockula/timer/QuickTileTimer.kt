@@ -21,9 +21,9 @@ import javax.inject.Singleton
  * Android type in sight: `tile/QuickTimerTileService.kt` only renders [model]
  * and forwards the click here.
  *
- * At rest a tap creates a transient timer at the tile's duration and starts
- * it — the same two steps as `QuickTimerReceiver` and the Timers screen's
- * quick start — and remembers its id. On an active timer a tap resets it,
+ * At rest a tap creates a transient timer at the tile's duration, remembers
+ * its id and starts it — the same create-then-start as `QuickTimerReceiver`
+ * and the Timers screen's quick start. On an active timer a tap resets it,
  * which for a transient timer means stop (or stop ringing) and delete, so the
  * tile is at rest again: the widget's second tap. Everything goes through the
  * [TimerEngine], so the AlarmManager slot and the foreground service follow
@@ -56,8 +56,12 @@ class QuickTileTimer @Inject constructor(
         when (val current = model.first()) {
             is QuickTimerTileModel.AtRest -> {
                 val id = timers.create(TimerDraft(duration = current.duration, deleteAfterUse = true))
-                engine.start(id)
+                // Remembered before it starts, so a start that throws, or a
+                // process that dies in between, never leaves a running timer
+                // the tile can neither see nor stop. It also makes the start
+                // the last write, the one `WidgetSync` redraws the tile on.
                 state.setTimerId(id)
+                engine.start(id)
             }
             is QuickTimerTileModel.Running -> reset(current.timerId)
             is QuickTimerTileModel.Paused -> reset(current.timerId)

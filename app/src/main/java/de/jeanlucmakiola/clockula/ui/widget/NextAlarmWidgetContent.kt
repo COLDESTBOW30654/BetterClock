@@ -2,7 +2,6 @@ package de.jeanlucmakiola.clockula.ui.widget
 
 import android.content.Context
 import android.content.Intent
-import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
@@ -21,10 +20,9 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
+import de.jeanlucmakiola.clockula.ui.common.localTimeFormatter
 import de.jeanlucmakiola.clockula.domain.widget.NextAlarmWidgetModel
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
 import de.jeanlucmakiola.clockula.widget.di.WidgetEntryPoint
@@ -127,15 +125,8 @@ fun NextAlarmWidgetContent(model: NextAlarmWidgetModel) {
 
 private fun showAlarmsIntent(context: Context): Intent = openAppIntent(context, AlarmIntents.ACTION_SHOW_ALARMS)
 
-private fun timeLabel(context: Context, model: NextAlarmWidgetModel): String {
-    val time = LocalTime.of(model.hour, model.minute)
-    val formatter = if (DateFormat.is24HourFormat(context)) {
-        DateTimeFormatter.ofPattern("HH:mm")
-    } else {
-        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-    }
-    return formatter.format(time)
-}
+private fun timeLabel(context: Context, model: NextAlarmWidgetModel): String =
+    localTimeFormatter(context).format(LocalTime.of(model.hour, model.minute))
 
 private fun dayLabel(context: Context, model: NextAlarmWidgetModel): String = when {
     model.isToday -> context.getString(R.string.widget_next_alarm_today)
