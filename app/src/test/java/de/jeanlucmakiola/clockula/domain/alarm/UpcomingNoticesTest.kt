@@ -103,7 +103,7 @@ class UpcomingNoticesTest {
         )
 
         // So the skip is spent then, not at tomorrow's window.
-        assertThat(plan.nextCheckAt).isEqualTo(skipped)
+        assertThat(plan.nextCheckAt).isEqualTo(skipped + AlarmRing.FIRE_GRACE)
     }
 
     @Test

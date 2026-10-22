@@ -1239,11 +1239,11 @@ the alarm's row for whoever opens the app instead.
   `rescheduleLocked`, so that is where the notices are synced and the third
   slot is armed for the earliest window still to open, *after* the real
   registration. The check also wakes once a noticed occurrence's fire grace has
-  run out (so a notice cannot outlive a fire that came late; waiting out the
-  grace keeps it from racing that fire) and at an armed skip's occurrence (so a
-  skip dismissed in advance is spent on time, and the list stops saying
-  "skipping next" about an occurrence already gone; nothing is registered to
-  fire then, so there is nothing to race). The sync is wrapped so a notification failure costs nothing,
+  run out (so a notice cannot outlive a fire that came late) and once an armed
+  skip's has (so a skip dismissed in advance is spent on time, and the list
+  stops saying "skipping next" about an occurrence already gone). Both wait out
+  the grace rather than land on the occurrence itself: a fire for it still in
+  flight is refused as too late by then, so the check never races it. The sync is wrapped so a notification failure costs nothing,
   and on the fire path it is deferred until the ring has started, so its binder
   calls never stand between the fire and the sound. The check's receiver just
   calls `onUpcomingWindow()`, which is `reschedule()`.

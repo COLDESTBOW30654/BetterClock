@@ -71,9 +71,9 @@ class AlarmEngineUpcomingTest {
             assertThat(alarm.skipNextOccurrence).isTrue()
             assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirtyTomorrow)
             assertThat(harness.notifier.upcoming).isEmpty()
-            // Back at the skipped occurrence, to spend the skip.
-            assertThat(harness.scheduler.upcomingCheck).isEqualTo(sixThirty)
-            harness.wallClock.instant = sixThirty
+            // Back once the skipped occurrence's grace is over, to spend the skip.
+            assertThat(harness.scheduler.upcomingCheck).isEqualTo(sixThirty + AlarmRing.FIRE_GRACE)
+            harness.wallClock.instant = sixThirty + AlarmRing.FIRE_GRACE
             harness.engine.onUpcomingWindow()
             assertThat(harness.alarms.find(1L)!!.skipNextOccurrence).isFalse()
             assertThat(harness.scheduler.next?.fireAt).isEqualTo(sixThirtyTomorrow)
