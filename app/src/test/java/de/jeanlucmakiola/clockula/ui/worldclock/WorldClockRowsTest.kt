@@ -265,4 +265,11 @@ class WorldClockRowsTest {
         assertThat(local.name).isEqualTo("GMT+9")
         assertThat(local.offset).isEqualTo(OffsetLabel.Ahead(8, 0))
     }
+
+    @Test
+    fun `a home that follows a device set by UTC offset is named by its real offset`() {
+        val home = WorldClockRows.home(ZoneId.of("Etc/GMT-9"), T0, entries, emptyMap())
+
+        assertThat(home.city).isEqualTo("GMT+9")
+    }
 }
