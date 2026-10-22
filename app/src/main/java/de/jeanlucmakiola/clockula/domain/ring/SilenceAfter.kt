@@ -36,7 +36,7 @@ object SilenceAfter {
      */
     val WAKE_LOCK_TIMEOUT: Duration = HARD_STOP + 5.minutes
 
-    /** Every value [sanitise] lets through: [NEVER], or that many minutes up to the hard stop. */
+    /** The range a stored value is measured against: below it is corrupt, and [sanitise] stores the hard stop itself as [NEVER]. */
     val MINUTES: IntRange = NEVER..HARD_STOP_MINUTES
 
     /** The choices the pickers offer, in order: Google Clock's, so nothing here surprises. */
