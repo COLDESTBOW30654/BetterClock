@@ -157,7 +157,7 @@ since local midnight, `days` is the same 7-bit mask as an alarm's
 reminder. A file without `bedtime` (any file written before it existed)
 restores bedtime as off with the default schedule. Like the other settings it
 is clamped rather than rejected: times into a day, the reminder into 0–120
-minutes. The id of the Do Not Disturb rule a device created is not part of it;
+minutes, and a `days` of 0 (which the screen never allows) into every night. The id of the Do Not Disturb rule a device created is not part of it;
 the importing device creates its own (`docs/ARCHITECTURE.md` §18).
 
 Field names mirror `ClockPrefs`'/`SettingsPrefs`' own on-disk keys. Older

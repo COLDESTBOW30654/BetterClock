@@ -602,7 +602,7 @@ Four slices:
 | Stopwatch run record (M2) | `stopwatch_state`, `stopwatch_started_elapsed_millis`, `stopwatch_accumulated_millis`, `stopwatch_last_lap_cumulative_millis` (M7 is the first caller of the last, for the in-progress lap's split) | `StopwatchPrefs`, behind `StopwatchStateStore` |
 | System facts (M3) | `last_boot_id` | `SystemPrefs`, behind `BootStateStore`, the persisted half of the reboot gate |
 | Timers (M6) | `timer_presets`, `timer_ring_sounding_since_millis` | `TimerPrefs`: the presets surfaced as `SettingsPrefs.timerPresets`, the ring session's anchor behind `TimerRingStateStore` |
-| Bedtime (issue #1) | `bedtime_enabled`, `bedtime_start_minutes`, `bedtime_wake_minutes`, `bedtime_days`, `bedtime_reminder_minutes`, `bedtime_effect_grayscale`, `bedtime_effect_dim_wallpaper`, `bedtime_effect_dark_theme`, `bedtime_effect_hide_aod` | `BedtimePrefs`, surfaced as `SettingsPrefs.bedtime: Flow<BedtimeSettings>` and written as one record by `BedtimeEngine` only. Times clamp into a day, the reminder into 0–120 minutes, the days through `RepeatDays.fromMask`. The system rule's id is **not** stored (§18) |
+| Bedtime (issue #1) | `bedtime_enabled`, `bedtime_start_minutes`, `bedtime_wake_minutes`, `bedtime_days`, `bedtime_reminder_minutes`, `bedtime_effect_grayscale`, `bedtime_effect_dim_wallpaper`, `bedtime_effect_dark_theme`, `bedtime_effect_hide_aod`, `bedtime_applied_active` | `BedtimePrefs`, surfaced as `SettingsPrefs.bedtime: Flow<BedtimeSettings>` and written as one record by `BedtimeEngine` only. Times clamp into a day, the reminder into 0–120 minutes, the days through `RepeatDays.fromMask`. The system rule's id is **not** stored (§18) |
 
 The stopwatch's *run* is a single record, so it lives in DataStore rather than
 as a one-row table (`PLAN.md` §5); its *laps* are a list, so they live in Room.
@@ -2726,9 +2726,11 @@ automatic zen rule of its own:
 
 A rule needs an owner `ConditionProviderService` or a configuration activity.
 Clockula uses `MainActivity` as the configuration activity: it is already
-exported, so no new component is exposed, and when Settings sends it
-`NotificationManager.ACTION_AUTOMATIC_ZEN_RULE` the shell opens the bedtime
-screen (`ShellRequest.OpenBedtime`). There is no condition provider service:
+exported, so no new component is exposed. Settings opens it with the explicit
+component, the rule id in `NotificationManager.EXTRA_AUTOMATIC_RULE_ID` /
+`ConditionProviderService.EXTRA_RULE_ID`, and **no action**, so the presence of
+either extra is what makes the shell open the bedtime screen
+(`ShellRequest.OpenBedtime`). There is no condition provider service:
 Clockula reports the rule's state itself with `setAutomaticZenRuleState`.
 
 The two modes coexist. A Pixel user who also uses Wellbeing's Bedtime sees two
@@ -2740,9 +2742,12 @@ The rule's `ZenPolicy` sets exactly two things, `allowAlarms(true)` and
 `allowMedia(true)` (a sleep sound keeps playing), and leaves every other field
 unset, so calls, messages and the rest follow the device's own Do Not Disturb
 defaults. Clockula's alarms and timers play with `USAGE_ALARM`, so the
-exemption applies. A user who later edits the mode in Settings and blocks alarms
-there has made that choice in the system's own UI; Android 15 keeps a user's
-edits over an app's updates, and Clockula does not fight them. The self-check
+exemption applies. The rule is only rewritten when a field it carries changes
+(the times, the effects, the switch; not the reminder), and a rewrite reuses
+the rule's existing policy as long as that still allows alarms, so a user's
+"who may interrupt" edits in Settings survive on Android 10 to 14 as well
+(Android 15 keeps a user's edits over an app's updates by itself). An edit
+that blocked alarms is the one thing a rewrite puts back. The self-check
 (M10's `SelfCheck`) still reports total silence as a problem whatever caused it.
 
 ### The engine
@@ -2771,14 +2776,27 @@ reminder and the next window's start.
 
 | Entry point | Called from | What it does |
 |---|---|---|
-| `update(transform)` | the bedtime screen | stores the settings, rewrites the rule from them, sets the mode to what the schedule says now (on at 23:30 for a 23:00 bedtime starts it at once), arms the slot. Off removes the rule, which ends the mode, cancels the slot and clears the reminder |
-| `onSlotFired()` | `BedtimeReceiver` | a reminder fire posts the reminder and **leaves the mode alone**; any other fire sets the mode on or off. Then arms the next event |
-| `resync(refreshRule)` | `SystemEventReceiver` (boot, app update, clock or zone change, exact-alarm permission), Do Not Disturb access changing, a backup restore | creates the rule if it is missing, sets the mode, arms the slot |
-| `rearm()` | `ClockulaApp.onCreate` | arms the slot only. A force stop clears it, but a launch is not a bedtime event, so a mode the user switched by hand stays as it is |
+| `update(transform)` | the bedtime screen | stores the settings, rewrites the rule if a field it carries changed, sets the mode to what the schedule says now (on at 23:30 for a 23:00 bedtime starts it at once), arms the slot. Off removes the rule, which ends the mode, cancels the slot and clears the reminder |
+| `onSlotFired()` | `BedtimeReceiver` | follows any boundary crossed, posts a due reminder, arms the next event. A reminder fire alone crosses no boundary, so it leaves a mode switched on by hand alone |
+| `resync()` | `ClockulaApp.onCreate` (a force stop clears the slot), `SystemEventReceiver` (boot, app update, clock or zone change, exact-alarm permission) | creates the rule if it is missing, follows any boundary crossed, arms the slot |
+| `resync(refreshRule = true)` | Do Not Disturb access changing (the screen's `ON_RESUME` check and the broadcast), a backup restore | the same, but also rewrites the rule and re-asserts the mode's state |
+
+"Follows any boundary crossed" is the one rule that lets a hand-switched mode
+coexist with a schedule. The last state Clockula set is persisted
+(`bedtime_applied_active`, device state, not in the JSON backup), and a pass
+that is not an edit switches the mode only when the schedule now says
+something different. A launch in the afternoon leaves a mode the user turned
+on alone; a launch after a force stop that slept through the wake-up time
+turns it off. Each pass reads the clock **once**, so the mode's state and the
+next slot always agree about which side of a boundary "now" is on. A posted
+reminder is withdrawn by any pass once no coming bedtime is due within its
+lead, so moving the schedule away from it does not leave a stale one.
 
 Every bedtime call on a shared path runs **after** the alarm, timer and
-stopwatch passes and inside `runCatching`, so nothing bedtime does can delay
-or break them.
+stopwatch passes and inside `runCatching` (in `SystemEventReceiver`, in its
+`finally`, so a failure up there does not cost bedtime its pass either), so
+nothing bedtime does can delay or break them. `BedtimeReceiver` and the
+screen guard their calls too.
 
 ### No stored rule id
 
@@ -2806,7 +2824,8 @@ Turning bedtime off removes the rule cleanly.
 ### Backup
 
 The settings travel in the backup's `settings.bedtime` object
-(`docs/BACKUP.md`); a file from before issue #1 restores bedtime as off.
+(`docs/BACKUP.md`); a file from before issue #1 restores bedtime as off, and
+one with no nights at all restores every night.
 `BackupEngine.import` resyncs the engine after the replace, or after rolling
 it back.
 

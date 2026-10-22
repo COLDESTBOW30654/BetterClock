@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.data.backup
 
+import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -87,13 +88,16 @@ data class SettingsDto(
  */
 @Serializable
 data class BedtimeDto(
-    val enabled: Boolean = false,
-    @SerialName("bedtime_minutes") val bedtimeMinutes: Int = 22 * 60 + 30,
-    @SerialName("wake_minutes") val wakeMinutes: Int = 7 * 60,
-    val days: Int = 0b111_1111,
-    @SerialName("reminder_minutes") val reminderMinutes: Int = 0,
-    val grayscale: Boolean = true,
-    @SerialName("dim_wallpaper") val dimWallpaper: Boolean = true,
-    @SerialName("dark_theme") val darkTheme: Boolean = true,
-    @SerialName("hide_always_on_display") val hideAlwaysOnDisplay: Boolean = false,
+    val enabled: Boolean = DEFAULT_BEDTIME.enabled,
+    @SerialName("bedtime_minutes") val bedtimeMinutes: Int = DEFAULT_BEDTIME.bedtime.minutesOfDay,
+    @SerialName("wake_minutes") val wakeMinutes: Int = DEFAULT_BEDTIME.wakeTime.minutesOfDay,
+    val days: Int = DEFAULT_BEDTIME.days.mask,
+    @SerialName("reminder_minutes") val reminderMinutes: Int = DEFAULT_BEDTIME.reminderMinutes,
+    val grayscale: Boolean = DEFAULT_BEDTIME.effects.grayscale,
+    @SerialName("dim_wallpaper") val dimWallpaper: Boolean = DEFAULT_BEDTIME.effects.dimWallpaper,
+    @SerialName("dark_theme") val darkTheme: Boolean = DEFAULT_BEDTIME.effects.darkTheme,
+    @SerialName("hide_always_on_display") val hideAlwaysOnDisplay: Boolean = DEFAULT_BEDTIME.effects.hideAlwaysOnDisplay,
 )
+
+/** A missing field restores what a fresh install has. */
+private val DEFAULT_BEDTIME = BedtimeSettings()

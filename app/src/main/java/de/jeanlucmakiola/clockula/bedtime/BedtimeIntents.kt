@@ -11,12 +11,17 @@ object BedtimeIntents {
     const val ACTION_SHOW_BEDTIME: String = "de.jeanlucmakiola.clockula.action.SHOW_BEDTIME"
 
     /**
-     * `NotificationManager.ACTION_AUTOMATIC_ZEN_RULE`: what Settings sends the
-     * rule's configuration activity (`MainActivity`) when the user taps
-     * "Clockula" on the mode's page. Spelled out so the shell's pure routing
-     * table needs no Android import.
+     * The extras Settings puts on the rule's configuration activity
+     * (`MainActivity`) when the user taps "Clockula" on the mode's page:
+     * `NotificationManager.EXTRA_AUTOMATIC_RULE_ID` and
+     * `ConditionProviderService.EXTRA_RULE_ID`. Settings sends no action with
+     * them, only the explicit component, so their presence is the signal.
+     * Spelled out so the shell's pure routing table needs no Android import.
      */
-    const val ACTION_AUTOMATIC_ZEN_RULE: String = "android.app.action.AUTOMATIC_ZEN_RULE"
+    val ZEN_RULE_EXTRAS: List<String> = listOf(
+        "android.app.extra.AUTOMATIC_RULE_ID",
+        "android.service.notification.extra.RULE_ID",
+    )
 
     /**
      * Apart from every alarm and timer request code, although the explicit

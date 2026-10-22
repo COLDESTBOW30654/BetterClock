@@ -36,10 +36,14 @@ class BedtimeReceiver : HiltBroadcastReceiver() {
         val pendingResult = goAsync()
         scope.launch {
             try {
-                when (action) {
-                    BedtimeIntents.ACTION_SLOT -> engine.onSlotFired()
-                    NotificationManager.ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED ->
-                        engine.resync(refreshRule = true)
+                // Guarded: a platform refusal here must not crash the process,
+                // which is the process an alarm may be about to ring in.
+                runCatching {
+                    when (action) {
+                        BedtimeIntents.ACTION_SLOT -> engine.onSlotFired()
+                        NotificationManager.ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED ->
+                            engine.resync(refreshRule = true)
+                    }
                 }
             } finally {
                 pendingResult.finish()

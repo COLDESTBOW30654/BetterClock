@@ -34,7 +34,7 @@ import javax.inject.Singleton
  * media, for a sleep sound) and leaves everything else to the device's own Do
  * Not Disturb defaults. A rule needs an owner service or a configuration
  * activity; [MainActivity] is the latter, and it opens the bedtime screen when
- * Settings sends `ACTION_AUTOMATIC_ZEN_RULE`. It is already exported, so no new
+ * Settings opens it for the rule. It is already exported, so no new
  * component is exposed for this.
  *
  * Nothing is stored about the rule. [NotificationManager.getAutomaticZenRules]
@@ -70,9 +70,14 @@ class AndroidBedtimeMode @Inject constructor(
             if (existing == null) {
                 manager.addAutomaticZenRule(rule(settings, enabled = true))
             } else if (refresh) {
-                // Keeps the user's own on/off switch for the rule in Settings: a
-                // change on Clockula's screen must not re-enable a rule they disabled.
-                manager.updateAutomaticZenRule(existing.key, rule(settings, enabled = existing.value.isEnabled))
+                // Keeps what the user set for the rule in Settings: its on/off
+                // switch (a change here must not re-enable a rule they
+                // disabled) and who may interrupt, which Android 10 to 14
+                // would otherwise overwrite. Android 15 keeps both itself.
+                manager.updateAutomaticZenRule(
+                    existing.key,
+                    rule(settings, enabled = existing.value.isEnabled, kept = existing.value.zenPolicy),
+                )
             }
         }
     }
@@ -104,13 +109,19 @@ class AndroidBedtimeMode @Inject constructor(
     private fun ownRules(): Map<String, AutomaticZenRule> =
         manager.automaticZenRules.filterValues { it.conditionId == conditionId }
 
-    private fun rule(settings: BedtimeSettings, enabled: Boolean): AutomaticZenRule {
+    /**
+     * [kept] is the existing rule's policy, reused as long as it lets alarms
+     * through: a user's edit in Settings survives, and an edit that blocked
+     * alarms is the one thing replaced.
+     */
+    private fun rule(settings: BedtimeSettings, enabled: Boolean, kept: ZenPolicy? = null): AutomaticZenRule {
         val name = context.getString(R.string.bedtime_mode_name)
         val configuration = ComponentName(context, MainActivity::class.java)
-        val policy = ZenPolicy.Builder()
-            .allowAlarms(true)
-            .allowMedia(true)
-            .build()
+        val policy = kept?.takeIf { it.priorityCategoryAlarms == ZenPolicy.STATE_ALLOW }
+            ?: ZenPolicy.Builder()
+                .allowAlarms(true)
+                .allowMedia(true)
+                .build()
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             modeRule(name, configuration, policy, settings, enabled)
         } else {

@@ -163,16 +163,56 @@ class BedtimeEngineTest {
     }
 
     @Test
-    fun `rearming touches the slot and not the mode`(@TempDir tempDir: Path) = runTest {
+    fun `a resync with no boundary crossed leaves a hand-switched mode alone`(@TempDir tempDir: Path) = runTest {
         val h = harness(tempDir)
         h.engine.update(nightly)
+        // Switched on by hand in the afternoon, then the slot lost to a force stop.
         h.mode.on = true
         h.scheduler.cancel()
 
-        h.engine.rearm()
+        h.engine.resync()
 
         assertThat(h.mode.on).isTrue()
         assertThat(h.scheduler.armedAt).isEqualTo(offsetInstant("2026-06-10T23:00+02:00"))
+    }
+
+    @Test
+    fun `a reminder fire that also ends a window turns the mode off`(@TempDir tempDir: Path) = runTest {
+        // A 23.5-hour window whose end falls inside the next one's reminder lead.
+        val h = harness(tempDir, now = instantAt(BERLIN, "2026-06-10T08:00"))
+        h.engine.update {
+            it.copy(enabled = true, bedtime = TimeOfDay(7, 30), wakeTime = TimeOfDay(7, 0), reminderMinutes = 30)
+        }
+        assertThat(h.mode.on).isTrue()
+
+        h.wallClock.instant = instantAt(BERLIN, "2026-06-11T07:00")
+        h.engine.onSlotFired()
+
+        assertThat(h.mode.on).isFalse()
+        assertThat(h.notifier.reminders).hasSize(1)
+    }
+
+    @Test
+    fun `a reminder the schedule moved away from is withdrawn`(@TempDir tempDir: Path) = runTest {
+        val h = harness(tempDir)
+        h.engine.update { nightly(it).copy(reminderMinutes = 30) }
+        h.wallClock.instant = instantAt(BERLIN, "2026-06-10T22:30")
+        h.engine.onSlotFired()
+        assertThat(h.notifier.showing).isTrue()
+
+        h.engine.update { it.copy(bedtime = TimeOfDay(23, 59)) }
+
+        assertThat(h.notifier.showing).isFalse()
+    }
+
+    @Test
+    fun `changing only the reminder does not rewrite the rule`(@TempDir tempDir: Path) = runTest {
+        val h = harness(tempDir)
+        h.engine.update(nightly)
+
+        h.engine.update { it.copy(reminderMinutes = 45) }
+
+        assertThat(h.mode.refreshes).isEqualTo(0)
     }
 
     @Test

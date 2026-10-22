@@ -8,6 +8,7 @@ import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -41,50 +42,41 @@ class BedtimeEngine @Inject constructor(
 
     /**
      * A change made on the bedtime screen: stored, then applied at once. The
-     * rule is rewritten from the new settings, and the mode is switched to
-     * what the new schedule says now, so turning bedtime on at 23:30 for a
-     * 23:00 bedtime starts it straight away.
+     * rule is rewritten when a field it carries changed, and the mode is
+     * switched to what the new schedule says now, so turning bedtime on at
+     * 23:30 for a 23:00 bedtime starts it straight away.
      */
     suspend fun update(transform: (BedtimeSettings) -> BedtimeSettings) = lock.withLock {
-        val updated = transform(settings.currentBedtime())
+        val previous = settings.currentBedtime()
+        val updated = transform(previous)
         settings.setBedtime(updated)
-        apply(updated, refreshRule = true)
+        apply(updated, refreshRule = previous.ruleFields() != updated.ruleFields(), force = true)
     }
 
     /**
-     * Everything that can invalidate the slot or the rule: a reboot, an app
-     * update, a clock or zone change, a backup restore, and Do Not Disturb
-     * access being granted or revoked.
+     * Everything that can invalidate the slot or the rule: app launch (a
+     * force stop clears the slot), a reboot, an app update, a clock or zone
+     * change, a backup restore, and Do Not Disturb access changing. The mode
+     * is only switched when the schedule crossed a boundary since Clockula
+     * last switched it, so a mode the user turned on or off by hand stays
+     * that way until the next bedtime or wake-up. [refreshRule] also rewrites
+     * the rule and re-asserts the mode's state.
      */
     suspend fun resync(refreshRule: Boolean = false) = lock.withLock {
-        apply(settings.currentBedtime(), refreshRule = refreshRule)
+        apply(settings.currentBedtime(), refreshRule = refreshRule, force = refreshRule)
     }
 
     /**
-     * App launch: re-arm the slot only. AlarmManager forgets it on a force
-     * stop, but the mode's state is left alone here — a launch is not a
-     * bedtime event, and a mode the user switched on or off by hand should
-     * stay that way until the next one.
-     */
-    suspend fun rearm() = lock.withLock {
-        schedule(settings.currentBedtime())
-    }
-
-    /**
-     * The slot arriving. A reminder fire posts the reminder and leaves the
-     * mode alone; any other fire switches the mode to what the schedule says
-     * now. Either way the next event is armed.
+     * The slot arriving: the mode follows any boundary crossed, a due
+     * reminder is posted, and the next event is armed. A reminder fire alone
+     * crosses no boundary, so it leaves the mode as it is.
      */
     suspend fun onSlotFired() = lock.withLock {
         val current = settings.currentBedtime()
         val now = wallClock.now()
-        val zone = zones.current()
-        val reminderFor = BedtimeSchedule.dueReminder(current, now, zone)
-        if (reminderFor != null) {
-            notifier.showReminder(reminderFor.start, current.reminderMinutes)
-            schedule(current)
-        } else {
-            apply(current, refreshRule = false)
+        apply(current, refreshRule = false, force = false, now = now)
+        BedtimeSchedule.dueReminder(current, now, zones.current())?.let { window ->
+            notifier.showReminder(window.start, current.reminderMinutes)
         }
     }
 
@@ -95,7 +87,17 @@ class BedtimeEngine @Inject constructor(
 
     fun ruleId(): String? = mode.ruleId()
 
-    private fun apply(current: BedtimeSettings, refreshRule: Boolean) {
+    /**
+     * One pass, over one reading of the clock: the mode's state and the next
+     * slot must agree about which side of a boundary "now" is on.
+     */
+    private suspend fun apply(
+        current: BedtimeSettings,
+        refreshRule: Boolean,
+        force: Boolean,
+        now: Instant = wallClock.now(),
+    ) {
+        val zone = zones.current()
         if (!current.enabled) {
             scheduler.cancel()
             notifier.cancelReminder()
@@ -103,20 +105,24 @@ class BedtimeEngine @Inject constructor(
             // is nothing Clockula may remove; revoking access in Settings
             // already removed the rule.
             if (mode.hasAccess()) mode.uninstall()
+            settings.setBedtimeAppliedActive(false)
             return
         }
-        val now = wallClock.now()
-        val active = BedtimeSchedule.activeWindow(current, now, zones.current()) != null
-        if (active) notifier.cancelReminder()
+        val active = BedtimeSchedule.activeWindow(current, now, zone) != null
+        // A reminder that no longer points at a coming bedtime (it started,
+        // or the schedule changed under it) is stale.
+        if (BedtimeSchedule.dueReminder(current, now, zone) == null) notifier.cancelReminder()
         if (mode.hasAccess()) {
             mode.install(current, refresh = refreshRule)
-            mode.setActive(active)
+            if (force || active != settings.bedtimeAppliedActive()) {
+                mode.setActive(active)
+                settings.setBedtimeAppliedActive(active)
+            }
         }
-        schedule(current)
-    }
-
-    private fun schedule(current: BedtimeSettings) {
-        val next = BedtimeSchedule.nextEvent(current, wallClock.now(), zones.current())
+        val next = BedtimeSchedule.nextEvent(current, now, zone)
         if (next == null) scheduler.cancel() else scheduler.schedule(next)
     }
+
+    /** What the system rule is built from; the reminder is not part of it. */
+    private fun BedtimeSettings.ruleFields() = listOf(enabled, bedtime, wakeTime, effects)
 }

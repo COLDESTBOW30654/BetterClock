@@ -87,9 +87,9 @@ class ClockulaApp : Application() {
             // run, leaving it paused at what it banked (M7 D17).
             stopwatchEngine.onBootCompleted()
             // Last and guarded, like every bedtime call on a shared path: a
-            // force stop clears its AlarmManager slot too, so the slot is
-            // re-armed here. The mode's own state is left as it is.
-            runCatching { bedtimeEngine.rearm() }
+            // force stop clears its AlarmManager slot too, and may have slept
+            // through a bedtime or wake-up, so both are caught up here.
+            runCatching { bedtimeEngine.resync() }
         }
 
         // Never completes on its own — it is the widgets' one refresh trigger

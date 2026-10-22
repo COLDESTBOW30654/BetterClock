@@ -101,11 +101,12 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
                         MidnightRefresh.schedule(context)
                     }
                 }
+            } finally {
                 // Last, and on its own: every one of these events can move or
                 // clear the bedtime slot too, but nothing bedtime does may
-                // delay or break the alarm and timer passes above.
+                // delay or break the alarm and timer passes above, and a
+                // failure up there must not cost bedtime its pass either.
                 runCatching { bedtimeEngine.resync() }
-            } finally {
                 pendingResult.finish()
             }
         }

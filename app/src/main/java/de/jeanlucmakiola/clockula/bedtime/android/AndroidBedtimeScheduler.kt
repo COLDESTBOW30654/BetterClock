@@ -34,7 +34,9 @@ class AndroidBedtimeScheduler @Inject constructor(
         val exact = runCatching {
             manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pendingIntent)
         }.isSuccess
-        if (!exact) manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pendingIntent)
+        // Guarded too: bedtime losing its slot is survivable, a crash in the
+        // receiver's process is not.
+        if (!exact) runCatching { manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pendingIntent) }
     }
 
     override fun cancel() = manager.cancel(slotPendingIntent())

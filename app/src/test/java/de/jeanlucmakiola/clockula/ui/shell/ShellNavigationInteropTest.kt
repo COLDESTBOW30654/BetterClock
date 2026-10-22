@@ -128,7 +128,10 @@ class ShellNavigationInteropTest {
     fun `the bedtime reminder and the mode's settings page both open the bedtime screen`() {
         assertThat(ShellNavigation.requestFor(BedtimeIntents.ACTION_SHOW_BEDTIME, null, emptyList()))
             .isEqualTo(ShellRequest.OpenBedtime)
-        assertThat(ShellNavigation.requestFor(BedtimeIntents.ACTION_AUTOMATIC_ZEN_RULE, null, emptyList()))
+        // Settings opens the rule's configuration activity with no action,
+        // only the component and the rule id.
+        assertThat(ShellNavigation.requestFor(null, null, emptyList(), forZenRule = true))
             .isEqualTo(ShellRequest.OpenBedtime)
+        assertThat(ShellNavigation.requestFor(null, null, emptyList())).isNull()
     }
 }

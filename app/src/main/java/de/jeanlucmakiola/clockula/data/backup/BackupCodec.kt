@@ -154,7 +154,8 @@ object BackupCodec {
         enabled = enabled,
         bedtime = minutesToTime(bedtimeMinutes),
         wakeTime = minutesToTime(wakeMinutes),
-        days = RepeatDays.fromMask(days),
+        // The screen never lets the last night go; a file with none gets all.
+        days = RepeatDays.fromMask(days).takeIf { it.isRepeating } ?: RepeatDays.EVERY_DAY,
         reminderMinutes = reminderMinutes.coerceIn(BedtimeLimits.REMINDER_MINUTES),
         effects = BedtimeEffects(
             grayscale = grayscale,

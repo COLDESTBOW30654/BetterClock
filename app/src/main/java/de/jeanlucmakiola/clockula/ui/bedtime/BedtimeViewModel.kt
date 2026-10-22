@@ -48,7 +48,7 @@ class BedtimeViewModel @Inject internal constructor(
         val changed = granted != access.value
         access.value = granted
         viewModelScope.launch {
-            if (changed) engine.resync(refreshRule = true)
+            if (changed) runCatching { engine.resync(refreshRule = true) }
             ruleId.value = engine.ruleId()
         }
     }
@@ -80,7 +80,7 @@ class BedtimeViewModel @Inject internal constructor(
 
     private fun update(transform: (BedtimeSettings) -> BedtimeSettings) {
         viewModelScope.launch {
-            engine.update(transform)
+            runCatching { engine.update(transform) }
             ruleId.value = engine.ruleId()
         }
     }

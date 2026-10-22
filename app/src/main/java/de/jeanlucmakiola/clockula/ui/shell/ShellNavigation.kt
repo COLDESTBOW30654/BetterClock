@@ -150,9 +150,16 @@ object ShellNavigation {
      * missing or non-positive alarm id, or an empty id list, falls back to the
      * Alarms tab (M9 D23).
      */
-    fun requestFor(action: String?, alarmId: Long?, alarmIds: List<Long>): ShellRequest? =
+    fun requestFor(
+        action: String?,
+        alarmId: Long?,
+        alarmIds: List<Long>,
+        forZenRule: Boolean = false,
+    ): ShellRequest? =
         when (action) {
-            null -> null
+            // Settings opening the bedtime rule's configuration activity: an
+            // explicit component, a rule id extra, and no action (issue #1).
+            null -> if (forZenRule) ShellRequest.OpenBedtime else null
             InteropIntents.ACTION_OPEN_ALARM_EDITOR ->
                 if (alarmId != null && alarmId > 0L) {
                     ShellRequest.OpenAlarmEditor(alarmId)
@@ -160,9 +167,7 @@ object ShellNavigation {
                     ShellRequest.OpenTab(ClockulaDestination.ALARMS)
                 }
             InteropIntents.ACTION_COMPOSE_TIMER -> ShellRequest.ComposeTimer
-            BedtimeIntents.ACTION_SHOW_BEDTIME,
-            BedtimeIntents.ACTION_AUTOMATIC_ZEN_RULE,
-            -> ShellRequest.OpenBedtime
+            BedtimeIntents.ACTION_SHOW_BEDTIME -> ShellRequest.OpenBedtime
             InteropIntents.ACTION_CHOOSE_ALARM_TO_DISMISS ->
                 if (alarmIds.isEmpty()) {
                     ShellRequest.OpenTab(ClockulaDestination.ALARMS)
