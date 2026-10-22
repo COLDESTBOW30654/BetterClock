@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -54,7 +55,9 @@ class BedtimeViewModel @Inject internal constructor(
         appScope.launch {
             // Also when access was granted while this screen was closed and
             // the system's broadcast did not reach the app: no rule yet.
-            val enabled = (state.value as? BedtimeUiState.Loaded)?.settings?.enabled == true
+            // Read from the store, not from [state]: on a fresh screen that
+            // is still Loading at the first resume.
+            val enabled = engine.bedtime.first().enabled
             if (changed || (granted && enabled && engine.ruleId() == null)) {
                 runCatching { engine.resync(refreshRule = true) }
             }

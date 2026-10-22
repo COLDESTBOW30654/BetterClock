@@ -102,7 +102,8 @@ class BackupEngine @Inject constructor(
                 // Forced only when the bedtime settings really changed, so a
                 // restore of the same schedule leaves a hand-switched mode be.
                 if (settingsApplied) {
-                    val changed = previousSettings.bedtime != content.settings.bedtime
+                    // After a rollback the stored settings are the previous ones.
+                    val changed = rowsReplaced && previousSettings.bedtime != content.settings.bedtime
                     runCatching { bedtimeEngine.resync(refreshRule = changed) }
                 }
             }
