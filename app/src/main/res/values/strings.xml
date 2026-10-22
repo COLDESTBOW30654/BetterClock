@@ -315,6 +315,8 @@
     <string name="screen_saver_system_settings_hint">Pick Clockula as the screen saver in Android\'s settings</string>
     <!-- Read by a screen reader for the alarm line on the screen saver; %1$s is the day and time, "Tue 7:00 AM". -->
     <string name="screen_saver_next_alarm">Next alarm: %1$s</string>
+    <!-- The screen saver's next-alarm line: %1$s is the day ("Tue", or "Thu, Oct 29" a week or more away), %2$s the time ("7:00 AM"). -->
+    <string name="screen_saver_next_alarm_when">%1$s %2$s</string>
     <string name="menu_more_options">More options</string>
     <string name="settings_self_check">Why might my alarm not ring?</string>
     <string name="settings_self_check_title">Why might my alarm not ring?</string>

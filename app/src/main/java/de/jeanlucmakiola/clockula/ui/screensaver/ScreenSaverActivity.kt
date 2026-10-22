@@ -41,6 +41,9 @@ class ScreenSaverActivity : ComponentActivity() {
         override fun onReceive(context: Context, intent: Intent) = applyKeepScreenOn(intent)
     }
 
+    /** The flag last applied; null until the first battery state. Changing a window flag costs a relayout, and the battery reports far more often than the plug changes. */
+    private var keepingScreenOn: Boolean? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
@@ -79,6 +82,8 @@ class ScreenSaverActivity : ComponentActivity() {
 
     private fun applyKeepScreenOn(battery: Intent) {
         val charging = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        if (charging == keepingScreenOn) return
+        keepingScreenOn = charging
         if (charging) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {

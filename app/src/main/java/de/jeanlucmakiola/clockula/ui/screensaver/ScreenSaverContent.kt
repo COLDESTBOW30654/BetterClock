@@ -59,7 +59,8 @@ import kotlin.math.roundToInt
  * world clock's dial — the date and the next alarm, on black, at a spot that
  * moves once a minute ([ScreenSaverDrift]) so nothing stays lit in one place.
  * The move is a slow crossfade rather than a slide, as DeskClock's is, and
- * a cut under reduce motion.
+ * a cut under reduce motion: the old minute fades out where it was as the
+ * new one fades in at its new spot.
  */
 @Composable
 internal fun ScreenSaverContent(state: ScreenSaverUiState, modifier: Modifier = Modifier) {
@@ -75,11 +76,11 @@ internal fun ScreenSaverContent(state: ScreenSaverUiState, modifier: Modifier = 
         // landscape on a bedside dock as it is upright in the hand.
         val side = minOf(maxWidth, maxHeight)
         Crossfade(
-            targetState = state.position,
+            targetState = state,
             animationSpec = if (reduceMotion) snap() else tween(ScreenSaverDefaults.MOVE_MILLIS),
             label = "drift",
-        ) { position ->
-            Drifting(position) { Clock(state, side) }
+        ) { shown ->
+            Drifting(shown.position) { Clock(shown, side) }
         }
     }
 }
@@ -179,7 +180,8 @@ private fun AnalogTime(time: LocalTime, use24Hour: Boolean, locale: Locale, side
 
 @Composable
 private fun NextAlarm(model: NextAlarmWidgetModel, now: LocalDateTime, use24Hour: Boolean, locale: Locale) {
-    val label = remember(model, now.toLocalDate(), use24Hour, locale) { nextAlarmLabel(model, now, use24Hour, locale) }
+    val (day, time) = remember(model, now.toLocalDate(), use24Hour, locale) { nextAlarmParts(model, now, use24Hour, locale) }
+    val label = stringResource(R.string.screen_saver_next_alarm_when, day, time)
     val description = stringResource(R.string.screen_saver_next_alarm, label)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -235,16 +237,17 @@ private fun dateLabel(now: LocalDateTime, locale: Locale): String =
 
 /**
  * The next alarm as the platform's own screen saver writes it: the short
- * weekday and the time, "Tue 7:00 AM", laid out in the locale's own order.
- * The weekday is always there, so a time alone can never be read as today's,
- * and an alarm a week or more away carries its date too
- * ([ScreenSaverAlarmDay]), "Thu, Oct 29, 7:00 AM".
+ * weekday and the time, "Tue 7:00 AM". The weekday is always there, so a
+ * time alone can never be read as today's, and an alarm a week or more away
+ * carries its date too ([ScreenSaverAlarmDay]), "Thu, Oct 29 7:00 AM". The
+ * time follows the app's one 12/24-hour rule, like the big readout above it;
+ * the two are joined by a translatable string, so a language can reorder them.
  */
-private fun nextAlarmLabel(model: NextAlarmWidgetModel, now: LocalDateTime, use24Hour: Boolean, locale: Locale): String {
-    val date = model.date ?: return ""
-    val day = if (ScreenSaverAlarmDay.weekdayIsEnough(date, now.toLocalDate())) "EEE" else "EEEMMMd"
-    val time = if (use24Hour) "HHmm" else "hmma"
-    return localizedDateFormatter(locale, day + time).format(date.atTime(model.hour, model.minute))
+private fun nextAlarmParts(model: NextAlarmWidgetModel, now: LocalDateTime, use24Hour: Boolean, locale: Locale): Pair<String, String> {
+    val date = model.date ?: now.toLocalDate()
+    val skeleton = if (ScreenSaverAlarmDay.weekdayIsEnough(date, now.toLocalDate())) "EEE" else "EEEMMMd"
+    return localizedDateFormatter(locale, skeleton).format(date) to
+        timeFormatter(use24Hour, locale).format(LocalTime.of(model.hour, model.minute))
 }
 
 private object ScreenSaverDefaults {

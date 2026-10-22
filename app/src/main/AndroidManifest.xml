@@ -295,18 +295,25 @@
         <!-- The screen saver's settings, opened by the gear beside it in the
              system's screen saver list. Exported because only an exported
              activity can be started by the Settings app; it reads no extras
-             and changes nothing a user could not change in-app. -->
+             and changes nothing a user could not change in-app. A task of its
+             own and out of recents, so opening it from Settings never lands
+             in, or clears, the app's own task. -->
         <activity
             android:name=".ui.screensaver.ScreenSaverSettingsActivity"
             android:exported="true"
+            android:excludeFromRecents="true"
             android:label="@string/screen_saver_title"
+            android:taskAffinity=""
             android:theme="@style/Theme.Clockula" />
 
         <!-- The same screen saver on demand, from the tabs' overflow menu: an
-             app cannot start the system's dream itself. Not exported. -->
+             app cannot start the system's dream itself. Not exported, and
+             no history: leaving it by Home or Recents finishes it, so the app
+             never comes back to a dim screen saver instead of its tabs. -->
         <activity
             android:name=".ui.screensaver.ScreenSaverActivity"
             android:exported="false"
+            android:noHistory="true"
             android:theme="@style/Theme.Clockula.ScreenSaver" />
 
         <!-- Persists the per-app language on API < 33, where the platform
