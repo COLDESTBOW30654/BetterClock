@@ -42,6 +42,10 @@ import java.time.LocalTime
  * Scheme tokens only, no literal colour. The face is hidden from screen
  * readers: the time readout under it says the same time as text, so
  * describing the face as well would read the time twice.
+ *
+ * The screen saver reuses it at its own size (a [modifier] size wins over
+ * the hero size) and without the second hand: it redraws once a minute, and
+ * a second hand that only moved once a minute would be a broken one.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -49,6 +53,7 @@ internal fun WorldClockFace(
     time: LocalTime,
     dayFraction: Float,
     modifier: Modifier = Modifier,
+    showSecondHand: Boolean = true,
 ) {
     val dialColor = MaterialTheme.colorScheme.secondaryContainer
     val markColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -82,7 +87,7 @@ internal fun WorldClockFace(
     ) {
         drawDial(morph, progress, dialPath, dialMatrix, dialColor)
         drawTicks(markColor)
-        drawHands(time, markColor, accentColor)
+        drawHands(time, markColor, accentColor, showSecondHand)
     }
 }
 
@@ -127,11 +132,11 @@ private fun DrawScope.drawTicks(color: Color) {
     }
 }
 
-private fun DrawScope.drawHands(time: LocalTime, handColor: Color, accentColor: Color) {
+private fun DrawScope.drawHands(time: LocalTime, handColor: Color, accentColor: Color, showSecondHand: Boolean) {
     val radius = size.minDimension / 2f
     hand(AnalogFace.hourAngle(time), radius * 0.46f, 5.dp.toPx(), handColor)
     hand(AnalogFace.minuteAngle(time), radius * 0.68f, 4.dp.toPx(), handColor)
-    hand(AnalogFace.secondAngle(time), radius * 0.74f, 2.dp.toPx(), accentColor)
+    if (showSecondHand) hand(AnalogFace.secondAngle(time), radius * 0.74f, 2.dp.toPx(), accentColor)
     drawCircle(accentColor, radius = 4.dp.toPx(), center = center)
     drawCircle(handColor, radius = 2.dp.toPx(), center = center, style = Stroke(width = 1.dp.toPx()))
 }

@@ -10,6 +10,8 @@ import de.jeanlucmakiola.clockula.domain.backup.BackupContent
 import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
 import de.jeanlucmakiola.clockula.domain.backup.BackupTimer
 import de.jeanlucmakiola.clockula.domain.backup.BackupWorldClock
+import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
+import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import org.junit.jupiter.api.Test
@@ -62,6 +64,7 @@ class BackupCodecTest {
                 homeZoneId = "America/New_York",
             ),
             timerPresets = listOf(1.minutes, 2.minutes, 10.minutes),
+            screenSaver = ScreenSaverSettings(style = ScreenSaverStyle.ANALOG, nightMode = true),
         ),
     )
 
@@ -261,6 +264,22 @@ class BackupCodecTest {
     fun `a file without timer presets keeps the built-in ones`() {
         val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
         assertThat(settings.timerPresets).isEqualTo(TimerPresets.BUILT_IN)
+    }
+
+    @Test
+    fun `a file from before the screen saver restores its defaults`() {
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        assertThat(settings.screenSaver).isEqualTo(ScreenSaverSettings())
+    }
+
+    @Test
+    fun `an unrecognised screen saver style degrades rather than rejecting`() {
+        val json = minimalDocument().replace(
+            "\"settings\": {}",
+            "\"settings\": {\"screen_saver_style\": \"HOLOGRAM\", \"screen_saver_night_mode\": true}",
+        )
+        val settings = (BackupCodec.decode(json) as BackupResult.Success).content.settings
+        assertThat(settings.screenSaver).isEqualTo(ScreenSaverSettings(ScreenSaverStyle.DIGITAL, nightMode = true))
     }
 
     @Test
