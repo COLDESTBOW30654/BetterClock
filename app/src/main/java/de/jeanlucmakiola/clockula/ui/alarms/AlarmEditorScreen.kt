@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.ui.common.RingtonePickerScreen
+import de.jeanlucmakiola.clockula.ui.ring.AlarmRingActivity
 import de.jeanlucmakiola.clockula.ui.common.rememberAlarmTimeFormatter
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
@@ -73,6 +76,17 @@ fun AlarmEditorScreen(
     LaunchedEffect(state) {
         // Deleted here, or somewhere else: there is nothing left to edit.
         if (state is AlarmEditorUiState.Gone) onBack()
+    }
+
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        // Delete is refused while the alarm rings; its ring screen, with the
+        // dismiss challenge, is the way out, as it is from the list's card.
+        viewModel.openRingScreen.collect {
+            context.startActivity(
+                Intent(context, AlarmRingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
     }
 
     CollapsingScaffold(

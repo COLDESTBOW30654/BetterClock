@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
 import androidx.lifecycle.SavedStateHandle
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.data.alarms.AlarmMapper
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
@@ -656,6 +657,7 @@ class AlarmEditorViewModelTest {
             assertThat(listOf(harness.ring.ringing.value, harness.alarmDao.stored.map { it.id }))
                 .isEqualTo(listOf(1L, listOf(1L)))
             assertThat(viewModel.state.value).isInstanceOf(AlarmEditorUiState.Editing::class.java)
+            viewModel.openRingScreen.test { assertThat(awaitItem()).isEqualTo(Unit) }
         }
 
     @Test

@@ -18,11 +18,14 @@ import de.jeanlucmakiola.clockula.ui.common.RingtonePicker
 import de.jeanlucmakiola.clockula.ui.common.RingtonePickerUiState
 import de.jeanlucmakiola.floret.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import javax.inject.Inject
@@ -61,6 +64,12 @@ class AlarmEditorViewModel @Inject internal constructor(
     private val accessMayLapse = MutableStateFlow(false)
 
     private val _state = MutableStateFlow<AlarmEditorUiState>(AlarmEditorUiState.Loading)
+
+    // Conflated: two refused taps open the ring screen once.
+    private val ringScreenRequests = Channel<Unit>(Channel.CONFLATED)
+
+    /** One-shot: a Delete refused because the alarm is ringing; the screen opens the ring screen. */
+    val openRingScreen: Flow<Unit> = ringScreenRequests.receiveAsFlow()
 
     val state: StateFlow<AlarmEditorUiState> = _state.asStateFlow()
 
@@ -224,9 +233,13 @@ class AlarmEditorViewModel @Inject internal constructor(
             // A ringing alarm is not deleted from here either: with no
             // confirmation in the way, one tap would silence it round its
             // dismiss challenge. Its ring screen is the way out.
-            engine.delete(alarmId, unlessRinging = true)?.let { deleted ->
+            val deleted = engine.delete(alarmId, unlessRinging = true)
+            if (deleted != null) {
                 undo.offer(deleted)
                 _state.value = AlarmEditorUiState.Gone
+            } else if (alarms.find(alarmId) != null) {
+                // Refused because it rings: take the user to where it stops.
+                ringScreenRequests.trySend(Unit)
             }
         }
     }
