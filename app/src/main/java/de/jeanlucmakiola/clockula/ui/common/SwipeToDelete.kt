@@ -80,10 +80,11 @@ internal fun SwipeToDelete(
     // Derived, so a drag recomposes this once as the red appears, not per frame.
     val revealed by remember { derivedStateOf { travel.value > 0f } }
 
-    // Disabled mid-drag or mid-settle: the gesture that would have brought the
-    // card home is gone, so it comes home on its own.
+    // Disabled (or re-enabled) mid-drag or mid-settle: the gesture that would
+    // have brought the card home is gone, and so is any settle a quick flip
+    // back just cancelled, so it comes home on its own.
     LaunchedEffect(enabled) {
-        if (!enabled) travel.animateTo(0f, settleSpec)
+        if (travel.value > 0f) travel.animateTo(0f, settleSpec)
     }
 
     Box(

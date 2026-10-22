@@ -109,6 +109,9 @@ class AlarmsViewModel @Inject internal constructor(
         undo.take(deleted)
     }
 
+    /** Offered too long ago to show a snackbar for now ([AlarmUndo.isStale]). */
+    fun isUndoStale(deleted: DeletedAlarm): Boolean = undo.isStale(deleted)
+
     /** Dismisses a ring first when switching off (M5 D11), then re-resolves. */
     fun onToggleEnabled(alarmId: Long, enabled: Boolean) {
         viewModelScope.launch {

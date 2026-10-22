@@ -50,6 +50,7 @@ class TimersViewModelTest {
         engine = harness.engine,
         settings = harness.settings,
         source = TimerListSource(harness.timers, harness.elapsed, harness.wallClock, harness.ticker),
+        elapsed = harness.elapsed,
         appScope = this,
     ).also { viewModel -> backgroundScope.launch { viewModel.state.collect {} } }
 

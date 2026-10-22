@@ -1756,7 +1756,10 @@ replaces it, and when the screen is left with the snackbar unanswered (another
 tab, Settings, the app closed): an Undo held back and offered later would
 restore a snapshot from long ago, out of any context, and over a backup that
 was restored meanwhile. A rotation is the one exception and shows the snackbar
-again. It is memory only, so process death drops it too.
+again. A deletion offered while no list was on screen (the app sent home the
+instant the editor's Delete was tapped) is dropped unshown if it is more than
+30 seconds old by the time the list is back. Both lists share this as
+`UndoSlot`. It is memory only, so process death drops it too.
 
 The swipe is hand-rolled (`ui/common/SwipeToDelete`) rather than M3's
 `SwipeToDismissBox`, because the tabs are pages of a `HorizontalPager` and the

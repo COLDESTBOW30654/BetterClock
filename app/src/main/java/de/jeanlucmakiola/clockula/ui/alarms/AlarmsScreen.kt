@@ -83,6 +83,7 @@ fun AlarmsScreen(
         message = undoMessage.orEmpty(),
         onUndo = viewModel::onUndoDelete,
         onExpired = viewModel::onUndoExpired,
+        isStale = viewModel::isUndoStale,
     )
 
     CollapsingScaffold(

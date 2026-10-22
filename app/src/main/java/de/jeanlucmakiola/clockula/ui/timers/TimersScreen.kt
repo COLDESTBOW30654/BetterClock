@@ -64,6 +64,7 @@ fun TimersScreen(
         message = undoMessage,
         onUndo = viewModel::onUndoDelete,
         onExpired = viewModel::onUndoExpired,
+        isStale = viewModel::isUndoStale,
     )
 
     val loaded = state as? TimersUiState.Loaded

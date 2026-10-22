@@ -1,9 +1,8 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
 import de.jeanlucmakiola.clockula.domain.alarm.DeletedAlarm
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
+import de.jeanlucmakiola.clockula.ui.common.UndoSlot
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -16,27 +15,6 @@ import javax.inject.Singleton
  * answered; the list underneath shows the snackbar instead, and reads the
  * deletion from here. Held until the snackbar is answered, times out or is
  * left unanswered ([de.jeanlucmakiola.clockula.ui.common.UndoSnackbarEffect]).
- *
- * Memory only, deliberately: an Undo that survived process death would be
- * offered with no snackbar anyone remembers.
  */
 @Singleton
-class AlarmUndo @Inject constructor() {
-
-    private val slot = MutableStateFlow<DeletedAlarm?>(null)
-
-    /** Null when there is nothing to undo. */
-    val pending: StateFlow<DeletedAlarm?> = slot.asStateFlow()
-
-    /** A newer deletion replaces an older one: only the latest snackbar is on screen. */
-    fun offer(deleted: DeletedAlarm) {
-        slot.value = deleted
-    }
-
-    /**
-     * Claims [deleted] for its one answer. False when it has already been
-     * answered or replaced, so a second tap cannot restore it twice and a
-     * stale snackbar cannot drop a newer deletion.
-     */
-    fun take(deleted: DeletedAlarm): Boolean = slot.compareAndSet(deleted, null)
-}
+class AlarmUndo @Inject constructor(clock: ElapsedRealtimeClock) : UndoSlot<DeletedAlarm>(clock)

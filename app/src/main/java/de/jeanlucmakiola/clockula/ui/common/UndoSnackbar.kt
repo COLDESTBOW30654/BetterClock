@@ -21,7 +21,9 @@ import kotlinx.coroutines.CancellationException
  * a pushed screen such as Settings, the activity finishing) counts as expired:
  * an Undo held back and offered again later would restore a snapshot from
  * minutes or hours ago, out of any context. A rotation is the one exception —
- * the activity comes straight back and shows the snackbar again.
+ * the activity comes straight back and shows the snackbar again. A deletion
+ * that was offered while no screen was there to show it, and is [isStale] by
+ * the time one is, expires without a snackbar.
  */
 @Composable
 internal fun <T : Any> UndoSnackbarEffect(
@@ -30,6 +32,7 @@ internal fun <T : Any> UndoSnackbarEffect(
     message: String,
     onUndo: (T) -> Unit,
     onExpired: (T) -> Unit,
+    isStale: (T) -> Boolean = { false },
 ) {
     val activity = LocalActivity.current
     val undoLabel = stringResource(R.string.action_undo)
@@ -37,6 +40,10 @@ internal fun <T : Any> UndoSnackbarEffect(
     val currentOnExpired by rememberUpdatedState(onExpired)
     LaunchedEffect(pending) {
         val deleted = pending ?: return@LaunchedEffect
+        if (isStale(deleted)) {
+            currentOnExpired(deleted)
+            return@LaunchedEffect
+        }
         val result = try {
             host.showSnackbar(message = message, actionLabel = undoLabel, duration = SnackbarDuration.Long)
         } catch (cancelled: CancellationException) {
