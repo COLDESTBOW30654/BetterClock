@@ -51,12 +51,13 @@ object UpcomingNotices {
      * - a window opening, so its notice goes up;
      * - a noticed occurrence's fire grace running out, so a notice whose fire
      *   came late (Doze, no exact alarms) does not outlive its alarm;
-     * - an armed skip's ([pendingSkips]) fire grace running out, so a skip
-     *   dismissed in advance is spent on time and the list stops saying
-     *   "skipping next" about an occurrence that has gone by.
+     * - an armed skip's ([pendingSkips]) occurrence, so a skip dismissed in
+     *   advance is spent on time and the list stops saying "skipping next"
+     *   about an occurrence that has gone by. Nothing is registered to fire
+     *   at a skipped occurrence, so there is no fire to race.
      *
-     * The last two wait out the grace rather than land on the alarm's own
-     * instant, so they never race its fire.
+     * The closing waits out the grace rather than land on the alarm's own
+     * instant, so it never races that alarm's fire.
      */
     fun plan(
         upcoming: List<UpcomingAlarm>,
@@ -73,7 +74,7 @@ object UpcomingNotices {
             .filter { it.source == FireSource.OCCURRENCE }
             .mapNotNull { entry -> entry.nextFire?.let { it - lead } }
         val closings = notices.map { it.fireAt + fireGrace }
-        val skipsSpent = pendingSkips.map { it + fireGrace }
+        val skipsSpent = pendingSkips
         val nextCheckAt = (openings + closings + skipsSpent).filter { it > now }.minOrNull()
         return UpcomingNoticePlan(notices, nextCheckAt)
     }
