@@ -122,12 +122,38 @@ class BedtimeScheduleTest {
 
     @Test
     fun `a bedtime in a spring-forward gap keeps its same-night wake time`() {
-        // Berlin springs forward on 2026-03-29: 02:30 does not exist.
+        // Berlin springs forward on 2026-03-29: 02:30 does not exist. That is
+        // the small hours of Saturday 28's night.
         val nightShift = everyNight.copy(bedtime = TimeOfDay(2, 30), wakeTime = TimeOfDay(3, 15))
 
-        assertThat(BedtimeSchedule.windowOn(nightShift, java.time.LocalDate.of(2026, 3, 29), BERLIN)).isNull()
-        val ordinary = BedtimeSchedule.windowOn(nightShift, java.time.LocalDate.of(2026, 3, 30), BERLIN)!!
+        assertThat(BedtimeSchedule.windowOn(nightShift, java.time.LocalDate.of(2026, 3, 28), BERLIN)).isNull()
+        val ordinary = BedtimeSchedule.windowOn(nightShift, java.time.LocalDate.of(2026, 3, 29), BERLIN)!!
         assertThat(ordinary.end - ordinary.start).isEqualTo(45.minutes)
+    }
+
+    @Test
+    fun `a bedtime after midnight belongs to the evening before`() {
+        // Sunday to Thursday nights, 00:30 to 07:00. 2026-06-12 is a Friday.
+        val schoolNights = everyNight.copy(
+            bedtime = TimeOfDay(0, 30),
+            days = RepeatDays.of(
+                DayOfWeek.SUNDAY,
+                DayOfWeek.MONDAY,
+                DayOfWeek.TUESDAY,
+                DayOfWeek.WEDNESDAY,
+                DayOfWeek.THURSDAY,
+            ),
+        )
+
+        // Thursday night: Friday 00:30.
+        assertThat(BedtimeSchedule.activeWindow(schoolNights, instantAt(BERLIN, "2026-06-12T01:00"), BERLIN))
+            .isNotNull()
+        // Friday night: Saturday 00:30, not one.
+        assertThat(BedtimeSchedule.activeWindow(schoolNights, instantAt(BERLIN, "2026-06-13T01:00"), BERLIN))
+            .isNull()
+        // From Friday afternoon, the next is Sunday night: Monday 00:30.
+        assertThat(BedtimeSchedule.nextWindow(schoolNights, instantAt(BERLIN, "2026-06-12T15:00"), BERLIN)?.start)
+            .isEqualTo(offsetInstant("2026-06-15T00:30+02:00"))
     }
 
     @Test

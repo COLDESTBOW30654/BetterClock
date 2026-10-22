@@ -120,8 +120,10 @@ class BedtimeEngine @Inject constructor(
             // Removing the rule ends the mode if it is on. Without access there
             // is nothing Clockula may remove; revoking access in Settings
             // already removed the rule.
-            if (mode.hasAccess()) mode.uninstall()
-            settings.setBedtimeAppliedActive(false)
+            // Recorded only once the rule is really gone, so a refused removal
+            // is retried by the next pass instead of leaving the mode on.
+            val removed = !mode.hasAccess() || mode.uninstall()
+            if (removed) settings.setBedtimeAppliedActive(false)
             return
         }
         val active = BedtimeSchedule.activeWindow(current, now, zone) != null

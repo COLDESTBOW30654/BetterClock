@@ -37,8 +37,8 @@ interface BedtimeMode {
     /** Turns the mode on or off; false when there is no rule or the system refused. */
     fun setActive(active: Boolean): Boolean
 
-    /** Removes the rule, which also ends it if it is on. */
-    fun uninstall()
+    /** Removes the rule, which also ends it if it is on; false when the system refused. */
+    fun uninstall(): Boolean
 
     /** The rule's id, for a deep link into the system's settings; null when there is none. */
     fun ruleId(): String?

@@ -100,11 +100,11 @@ class AndroidBedtimeMode @Inject constructor(
             true
         }
 
-    override fun uninstall() {
-        guarded(Unit) {
+    override fun uninstall(): Boolean =
+        guarded(false) {
             ownRules().keys.forEach(manager::removeAutomaticZenRule)
+            true
         }
-    }
 
     override fun ruleId(): String? = guarded(null) { ownRules().keys.firstOrNull() }
 

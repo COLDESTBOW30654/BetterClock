@@ -2769,7 +2769,9 @@ engines (`ArchitectureRulesTest` holds it to no `android.*` import):
 
 Every entry point is an idempotent pass over "where does the schedule stand
 now", computed by `BedtimeSchedule`: a night's window runs from the bedtime on
-one of the chosen days to the first wake time after it (an earlier wake time is
+one of the chosen nights (named by its evening, so a bedtime before noon such as
+00:30 falls on the next calendar day: "Thursday night" at 00:30 is early
+Friday) to the first wake time after it (an earlier wake time is
 the next morning, decided on the local times so a bedtime in a spring-forward
 gap cannot push a same-night wake time a day later; an equal one is no window
 at all, since a day-long window on every night would be a Do Not Disturb that
@@ -2821,13 +2823,16 @@ Do Not Disturb access cannot be requested with a dialog. The screen shows an
 onboarding row while it is missing, deep-linking to
 `Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS`, and re-reads access on
 every `ON_RESUME`; a change found there runs `resync(refreshRule = true)` at
-once, so coming back from granting it creates the mode without waiting for the
+once (also when access is there but no rule exists yet, for a grant made while
+the screen was closed), so coming back from granting it creates the mode without waiting for the
 system's `ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED` (which
 `BedtimeReceiver` also answers). Without access the schedule still runs for the
 reminder. Revoking access in Settings removes the app's rules with it (that is
 Settings' own confirmation dialog), and Clockula cannot remove a rule without
 access, so a rule left by a revoke from outside Settings is the platform's.
-Turning bedtime off removes the rule cleanly.
+Turning bedtime off removes the rule cleanly; the "last applied" state is
+cleared only once the removal succeeded, so a refused removal is retried by the
+next pass rather than leaving the mode on.
 
 ### Backup
 

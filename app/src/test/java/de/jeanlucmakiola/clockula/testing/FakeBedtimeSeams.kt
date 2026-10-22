@@ -58,10 +58,11 @@ class FakeBedtimeMode(
         return true
     }
 
-    override fun uninstall() {
-        if (!access) return
+    override fun uninstall(): Boolean {
+        if (!access) return false
         rule = null
         on = false
+        return true
     }
 
     override fun ruleId(): String? = if (access && rule != null) "rule" else null

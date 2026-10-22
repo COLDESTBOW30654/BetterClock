@@ -31,7 +31,7 @@ object BedtimePrefs {
      */
     val days: Pref<RepeatDays> = intPref("bedtime_days", DEFAULT.days.mask)
         .map(
-            decode = { mask -> RepeatDays.fromMask(mask).takeIf { it.isRepeating } ?: RepeatDays.EVERY_DAY },
+            decode = BedtimeLimits::nights,
             encode = { it.mask },
         )
 

@@ -455,7 +455,7 @@
     <string name="bedtime_section_schedule">Schedule</string>
     <string name="bedtime_start">Bedtime</string>
     <string name="bedtime_wake">Wake up</string>
-    <string name="bedtime_days_hint">The nights bedtime starts on. A wake-up time before the bedtime is the next morning.</string>
+    <string name="bedtime_days_hint">The nights bedtime is for, named by their evening: a bedtime after midnight on Thursday night falls early on Friday. A wake-up time before the bedtime is the next morning.</string>
     <string name="bedtime_section_reminder">Reminder</string>
     <string name="bedtime_reminder">Remind me before bedtime</string>
     <string name="bedtime_reminder_off">Off</string>

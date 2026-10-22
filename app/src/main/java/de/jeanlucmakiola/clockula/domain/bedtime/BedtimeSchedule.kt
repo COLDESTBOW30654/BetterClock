@@ -21,8 +21,10 @@ data class BedtimeWindow(val start: Instant, val end: Instant) {
 object BedtimeSchedule {
 
     /**
-     * The window that starts on [date], if [date] is one of the schedule's
-     * nights. It ends at the first wake time after it starts, so a wake time
+     * The window for the night of [date], if [date] is one of the schedule's
+     * nights. A night is named by its evening, as people name it: a bedtime
+     * before noon (00:30, say) is the small hours *after* that evening, so
+     * "Thursday night" at 00:30 starts on Friday's calendar date. It ends at the first wake time after it starts, so a wake time
      * before the bedtime means the next morning. An equal bedtime and wake
      * time is no window at all: read as a whole day, every night selected
      * would join into a Do Not Disturb that never ends.
@@ -32,8 +34,10 @@ object BedtimeSchedule {
         // Next morning or same day is decided on the local times, before DST
         // resolution: a bedtime in a spring-forward gap shifts later and must
         // not push a same-night wake time to the following day.
-        val endDate = if (settings.wakeTime.minutesOfDay > settings.bedtime.minutesOfDay) date else date.plusDays(1)
-        val start = AlarmOccurrences.at(date, settings.bedtime, zone)
+        val startDate = if (settings.bedtime.minutesOfDay < NOON) date.plusDays(1) else date
+        val endDate =
+            if (settings.wakeTime.minutesOfDay > settings.bedtime.minutesOfDay) startDate else startDate.plusDays(1)
+        val start = AlarmOccurrences.at(startDate, settings.bedtime, zone)
         val end = AlarmOccurrences.at(endDate, settings.wakeTime, zone)
         return if (end > start) BedtimeWindow(start, end) else null
     }
@@ -42,9 +46,10 @@ object BedtimeSchedule {
     fun activeWindow(settings: BedtimeSettings, now: Instant, zone: ZoneId): BedtimeWindow? {
         if (!settings.enabled) return null
         val today = today(now, zone)
-        // A window is at most a day long, so one that contains now started
-        // today or the day before.
-        return listOf(today, today.minusDays(1))
+        // A window is at most a day long and starts on its night's date or
+        // the day after, so one that contains now belongs to one of the last
+        // three nights.
+        return listOf(today, today.minusDays(1), today.minusDays(2))
             .firstNotNullOfOrNull { date -> windowOn(settings, date, zone)?.takeIf { now in it } }
     }
 
@@ -52,7 +57,7 @@ object BedtimeSchedule {
     fun nextWindow(settings: BedtimeSettings, now: Instant, zone: ZoneId): BedtimeWindow? {
         if (!settings.enabled) return null
         val today = today(now, zone)
-        return (0L..7L)
+        return (-1L..7L)
             .firstNotNullOfOrNull { offset ->
                 windowOn(settings, today.plusDays(offset), zone)?.takeIf { it.start > now }
             }
@@ -88,6 +93,8 @@ object BedtimeSchedule {
 
     private fun reminderAt(settings: BedtimeSettings, window: BedtimeWindow): Instant =
         window.start - settings.reminderMinutes.minutes
+
+    private const val NOON = 12 * 60
 
     private fun today(now: Instant, zone: ZoneId): LocalDate = now.toJavaInstant().atZone(zone).toLocalDate()
 }

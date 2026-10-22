@@ -153,7 +153,7 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
 
 `bedtime` is the opt-in bedtime schedule (issue #1). Its times are minutes
 since local midnight, `days` is the same 7-bit mask as an alarm's
-`repeat_days` (the nights bedtime starts on), and `reminder_minutes` 0 means no
+`repeat_days` (the nights bedtime is for, named by their evening), and `reminder_minutes` 0 means no
 reminder. A file without `bedtime` (any file written before it existed)
 restores bedtime as off with the default schedule. Like the other settings it
 is clamped rather than rejected: times into a day, the reminder into 0–120

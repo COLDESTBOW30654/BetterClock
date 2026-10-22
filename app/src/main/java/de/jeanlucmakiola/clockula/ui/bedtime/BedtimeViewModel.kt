@@ -52,7 +52,11 @@ class BedtimeViewModel @Inject internal constructor(
         val changed = granted != access.value
         access.value = granted
         appScope.launch {
-            if (changed) runCatching { engine.resync(refreshRule = true) }
+            // Also when access was granted while this screen was closed and
+            // the system's broadcast did not reach the app: no rule yet.
+            if (changed || (granted && engine.ruleId() == null)) {
+                runCatching { engine.resync(refreshRule = true) }
+            }
             ruleId.value = engine.ruleId()
         }
     }
