@@ -226,11 +226,11 @@ class ZoneCatalogTest {
     }
 
     @Test
-    fun `a place id or UTC has a place name, an offset or abbreviation does not`() {
-        assertThat(ZoneCatalog.hasPlaceName("Asia/Tokyo")).isTrue()
-        assertThat(ZoneCatalog.hasPlaceName("US/Pacific")).isTrue()
-        assertThat(ZoneCatalog.hasPlaceName("UTC")).isTrue()
-        assertThat(ZoneCatalog.hasPlaceName("Etc/GMT-9")).isFalse()
-        assertThat(ZoneCatalog.hasPlaceName("CET")).isFalse()
+    fun `an Etc offset id falls back to its real offset, not its reversed sign`() {
+        assertThat(ZoneCatalog.cityFallbackFor("Etc/GMT-9")).isEqualTo("GMT+9")
+        assertThat(ZoneCatalog.cityFallbackFor("Etc/GMT+5")).isEqualTo("GMT-5")
+        assertThat(ZoneCatalog.cityFallbackFor("Etc/GMT+0")).isEqualTo("GMT")
+        assertThat(ZoneCatalog.cityFallbackFor("Etc/UTC")).isEqualTo("UTC")
+        assertThat(ZoneCatalog.cityFallbackFor("CET")).isEqualTo("CET")
     }
 }

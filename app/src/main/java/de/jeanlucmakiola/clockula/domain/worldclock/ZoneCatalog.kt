@@ -60,23 +60,30 @@ object ZoneCatalog {
      * input trimmed when that is blank. Never throws.
      */
     fun cityFallbackFor(zoneId: String): String {
+        etcOffsetName(zoneId)?.let { return it }
         val segment = zoneId.substringAfterLast('/').replace('_', ' ').trim()
         return segment.ifBlank { zoneId.trim() }
     }
 
+    /**
+     * `Etc/GMT-9` is UTC**+**9: POSIX signs these ids the other way round, so
+     * their last segment would name the zone with the wrong sign. A device set
+     * by UTC offset rather than by city (Android 13+ offers it) reports one, so
+     * the face and the local row name it by its real offset ("GMT+9").
+     */
+    private fun etcOffsetName(zoneId: String): String? {
+        val match = ETC_OFFSET.matchEntire(zoneId.trim()) ?: return null
+        val hours = match.groupValues[2].toInt()
+        if (hours == 0) return "GMT"
+        val sign = if (match.groupValues[1] == "-") "+" else "-"
+        return "GMT$sign$hours"
+    }
+
+    private val ETC_OFFSET = Regex("""Etc/GMT([+-])(\d{1,2})""")
+
     /** By `ZoneSearch.fold(city)` ascending, then [ZoneEntry.zoneId] ascending. */
     fun sorted(entries: List<ZoneEntry>): List<ZoneEntry> =
         entries.sortedWith(compareBy({ ZoneSearch.fold(it.city) }, { it.zoneId }))
-
-    /**
-     * True when [cityFallbackFor] gives a fair name for [zoneId]: a place id,
-     * current (`Asia/Tokyo`) or legacy (`US/Pacific`), or [UTC]. False for the
-     * `Etc/` offsets and the bare abbreviations tzdata also lists (`Etc/GMT-9`,
-     * `CET`), whose last segment is no place and, for `Etc/GMT±n`, has the sign
-     * reversed.
-     */
-    fun hasPlaceName(zoneId: String): Boolean =
-        zoneId == UTC || ('/' in zoneId && !zoneId.startsWith("Etc/"))
 
     private fun isRegionId(zoneId: String): Boolean =
         zoneId.contains('/') && zoneId.substringBefore('/') in REGIONS

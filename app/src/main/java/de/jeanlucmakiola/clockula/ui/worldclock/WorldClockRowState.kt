@@ -1,7 +1,6 @@
 package de.jeanlucmakiola.clockula.ui.worldclock
 
 import de.jeanlucmakiola.clockula.domain.WorldClock
-import de.jeanlucmakiola.clockula.domain.Zones
 import de.jeanlucmakiola.clockula.domain.isKnownZone
 import de.jeanlucmakiola.clockula.domain.worldclock.DayLabel
 import de.jeanlucmakiola.clockula.domain.worldclock.DayNight
@@ -89,7 +88,7 @@ internal object WorldClockRows {
         WorldClockRowState(
             id = clock.id,
             zoneId = clock.zoneId,
-            name = clock.label ?: cityOf(clock.zoneId, entries, now),
+            name = clock.label ?: cityOf(clock.zoneId, entries),
             time = comparison?.localDateTime?.toLocalTime()?.truncatedTo(ChronoUnit.MINUTES),
             offset = comparison?.let { ZoneOffsetFormat.labelFor(it.offsetMinutes) },
             day = comparison?.let { ZoneOffsetFormat.dayLabelFor(it.dayDifference) },
@@ -133,22 +132,13 @@ internal object WorldClockRows {
         val local = now.toJavaInstant().atZone(homeZone).toLocalTime().truncatedTo(ChronoUnit.SECONDS)
         return HomeFaceState(
             zoneId = homeZone.id,
-            city = cityOf(homeZone.id, entries, now),
+            city = cityOf(homeZone.id, entries),
             zoneName = zoneNames[homeZone.id],
             time = local,
             dayFraction = DayNight.fractionAt(local),
         )
     }
 
-    /**
-     * A device set by UTC offset rather than by city (Android 13+ offers it)
-     * reports an id like `Etc/GMT-9`, whose last segment is no place and has
-     * its sign reversed, so such a zone is named by its real offset ("GMT+9").
-     */
-    private fun cityOf(zoneId: String, entries: Map<String, ZoneEntry>, now: Instant): String =
-        if (!ZoneCatalog.hasPlaceName(zoneId) && Zones.isValid(zoneId)) {
-            ZoneOffsetFormat.gmtLabel(ZoneComparisons.utcOffsetMinutes(ZoneId.of(zoneId), now))
-        } else {
-            entries[zoneId]?.city ?: ZoneCatalog.cityFallbackFor(zoneId)
-        }
+    private fun cityOf(zoneId: String, entries: Map<String, ZoneEntry>): String =
+        entries[zoneId]?.city ?: ZoneCatalog.cityFallbackFor(zoneId)
 }
