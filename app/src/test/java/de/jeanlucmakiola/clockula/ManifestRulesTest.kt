@@ -31,7 +31,7 @@ class ManifestRulesTest {
     }
 
     @Test
-    fun `exactly the launcher and its two icon aliases, the door, the six widget configurators and the six widget receivers are exported`() {
+    fun `exactly the launcher and its two icon aliases, the door, the widget and the tile surfaces are exported`() {
         val exported = Regex("<(activity|service|receiver|provider)\\b[\\s\\S]*?(?:/>|</\\1>)")
             .findAll(text)
             .map { it.value }
@@ -48,6 +48,8 @@ class ManifestRulesTest {
         // only the launcher can start an `APPWIDGET_CONFIGURE` activity
         // cross-package — and guarded to that one action by `the six
         // widget configurators answer only APPWIDGET_CONFIGURE` below.
+        // The two Quick Settings tiles and their long-press screen (#26) are
+        // exported for System UI, and pinned to that below the same way.
         assertThat(exported).containsExactly(
             ".MainActivity",
             ".BloomIconAlias",
@@ -65,7 +67,44 @@ class ManifestRulesTest {
             ".widget.AnalogClockWidgetReceiver",
             ".widget.StopwatchWidgetReceiver",
             ".widget.QuickTimerWidgetReceiver",
+            ".tile.NextAlarmTileService",
+            ".tile.QuickTimerTileService",
+            ".ui.tile.TilePreferencesActivity",
         )
+    }
+
+    /**
+     * #26: a tile is exported so System UI can bind it, and only System UI
+     * can: `BIND_QUICK_SETTINGS_TILE` is a signature permission. Without it,
+     * any app could bind the quick-timer tile and click it.
+     */
+    @Test
+    fun `the two tiles demand the system's bind permission and answer only QS_TILE`() {
+        for (name in listOf(".tile.NextAlarmTileService", ".tile.QuickTimerTileService")) {
+            val block = Regex("<service\\b[\\s\\S]*?(?:/>|</service>)")
+                .findAll(text)
+                .map { it.value }
+                .first { it.contains("android:name=\"$name\"") }
+
+            val actions = Regex("<action\\s+android:name=\"([^\"]+)\"").findAll(block)
+                .map { it.groupValues[1] }
+                .toList()
+
+            assertThat(actions).containsExactly("android.service.quicksettings.action.QS_TILE")
+            assertThat(block).contains("android:permission=\"android.permission.BIND_QUICK_SETTINGS_TILE\"")
+        }
+    }
+
+    @Test
+    fun `the tile preferences screen answers only QS_TILE_PREFERENCES`() {
+        val block = activityBlock(".ui.tile.TilePreferencesActivity")
+
+        val actions = Regex("<action\\s+android:name=\"([^\"]+)\"").findAll(block)
+            .map { it.groupValues[1] }
+            .toList()
+
+        assertThat(actions).containsExactly("android.service.quicksettings.action.QS_TILE_PREFERENCES")
+        assertThat(block).doesNotContain("android:permission")
     }
 
     /**

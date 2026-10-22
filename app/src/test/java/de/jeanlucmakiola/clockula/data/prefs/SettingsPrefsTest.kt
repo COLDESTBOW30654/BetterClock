@@ -76,6 +76,7 @@ class SettingsPrefsTest {
                 dynamicColor = false,
                 defaults = ClockDefaults(snoozeMinutes = 99, volumeRampSeconds = 99, alarmRingtoneUri = "  "),
                 timerPresets = listOf(5.minutes, 1.minutes, 5.minutes),
+                quickTileDuration = 2.minutes,
             ),
         )
 
@@ -85,6 +86,7 @@ class SettingsPrefsTest {
         assertThat(prefs.currentDefaults().volumeRampSeconds).isEqualTo(60)
         assertThat(prefs.currentDefaults().alarmRingtoneUri).isNull()
         assertThat(prefs.timerPresets.first()).containsExactly(1.minutes, 5.minutes).inOrder()
+        assertThat(prefs.quickTileDuration.first()).isEqualTo(2.minutes)
     }
 
     @Test

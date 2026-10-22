@@ -610,7 +610,13 @@ Deferred deliberately, in rough priority order:
 
 - **Dock / screensaver mode**: a `DreamService` full-screen clock. Cheapest big
   win, and the surface people look at most.
-- **Quick Settings tile**: timer control and next alarm from the shade.
+- ✅ **Quick Settings tiles** (#26): next alarm and a quick timer from the
+  shade. "Next alarm" reads the next-alarm widget's model and opens the Alarms
+  tab (after an unlock, on a locked device); "Quick timer" is the quick-timer
+  widget's twin, with its own duration (long-press to choose; in the backup),
+  and works on a locked device as the timer notification does. Both are active
+  tiles, redrawn by `TileSync` on a write rather than bound on every panel
+  open. No new permission.
 - **Bedtime / sleep schedule**: wind-down and wake, with DND handoff. A feature
   in its own right, realistically v2.
 - **`core-notification` in floret-kit**: revisit once Clockula's real

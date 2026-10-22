@@ -62,3 +62,7 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   analog and digital clocks that show your world clocks at larger sizes. Each
   widget can follow the system theme or stay light or dark, and choose what a
   tap opens.
+- Quick Settings tiles: "Next alarm" shows the day and time of your next alarm
+  and opens the Alarms tab, and "Quick timer" starts a timer with one tap,
+  shows when it ends, and resets it on a second tap. Long-press the quick
+  timer tile to choose its length.

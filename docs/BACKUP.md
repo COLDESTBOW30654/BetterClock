@@ -44,6 +44,10 @@ written here.
   24 hours). Room has no clamp of its own, so this is where it happens.
 - A missing `timer_presets` keeps the built-in presets. An empty list is a
   user who removed them all, and is imported as such.
+- A missing `quick_tile_duration_millis` (a file from before the Quick
+  Settings tiles), or one outside the quick-timer range of 1 second to 59:59,
+  keeps the quick-timer tile's default of five minutes — the same reading the
+  quick-timer widget gives its own stored duration.
 - An enum field with a name this version does not recognise (a `dismiss_
   challenge` or `theme_mode` from a future version, say) degrades to that
   field's default, the same forgiving-read posture `AlarmMapper` already uses
@@ -136,7 +140,8 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
   "default_timer_ringtone_uri": null,
   "default_dismiss_challenge": "NONE",
   "home_zone_id": null,
-  "timer_presets": [60000, 120000, 180000, 300000, 600000, 900000, 1800000, 3600000]
+  "timer_presets": [60000, 120000, 180000, 300000, 600000, 900000, 1800000, 3600000],
+  "quick_tile_duration_millis": 300000
 }
 ```
 

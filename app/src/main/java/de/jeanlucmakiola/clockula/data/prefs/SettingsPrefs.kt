@@ -93,6 +93,7 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
             prefs[ClockPrefs.dismissChallenge] = backup.defaults.dismissChallenge
             prefs[ClockPrefs.homeZoneId] = backup.defaults.homeZoneId
             prefs[TimerPrefs.presets] = backup.timerPresets
+            prefs[TimerPrefs.quickTileDuration] = backup.quickTileDuration
         }
     }
 
@@ -132,6 +133,13 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
     suspend fun removeTimerPreset(value: Duration) {
         store.update(TimerPrefs.presets) { TimerPresets.minus(it, value) }
     }
+
+    // --- quick-timer tile (#26) ---
+
+    /** What the quick-timer Quick Settings tile starts; bounded as the quick-timer widget's duration is. */
+    val quickTileDuration: Flow<Duration> = store.flow(TimerPrefs.quickTileDuration)
+
+    suspend fun setQuickTileDuration(value: Duration) = store.set(TimerPrefs.quickTileDuration, value)
 
     // --- first-launch bookkeeping (M4) ---
 

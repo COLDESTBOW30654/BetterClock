@@ -6,6 +6,7 @@ import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.ring.RingNotifications
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchEngine
 import de.jeanlucmakiola.clockula.stopwatch.service.StopwatchNotifications
+import de.jeanlucmakiola.clockula.tile.TileSync
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.clockula.timer.service.TimerNotifications
 import de.jeanlucmakiola.clockula.widget.WidgetSync
@@ -40,6 +41,9 @@ class ClockulaApp : Application() {
 
     @Inject
     lateinit var widgetSync: WidgetSync
+
+    @Inject
+    lateinit var tileSync: TileSync
 
     @Inject
     @ApplicationScope
@@ -85,5 +89,7 @@ class ClockulaApp : Application() {
         // Never completes on its own — it is the widgets' one refresh trigger
         // for as long as the process lives (M10, docs/PLAN.md §9).
         scope.launch { widgetSync.run() }
+        // And the Quick Settings tiles' (#26), the same way.
+        scope.launch { tileSync.run() }
     }
 }
