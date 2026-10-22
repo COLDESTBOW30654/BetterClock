@@ -1260,7 +1260,8 @@ the alarm's row for whoever opens the app instead.
   proves you are awake while an alarm sounds; before it, skipping is already one
   unchallenged switch away in the editor. The notification's Dismiss does ask
   for an **unlock** (`setAuthenticationRequired`), so a locked phone cannot be
-  talked out of its alarm by whoever picks it up.
+  talked out of its alarm by whoever picks it up. That flag needs Android 12;
+  below it the notice is `VISIBILITY_SECRET`, kept off the secure lock screen.
 - **Denied notifications** cost the notice and nothing else; the row's chip
   still works. A swipe is recorded as an `id@fireAt` key in a small
   SharedPreferences file through the notification's delete intent, which fires
