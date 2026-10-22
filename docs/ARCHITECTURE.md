@@ -1345,7 +1345,7 @@ on a date set for today drops the date. Picking a date switches the alarm on, si
 a switched-off alarm would read "Scheduled for" and stay silent. Picking a repeat day clears the date
 and clearing the last one clears the pause, as in Google Clock. The
 `AlarmClock` contract cannot express either field, so `SET_ALARM` never
-re-uses an alarm that carries one (§17).
+re-uses an alarm whose date or pause is still in force (§17).
 
 ## 12. The app shell
 
