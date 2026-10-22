@@ -14,6 +14,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,6 +66,7 @@ internal fun SwipeToDelete(
     content: @Composable () -> Unit,
 ) {
     val currentOnDelete by rememberUpdatedState(onDelete)
+    val currentEnabled by rememberUpdatedState(enabled)
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val settleSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -77,6 +79,12 @@ internal fun SwipeToDelete(
     var width by remember { mutableIntStateOf(0) }
     // Derived, so a drag recomposes this once as the red appears, not per frame.
     val revealed by remember { derivedStateOf { travel.value > 0f } }
+
+    // Disabled mid-drag or mid-settle: the gesture that would have brought the
+    // card home is gone, so it comes home on its own.
+    LaunchedEffect(enabled) {
+        if (!enabled) travel.animateTo(0f, settleSpec)
+    }
 
     Box(
         modifier = modifier
@@ -130,7 +138,9 @@ internal fun SwipeToDelete(
                     scope.launch {
                         if (width > 0 && delete) {
                             travel.animateTo(width.toFloat(), settleSpec)
-                            currentOnDelete()
+                            // Re-read after the animation: the card may have been
+                            // disabled meanwhile (its alarm started ringing).
+                            if (currentEnabled) currentOnDelete()
                             // Normally the row has left the list long before this.
                             // If it is still here (the delete found nothing, or an
                             // Undo brought the same item back), it slides home

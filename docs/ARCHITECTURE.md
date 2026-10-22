@@ -1742,7 +1742,10 @@ alarm is the exception: deleting it was a dismissal in all but name, so it comes
 back as a dismissal would have left it (cycle closed, a one-shot switched off)
 and never rings again, and a ringing transient alarm, which that dismissal would
 have deleted anyway, offers no Undo at all. A snooze that lapsed while the alarm
-was gone is closed by the resolver on restore, and gets no notification.
+was gone is closed by the resolver on restore, and gets no notification. An
+alarm deleted just before its time and restored just after it rings at once,
+since the occurrence is still inside the fire grace window: Undo means "as if it
+had not been deleted", and that alarm would have rung.
 
 The pending deletion lives in `AlarmUndo`, a singleton, not in either
 ViewModel. The editor is popped the moment its alarm is gone, so its ViewModel
