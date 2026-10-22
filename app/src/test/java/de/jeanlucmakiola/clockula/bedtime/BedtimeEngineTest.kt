@@ -206,6 +206,43 @@ class BedtimeEngineTest {
     }
 
     @Test
+    fun `a rule recreated during the night is switched on`(@TempDir tempDir: Path) = runTest {
+        val h = harness(tempDir, now = instantAt(BERLIN, "2026-06-10T23:30"))
+        h.engine.update(nightly)
+        // Deleted in the system's settings, then the app is launched.
+        h.mode.rule = null
+        h.mode.on = false
+
+        h.engine.resync()
+
+        assertThat(h.mode.rule).isNotNull()
+        assertThat(h.mode.on).isTrue()
+    }
+
+    @Test
+    fun `a late reminder says how long is actually left`(@TempDir tempDir: Path) = runTest {
+        val h = harness(tempDir)
+        h.engine.update { nightly(it).copy(reminderMinutes = 60) }
+
+        h.wallClock.instant = instantAt(BERLIN, "2026-06-10T22:41")
+        h.engine.onSlotFired()
+
+        assertThat(h.notifier.reminders.single().second).isEqualTo(19)
+    }
+
+    @Test
+    fun `an edit that cannot move a boundary leaves a hand-switched mode alone`(@TempDir tempDir: Path) = runTest {
+        val h = harness(tempDir, now = instantAt(BERLIN, "2026-06-10T23:30"))
+        h.engine.update(nightly)
+        // Switched off by hand for tonight.
+        h.mode.on = false
+
+        h.engine.update { it.copy(reminderMinutes = 30) }
+
+        assertThat(h.mode.on).isFalse()
+    }
+
+    @Test
     fun `changing only the reminder does not rewrite the rule`(@TempDir tempDir: Path) = runTest {
         val h = harness(tempDir)
         h.engine.update(nightly)

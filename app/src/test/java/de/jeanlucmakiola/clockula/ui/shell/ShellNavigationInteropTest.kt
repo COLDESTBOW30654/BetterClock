@@ -128,10 +128,11 @@ class ShellNavigationInteropTest {
     fun `the bedtime reminder and the mode's settings page both open the bedtime screen`() {
         assertThat(ShellNavigation.requestFor(BedtimeIntents.ACTION_SHOW_BEDTIME, null, emptyList()))
             .isEqualTo(ShellRequest.OpenBedtime)
-        // Settings opens the rule's configuration activity with no action,
-        // only the component and the rule id.
-        assertThat(ShellNavigation.requestFor(null, null, emptyList(), forZenRule = true))
-            .isEqualTo(ShellRequest.OpenBedtime)
-        assertThat(ShellNavigation.requestFor(null, null, emptyList())).isNull()
+        // MainActivity turns Settings' action-less, rule-id-carrying intent
+        // into the same action; the extras themselves are its business.
+        assertThat(BedtimeIntents.ZEN_RULE_EXTRAS).containsExactly(
+            "android.app.extra.AUTOMATIC_RULE_ID",
+            "android.service.notification.extra.RULE_ID",
+        )
     }
 }

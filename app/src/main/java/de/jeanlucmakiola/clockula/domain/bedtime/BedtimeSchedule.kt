@@ -23,11 +23,12 @@ object BedtimeSchedule {
     /**
      * The window that starts on [date], if [date] is one of the schedule's
      * nights. It ends at the first wake time after it starts, so a wake time
-     * at or before the bedtime means the next morning, and an equal one a
-     * full day.
+     * before the bedtime means the next morning. An equal bedtime and wake
+     * time is no window at all: read as a whole day, every night selected
+     * would join into a Do Not Disturb that never ends.
      */
     fun windowOn(settings: BedtimeSettings, date: LocalDate, zone: ZoneId): BedtimeWindow? {
-        if (date.dayOfWeek !in settings.days) return null
+        if (date.dayOfWeek !in settings.days || settings.bedtime == settings.wakeTime) return null
         val start = AlarmOccurrences.at(date, settings.bedtime, zone)
         val sameDayEnd = AlarmOccurrences.at(date, settings.wakeTime, zone)
         val end = if (sameDayEnd > start) sameDayEnd else AlarmOccurrences.at(date.plusDays(1), settings.wakeTime, zone)

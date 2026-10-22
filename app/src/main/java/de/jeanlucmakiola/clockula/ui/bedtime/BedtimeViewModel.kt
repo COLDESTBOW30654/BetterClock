@@ -7,6 +7,8 @@ import de.jeanlucmakiola.clockula.bedtime.BedtimeEngine
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
+import de.jeanlucmakiola.floret.di.ApplicationScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +31,7 @@ import javax.inject.Inject
 @HiltViewModel
 class BedtimeViewModel @Inject internal constructor(
     private val engine: BedtimeEngine,
+    @param:ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     private val access = MutableStateFlow(engine.hasAccess())
@@ -47,7 +50,7 @@ class BedtimeViewModel @Inject internal constructor(
         val granted = engine.hasAccess()
         val changed = granted != access.value
         access.value = granted
-        viewModelScope.launch {
+        appScope.launch {
             if (changed) runCatching { engine.resync(refreshRule = true) }
             ruleId.value = engine.ruleId()
         }
@@ -78,8 +81,13 @@ class BedtimeViewModel @Inject internal constructor(
     private fun updateEffects(transform: (BedtimeEffects) -> BedtimeEffects) =
         update { it.copy(effects = transform(it.effects)) }
 
+    /**
+     * On the application scope, like the editors' writes: leaving the screen
+     * right after a change must not cancel it between storing the settings
+     * and arming the slot or creating the rule.
+     */
     private fun update(transform: (BedtimeSettings) -> BedtimeSettings) {
-        viewModelScope.launch {
+        appScope.launch {
             runCatching { engine.update(transform) }
             ruleId.value = engine.ruleId()
         }

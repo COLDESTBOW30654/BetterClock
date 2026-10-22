@@ -103,14 +103,11 @@ class BedtimeScheduleTest {
     }
 
     @Test
-    fun `an equal bedtime and wake time is a whole day, back to back`() {
-        val always = everyNight.copy(wakeTime = TimeOfDay(23, 0))
+    fun `an equal bedtime and wake time is no window, never one that never ends`() {
+        val same = everyNight.copy(wakeTime = TimeOfDay(23, 0))
 
-        val window = BedtimeSchedule.activeWindow(always, instantAt(BERLIN, "2026-06-10T22:00"), BERLIN)
-
-        assertThat(window?.start).isEqualTo(offsetInstant("2026-06-09T23:00+02:00"))
-        assertThat(window?.end).isEqualTo(offsetInstant("2026-06-10T23:00+02:00"))
-        assertThat(BedtimeSchedule.activeWindow(always, instantAt(BERLIN, "2026-06-10T23:00"), BERLIN)).isNotNull()
+        assertThat(BedtimeSchedule.activeWindow(same, instantAt(BERLIN, "2026-06-10T23:30"), BERLIN)).isNull()
+        assertThat(BedtimeSchedule.nextEvent(same, instantAt(BERLIN, "2026-06-10T12:00"), BERLIN)).isNull()
     }
 
     @Test

@@ -37,19 +37,25 @@ class FakeBedtimeMode(
 
     override fun hasAccess(): Boolean = access
 
-    override fun install(settings: BedtimeSettings, refresh: Boolean) {
-        if (!access) return
+    override fun install(settings: BedtimeSettings, refresh: Boolean): Boolean {
+        if (!access) return false
         if (rule == null) {
             rule = settings
-        } else if (refresh) {
+            // A new rule starts off, as the platform's does.
+            on = false
+            return true
+        }
+        if (refresh) {
             rule = settings
             refreshes++
         }
+        return false
     }
 
-    override fun setActive(active: Boolean) {
-        if (!access || rule == null) return
+    override fun setActive(active: Boolean): Boolean {
+        if (!access || rule == null) return false
         on = active
+        return true
     }
 
     override fun uninstall() {

@@ -24,9 +24,16 @@ object BedtimePrefs {
 
     val wakeTime: Pref<TimeOfDay> = intPref("bedtime_wake_minutes", DEFAULT.wakeTime.minutesOfDay).asTimeOfDay()
 
-    /** The 7-bit mask `RepeatDays` uses; a corrupt value cannot widen the set. */
+    /**
+     * The 7-bit mask `RepeatDays` uses; a corrupt value cannot widen the set.
+     * The screen never lets the last night go, so an empty mask (corrupt, or
+     * written around it) reads as every night, as a backup's does.
+     */
     val days: Pref<RepeatDays> = intPref("bedtime_days", DEFAULT.days.mask)
-        .map(decode = RepeatDays::fromMask, encode = { it.mask })
+        .map(
+            decode = { mask -> RepeatDays.fromMask(mask).takeIf { it.isRepeating } ?: RepeatDays.EVERY_DAY },
+            encode = { it.mask },
+        )
 
     val reminderMinutes: Pref<Int> = intPref("bedtime_reminder_minutes", DEFAULT.reminderMinutes)
         .map(
