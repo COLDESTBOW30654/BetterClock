@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.domain.worldclock
 
 import de.jeanlucmakiola.clockula.domain.Zones
 import java.time.ZoneId
+import kotlin.time.Instant
 
 object WorldClocks {
     /**
@@ -38,4 +39,49 @@ object HomeZone {
         Zones.normalise(storedZoneId)
             ?.let { runCatching { ZoneId.of(it) }.getOrNull() }
             ?: deviceZone
+}
+
+/**
+ * The automatic local clock (#24): the device's own zone as a temporary row
+ * while it is somewhere the time differs from home.
+ *
+ * It is Google Clock's "automatic home clock" turned round. Google's hero is
+ * local time and adds home as a row; Clockula's hero face *is* home, so home is
+ * already on screen while travelling and the clock that goes missing is the
+ * local one.
+ */
+object LocalClock {
+
+    /**
+     * [deviceZone] when the tab should show it as a temporary row, else null.
+     *
+     * "Different" means a different UTC offset **at [at]**, as Google decides
+     * it: Paris while home is Berlin shows no row, and neither does London in
+     * winter while home is Lisbon. It is asked again on every tick, so a DST
+     * change on either side moves it with the clock.
+     *
+     * [homeZone] is `HomeZone.resolve`'s answer. With no home stored it *is*
+     * [deviceZone], so a home that follows the device never shows a row.
+     *
+     * Null when [enabled] is off, when [deviceZone] is not a zone id the
+     * tzdata lists (a bare offset, which no row could be read against), and
+     * when [savedZoneIds] already holds a known zone at the device's offset:
+     * that row already shows the local time, and a second one would be a
+     * duplicate.
+     */
+    fun zoneToShow(
+        enabled: Boolean,
+        homeZone: ZoneId,
+        deviceZone: ZoneId,
+        savedZoneIds: List<String>,
+        at: Instant,
+    ): ZoneId? {
+        if (!enabled || !Zones.isValid(deviceZone.id)) return null
+        val deviceOffset = ZoneComparisons.utcOffsetMinutes(deviceZone, at)
+        if (ZoneComparisons.utcOffsetMinutes(homeZone, at) == deviceOffset) return null
+        val alreadyShown = savedZoneIds.any { id ->
+            Zones.isValid(id) && ZoneComparisons.utcOffsetMinutes(ZoneId.of(id), at) == deviceOffset
+        }
+        return deviceZone.takeUnless { alreadyShown }
+    }
 }

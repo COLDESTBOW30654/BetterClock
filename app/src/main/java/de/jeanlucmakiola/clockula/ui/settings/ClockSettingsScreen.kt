@@ -35,7 +35,7 @@ internal fun ClockSettingsScreen(
         GroupedRow(
             title = stringResource(R.string.settings_world_clock_seconds),
             summary = stringResource(R.string.settings_world_clock_seconds_hint),
-            position = Position.Bottom,
+            position = Position.Middle,
             trailing = {
                 Switch(
                     checked = state.worldClockSeconds,
@@ -43,6 +43,30 @@ internal fun ClockSettingsScreen(
                 )
             },
             onClick = { viewModel.onWorldClockSecondsChanged(!state.worldClockSeconds) },
+        )
+        // Home that follows the device is always local time, so the row this
+        // switches can never appear. The switch stays live (the choice is
+        // remembered for when a home is set) and the hint says why it is idle.
+        val followsDevice = state.defaults.homeZoneId == null
+        val automaticLocalClock = state.defaults.automaticLocalClock
+        GroupedRow(
+            title = stringResource(R.string.settings_automatic_local_clock),
+            summary = stringResource(
+                if (followsDevice) {
+                    R.string.settings_automatic_local_clock_needs_home
+                } else {
+                    R.string.settings_automatic_local_clock_hint
+                },
+            ),
+            position = Position.Bottom,
+            dimmed = followsDevice,
+            trailing = {
+                Switch(
+                    checked = automaticLocalClock,
+                    onCheckedChange = viewModel::onAutomaticLocalClockChanged,
+                )
+            },
+            onClick = { viewModel.onAutomaticLocalClockChanged(!automaticLocalClock) },
         )
     }
 }

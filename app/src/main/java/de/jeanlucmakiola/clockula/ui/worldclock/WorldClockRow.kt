@@ -3,13 +3,16 @@ package de.jeanlucmakiola.clockula.ui.worldclock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +21,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -134,45 +138,17 @@ internal fun WorldClockRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = dragHandle.size(24.dp),
             )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = row.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (time != null) {
-                Text(
-                    text = time,
-                    // Tabular, because M7 made the headline role tabular
-                    // app-wide: a column of times must not jitter as it ticks.
-                    style = timeStyle.style,
-                    // One line only when capped (seconds on); without seconds
-                    // the time wraps at a huge font scale, as it always did.
-                    maxLines = if (timeStyle.capped) 1 else Int.MAX_VALUE,
-                    softWrap = !timeStyle.capped,
-                    overflow = if (timeStyle.capped) TextOverflow.Ellipsis else TextOverflow.Clip,
-                    // The row's description already says the time, to the
-                    // minute; the ticking text itself stays out of the tree.
-                    modifier = Modifier
-                        .widthIn(max = timeStyle.maxWidth)
-                        .clearAndSetSemantics {},
-                    color = if (isDragging) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                )
-            }
+            RowText(
+                name = row.name,
+                summary = summary,
+                time = time,
+                timeStyle = timeStyle,
+                timeColor = if (isDragging) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
         }
     }
 }
@@ -231,6 +207,108 @@ internal fun rememberRowTimeStyle(showSeconds: Boolean, formatTime: (LocalTime) 
             style.copy(fontSize = with(density) { (style.fontSize.toPx() * FitMargin * cap / width).toSp() })
         }
         RowTimeStyle(fitted, maxWidth)
+    }
+}
+
+/**
+ * The automatic local clock (#24): the device's own zone while it is somewhere
+ * the time differs from home. Drawn like a city row but outside the reorderable
+ * column, with a location glyph where the drag handle would be and no actions
+ * at all — it is not stored, so there is nothing to move or remove, and it goes
+ * away by itself once the device is back on home time.
+ */
+@Composable
+internal fun LocalClockRow(
+    row: WorldClockRowState,
+    formatTime: (LocalTime) -> String,
+    formatSpokenTime: (LocalTime) -> String,
+    timeStyle: RowTimeStyle,
+    modifier: Modifier = Modifier,
+) {
+    // "Local time · 7 hours ahead": the label is what tells it apart from a
+    // saved city, so it leads the summary rather than hiding in a glyph.
+    val summary = stringResource(R.string.world_clock_summary, stringResource(R.string.world_clock_local), summaryFor(row))
+    val time = row.time?.let(formatTime)
+    // `LocalClock` only offers a zone the device lists, so the time is there;
+    // the fallback keeps TalkBack from reading an empty slot if that changes.
+    // Spoken to the minute, as a saved row is.
+    val spokenTime = row.time?.let(formatSpokenTime)
+    val description = if (spokenTime != null) {
+        stringResource(R.string.world_clock_row_description, row.name, spokenTime, summary)
+    } else {
+        stringResource(R.string.world_clock_row_description_unknown, row.name, summary)
+    }
+
+    GroupedSurface(
+        position = Position.Alone,
+        modifier = modifier.padding(horizontal = GroupedListInset),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 80.dp)
+                .padding(start = 12.dp, end = 20.dp, top = 8.dp, bottom = 8.dp)
+                .semantics(mergeDescendants = true) { contentDescription = description },
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.NearMe,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp),
+            )
+            // Two lines, not one: "Local time · " is prepended, and on a phone
+            // the day ("Tomorrow") is what an ellipsis would otherwise eat.
+            RowText(name = row.name, summary = summary, time = time, timeStyle = timeStyle, summaryMaxLines = 2)
+        }
+    }
+}
+
+/** The name over the summary, then the time: what a saved row and the local row share. */
+@Composable
+private fun RowScope.RowText(
+    name: String,
+    summary: String,
+    time: String?,
+    timeStyle: RowTimeStyle,
+    timeColor: Color = MaterialTheme.colorScheme.onSurface,
+    summaryMaxLines: Int = 1,
+) {
+    Column(modifier = Modifier.weight(1f)) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = summary,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = summaryMaxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    if (time != null) {
+        Text(
+            text = time,
+            // Tabular, because M7 made the headline role tabular
+            // app-wide: a column of times must not jitter as it ticks.
+            style = timeStyle.style,
+            // One line only when capped (seconds on); without seconds
+            // the time wraps at a huge font scale, as it always did.
+            maxLines = if (timeStyle.capped) 1 else Int.MAX_VALUE,
+            softWrap = !timeStyle.capped,
+            overflow = if (timeStyle.capped) TextOverflow.Ellipsis else TextOverflow.Clip,
+            // The row's description already says the time, to the
+            // minute; the ticking text itself stays out of the tree.
+            modifier = Modifier
+                .widthIn(max = timeStyle.maxWidth)
+                .clearAndSetSemantics {},
+            color = timeColor,
+        )
     }
 }
 

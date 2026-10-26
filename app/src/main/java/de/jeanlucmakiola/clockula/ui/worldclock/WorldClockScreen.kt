@@ -134,6 +134,18 @@ fun WorldClockScreen(
                 formatSpokenTime = formatSpokenTime,
             )
 
+            // Above the saved cities and outside their column: it is not one
+            // of them, and a drag must not be able to land between the two.
+            loaded.local?.let { local ->
+                LocalClockRow(
+                    row = local,
+                    formatTime = formatTime,
+                    formatSpokenTime = formatSpokenTime,
+                    timeStyle = rowTimeStyle,
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+
             if (loaded.rows.isEmpty()) {
                 EmptyWorldClocks()
             } else {

@@ -72,6 +72,7 @@ class BackupCodecTest {
                 alarmSilenceAfterMinutes = 25,
                 timerSilenceAfterMinutes = SilenceAfter.NEVER,
                 volumeButtons = VolumeButtonAction.SNOOZE,
+                automaticLocalClock = false,
             ),
             timerPresets = listOf(1.minutes, 2.minutes, 10.minutes),
             worldClockSeconds = true,
@@ -474,6 +475,17 @@ class BackupCodecTest {
     @Test
     fun `show-seconds is written under its preference key`() {
         assertThat(BackupCodec.encode(sampleContent())).contains("\"world_clock_show_seconds\": true")
+    }
+
+    @Test
+    fun `a file from before the automatic local clock keeps it on`() {
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        assertThat(settings.defaults.automaticLocalClock).isTrue()
+    }
+
+    @Test
+    fun `the automatic local clock is written under its on-disk key`() {
+        assertThat(BackupCodec.encode(sampleContent())).contains("\"automatic_local_clock\": false")
     }
 
     @Test

@@ -160,6 +160,7 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
   "default_timer_silence_after_minutes": 10,
   "volume_buttons_while_ringing": "CONTROL_VOLUME",
   "world_clock_show_seconds": false,
+  "automatic_local_clock": true,
   "timer_presets": [60000, 120000, 180000, 300000, 600000, 900000, 1800000, 3600000],
   "bedtime": {
     "enabled": false,
@@ -202,7 +203,8 @@ rings for that long anyway); a negative one reads as the default, 10.
 
 Files from before `world_clock_show_seconds` existed import with it off, its
 default. It travels with the settings but is not a clock default: nothing an
-alarm or timer inherits depends on it.
+alarm or timer inherits depends on it. A file without `automatic_local_clock`
+(one written before it existed) restores it as `true`, its default.
 
 Every numeric/duration value is clamped on *apply* using the same ranges and encoding
 as the existing preference setters, never on parse.

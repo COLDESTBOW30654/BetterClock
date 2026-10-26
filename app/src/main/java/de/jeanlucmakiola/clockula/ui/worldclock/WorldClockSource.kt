@@ -9,6 +9,7 @@ import de.jeanlucmakiola.clockula.domain.time.Ticker
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
 import de.jeanlucmakiola.clockula.domain.worldclock.HomeZone
+import de.jeanlucmakiola.clockula.domain.worldclock.LocalClock
 import de.jeanlucmakiola.clockula.domain.worldclock.WorldClocks
 import de.jeanlucmakiola.clockula.domain.worldclock.ZoneEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,8 +39,12 @@ internal class WorldClockSource @Inject constructor(
     /** What the picker needs before it can draw a row; null while it is still being built. */
     private data class Catalog(val entries: List<ZoneEntry>, val deviceCity: String)
 
+    /** The two settings the tab reads: the stored home zone and the local-clock switch. */
+    private val tabSettings: Flow<Pair<String?, Boolean>> =
+        settings.defaults.map { it.homeZoneId to it.automaticLocalClock }.distinctUntilChanged()
+
     private val storedHomeZoneId: Flow<String?> =
-        settings.defaults.map { it.homeZoneId }.distinctUntilChanged()
+        tabSettings.map { it.first }.distinctUntilChanged()
 
     /**
      * The tab's state. Both the instant and the device zone are re-read on
@@ -50,6 +55,8 @@ internal class WorldClockSource @Inject constructor(
      * registered once per subscription rather than once per list edit, and
      * `onStart` lets the first state through without waiting for a broadcast.
      * `SystemEventReceiver` still needs no new branch (D2).
+     * The same read is what brings the automatic local clock (#24) in and out
+     * as the device's zone changes under an open tab.
      *
      * [refreshes] does the same for what no broadcast announces: the screen
      * sends one on every resume, which covers a per-app language change (the
@@ -66,13 +73,14 @@ internal class WorldClockSource @Inject constructor(
     fun state(refreshes: Flow<Unit>): Flow<WorldClockUiState.Loaded> =
         combine(
             worldClocks.worldClocks(),
-            storedHomeZoneId,
+            tabSettings,
             settings.worldClockSeconds,
             merge(clockChanges.changes(), refreshes).onStart { emit(Unit) },
-        ) { clocks, storedHome, seconds, _ -> Triple(clocks, storedHome, seconds) }
-            .flatMapLatest { (clocks, storedHome, seconds) ->
+        ) { clocks, tab, seconds, _ -> Triple(clocks, tab, seconds) }
+            .flatMapLatest { (clocks, tab, seconds) ->
+                val (storedHome, localClock) = tab
                 ticker.alignedTicks(WorldClockDefaults.tickFor(seconds))
-                    .map { build(clocks, storedHome, seconds) }
+                    .map { build(clocks, storedHome, localClock, seconds) }
             }
             .distinctUntilChanged()
 
@@ -121,11 +129,21 @@ internal class WorldClockSource @Inject constructor(
     private suspend fun build(
         clocks: List<WorldClock>,
         storedHome: String?,
+        localClock: Boolean,
         showSeconds: Boolean,
     ): WorldClockUiState.Loaded {
         val now = wallClock.now()
-        val homeZone = HomeZone.resolve(storedHome, zones.current())
-        val zoneIds = (clocks.map { it.zoneId } + homeZone.id).distinct()
+        val deviceZone = zones.current()
+        val homeZone = HomeZone.resolve(storedHome, deviceZone)
+        val savedZoneIds = clocks.map { it.zoneId }
+        val localZone = LocalClock.zoneToShow(
+            enabled = localClock,
+            homeZone = homeZone,
+            deviceZone = deviceZone,
+            savedZoneIds = savedZoneIds,
+            at = now,
+        )
+        val zoneIds = (savedZoneIds + homeZone.id + listOfNotNull(localZone?.id)).distinct()
         // Both memos live inside the directory, keyed on the locale it reports:
         // a cache here would survive a per-app language change and keep every
         // city in the old language while the ICU zone name switched. Both are
@@ -137,6 +155,7 @@ internal class WorldClockSource @Inject constructor(
             rows = WorldClockRows.from(clocks, homeZone, now, entries, zoneNames, showSeconds),
             canAdd = clocks.size < WorldClocks.MAX,
             showSeconds = showSeconds,
+            local = localZone?.let { WorldClockRows.local(it, homeZone, now, entries, zoneNames, showSeconds) },
         )
     }
 

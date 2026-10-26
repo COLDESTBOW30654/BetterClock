@@ -224,4 +224,13 @@ class ZoneCatalogTest {
 
         assertThat(picked).containsExactly("Europe/Kyiv")
     }
+
+    @Test
+    fun `an Etc offset id falls back to its real offset, not its reversed sign`() {
+        assertThat(ZoneCatalog.cityFallbackFor("Etc/GMT-9")).isEqualTo("GMT+9")
+        assertThat(ZoneCatalog.cityFallbackFor("Etc/GMT+5")).isEqualTo("GMT-5")
+        assertThat(ZoneCatalog.cityFallbackFor("Etc/GMT+0")).isEqualTo("GMT")
+        assertThat(ZoneCatalog.cityFallbackFor("Etc/UTC")).isEqualTo("UTC")
+        assertThat(ZoneCatalog.cityFallbackFor("CET")).isEqualTo("CET")
+    }
 }

@@ -91,6 +91,7 @@ class SettingsPrefsTest {
                     volumeButtons = VolumeButtonAction.NOTHING,
                     timerVibrate = false,
                     timerVolumeRampSeconds = 99,
+                    automaticLocalClock = false,
                 ),
                 timerPresets = listOf(5.minutes, 1.minutes, 5.minutes),
                 worldClockSeconds = false,
@@ -107,6 +108,7 @@ class SettingsPrefsTest {
         assertThat(prefs.currentDefaults().volumeButtons).isEqualTo(VolumeButtonAction.NOTHING)
         assertThat(prefs.currentDefaults().timerVibrate).isFalse()
         assertThat(prefs.currentDefaults().timerVolumeRampSeconds).isEqualTo(60)
+        assertThat(prefs.currentDefaults().automaticLocalClock).isFalse()
         assertThat(prefs.timerPresets.first()).containsExactly(1.minutes, 5.minutes).inOrder()
     }
 

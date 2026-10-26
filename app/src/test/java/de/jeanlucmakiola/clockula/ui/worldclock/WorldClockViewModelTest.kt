@@ -302,6 +302,66 @@ class WorldClockViewModelTest {
         assertThat(harness.loaded().home.zoneId).isEqualTo(harness.zones.current().id)
     }
 
+    /** #24 — the device's zone appears as a temporary row while it is not on home time. */
+    @Test
+    fun `travelling away from a stored home shows a local row`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(worldClockHarness(tempDir))
+            harness.settings.setHomeZoneId("Europe/Berlin")
+            advanceUntilIdle()
+            assertThat(harness.loaded().local).isNull()
+
+            harness.zones.zone = ZoneId.of("Asia/Tokyo")
+            harness.ticker.tick()
+            advanceUntilIdle()
+
+            val local = harness.loaded().local
+            assertThat(local?.zoneId).isEqualTo("Asia/Tokyo")
+            assertThat(local?.id).isEqualTo(WorldClockRows.LOCAL_ROW_ID)
+            assertThat(harness.loaded().home.zoneId).isEqualTo("Europe/Berlin")
+            assertThat(harness.loaded().rows).isEmpty()
+            assertThat(harness.stored()).isEmpty()
+
+            // Back home, on the next tick, with nothing to clean up.
+            harness.zones.zone = ZoneId.of("Europe/Berlin")
+            harness.ticker.tick()
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().local).isNull()
+        }
+
+    /** #24 */
+    @Test
+    fun `the switch turns the local row off`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(worldClockHarness(tempDir))
+            harness.zones.zone = ZoneId.of("Asia/Tokyo")
+            harness.settings.setHomeZoneId("Europe/Berlin")
+            advanceUntilIdle()
+            assertThat(harness.loaded().local).isNotNull()
+
+            harness.settings.setAutomaticLocalClock(false)
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().local).isNull()
+        }
+
+    /** #24 — a saved city on the local offset already shows the local time. */
+    @Test
+    fun `a saved city on the device's offset hides the local row`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val dao = FakeWorldClockDao(
+                listOf(WorldClockEntity(id = 1L, zoneId = "Asia/Seoul", label = null, sortOrder = 0)),
+            )
+            val harness = collecting(worldClockHarness(tempDir, dao = dao))
+            harness.zones.zone = ZoneId.of("Asia/Tokyo")
+            harness.settings.setHomeZoneId("Europe/Berlin")
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().local).isNull()
+            assertThat(harness.loaded().rows.map { it.zoneId }).containsExactly("Asia/Seoul")
+        }
+
     /** §5.9 #17 */
     @Test
     fun `the picker's query filters its rows and clearing it restores them`(@TempDir tempDir: Path) =

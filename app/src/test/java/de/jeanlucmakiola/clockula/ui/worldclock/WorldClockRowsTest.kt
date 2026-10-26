@@ -276,4 +276,33 @@ class WorldClockRowsTest {
         assertThat(night.dayFraction).isWithin(0.001f).of(0f)
         assertThat(day.dayFraction).isWithin(0.001f).of(1f)
     }
+
+    // --- local (#24) ---
+
+    @Test
+    fun `the local row is the device's zone, read against home, never stored`() {
+        val local = WorldClockRows.local(ZoneId.of(newYork), BERLIN, january, entries, emptyMap(), showSeconds = false)
+
+        assertThat(local.id).isEqualTo(WorldClockRows.LOCAL_ROW_ID)
+        assertThat(local.name).isEqualTo("New York")
+        assertThat(local.offset).isEqualTo(OffsetLabel.Behind(6, 0))
+        assertThat(local.time).isEqualTo(LocalTime.of(7, 0))
+        assertThat(local.known).isTrue()
+    }
+
+    @Test
+    fun `a device set by UTC offset names the local row by its real offset`() {
+        // Etc/GMT-9 is UTC+9: the id's sign is reversed, so its last segment is no name.
+        val local = WorldClockRows.local(ZoneId.of("Etc/GMT-9"), BERLIN, january, entries, emptyMap(), showSeconds = false)
+
+        assertThat(local.name).isEqualTo("GMT+9")
+        assertThat(local.offset).isEqualTo(OffsetLabel.Ahead(8, 0))
+    }
+
+    @Test
+    fun `a home that follows a device set by UTC offset is named by its real offset`() {
+        val home = WorldClockRows.home(ZoneId.of("Etc/GMT-9"), T0, entries, emptyMap(), showSeconds = false)
+
+        assertThat(home.city).isEqualTo("GMT+9")
+    }
 }

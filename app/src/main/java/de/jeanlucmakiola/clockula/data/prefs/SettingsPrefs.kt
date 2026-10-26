@@ -79,9 +79,14 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
         ) { timerRingtoneUri, timerVibrate, timerVolumeRampSeconds ->
             Triple(timerRingtoneUri, timerVibrate, timerVolumeRampSeconds)
         },
-        store.flow(ClockPrefs.alarmRingtoneUri),
-        store.flow(ClockPrefs.homeZoneId),
-    ) { partial, (alarmSilenceAfter, timerSilenceAfter, volumeButtons), (timerRingtoneUri, timerVibrate, timerVolumeRampSeconds), alarmRingtoneUri, homeZoneId ->
+        combine(
+            store.flow(ClockPrefs.alarmRingtoneUri),
+            store.flow(ClockPrefs.homeZoneId),
+            store.flow(ClockPrefs.automaticLocalClock),
+        ) { alarmRingtoneUri, homeZoneId, automaticLocalClock ->
+            Triple(alarmRingtoneUri, homeZoneId, automaticLocalClock)
+        },
+    ) { partial, (alarmSilenceAfter, timerSilenceAfter, volumeButtons), (timerRingtoneUri, timerVibrate, timerVolumeRampSeconds), (alarmRingtoneUri, homeZoneId, automaticLocalClock) ->
         partial.copy(
             alarmRingtoneUri = alarmRingtoneUri,
             timerRingtoneUri = timerRingtoneUri,
@@ -91,6 +96,7 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
             alarmSilenceAfterMinutes = alarmSilenceAfter,
             timerSilenceAfterMinutes = timerSilenceAfter,
             volumeButtons = volumeButtons,
+            automaticLocalClock = automaticLocalClock,
         )
     }.distinctUntilChanged()
 
@@ -118,6 +124,7 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
             prefs[ClockPrefs.alarmSilenceAfterMinutes] = backup.defaults.alarmSilenceAfterMinutes
             prefs[ClockPrefs.timerSilenceAfterMinutes] = backup.defaults.timerSilenceAfterMinutes
             prefs[ClockPrefs.volumeButtons] = backup.defaults.volumeButtons
+            prefs[ClockPrefs.automaticLocalClock] = backup.defaults.automaticLocalClock
             prefs[ClockPrefs.worldClockSeconds] = backup.worldClockSeconds
             prefs[TimerPrefs.presets] = backup.timerPresets
             // Absent from a file written before bedtime existed: keep it.
@@ -168,6 +175,9 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
     suspend fun setVolumeButtons(action: VolumeButtonAction) = store.set(ClockPrefs.volumeButtons, action)
 
     suspend fun setHomeZoneId(zoneId: String?) = store.set(ClockPrefs.homeZoneId, zoneId)
+
+    suspend fun setAutomaticLocalClock(enabled: Boolean) =
+        store.set(ClockPrefs.automaticLocalClock, enabled)
 
     // --- world clock display (#23) ---
 

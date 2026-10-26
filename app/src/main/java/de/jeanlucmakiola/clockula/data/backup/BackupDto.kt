@@ -93,6 +93,8 @@ data class SettingsDto(
      */
     @SerialName("default_alarm_silence_after_minutes") val alarmSilenceAfterMinutes: Int = SilenceAfter.DEFAULT_MINUTES,
     @SerialName("default_timer_silence_after_minutes") val timerSilenceAfterMinutes: Int = SilenceAfter.DEFAULT_MINUTES,
+    /** Absent in files from before #24, which keeps the default: on. */
+    @SerialName("automatic_local_clock") val automaticLocalClock: Boolean = true,
     /** Absent in files from before it existed, which keeps the default: off. */
     @SerialName("world_clock_show_seconds") val worldClockSeconds: Boolean = false,
     /**

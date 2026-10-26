@@ -60,6 +60,7 @@ class ClockPrefsTest {
         prefs.setAlarmSilenceAfterMinutes(25)
         prefs.setTimerSilenceAfterMinutes(SilenceAfter.NEVER)
         prefs.setVolumeButtons(VolumeButtonAction.DISMISS)
+        prefs.setAutomaticLocalClock(false)
 
         assertThat(prefs.defaults.first()).isEqualTo(
             ClockDefaults(
@@ -76,6 +77,7 @@ class ClockPrefsTest {
                 alarmSilenceAfterMinutes = 25,
                 timerSilenceAfterMinutes = SilenceAfter.NEVER,
                 volumeButtons = VolumeButtonAction.DISMISS,
+                automaticLocalClock = false,
             ),
         )
     }

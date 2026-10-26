@@ -33,6 +33,8 @@ data class ClockDefaults(
     val alarmSilenceAfterMinutes: Int = SilenceAfter.DEFAULT_MINUTES,
     val timerSilenceAfterMinutes: Int = SilenceAfter.DEFAULT_MINUTES,
     val volumeButtons: VolumeButtonAction = VolumeButtonAction.CONTROL_VOLUME,
+    /** The World clock tab's temporary local-time row while travelling (#24). */
+    val automaticLocalClock: Boolean = true,
 ) {
     /** How long a ringing alarm rings before it is silenced as missed. */
     val alarmSilenceAfter: Duration get() = SilenceAfter.window(alarmSilenceAfterMinutes)
