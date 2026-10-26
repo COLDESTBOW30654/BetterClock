@@ -84,6 +84,15 @@ fun AlarmEditorScreen(
         onBack = onBack,
         modifier = modifier,
         predictiveBack = true,
+        // In the snackbar slot, so it follows the predictive-back preview, and
+        // lifted over the live pill, which floats above every screen.
+        snackbarHost = {
+            AlarmSetChipBand(
+                notice = viewModel.alarmSetNotice,
+                onShown = viewModel::onAlarmSetNoticeShown,
+                modifier = Modifier.padding(bottom = LocalLivePillInset.current),
+            )
+        },
         actions = {
             if (state is AlarmEditorUiState.Editing) {
                 IconButton(onClick = { confirmingDelete = true }) {
@@ -144,6 +153,9 @@ private fun AlarmEditorContent(
     // about losing a half-entered time).
     var openPicker by rememberSaveable { mutableStateOf<OpenPicker?>(null) }
     var pickingTime by rememberSaveable { mutableStateOf(openTimePicker) }
+    // True until the picker a new alarm opens on is first closed: cancelling
+    // that one still leaves a freshly set alarm to announce (#19).
+    var pickingNewAlarm by rememberSaveable { mutableStateOf(openTimePicker) }
 
     TimeCard(time = editing.time, onClick = { pickingTime = true })
     Spacer(Modifier.height(16.dp))
@@ -225,8 +237,13 @@ private fun AlarmEditorContent(
             onConfirm = { hour, minute ->
                 viewModel.onTimePicked(hour, minute)
                 pickingTime = false
+                pickingNewAlarm = false
             },
-            onDismiss = { pickingTime = false },
+            onDismiss = {
+                if (pickingNewAlarm) viewModel.onNewAlarmTimeKept()
+                pickingTime = false
+                pickingNewAlarm = false
+            },
         )
     }
     when (openPicker) {

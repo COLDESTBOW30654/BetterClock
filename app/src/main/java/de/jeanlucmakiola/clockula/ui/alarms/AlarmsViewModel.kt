@@ -29,6 +29,7 @@ class AlarmsViewModel @Inject internal constructor(
     private val wall: WallClock,
     private val zones: ZoneProvider,
     private val source: AlarmListSource,
+    private val announcer: AlarmSetAnnouncer,
 ) : ViewModel() {
 
     val state: StateFlow<AlarmsUiState> = source.rows()
@@ -44,6 +45,14 @@ class AlarmsViewModel @Inject internal constructor(
     // not be replayed on the next collection, and two ids must never stack up
     // into two navigations (M5 D22).
     private val newAlarms = Channel<Long>(Channel.CONFLATED)
+
+    /**
+     * "Alarm in …", after the row's switch turns an alarm on — or
+     * handed over by the editor the user has just left (#19).
+     */
+    val alarmSetNotice: Flow<AlarmSetNotice?> = announcer.notice
+
+    fun onAlarmSetNoticeShown(notice: AlarmSetNotice) = announcer.consumed(notice)
 
     /** One-shot: the id of a freshly created alarm, for the caller to navigate to. */
     val openEditor: Flow<Long> = newAlarms.receiveAsFlow().onEach { creating = false }
@@ -63,7 +72,8 @@ class AlarmsViewModel @Inject internal constructor(
             val time = AlarmDefaults.nextWholeHour(wall.now(), zones.current())
             val id = alarms.create(AlarmDraft(time = time))
             // Created enabled, so it schedules at once — which is what tapping
-            // "+" asked for (M5 D22).
+            // "+" asked for (M5 D22). Not announced here: the editor opens on
+            // its time picker, and announces whichever time the user keeps.
             engine.reschedule()
             newAlarms.send(id)
         }
@@ -74,6 +84,10 @@ class AlarmsViewModel @Inject internal constructor(
         // One engine verb, so the contract's dismissal and the user's are the
         // same code: it closes a ring, arms a repeating alarm's skip, or
         // disables a one-shot — each of which moves state only the engine owns.
+        // First, so the chip never re-reads the skip and counts down to the
+        // occurrence after it. Not re-announced: this is the `AlarmClock`
+        // contract's request (M9 D13), which the chip stays out of (#19).
+        announcer.retract(alarmId)
         viewModelScope.launch { engine.dismissUpcoming(alarmId) }
     }
 
@@ -92,6 +106,10 @@ class AlarmsViewModel @Inject internal constructor(
             if (!enabled) stopRingIfRinging(alarmId)
             alarms.setEnabled(alarmId, enabled)
             engine.reschedule()
+            // Switching on says when it will ring (#19). Switching off needs
+            // nothing: the notice is read from the engine, so one about this
+            // alarm falls silent by itself, and one about another stands.
+            if (enabled) announcer.announce(alarmId)
         }
     }
 

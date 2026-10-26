@@ -1,6 +1,8 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.data.alarms.AlarmMapper
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
@@ -8,8 +10,10 @@ import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.RingtoneOption
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.format.NextFireLabel
 import de.jeanlucmakiola.clockula.testing.AlarmEngineHarness
 import de.jeanlucmakiola.clockula.testing.BERLIN
+import de.jeanlucmakiola.clockula.testing.FakeElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.testing.FakeRingtoneCatalog
 import de.jeanlucmakiola.clockula.testing.FakeRingtonePreviewer
 import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
@@ -22,8 +26,11 @@ import de.jeanlucmakiola.clockula.testing.instantAt
 import de.jeanlucmakiola.clockula.testing.offsetInstant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -32,6 +39,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.time.DayOfWeek
+import kotlin.time.Duration.Companion.hours
 
 /**
  * The editor over the **real** alarm engine: every control writes at once
@@ -52,7 +60,16 @@ class AlarmEditorViewModelTest {
     private val sevenToday = offsetInstant("2026-06-10T07:00+02:00")
     private val sevenTomorrow = offsetInstant("2026-06-11T07:00+02:00")
 
-    private fun TestScope.editor(harness: AlarmEngineHarness, alarmId: Long = 1L) =
+    private val elapsed = FakeElapsedRealtimeClock()
+
+    private fun TestScope.announcer(harness: AlarmEngineHarness) =
+        AlarmSetAnnouncer(harness.engine, harness.wallClock, elapsed, appScope = this)
+
+    private fun TestScope.editor(
+        harness: AlarmEngineHarness,
+        alarmId: Long = 1L,
+        announcer: AlarmSetAnnouncer = announcer(harness),
+    ) =
         AlarmEditorViewModel(
             savedStateHandle = SavedStateHandle(mapOf(AlarmRoutes.ARG_ALARM_ID to alarmId)),
             alarms = harness.alarms,
@@ -60,6 +77,7 @@ class AlarmEditorViewModelTest {
             engine = harness.engine,
             ringtones = catalog,
             preview = previewer,
+            announcer = announcer,
             appScope = this,
         )
 
@@ -251,6 +269,282 @@ class AlarmEditorViewModelTest {
             advanceUntilIdle()
 
             assertThat(viewModel.editing().canSkipNext).isTrue()
+        }
+
+    // --- "Alarm in …" (#19) ---
+
+    private suspend fun AlarmEditorViewModel.countdown() = alarmSetNotice.first()?.countdown
+
+    @Test
+    fun `picking a time says how long until it rings`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
+
+            assertThat(viewModel.countdown()).isEqualTo(NextFireLabel.InHoursMinutes(1, 45))
+        }
+
+    @Test
+    fun `a time picked earlier than now says it rings tomorrow`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            // The AM/PM slip the chip is there to catch: 4:30 is behind
+            // us, so it rings tomorrow, 23½ hours away.
+            viewModel.onTimePicked(4, 30)
+            advanceUntilIdle()
+
+            assertThat(viewModel.countdown()).isEqualTo(NextFireLabel.InHoursMinutes(23, 30))
+        }
+
+    @Test
+    fun `keeping a new alarm's default time still says when it rings`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 6)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onNewAlarmTimeKept()
+            advanceUntilIdle()
+
+            assertThat(viewModel.countdown()).isEqualTo(NextFireLabel.InHoursMinutes(1, 0))
+        }
+
+    @Test
+    fun `a burst of repeat-day taps is announced once, after it settles`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.alarmSetNotice.test {
+                assertThat(awaitItem()).isNull()
+                viewModel.onDayToggled(DayOfWeek.MONDAY)
+                advanceTimeBy(500)
+                viewModel.onDayToggled(DayOfWeek.TUESDAY)
+                advanceTimeBy(500)
+                viewModel.onDayToggled(DayOfWeek.WEDNESDAY)
+                advanceTimeBy(500)
+                expectNoEvents()
+                advanceUntilIdle()
+
+                // 2026-06-10 is a Wednesday: 7:00 today, two hours out.
+                assertThat(awaitItem()?.countdown).isEqualTo(NextFireLabel.InHoursMinutes(2, 0))
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `day taps while a notice shows do not restart it before they settle`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            viewModel.onTimePicked(9, 0)
+            advanceUntilIdle()
+
+            viewModel.alarmSetNotice.test {
+                assertThat(awaitItem()?.countdown).isEqualTo(NextFireLabel.InHoursMinutes(4, 0))
+                viewModel.onDayToggled(DayOfWeek.MONDAY)
+                advanceTimeBy(300)
+                viewModel.onDayToggled(DayOfWeek.TUESDAY)
+                advanceTimeBy(300)
+                expectNoEvents()
+                advanceUntilIdle()
+
+                // One more chip, once settled: Wednesday 05:00 to Monday 09:00.
+                assertThat(awaitItem()?.countdown).isEqualTo(NextFireLabel.InDaysHours(5, 4))
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `leaving while the days settle still announces them, for the list`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val announcer = announcer(harness)
+            val viewModel = editor(harness, announcer = announcer)
+            advanceUntilIdle()
+
+            viewModel.onDayToggled(DayOfWeek.MONDAY)
+            advanceTimeBy(200)
+            // What `ViewModel.clear()` does first: the settle must not die with it.
+            viewModel.viewModelScope.cancel()
+            viewModel.onCleared()
+            advanceUntilIdle()
+
+            // Wednesday 05:00 to Monday 07:00.
+            assertThat(announcer.notice.first()?.countdown).isEqualTo(NextFireLabel.InDaysHours(5, 2))
+        }
+
+    @Test
+    fun `arming a skip says it rings at the occurrence after it`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7, repeatDays = RepeatDays.EVERY_DAY)
+            harness.engine.reschedule()
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onSkipNextChanged(true)
+            advanceUntilIdle()
+
+            assertThat(viewModel.countdown()).isEqualTo(NextFireLabel.InDaysHours(1, 2))
+        }
+
+    @Test
+    fun `a switched-off alarm's new time says nothing`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarm(id = 1L, hour = 7, enabled = false)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
+
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
+        }
+
+    @Test
+    fun `a change that moves no fire time says nothing`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onLabelTyped("Gym")
+            viewModel.onSnoozeMinutesChanged(5)
+            advanceUntilIdle()
+
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
+        }
+
+    @Test
+    fun `a notice shown to the end is gone`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
+
+            viewModel.onAlarmSetNoticeShown(checkNotNull(viewModel.alarmSetNotice.first()))
+
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
+        }
+
+    @Test
+    fun `a notice nobody showed in time is dropped, not shown stale`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
+
+            // Monotonic: a wall clock set back an hour must not make it fresh again.
+            elapsed.advance(1.hours)
+            harness.wallClock.instant = fiveToday - 1.hours
+
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
+        }
+
+    @Test
+    fun `a notice about another alarm is not shown in this editor`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(id = 1L, hour = 7)
+            harness.givenAlarmWith(id = 2L, hour = 22)
+            val announcer = announcer(harness)
+            val viewModel = editor(harness, alarmId = 2L, announcer = announcer)
+            advanceUntilIdle()
+
+            announcer.announce(1L)
+            advanceUntilIdle()
+
+            assertThat(announcer.notice.first()?.alarmId to viewModel.alarmSetNotice.first())
+                .isEqualTo(1L to null)
+        }
+
+    @Test
+    fun `deleting the alarm takes its notice back`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val announcer = announcer(harness)
+            val viewModel = editor(harness, announcer = announcer)
+            advanceUntilIdle()
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
+
+            viewModel.onDelete()
+            advanceUntilIdle()
+
+            assertThat(announcer.notice.first()).isNull()
+        }
+
+    @Test
+    fun `a ring moved by another path is announced with its new countdown`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7, repeatDays = RepeatDays.EVERY_DAY)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            viewModel.onTimePicked(7, 0)
+            advanceUntilIdle()
+
+            // A skip armed from the upcoming-alarm notification: no retract.
+            harness.alarms.setSkipNextOccurrence(1L, true)
+
+            assertThat(viewModel.countdown()).isEqualTo(NextFireLabel.InDaysHours(1, 2))
+        }
+
+    @Test
+    fun `skip then untapping the only day lands in tap order`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7, repeatDays = RepeatDays.of(DayOfWeek.MONDAY))
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onSkipNextChanged(true)
+            viewModel.onDayToggled(DayOfWeek.MONDAY)
+            advanceUntilIdle()
+
+            val stored = harness.alarmDao.stored.single()
+            assertThat(stored.enabled to stored.skipNextOccurrence).isEqualTo(true to false)
+        }
+
+    @Test
+    fun `an alarm switched off by another path is not announced as set`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+            viewModel.onTimePicked(6, 45)
+            advanceUntilIdle()
+
+            // The ring screen, a notification or an intent: none of them retracts.
+            harness.alarms.setEnabled(1L, enabled = false)
+
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
         }
 
     // --- label ---

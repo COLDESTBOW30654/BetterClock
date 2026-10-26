@@ -19,6 +19,9 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   can play it vibrates.
 - An alarm list that shows when each alarm will ring and marks the next one.
   Changes apply as you make them, with no Save button.
+- Setting an alarm, switching it on or changing its time or repeat days says
+  how long until it rings, such as "Alarm set for 7 hours and 12 minutes from
+  now", so an AM/PM or wrong-day slip shows at once.
 - Repeat days that start on your locale's first day of the week, and a "skip
   next alarm" switch so you can sleep in once without turning the alarm off.
 - An "Upcoming alarm" notification two hours before an alarm rings, with a

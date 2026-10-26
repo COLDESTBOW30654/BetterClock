@@ -7,12 +7,14 @@ import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.format.NextFireLabel
 import de.jeanlucmakiola.clockula.testing.AlarmEngineHarness
 import de.jeanlucmakiola.clockula.testing.BERLIN
+import de.jeanlucmakiola.clockula.testing.FakeElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
 import de.jeanlucmakiola.clockula.testing.RingEvent
 import de.jeanlucmakiola.clockula.testing.alarmEngineHarness
 import de.jeanlucmakiola.clockula.testing.instantAt
 import de.jeanlucmakiola.clockula.testing.offsetInstant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The list over the **real** alarm engine: what the rows say, that the readout
@@ -46,12 +49,16 @@ class AlarmsViewModelTest {
      * `collectAsStateWithLifecycle`; without one there is no subscriber and
      * nothing upstream would run.
      */
-    private fun TestScope.viewModel(harness: AlarmEngineHarness) = AlarmsViewModel(
+    private fun TestScope.viewModel(
+        harness: AlarmEngineHarness,
+        announcer: AlarmSetAnnouncer = AlarmSetAnnouncer(harness.engine, harness.wallClock, FakeElapsedRealtimeClock(), this),
+    ) = AlarmsViewModel(
         alarms = harness.alarms,
         engine = harness.engine,
         wall = harness.wallClock,
         zones = harness.zones,
         source = AlarmListSource(harness.engine, harness.wallClock, harness.ticker),
+        announcer = announcer,
     ).also { viewModel -> backgroundScope.launch { viewModel.state.collect {} } }
 
     private fun AlarmsUiState.rows(): List<AlarmRowState> = (this as AlarmsUiState.Loaded).rows
@@ -188,6 +195,122 @@ class AlarmsViewModelTest {
             advanceUntilIdle()
 
             assertThat(harness.scheduler.next?.fireAt).isEqualTo(sevenToday)
+        }
+
+    @Test
+    fun `switching an alarm on says how long until it rings`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7, minute = 12, enabled = false)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+
+            viewModel.onToggleEnabled(1L, enabled = true)
+            advanceUntilIdle()
+
+            assertThat(viewModel.alarmSetNotice.first()?.countdown).isEqualTo(NextFireLabel.InHoursMinutes(2, 12))
+        }
+
+    @Test
+    fun `switching the announced alarm back off takes the announcement back`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7, enabled = false)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+
+            // Both taps before either has run: the "on" read must not land last.
+            viewModel.onToggleEnabled(1L, enabled = true)
+            viewModel.onToggleEnabled(1L, enabled = false)
+            advanceUntilIdle()
+
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
+        }
+
+    @Test
+    fun `switching off another alarm leaves the announcement standing`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7, enabled = false)
+            harness.givenAlarm(id = 2L, hour = 9)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+
+            viewModel.onToggleEnabled(1L, enabled = true)
+            advanceUntilIdle()
+            viewModel.onToggleEnabled(2L, enabled = false)
+            advanceUntilIdle()
+
+            assertThat(viewModel.alarmSetNotice.first()?.alarmId).isEqualTo(1L)
+        }
+
+    @Test
+    fun `dismissing the announced alarm takes the announcement back`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7, repeatDays = RepeatDays.EVERY_DAY, enabled = false)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+            viewModel.onToggleEnabled(1L, enabled = true)
+            advanceUntilIdle()
+
+            viewModel.onDismissUpcoming(1L)
+            advanceUntilIdle()
+
+            // Skipped, still on — and still not re-announced: the dismissal is
+            // the AlarmClock contract's, which the chip stays out of.
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
+        }
+
+    @Test
+    fun `switching another alarm off keeps one still settling`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7)
+            harness.givenAlarm(id = 2L, hour = 9)
+            val announcer = AlarmSetAnnouncer(harness.engine, harness.wallClock, FakeElapsedRealtimeClock(), this)
+            val viewModel = viewModel(harness, announcer)
+            advanceUntilIdle()
+
+            // The editor's repeat days on alarm 1, still settling...
+            announcer.announce(1L, settle = 1.seconds)
+            // ...when alarm 2 is switched off in the list.
+            viewModel.onToggleEnabled(2L, enabled = false)
+            advanceUntilIdle()
+
+            assertThat(viewModel.alarmSetNotice.first()?.alarmId).isEqualTo(1L)
+        }
+
+    @Test
+    fun `an announcement that fell silent does not speak up when something else re-enables the alarm`(
+        @TempDir tempDir: Path,
+    ) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir)
+        harness.givenAlarm(id = 1L, hour = 7, enabled = false)
+        val viewModel = viewModel(harness)
+        advanceUntilIdle()
+        viewModel.onToggleEnabled(1L, enabled = true)
+        viewModel.onToggleEnabled(1L, enabled = false)
+        advanceUntilIdle()
+        check(viewModel.alarmSetNotice.first() == null)
+
+        // An AlarmClock intent switching it back on: intents never announce.
+        harness.alarms.setEnabled(1L, enabled = true)
+
+        assertThat(viewModel.alarmSetNotice.first()).isNull()
+    }
+
+    @Test
+    fun `adding an alarm leaves the announcement to the editor`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+
+            viewModel.onAddAlarm()
+            advanceUntilIdle()
+
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
         }
 
     @Test
