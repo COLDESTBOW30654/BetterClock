@@ -78,6 +78,8 @@ class AlarmEditorViewModelTest {
             ringtones = catalog,
             preview = previewer,
             announcer = announcer,
+            wallClock = harness.wallClock,
+            zones = harness.zones,
             appScope = this,
         )
 

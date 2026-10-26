@@ -1,8 +1,10 @@
 package de.jeanlucmakiola.clockula.data.backup
 
+import de.jeanlucmakiola.clockula.domain.AlarmDates
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.ClockLimits
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.Zones
@@ -20,6 +22,8 @@ import de.jeanlucmakiola.floret.prefs.ThemeMode
 import de.jeanlucmakiola.floret.prefs.toEnum
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
@@ -104,6 +108,9 @@ object BackupCodec {
         volumeRampSeconds = volumeRampSeconds,
         dismissChallenge = dismissChallenge?.name,
         deleteAfterUse = deleteAfterUse,
+        scheduledDate = scheduledDate?.toString(),
+        pauseStart = pause?.start?.toString(),
+        pauseEnd = pause?.end?.toString(),
     )
 
     private fun BackupTimer.toDto() = TimerDto(
@@ -179,7 +186,7 @@ object BackupCodec {
         if (format != BACKUP_FORMAT) {
             return BackupResult.Failure(BackupProblem.NOT_A_BACKUP, "unknown format: '$format'")
         }
-        if (version != BACKUP_VERSION) {
+        if (version !in BACKUP_MIN_VERSION..BACKUP_VERSION) {
             val problem = if (version > BACKUP_VERSION) BackupProblem.NEWER_VERSION else BackupProblem.INVALID_DATA
             return BackupResult.Failure(problem, "unsupported backup version: $version")
         }
@@ -201,11 +208,17 @@ object BackupCodec {
                     "alarms[$index]: label or ringtone URI is too long",
                 )
             }
+            val repeatDays = RepeatDays.fromMask(dto.repeatDays)
+            val dates = dto.dates(repeatDays.isRepeating)
+                ?: return BackupResult.Failure(
+                    BackupProblem.INVALID_DATA,
+                    "alarms[$index]: scheduled_date or pause is not a valid date range",
+                )
             alarms += BackupAlarm(
                 time = TimeOfDay(dto.hour, dto.minute),
                 label = dto.label,
                 enabled = dto.enabled,
-                repeatDays = RepeatDays.fromMask(dto.repeatDays),
+                repeatDays = repeatDays,
                 skipNextOccurrence = dto.skipNextOccurrence,
                 ringtoneUri = dto.ringtoneUri?.takeIf { it.isNotBlank() },
                 vibrate = dto.vibrate,
@@ -216,6 +229,8 @@ object BackupCodec {
                 volumeRampSeconds = dto.volumeRampSeconds?.coerceIn(ClockLimits.VOLUME_RAMP_SECONDS),
                 dismissChallenge = dto.dismissChallenge?.toEnum(DismissChallenge.NONE),
                 deleteAfterUse = dto.deleteAfterUse,
+                scheduledDate = dates.scheduledDate,
+                pause = dates.pause,
             )
         }
 
@@ -294,5 +309,37 @@ object BackupCodec {
                 settings = settingsContent,
             ),
         )
+    }
+
+    private class AlarmDatesContent(val scheduledDate: LocalDate?, val pause: PauseRange?)
+
+    /**
+     * Null when a date is present but malformed, out of [AlarmDates]' range, or
+     * a pause has only one end or ends before it starts. Strict, like the
+     * alarm's own hour and minute: a date is the alarm's meaning, not a
+     * preference that can degrade to a default. Only the fields the alarm can
+     * carry are read — a date belongs to a one-shot, a pause to a repeating
+     * alarm, as the mapper reads them — so a leftover on the other kind is
+     * dropped unread rather than able to reject the file.
+     */
+    private fun AlarmDto.dates(repeating: Boolean): AlarmDatesContent? {
+        if (!repeating) {
+            val scheduled = scheduledDate?.let { parseDate(it) ?: return null }
+            return AlarmDatesContent(scheduled, null)
+        }
+        val startText = pauseStart
+        val endText = pauseEnd
+        if (startText == null && endText == null) return AlarmDatesContent(null, null)
+        if (startText == null || endText == null) return null
+        val start = parseDate(startText) ?: return null
+        val end = parseDate(endText) ?: return null
+        if (end.isBefore(start)) return null
+        return AlarmDatesContent(null, PauseRange(start, end))
+    }
+
+    private fun parseDate(text: String): LocalDate? = try {
+        LocalDate.parse(text).takeIf(AlarmDates::isValid)
+    } catch (e: DateTimeParseException) {
+        null
     }
 }

@@ -57,7 +57,7 @@ class AlarmsViewModelTest {
         engine = harness.engine,
         wall = harness.wallClock,
         zones = harness.zones,
-        source = AlarmListSource(harness.engine, harness.wallClock, harness.ticker),
+        source = AlarmListSource(harness.engine, harness.wallClock, harness.ticker, harness.zones),
         announcer = announcer,
     ).also { viewModel -> backgroundScope.launch { viewModel.state.collect {} } }
 

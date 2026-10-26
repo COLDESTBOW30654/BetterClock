@@ -39,9 +39,10 @@ import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.InlineTextField
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.components.positionOf
+import java.time.LocalDate
 
 /** Which override picker is open. Null is "none"; the ringtone picker is the ViewModel's. */
-private enum class OpenPicker { VIBRATE, VOLUME_RAMP, SNOOZE_LENGTH, SNOOZE_LIMIT, CHALLENGE }
+private enum class OpenPicker { SCHEDULE_DATE, PAUSE, VIBRATE, VOLUME_RAMP, SNOOZE_LENGTH, SNOOZE_LIMIT, CHALLENGE }
 
 /**
  * The alarm editor: every control writes at once, so there is no Save button,
@@ -156,22 +157,44 @@ private fun AlarmEditorContent(
     // True until the picker a new alarm opens on is first closed: cancelling
     // that one still leaves a freshly set alarm to announce (#19).
     var pickingNewAlarm by rememberSaveable { mutableStateOf(openTimePicker) }
+    // Epoch days, so they survive a rotation; read from the clock when a date
+    // picker opens, never from a render that may be minutes old.
+    var earliestDay by rememberSaveable { mutableStateOf(editing.earliestScheduleDate.toEpochDay()) }
+    var todayDay by rememberSaveable { mutableStateOf(editing.today.toEpochDay()) }
+    val openDatePicker = { picker: OpenPicker ->
+        val bounds = viewModel.datePickerBounds()
+        earliestDay = bounds.earliestScheduleDate.toEpochDay()
+        todayDay = bounds.today.toEpochDay()
+        viewModel.onOpenDatePicker()
+        openPicker = picker
+    }
 
     TimeCard(time = editing.time, onClick = { pickingTime = true })
     Spacer(Modifier.height(16.dp))
     LabelField(label = editing.label, onLabelTyped = viewModel::onLabelTyped)
 
     GroupedSectionHeader(stringResource(R.string.editor_repeat))
+    // The days, then the date a one-shot rings on — or, for a repeating
+    // alarm, its pause and the skip: one group, so the three ways of saying
+    // "not that day" sit together.
+    val repeatRows = if (editing.canSkipNext) 3 else 2
     RepeatDaySelector(
         repeatDays = editing.repeatDays,
         onDayToggled = viewModel::onDayToggled,
-        position = if (editing.canSkipNext) Position.Top else Position.Alone,
+        position = positionOf(0, repeatRows),
     )
     if (editing.canSkipNext) {
         GroupedRow(
+            title = stringResource(R.string.editor_pause),
+            summary = editing.pause?.let { pauseRangeText(it) }
+                ?: stringResource(R.string.editor_pause_none),
+            position = positionOf(1, repeatRows),
+            onClick = { openDatePicker(OpenPicker.PAUSE) },
+        )
+        GroupedRow(
             title = stringResource(R.string.editor_skip_next),
             summary = stringResource(R.string.editor_skip_next_summary),
-            position = Position.Bottom,
+            position = positionOf(2, repeatRows),
             trailing = {
                 Switch(
                     checked = editing.skipNextOccurrence,
@@ -179,6 +202,14 @@ private fun AlarmEditorContent(
                 )
             },
             onClick = { viewModel.onSkipNextChanged(!editing.skipNextOccurrence) },
+        )
+    } else {
+        GroupedRow(
+            title = stringResource(R.string.editor_schedule),
+            summary = editing.scheduledDate?.let { scheduledDateText(it) }
+                ?: stringResource(R.string.editor_schedule_none),
+            position = positionOf(1, repeatRows),
+            onClick = { openDatePicker(OpenPicker.SCHEDULE_DATE) },
         )
     }
 
@@ -248,6 +279,36 @@ private fun AlarmEditorContent(
     }
     when (openPicker) {
         null -> Unit
+        OpenPicker.SCHEDULE_DATE -> ScheduleDatePickerDialog(
+            initial = editing.scheduledDate,
+            earliest = LocalDate.ofEpochDay(earliestDay),
+            onConfirm = {
+                viewModel.onScheduledDateChosen(it)
+                openPicker = null
+            },
+            onRemove = editing.scheduledDate?.let {
+                {
+                    viewModel.onScheduledDateChosen(null)
+                    openPicker = null
+                }
+            },
+            onDismiss = { openPicker = null },
+        )
+        OpenPicker.PAUSE -> PauseRangePickerDialog(
+            initial = editing.pause,
+            today = LocalDate.ofEpochDay(todayDay),
+            onConfirm = {
+                viewModel.onPauseChosen(it)
+                openPicker = null
+            },
+            onRemove = editing.pause?.let {
+                {
+                    viewModel.onPauseChosen(null)
+                    openPicker = null
+                }
+            },
+            onDismiss = { openPicker = null },
+        )
         OpenPicker.VIBRATE -> VibratePicker(
             stored = editing.vibrate.value.takeUnless { editing.vibrate.inherited },
             default = editing.defaults.vibrate,

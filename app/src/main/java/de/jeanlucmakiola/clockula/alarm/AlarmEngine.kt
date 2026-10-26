@@ -9,6 +9,7 @@ import de.jeanlucmakiola.clockula.domain.alarm.AlarmResolution
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmResolver
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmRing
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmRingState
+import de.jeanlucmakiola.clockula.domain.alarm.AlarmSchedule
 import de.jeanlucmakiola.clockula.domain.alarm.DismissOutcome
 import de.jeanlucmakiola.clockula.domain.alarm.FireOutcome
 import de.jeanlucmakiola.clockula.domain.alarm.RingSession
@@ -192,6 +193,20 @@ class AlarmEngine @Inject constructor(
             return@withLock DismissOutcome.Stale
         }
         dismissComingLocked(alarm)
+    }
+
+    /**
+     * The alarm's time, days or pause were just edited: a skip armed on the
+     * old shape of its sequence is re-armed on the new one, so "skip next"
+     * still means the next ring — not one the old pause jumped to, an
+     * occurrence of the old time, nor one a new pause already silences. A
+     * watermark already due is left for the resolver to consume as usual.
+     */
+    suspend fun onScheduleEdited(alarmId: Long): ScheduledFire? = lock.withLock {
+        val state = states.state(alarmId)
+        val armed = state.skippedOccurrence
+        if (armed != null && armed > wallClock.now()) states.save(state.copy(skippedOccurrence = null))
+        rescheduleLocked()
     }
 
     suspend fun dismiss(alarmId: Long): Unit =
@@ -530,6 +545,12 @@ class AlarmEngine @Inject constructor(
         // A transient alarm is deleted wherever a permanent one would be
         // disabled: the cycle has closed either way (M9 D10).
         if (resolution.disableAlarm) disableOrDeleteLocked(alarm)
+        // Conditional on the stored value still being the one resolved, so an
+        // editor that has just picked a new date or pause keeps it.
+        val date = alarm.scheduledDate
+        if (resolution.clearScheduledDate && date != null) alarms.clearScheduledDate(alarm.id, date)
+        val pause = alarm.pause
+        if (resolution.clearPause && pause != null) alarms.clearPause(alarm.id, pause)
     }
 
     /**
@@ -564,7 +585,21 @@ class AlarmEngine @Inject constructor(
         if (closed != state) states.save(closed)
 
         val alarm = alarms.find(alarmId)
-        if (alarm != null && !alarm.repeatDays.isRepeating) disableOrDeleteLocked(alarm)
+        if (alarm != null && !alarm.repeatDays.isRepeating) {
+            val zone = zones.current()
+            // A one-shot given a *later* date while it was snoozed still has
+            // that date to ring on, so this cycle closing does not switch it
+            // off (#21). A date on the day that just rang is the one this
+            // cycle used, whatever its time now says.
+            val ahead = AlarmSchedule.upcomingDate(alarm, wallClock.now(), zone)
+            val rangOn = state.handledOccurrence?.let { AlarmSchedule.today(it, zone) }
+            if (ahead == null || (rangOn != null && !ahead.isAfter(rangOn))) {
+                disableOrDeleteLocked(alarm)
+                // The date was spent on this ring: an alarm switched back on
+                // later is a plain one-shot, not "Scheduled for" a past day.
+                alarm.scheduledDate?.let { alarms.clearScheduledDate(alarm.id, it) }
+            }
+        }
         rescheduleLocked()
     }
 }

@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.interop
 
 import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.time.DayOfWeek
+import java.time.LocalDate
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -145,6 +147,48 @@ class AlarmClockHandlerTest {
         harness.handler.handle(setAlarm())
 
         assertThat(harness.storedAlarms().single().skipNextOccurrence).isFalse()
+    }
+
+    @Test
+    fun `an alarm with a scheduled date is not re-used, so neither the date nor the caller's alarm is lost`(
+        @TempDir tempDir: Path,
+    ) = runTest {
+        val harness = interopHarness(tempDir, now = fiveAm)
+        harness.givenAlarm(harness.alarmFor(id = 2L).copy(scheduledDate = LocalDate.of(2026, 6, 20)))
+
+        harness.handler.handle(setAlarm())
+
+        val stored = harness.storedAlarms()
+        assertThat(stored).hasSize(2)
+        assertThat(stored.single { it.id == 2L }.scheduledDate).isEqualTo(LocalDate.of(2026, 6, 20))
+        assertThat(harness.alarmScheduler.next?.fireAt).isEqualTo(sevenThirtyToday)
+    }
+
+    @Test
+    fun `a paused alarm is not re-used, so the pause survives and the caller's alarm still rings`(
+        @TempDir tempDir: Path,
+    ) = runTest {
+        val harness = interopHarness(tempDir, now = fiveAm)
+        val pause = PauseRange(LocalDate.of(2026, 6, 10), LocalDate.of(2026, 6, 20))
+        harness.givenAlarm(harness.alarmFor(id = 2L, repeatDays = RepeatDays.EVERY_DAY).copy(pause = pause))
+
+        harness.handler.handle(setAlarm(spec(repeatDays = RepeatDays.EVERY_DAY)))
+
+        val stored = harness.storedAlarms()
+        assertThat(stored).hasSize(2)
+        assertThat(stored.single { it.id == 2L }.pause).isEqualTo(pause)
+        assertThat(harness.alarmScheduler.next?.fireAt).isEqualTo(sevenThirtyToday)
+    }
+
+    @Test
+    fun `a date that has gone by no longer stops an alarm being re-used`(@TempDir tempDir: Path) = runTest {
+        val harness = interopHarness(tempDir, now = fiveAm)
+        harness.givenAlarm(harness.alarmFor(id = 2L).copy(enabled = false, scheduledDate = LocalDate.of(2026, 6, 9)))
+
+        harness.handler.handle(setAlarm())
+
+        val alarm = harness.storedAlarms().single()
+        assertThat(listOf(alarm.id, alarm.enabled)).containsExactly(2L, true).inOrder()
     }
 
     @Test

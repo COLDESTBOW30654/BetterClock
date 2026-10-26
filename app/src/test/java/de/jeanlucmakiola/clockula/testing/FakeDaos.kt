@@ -69,6 +69,30 @@ open class FakeAlarmDao(
         onDeleted?.invoke(id)
     }
 
+    override suspend fun clearScheduledDate(id: Long, expected: Long, updatedAt: Long) {
+        rows.update { rows ->
+            rows.map {
+                if (it.id == id && it.scheduledDate == expected) it.copy(scheduledDate = null, updatedAt = updatedAt) else it
+            }
+        }
+    }
+
+    override suspend fun clearPause(id: Long, expectedStart: Long, expectedEnd: Long, updatedAt: Long) {
+        rows.update { rows ->
+            rows.map {
+                val start = it.pauseStart
+                val end = it.pauseEnd
+                val matches = start != null && end != null &&
+                    minOf(start, end) == expectedStart && maxOf(start, end) == expectedEnd
+                if (it.id == id && matches) {
+                    it.copy(pauseStart = null, pauseEnd = null, updatedAt = updatedAt)
+                } else {
+                    it
+                }
+            }
+        }
+    }
+
     override suspend fun setEnabled(id: Long, enabled: Boolean, updatedAt: Long) {
         rows.update { rows ->
             rows.map { if (it.id == id) it.copy(enabled = enabled, updatedAt = updatedAt) else it }

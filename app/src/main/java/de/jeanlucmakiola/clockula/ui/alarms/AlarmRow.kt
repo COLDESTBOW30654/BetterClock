@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.RepeatDaysSummary
 import de.jeanlucmakiola.clockula.domain.RepeatSummary
@@ -146,12 +147,12 @@ internal fun AlarmRow(
 @Composable
 private fun rowSummary(row: AlarmRowState): AnnotatedString {
     val primary = MaterialTheme.colorScheme.primary
-    val repeat = repeatSummaryText(row.repeatDays)
+    val schedule = scheduleSummaryText(row)
     val next = nextFireClause(row)
     val skipping = stringResource(R.string.alarm_skipping_next)
     val separator = stringResource(R.string.alarm_summary_separator)
     return buildAnnotatedString {
-        append(repeat)
+        append(schedule)
         if (next != null) {
             append(separator)
             if (row.enabled && row.isNext) {
@@ -166,6 +167,34 @@ private fun rowSummary(row: AlarmRowState): AnnotatedString {
         }
     }
 }
+
+/**
+ * When the alarm rings, in words: the repeat days — or the date that takes
+ * "Once"'s place — and the pause. Shared by the list and the dismiss chooser,
+ * so two one-shots at the same time can still be told apart.
+ */
+@Composable
+internal fun scheduleSummaryText(row: AlarmRowState): String {
+    val repeat = row.scheduledDate
+        ?.let { stringResource(R.string.alarm_scheduled_for, scheduledDateText(it)) }
+        ?: repeatSummaryText(row.repeatDays)
+    val paused = row.pause?.let { pausedText(it, row.pauseBegun) } ?: return repeat
+    return repeat + stringResource(R.string.alarm_summary_separator) + paused
+}
+
+/**
+ * "Paused Oct 26 – 28" while the pause is still ahead, "Paused through Wed,
+ * Oct 28" once it has begun: by then its start is history. "Through", not
+ * "until", because the last day is itself paused; and the last day rather than
+ * the day after, which for a weekday alarm need not be a day it rings.
+ */
+@Composable
+private fun pausedText(pause: PauseRange, begun: Boolean): String =
+    if (!begun) {
+        stringResource(R.string.alarm_paused_dates, pauseRangeText(pause))
+    } else {
+        stringResource(R.string.alarm_paused_through, scheduledDateText(pause.end))
+    }
 
 /** Ringing and snoozed say so; anything else is the countdown, or nothing. */
 @Composable
