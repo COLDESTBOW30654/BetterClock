@@ -138,6 +138,7 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
   "home_zone_id": null,
   "default_alarm_silence_after_minutes": 10,
   "default_timer_silence_after_minutes": 10,
+  "volume_buttons_while_ringing": "CONTROL_VOLUME",
   "timer_presets": [60000, 120000, 180000, 300000, 600000, 900000, 1800000, 3600000],
   "bedtime": {
     "enabled": false,
@@ -166,7 +167,10 @@ the importing device creates its own (`docs/ARCHITECTURE.md` §18).
 Field names mirror `ClockPrefs`'/`SettingsPrefs`' own on-disk keys. Older
 files may also carry `default_timer_duration_millis`, from a default timer
 length setting that has since been removed; it is ignored on import like any
-other unknown field.
+other unknown field. `volume_buttons_while_ringing` is one of
+`CONTROL_VOLUME`/`SNOOZE`/`DISMISS`/`NOTHING`; a file without it (any backup made
+before the setting existed) or with a name this version does not know restores
+`CONTROL_VOLUME`, the behaviour that file's device had.
 
 `default_alarm_silence_after_minutes` and `default_timer_silence_after_minutes`
 are how long a ringing alarm or a finished timer keeps going before it stops on

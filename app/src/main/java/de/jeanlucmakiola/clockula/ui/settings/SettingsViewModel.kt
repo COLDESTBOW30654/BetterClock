@@ -15,6 +15,7 @@ import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.Zones
+import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.domain.selfcheck.CheckStatus
 import de.jeanlucmakiola.clockula.domain.selfcheck.SelfCheck
 import de.jeanlucmakiola.clockula.ui.common.RingtonePicker
@@ -153,6 +154,9 @@ class SettingsViewModel @Inject internal constructor(
 
     fun onTimerSilenceAfterChanged(minutes: Int) =
         viewModelScope.launch { timerEngine.setTimerSilenceAfter(minutes) }
+
+    fun onVolumeButtonsChanged(value: VolumeButtonAction) =
+        viewModelScope.launch { settings.setVolumeButtons(value) }
 
     // --- the default ringtone pickers ---
 

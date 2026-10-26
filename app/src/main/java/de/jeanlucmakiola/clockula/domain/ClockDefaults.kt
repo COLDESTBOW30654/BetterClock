@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.domain
 
+import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import kotlin.time.Duration
 
@@ -9,7 +10,9 @@ import kotlin.time.Duration
  *
  * The two silence-after values are app-wide only: no alarm or timer overrides
  * them (#17). They are stored as [SilenceAfter] minutes; read them as a window
- * through [alarmSilenceAfter] and [timerSilenceAfter].
+ * through [alarmSilenceAfter] and [timerSilenceAfter]. [volumeButtons] has no
+ * per-alarm override either (#18); it lives here because it is edited and
+ * backed up with the rest of the alarm settings.
  */
 data class ClockDefaults(
     val snoozeMinutes: Int = 10,
@@ -22,6 +25,7 @@ data class ClockDefaults(
     val homeZoneId: String? = null,
     val alarmSilenceAfterMinutes: Int = SilenceAfter.DEFAULT_MINUTES,
     val timerSilenceAfterMinutes: Int = SilenceAfter.DEFAULT_MINUTES,
+    val volumeButtons: VolumeButtonAction = VolumeButtonAction.CONTROL_VOLUME,
 ) {
     /** How long a ringing alarm rings before it is silenced as missed. */
     val alarmSilenceAfter: Duration get() = SilenceAfter.window(alarmSilenceAfterMinutes)

@@ -11,6 +11,7 @@ import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
@@ -87,6 +88,7 @@ class SettingsPrefsTest {
                     alarmRingtoneUri = "  ",
                     alarmSilenceAfterMinutes = 25,
                     timerSilenceAfterMinutes = 999,
+                    volumeButtons = VolumeButtonAction.NOTHING,
                 ),
                 timerPresets = listOf(5.minutes, 1.minutes, 5.minutes),
             ),
@@ -99,6 +101,7 @@ class SettingsPrefsTest {
         assertThat(prefs.currentDefaults().alarmRingtoneUri).isNull()
         assertThat(prefs.currentDefaults().alarmSilenceAfterMinutes).isEqualTo(25)
         assertThat(prefs.currentDefaults().timerSilenceAfterMinutes).isEqualTo(SilenceAfter.NEVER)
+        assertThat(prefs.currentDefaults().volumeButtons).isEqualTo(VolumeButtonAction.NOTHING)
         assertThat(prefs.timerPresets.first()).containsExactly(1.minutes, 5.minutes).inOrder()
     }
 

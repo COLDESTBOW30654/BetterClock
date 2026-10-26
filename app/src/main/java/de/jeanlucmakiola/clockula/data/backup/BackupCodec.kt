@@ -6,6 +6,7 @@ import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.Zones
+import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.domain.backup.BackupAlarm
 import de.jeanlucmakiola.clockula.domain.backup.BackupContent
 import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
@@ -132,6 +133,7 @@ object BackupCodec {
         homeZoneId = defaults.homeZoneId,
         alarmSilenceAfterMinutes = defaults.alarmSilenceAfterMinutes,
         timerSilenceAfterMinutes = defaults.timerSilenceAfterMinutes,
+        volumeButtons = defaults.volumeButtons.name,
         timerPresets = timerPresets.map { it.inWholeMilliseconds },
         bedtime = bedtime?.toDto(),
     )
@@ -277,6 +279,7 @@ object BackupCodec {
                 // Clamped on apply, by the preference, like every other default.
                 alarmSilenceAfterMinutes = settingsDto.alarmSilenceAfterMinutes,
                 timerSilenceAfterMinutes = settingsDto.timerSilenceAfterMinutes,
+                volumeButtons = settingsDto.volumeButtons.toEnum(VolumeButtonAction.CONTROL_VOLUME),
             ),
             timerPresets = settingsDto.timerPresets?.map { it.milliseconds } ?: TimerPresets.BUILT_IN,
             bedtime = settingsDto.bedtime?.toBedtime(),
