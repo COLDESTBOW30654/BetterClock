@@ -8,12 +8,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.ui.screensaver.ScreenSaverSettingsSection
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 
 /**
- * The clock tab's settings: the home zone, and whether the tab shows seconds.
+ * The clock tab's settings: the home zone, whether the tab shows seconds and
+ * the automatic local clock. Then the screen saver's: it is a clock face, and
+ * the settings Android's own screen saver screen opens are the same rows.
  * The zone picker itself is ViewModel state, drawn by the hub.
  */
 @Composable
@@ -68,5 +71,7 @@ internal fun ClockSettingsScreen(
             },
             onClick = { viewModel.onAutomaticLocalClockChanged(!automaticLocalClock) },
         )
+
+        ScreenSaverSettingsSection(inApp = true)
     }
 }

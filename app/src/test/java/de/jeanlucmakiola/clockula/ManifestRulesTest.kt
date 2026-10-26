@@ -31,7 +31,7 @@ class ManifestRulesTest {
     }
 
     @Test
-    fun `exactly the launcher and its two icon aliases, the door, the six widget configurators and the six widget receivers are exported`() {
+    fun `exactly the launcher and its two icon aliases, the door, the six widget configurators, the six widget receivers and the screen saver are exported`() {
         val exported = Regex("<(activity|service|receiver|provider)\\b[\\s\\S]*?(?:/>|</\\1>)")
             .findAll(text)
             .map { it.value }
@@ -47,7 +47,10 @@ class ManifestRulesTest {
         // timer widgets' colour screens) are exported for the same reason —
         // only the launcher can start an `APPWIDGET_CONFIGURE` activity
         // cross-package — and guarded to that one action by `the six
-        // widget configurators answer only APPWIDGET_CONFIGURE` below.
+        // widget configurators answer only APPWIDGET_CONFIGURE` below. The
+        // screen saver's dream is bound by the system's dream manager and its
+        // settings screen started by the Settings app, both from another
+        // process; `the screen saver is bound only by the system` guards them.
         assertThat(exported).containsExactly(
             ".MainActivity",
             ".BloomIconAlias",
@@ -65,7 +68,29 @@ class ManifestRulesTest {
             ".widget.AnalogClockWidgetReceiver",
             ".widget.StopwatchWidgetReceiver",
             ".widget.QuickTimerWidgetReceiver",
+            ".ui.screensaver.ClockulaDreamService",
+            ".ui.screensaver.ScreenSaverSettingsActivity",
         )
+    }
+
+    /**
+     * Issue #25: the dream answers only the platform's DreamService action and
+     * demands BIND_DREAM_SERVICE, which only the system holds; its settings
+     * screen answers no intent at all, so it is reachable only by name.
+     */
+    @Test
+    fun `the screen saver is bound only by the system`() {
+        val dream = Regex("<service\\b[\\s\\S]*?</service>").findAll(text)
+            .map { it.value }
+            .first { it.contains("android:name=\".ui.screensaver.ClockulaDreamService\"") }
+        val actions = Regex("<action\\s+android:name=\"([^\"]+)\"").findAll(dream)
+            .map { it.groupValues[1] }
+            .toList()
+
+        assertThat(actions).containsExactly("android.service.dreams.DreamService")
+        assertThat(dream).contains("android:permission=\"android.permission.BIND_DREAM_SERVICE\"")
+        assertThat(activityBlock(".ui.screensaver.ScreenSaverSettingsActivity")).doesNotContain("<intent-filter")
+        assertThat(activityBlock(".ui.screensaver.ScreenSaverActivity")).contains("android:exported=\"false\"")
     }
 
     /**

@@ -172,7 +172,9 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
     "dim_wallpaper": true,
     "dark_theme": true,
     "hide_always_on_display": false
-  }
+  },
+  "screen_saver_style": "DIGITAL",
+  "screen_saver_night_mode": false
 }
 ```
 
@@ -186,7 +188,10 @@ is clamped rather than rejected: times into a day, the reminder into 0–120
 minutes, and a `days` of 0 (which the screen never allows) into every night. The id of the Do Not Disturb rule a device created is not part of it;
 the importing device creates its own (`docs/ARCHITECTURE.md` §18).
 
-Field names mirror `ClockPrefs`'/`SettingsPrefs`' own on-disk keys. Older
+Field names mirror `ClockPrefs`'/`SettingsPrefs`'/`ScreenSaverPrefs`' own
+on-disk keys. A file from before the screen saver has neither
+`screen_saver_*` field and restores its defaults (digital, night mode off);
+an unknown style degrades to `DIGITAL` rather than rejecting the file. Older
 files may also carry `default_timer_duration_millis`, from a default timer
 length setting that has since been removed; it is ignored on import like any
 other unknown field. `volume_buttons_while_ringing` is one of

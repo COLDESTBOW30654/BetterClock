@@ -116,6 +116,7 @@ class BackupEngine @Inject constructor(
         defaults = settings.currentDefaults(),
         timerPresets = settings.timerPresets.first(),
         worldClockSeconds = settings.worldClockSeconds.first(),
+        screenSaver = settings.screenSaver.first(),
         bedtime = settings.currentBedtime(),
     )
 }

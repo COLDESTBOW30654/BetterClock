@@ -17,6 +17,8 @@ import de.jeanlucmakiola.clockula.domain.backup.BackupWorldClock
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeLimits
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
+import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
+import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import de.jeanlucmakiola.floret.prefs.toEnum
@@ -147,6 +149,8 @@ object BackupCodec {
         worldClockSeconds = worldClockSeconds,
         timerPresets = timerPresets.map { it.inWholeMilliseconds },
         bedtime = bedtime?.toDto(),
+        screenSaverStyle = screenSaver.style.name,
+        screenSaverNightMode = screenSaver.nightMode,
     )
 
     private fun BedtimeSettings.toDto() = BedtimeDto(
@@ -305,6 +309,10 @@ object BackupCodec {
             ),
             timerPresets = settingsDto.timerPresets?.map { it.milliseconds } ?: TimerPresets.BUILT_IN,
             worldClockSeconds = settingsDto.worldClockSeconds,
+            screenSaver = ScreenSaverSettings(
+                style = settingsDto.screenSaverStyle.toEnum(ScreenSaverStyle.DIGITAL),
+                nightMode = settingsDto.screenSaverNightMode,
+            ),
             bedtime = settingsDto.bedtime?.toBedtime(),
         )
 

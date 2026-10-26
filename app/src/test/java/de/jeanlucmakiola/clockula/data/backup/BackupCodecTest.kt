@@ -15,6 +15,8 @@ import de.jeanlucmakiola.clockula.domain.backup.BackupWorldClock
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
+import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
+import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import org.junit.jupiter.api.Test
@@ -76,6 +78,7 @@ class BackupCodecTest {
             ),
             timerPresets = listOf(1.minutes, 2.minutes, 10.minutes),
             worldClockSeconds = true,
+            screenSaver = ScreenSaverSettings(style = ScreenSaverStyle.ANALOG, nightMode = true),
             bedtime = BedtimeSettings(
                 enabled = true,
                 bedtime = TimeOfDay(23, 15),
@@ -112,6 +115,7 @@ class BackupCodecTest {
                 defaults = ClockDefaults(),
                 timerPresets = emptyList(),
                 worldClockSeconds = false,
+                screenSaver = ScreenSaverSettings(),
             ),
         )
         val decoded = BackupCodec.decode(BackupCodec.encode(original))
@@ -486,6 +490,22 @@ class BackupCodecTest {
     @Test
     fun `the automatic local clock is written under its on-disk key`() {
         assertThat(BackupCodec.encode(sampleContent())).contains("\"automatic_local_clock\": false")
+    }
+
+    @Test
+    fun `a file from before the screen saver restores its defaults`() {
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        assertThat(settings.screenSaver).isEqualTo(ScreenSaverSettings())
+    }
+
+    @Test
+    fun `an unrecognised screen saver style degrades rather than rejecting`() {
+        val json = minimalDocument().replace(
+            "\"settings\": {}",
+            "\"settings\": {\"screen_saver_style\": \"HOLOGRAM\", \"screen_saver_night_mode\": true}",
+        )
+        val settings = (BackupCodec.decode(json) as BackupResult.Success).content.settings
+        assertThat(settings.screenSaver).isEqualTo(ScreenSaverSettings(ScreenSaverStyle.DIGITAL, nightMode = true))
     }
 
     @Test

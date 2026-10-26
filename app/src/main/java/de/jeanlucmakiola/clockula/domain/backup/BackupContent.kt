@@ -6,6 +6,7 @@ import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
+import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import java.time.LocalDate
 import kotlin.time.Duration
@@ -63,6 +64,7 @@ data class BackupSettings(
     val timerPresets: List<Duration>,
     /** The world clock's "Display time with seconds" (#23). */
     val worldClockSeconds: Boolean,
+    val screenSaver: ScreenSaverSettings,
     /** Null for a file written before bedtime existed: restoring it keeps the current schedule. */
     val bedtime: BedtimeSettings? = null,
 )

@@ -105,6 +105,9 @@ data class SettingsDto(
     @SerialName("timer_presets") val timerPresets: List<Long>? = null,
     /** Absent from files written before issue #1; restoring one keeps the current bedtime settings. */
     val bedtime: BedtimeDto? = null,
+    /** Absent in files from before the screen saver; they restore its defaults. */
+    @SerialName("screen_saver_style") val screenSaverStyle: String = "DIGITAL",
+    @SerialName("screen_saver_night_mode") val screenSaverNightMode: Boolean = false,
 )
 
 /**

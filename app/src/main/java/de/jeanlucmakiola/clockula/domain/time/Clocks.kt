@@ -51,11 +51,16 @@ interface Ticker {
 }
 
 /**
- * The system saying the wall clock may not read what a readout last drew: the
- * time was set or the zone changed. A readout on a long cadence restarts its
- * tick on this, so it does not wait out its own period to catch up. Emits
- * only while collected.
+ * The device's clock being changed under a running readout: the time set by
+ * hand or by the network, the zone, or the 12/24-hour choice, which the
+ * platform announces as a time change too. Emits once per change while
+ * collected. Injected, so a test hands the change over instead of making one.
  */
 interface ClockChanges {
     fun changes(): Flow<Unit>
+}
+
+/** The device's 12/24-hour choice, read afresh on every call. */
+interface HourFormat {
+    fun is24Hour(): Boolean
 }

@@ -6,9 +6,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.floret.locale.currentLocale
 import java.time.LocalTime
+import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
+import java.util.Locale
 
 /**
  * Honours the user's 12/24-hour setting. Deliberately not unit-tested: it is
@@ -27,19 +31,28 @@ internal fun rememberLocalTimeFormatter(withSeconds: Boolean = false): (LocalTim
     // The locale can change under a running activity, and the 12/24-hour
     // choice rides the same configuration, so both are re-read with it.
     val configuration = LocalConfiguration.current
-    val formatter = remember(configuration, withSeconds) {
-        // The device's 12/24-hour choice, then the locale's own short form —
-        // the same two-step the ring notification already formats with.
-        if (DateFormat.is24HourFormat(context)) {
-            DateTimeFormatter.ofPattern(if (withSeconds) "HH:mm:ss" else "HH:mm")
-        } else {
-            DateTimeFormatter.ofLocalizedTime(if (withSeconds) FormatStyle.MEDIUM else FormatStyle.SHORT)
-        }
+    val locale = currentLocale()
+    val formatter = remember(configuration, locale, withSeconds) {
+        DateTimeFormatter.ofPattern(localTimePattern(DateFormat.is24HourFormat(context), locale, withSeconds), locale)
     }
     return remember(formatter) {
         { time -> formatter.format(time) }
     }
 }
+
+/**
+ * The rule itself, as a pattern: the device's 12/24-hour choice, then the
+ * locale's own short form — the same two-step the ring notification already
+ * formats with. A pattern rather than a formatter for the screen saver, which
+ * splits it around the AM/PM marker to draw that smaller.
+ */
+internal fun localTimePattern(is24Hour: Boolean, locale: Locale, withSeconds: Boolean = false): String =
+    if (is24Hour) {
+        if (withSeconds) "HH:mm:ss" else "HH:mm"
+    } else {
+        val style = if (withSeconds) FormatStyle.MEDIUM else FormatStyle.SHORT
+        DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, style, IsoChronology.INSTANCE, locale)
+    }
 
 /** Delegates to [rememberLocalTimeFormatter]. Unchanged for every existing caller. */
 @Composable

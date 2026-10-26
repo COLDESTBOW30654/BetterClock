@@ -611,8 +611,11 @@ reliability soak across a few real nights. Then 1.0.0.
 
 Deferred deliberately, in rough priority order:
 
-- **Dock / screensaver mode**: a `DreamService` full-screen clock. Cheapest big
-  win, and the surface people look at most.
+- ~~**Dock / screensaver mode**: a `DreamService` full-screen clock. Cheapest big
+  win, and the surface people look at most.~~ Done (issue #25):
+  `ClockulaDreamService` plus `ScreenSaverActivity` for the overflow menu's
+  "Screen saver", digital or analog, with a dim night mode and a once-a-minute
+  drift against burn-in (`ARCHITECTURE.md` §3, §6).
 - **Quick Settings tile**: timer control and next alarm from the shade.
 - 🚧 **Bedtime / sleep schedule** (issue #1): a first version exists as an
   opt-in screen under Settings, not a fifth tab. Clockula's own Do Not Disturb

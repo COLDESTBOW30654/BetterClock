@@ -103,3 +103,9 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   analog and digital clocks that show your world clocks at larger sizes. Each
   widget can follow the system theme or stay light or dark, and choose what a
   tap opens.
+- **Screen saver.** A full-screen digital or analog clock with the date and
+  your next alarm, for a phone on a charger or a dock. Night mode turns it
+  very dim for a dark bedroom, and the clock moves a little every minute so
+  nothing burns into the screen. Pick it in Android's screen saver settings,
+  or open it any time from the menu on each tab. Its settings are in Settings
+  → Clock and are included in backups.
