@@ -13,6 +13,11 @@ import kotlin.time.Duration
  * through [alarmSilenceAfter] and [timerSilenceAfter]. [volumeButtons] has no
  * per-alarm override either (#18); it lives here because it is edited and
  * backed up with the rest of the alarm settings.
+ *
+ * [vibrate] and [volumeRampSeconds] are the alarms'; timers have their own
+ * [timerVibrate] and [timerVolumeRampSeconds], because a kitchen timer that
+ * should just beep is not an alarm that should wake someone. They start as
+ * timers have always rung: vibrating like the alarms' default, unramped.
  */
 data class ClockDefaults(
     val snoozeMinutes: Int = 10,
@@ -21,6 +26,8 @@ data class ClockDefaults(
     val volumeRampSeconds: Int = 15,
     val alarmRingtoneUri: String? = null,
     val timerRingtoneUri: String? = null,
+    val timerVibrate: Boolean = true,
+    val timerVolumeRampSeconds: Int = 0,
     val dismissChallenge: DismissChallenge = DismissChallenge.NONE,
     val homeZoneId: String? = null,
     val alarmSilenceAfterMinutes: Int = SilenceAfter.DEFAULT_MINUTES,

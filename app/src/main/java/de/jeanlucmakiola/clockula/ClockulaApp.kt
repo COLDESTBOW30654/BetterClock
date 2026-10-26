@@ -7,6 +7,7 @@ import de.jeanlucmakiola.clockula.alarm.ring.RingNotifications
 import de.jeanlucmakiola.clockula.alarm.ring.UpcomingNotifications
 import de.jeanlucmakiola.clockula.bedtime.BedtimeEngine
 import de.jeanlucmakiola.clockula.bedtime.android.AndroidBedtimeNotifier
+import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchEngine
 import de.jeanlucmakiola.clockula.stopwatch.service.StopwatchNotifications
 import de.jeanlucmakiola.clockula.timer.TimerEngine
@@ -15,6 +16,7 @@ import de.jeanlucmakiola.clockula.widget.WidgetSync
 import de.jeanlucmakiola.floret.crash.CrashConfig
 import de.jeanlucmakiola.floret.crash.CrashReporter
 import de.jeanlucmakiola.floret.di.ApplicationScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -46,6 +48,9 @@ class ClockulaApp : Application() {
 
     @Inject
     lateinit var widgetSync: WidgetSync
+
+    @Inject
+    lateinit var settings: SettingsPrefs
 
     @Inject
     @ApplicationScope
@@ -89,6 +94,19 @@ class ClockulaApp : Application() {
         // Never completes on its own — it is the widgets' one refresh trigger
         // for as long as the process lives (M10, docs/PLAN.md §9).
         scope.launch { widgetSync.run() }
+
+        scope.launch { settleTimerVibrate() }
+    }
+
+    /** Off the engines' pass: a preference copy has no business delaying an alarm. */
+    private suspend fun settleTimerVibrate() {
+        try {
+            settings.settleTimerVibrate()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Until it lands timers vibrate, the default; the next launch tries again.
+        }
     }
 
     private suspend fun launchPasses() {

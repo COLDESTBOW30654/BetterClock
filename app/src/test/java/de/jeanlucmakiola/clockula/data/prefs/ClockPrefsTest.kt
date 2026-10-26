@@ -53,6 +53,8 @@ class ClockPrefsTest {
         prefs.setVolumeRampSeconds(0)
         prefs.setAlarmRingtoneUri("content://a")
         prefs.setTimerRingtoneUri("content://t")
+        prefs.setTimerVibrate(false)
+        prefs.setTimerVolumeRampSeconds(25)
         prefs.setDismissChallenge(DismissChallenge.HOLD)
         prefs.setHomeZoneId("Europe/Berlin")
         prefs.setAlarmSilenceAfterMinutes(25)
@@ -67,6 +69,8 @@ class ClockPrefsTest {
                 volumeRampSeconds = 0,
                 alarmRingtoneUri = "content://a",
                 timerRingtoneUri = "content://t",
+                timerVibrate = false,
+                timerVolumeRampSeconds = 25,
                 dismissChallenge = DismissChallenge.HOLD,
                 homeZoneId = "Europe/Berlin",
                 alarmSilenceAfterMinutes = 25,

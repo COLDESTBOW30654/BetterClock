@@ -64,6 +64,9 @@ class BackupCodecTest {
                 volumeRampSeconds = 20,
                 alarmRingtoneUri = "content://media/1",
                 timerRingtoneUri = "content://media/2",
+                // Unlike the alarms' own, so a codec that crossed them is caught.
+                timerVibrate = true,
+                timerVolumeRampSeconds = 10,
                 dismissChallenge = DismissChallenge.HOLD,
                 homeZoneId = "America/New_York",
                 alarmSilenceAfterMinutes = 25,
@@ -153,8 +156,39 @@ class BackupCodecTest {
 
         assertThat(decoded).isInstanceOf(BackupResult.Success::class.java)
         val defaults = (decoded as BackupResult.Success).content.settings.defaults
-        assertThat(defaults).isEqualTo(ClockDefaults(snoozeMinutes = 7))
+        // Timers vibrated by the alarm default then, which defaults to on.
+        assertThat(defaults).isEqualTo(ClockDefaults(snoozeMinutes = 7, timerVibrate = true))
     }
+
+    @Test
+    fun `a file from before timers had their own vibration restores the alarm default for them`() {
+        val on = BackupCodec.decode(settingsOnly(""""default_vibrate": true"""))
+        val off = BackupCodec.decode(settingsOnly(""""default_vibrate": false"""))
+
+        assertThat(on.defaults().timerVibrate).isTrue()
+        assertThat(off.defaults().timerVibrate).isFalse()
+    }
+
+    @Test
+    fun `a file from before timers could ramp restores an unramped timer ring`() {
+        val decoded = BackupCodec.decode(settingsOnly(""""default_volume_ramp_seconds": 30"""))
+
+        assertThat(decoded.defaults().volumeRampSeconds).isEqualTo(30)
+        assertThat(decoded.defaults().timerVolumeRampSeconds).isEqualTo(0)
+    }
+
+    @Test
+    fun `the timers' own vibration wins over the alarm default when the file has both`() {
+        val decoded = BackupCodec.decode(settingsOnly(""""default_vibrate": true, "default_timer_vibrate": false"""))
+
+        assertThat(decoded.defaults().vibrate).isTrue()
+        assertThat(decoded.defaults().timerVibrate).isFalse()
+    }
+
+    private fun settingsOnly(settings: String): String =
+        """{ "format": "clockula-backup", "version": 1, "exportedAt": 0, "settings": { $settings } }"""
+
+    private fun BackupResult.defaults(): ClockDefaults = (this as BackupResult.Success).content.settings.defaults
 
     @Test
     fun `the retired default timer duration is no longer written`() {

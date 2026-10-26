@@ -48,6 +48,10 @@ written here.
   are clamped at parse time to the same ranges as the defaults they
   override, and a timer's `duration_millis` to the setup range (1 second to
   24 hours). Room has no clamp of its own, so this is where it happens.
+- A missing `default_timer_vibrate` (a file from before timers had their own
+  vibration setting) restores `default_vibrate` in its place: that is what
+  the exporting install's timers vibrated by. A missing
+  `default_timer_volume_ramp_seconds` restores 0, the ring timers had then.
 - A missing `timer_presets` keeps the built-in presets. An empty list is a
   user who removed them all, and is imported as such.
 - An enum field with a name this version does not recognise (a `dismiss_
@@ -148,6 +152,8 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
   "default_volume_ramp_seconds": 15,
   "default_alarm_ringtone_uri": null,
   "default_timer_ringtone_uri": null,
+  "default_timer_vibrate": false,
+  "default_timer_volume_ramp_seconds": 0,
   "default_dismiss_challenge": "NONE",
   "home_zone_id": null,
   "default_alarm_silence_after_minutes": 10,

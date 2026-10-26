@@ -30,6 +30,17 @@ object ClockPrefs {
 
     val timerRingtoneUri: Pref<String?> = nullableStringPref("default_timer_ringtone_uri").blankAsAbsent()
 
+    /**
+     * The timers' own vibration (#22). Until it existed a timer vibrated
+     * exactly when [vibrate] said so; `SettingsPrefs.settleTimerVibrate` copies
+     * that over once, so nobody's timers change on update. The default is
+     * [vibrate]'s, for the moment before that lands.
+     */
+    val timerVibrate: Pref<Boolean> = booleanPref("default_timer_vibrate", true)
+
+    val timerVolumeRampSeconds: Pref<Int> =
+        intPref("default_timer_volume_ramp_seconds", 0).clampedTo(ClockLimits.VOLUME_RAMP_SECONDS)
+
     val dismissChallenge: Pref<DismissChallenge> =
         enumPref("default_dismiss_challenge", DismissChallenge.NONE)
 

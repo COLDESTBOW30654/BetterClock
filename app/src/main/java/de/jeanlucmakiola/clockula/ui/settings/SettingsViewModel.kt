@@ -158,6 +158,10 @@ class SettingsViewModel @Inject internal constructor(
     fun onVolumeButtonsChanged(value: VolumeButtonAction) =
         viewModelScope.launch { settings.setVolumeButtons(value) }
 
+    fun onTimerVibrateChanged(value: Boolean) = viewModelScope.launch { settings.setTimerVibrate(value) }
+
+    fun onTimerVolumeRampChanged(value: Int) = viewModelScope.launch { settings.setTimerVolumeRampSeconds(value) }
+
     // --- the default ringtone pickers ---
 
     internal fun onOpenRingtonePicker(kind: DefaultRingtoneKind) {

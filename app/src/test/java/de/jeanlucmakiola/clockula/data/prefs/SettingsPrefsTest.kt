@@ -89,6 +89,8 @@ class SettingsPrefsTest {
                     alarmSilenceAfterMinutes = 25,
                     timerSilenceAfterMinutes = 999,
                     volumeButtons = VolumeButtonAction.NOTHING,
+                    timerVibrate = false,
+                    timerVolumeRampSeconds = 99,
                 ),
                 timerPresets = listOf(5.minutes, 1.minutes, 5.minutes),
             ),
@@ -102,6 +104,8 @@ class SettingsPrefsTest {
         assertThat(prefs.currentDefaults().alarmSilenceAfterMinutes).isEqualTo(25)
         assertThat(prefs.currentDefaults().timerSilenceAfterMinutes).isEqualTo(SilenceAfter.NEVER)
         assertThat(prefs.currentDefaults().volumeButtons).isEqualTo(VolumeButtonAction.NOTHING)
+        assertThat(prefs.currentDefaults().timerVibrate).isFalse()
+        assertThat(prefs.currentDefaults().timerVolumeRampSeconds).isEqualTo(60)
         assertThat(prefs.timerPresets.first()).containsExactly(1.minutes, 5.minutes).inOrder()
     }
 
@@ -201,6 +205,67 @@ class SettingsPrefsTest {
 
         assertThat(bedtime.bedtime).isEqualTo(TimeOfDay(23, 59))
         assertThat(bedtime.reminderMinutes).isEqualTo(0)
+    }
+
+    // --- #22: the timers' own vibration and ramp ---
+
+    @Test
+    fun `the timer settings are their own, apart from the alarm ones`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.setVibrate(true)
+        prefs.setVolumeRampSeconds(30)
+        prefs.setTimerVibrate(false)
+        prefs.setTimerVolumeRampSeconds(10)
+
+        val defaults = prefs.currentDefaults()
+        assertThat(defaults.vibrate).isTrue()
+        assertThat(defaults.volumeRampSeconds).isEqualTo(30)
+        assertThat(defaults.timerVibrate).isFalse()
+        assertThat(defaults.timerVolumeRampSeconds).isEqualTo(10)
+    }
+
+    @Test
+    fun `settling copies the alarm default, as timers did before`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+        prefs.setVibrate(false)
+
+        prefs.settleTimerVibrate()
+        // Settled, so the two now move apart.
+        prefs.setVibrate(true)
+
+        assertThat(prefs.currentDefaults().timerVibrate).isFalse()
+    }
+
+    @Test
+    fun `an install that never touched alarm vibration keeps vibrating its timers`(
+        @TempDir tempDir: Path,
+    ) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.settleTimerVibrate()
+        prefs.setVibrate(false)
+
+        assertThat(prefs.currentDefaults().timerVibrate).isTrue()
+    }
+
+    @Test
+    fun `settling never overwrites a choice`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+        prefs.setTimerVibrate(false)
+
+        prefs.settleTimerVibrate()
+
+        assertThat(prefs.currentDefaults().timerVibrate).isFalse()
+    }
+
+    @Test
+    fun `the timer ramp is clamped like the alarm ramp`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.setTimerVolumeRampSeconds(-5)
+
+        assertThat(prefs.currentDefaults().timerVolumeRampSeconds).isEqualTo(0)
     }
 
     // --- M4: the one-shot notification permission request ---

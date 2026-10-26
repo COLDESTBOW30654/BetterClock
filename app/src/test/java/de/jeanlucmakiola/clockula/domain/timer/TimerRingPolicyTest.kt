@@ -83,20 +83,36 @@ class TimerRingPolicyTest {
         assertThat(outcome.sound().settings.ringtoneUri).isEqualTo(Ringtones.SILENT_URI)
     }
 
-    /** §5.4 #6 */
+    /** §5.4 #6, #22: the timers' own vibration setting, never the alarms'. */
     @Test
-    fun `vibration comes from the app default`() {
-        val outcome = decide(defaults = defaults.copy(vibrate = false))
+    fun `vibration comes from the timer default, not the alarm default`() {
+        val off = decide(defaults = defaults.copy(vibrate = true, timerVibrate = false))
+        val on = decide(defaults = defaults.copy(vibrate = false, timerVibrate = true))
 
-        assertThat(outcome.sound().settings.vibrate).isFalse()
+        assertThat(off.sound().settings.vibrate).isFalse()
+        assertThat(on.sound().settings.vibrate).isTrue()
     }
 
-    /** §5.4 #7 */
+    /** §5.4 #7, #22: the timers' own ramp, never the alarms'. */
     @Test
-    fun `a timer's ring does not ramp`() {
-        val outcome = decide(defaults = defaults.copy(volumeRampSeconds = 30))
+    fun `the ramp comes from the timer default, not the alarm default`() {
+        val flat = decide(defaults = defaults.copy(volumeRampSeconds = 30, timerVolumeRampSeconds = 0))
+        val ramped = decide(defaults = defaults.copy(volumeRampSeconds = 0, timerVolumeRampSeconds = 20))
 
-        assertThat(outcome.sound().settings.rampSeconds).isEqualTo(TimerRing.RAMP_SECONDS)
+        assertThat(flat.sound().settings.rampSeconds).isEqualTo(0)
+        assertThat(ramped.sound().settings.rampSeconds).isEqualTo(20)
+    }
+
+    @Test
+    fun `a ring restarted mid-session picks its ramp up where the window says it is`() {
+        val window = 25.minutes
+        assertThat(TimerRing.rampElapsed(silenceIn = null, window)).isEqualTo(Duration.ZERO)
+        assertThat(TimerRing.rampElapsed(silenceIn = window, window)).isEqualTo(Duration.ZERO)
+        assertThat(TimerRing.rampElapsed(silenceIn = window - 12.seconds, window))
+            .isEqualTo(12.seconds)
+        // More left than the window (a clock change) never ramps backwards.
+        assertThat(TimerRing.rampElapsed(silenceIn = window + 5.seconds, window))
+            .isEqualTo(Duration.ZERO)
     }
 
     /** §5.4 #8 */
