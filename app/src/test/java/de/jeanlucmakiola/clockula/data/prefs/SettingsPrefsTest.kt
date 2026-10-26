@@ -93,6 +93,7 @@ class SettingsPrefsTest {
                     timerVolumeRampSeconds = 99,
                 ),
                 timerPresets = listOf(5.minutes, 1.minutes, 5.minutes),
+                worldClockSeconds = false,
             ),
         )
 

@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.ui.settings
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -11,7 +12,10 @@ import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 
-/** The clock tab's settings. The zone picker itself is ViewModel state, drawn by the hub. */
+/**
+ * The clock tab's settings: the home zone, and whether the tab shows seconds.
+ * The zone picker itself is ViewModel state, drawn by the hub.
+ */
 @Composable
 internal fun ClockSettingsScreen(
     state: SettingsUiState.Loaded,
@@ -25,8 +29,20 @@ internal fun ClockSettingsScreen(
         GroupedRow(
             title = stringResource(R.string.settings_home_zone),
             summary = state.defaults.homeZoneId ?: stringResource(R.string.zone_picker_device_zone),
-            position = Position.Alone,
+            position = Position.Top,
             onClick = viewModel::onOpenHomeZonePicker,
+        )
+        GroupedRow(
+            title = stringResource(R.string.settings_world_clock_seconds),
+            summary = stringResource(R.string.settings_world_clock_seconds_hint),
+            position = Position.Bottom,
+            trailing = {
+                Switch(
+                    checked = state.worldClockSeconds,
+                    onCheckedChange = viewModel::onWorldClockSecondsChanged,
+                )
+            },
+            onClick = { viewModel.onWorldClockSecondsChanged(!state.worldClockSeconds) },
         )
     }
 }

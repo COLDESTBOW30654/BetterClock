@@ -40,4 +40,22 @@ interface ZoneProvider {
  */
 interface Ticker {
     fun ticks(period: Duration): Flow<Unit>
+
+    /**
+     * Emits once immediately, then just after every wall-clock instant that is
+     * a whole multiple of [unit] ([WallBoundaries.untilNext]). For a readout of
+     * whole seconds or minutes: it wakes exactly when the readout changes and
+     * not otherwise, so it is both on time and as rare as it can be.
+     */
+    fun alignedTicks(unit: Duration): Flow<Unit>
+}
+
+/**
+ * The system saying the wall clock may not read what a readout last drew: the
+ * time was set or the zone changed. A readout on a long cadence restarts its
+ * tick on this, so it does not wait out its own period to catch up. Emits
+ * only while collected.
+ */
+interface ClockChanges {
+    fun changes(): Flow<Unit>
 }

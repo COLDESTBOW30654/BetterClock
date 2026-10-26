@@ -95,6 +95,25 @@ class ClockPrefsTest {
     }
 
     @Test
+    fun `show-seconds round-trips without touching the clock defaults`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.defaults.test {
+            assertThat(awaitItem()).isEqualTo(ClockDefaults())
+
+            prefs.setWorldClockSeconds(true)
+            // A barrier on this same flow: the next item must be this write,
+            // so a re-emission caused by the seconds write would come first.
+            prefs.setSnoozeMinutes(7)
+
+            assertThat(awaitItem()).isEqualTo(ClockDefaults(snoozeMinutes = 7))
+            expectNoEvents()
+            cancel()
+        }
+        assertThat(prefs.worldClockSeconds.first()).isTrue()
+    }
+
+    @Test
     fun `snooze minutes clamp on write`(@TempDir tempDir: Path) = runTest {
         val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
 

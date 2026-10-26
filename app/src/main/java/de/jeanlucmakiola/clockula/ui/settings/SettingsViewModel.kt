@@ -72,8 +72,9 @@ class SettingsViewModel @Inject internal constructor(
         settings.appearance,
         settings.defaults,
         selfCheckProblemCount,
-    ) { appearance, defaults, problemCount ->
-        SettingsUiState.Loaded(appearance, defaults, problemCount)
+        settings.worldClockSeconds,
+    ) { appearance, defaults, problemCount, worldClockSeconds ->
+        SettingsUiState.Loaded(appearance, defaults, problemCount, worldClockSeconds)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_GRACE_MS), SettingsUiState.Loading)
 
     /**
@@ -248,6 +249,9 @@ class SettingsViewModel @Inject internal constructor(
             DefaultRingtoneKind.ALARM -> alarmRingtoneUri
             DefaultRingtoneKind.TIMER -> timerRingtoneUri
         }
+
+    fun onWorldClockSecondsChanged(enabled: Boolean) =
+        viewModelScope.launch { settings.setWorldClockSeconds(enabled) }
 
     // --- the home time-zone picker ---
 

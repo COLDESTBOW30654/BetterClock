@@ -4,6 +4,7 @@ import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockRepository
 import de.jeanlucmakiola.clockula.data.zones.ZoneDirectory
 import de.jeanlucmakiola.clockula.domain.WorldClock
+import de.jeanlucmakiola.clockula.domain.time.ClockChanges
 import de.jeanlucmakiola.clockula.domain.time.Ticker
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
@@ -17,6 +18,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,6 +33,7 @@ internal class WorldClockSource @Inject constructor(
     private val zones: ZoneProvider,
     private val wallClock: WallClock,
     private val ticker: Ticker,
+    private val clockChanges: ClockChanges,
 ) {
     /** What the picker needs before it can draw a row; null while it is still being built. */
     private data class Catalog(val entries: List<ZoneEntry>, val deviceCity: String)
@@ -39,20 +43,36 @@ internal class WorldClockSource @Inject constructor(
 
     /**
      * The tab's state. Both the instant and the device zone are re-read on
-     * **every tick**, which is what makes `TIME_SET` and `TIMEZONE_CHANGED`
-     * free: the tab self-heals within one tick and `SystemEventReceiver` needs
-     * no new branch (D2).
+     * **every tick**. [ClockChanges] restarts the tick, so `TIME_SET` and
+     * `TIMEZONE_CHANGED` show at once rather than at the next minute, and the
+     * restarted ticker measures its next wait against the clock as it now
+     * reads. It sits outside the `flatMapLatest`, so its receiver is
+     * registered once per subscription rather than once per list edit, and
+     * `onStart` lets the first state through without waiting for a broadcast.
+     * `SystemEventReceiver` still needs no new branch (D2).
      *
-     * The cost of a 200 ms cadence is paid back by the state being stable —
-     * the face is truncated to the second and the rows to the minute — so
-     * `distinctUntilChanged` collapses five emissions a second into about one
-     * (D18).
+     * [refreshes] does the same for what no broadcast announces: the screen
+     * sends one on every resume, which covers a per-app language change (the
+     * activity is recreated, the ViewModel and this flow are not) and a
+     * `delay` stretched by a deep sleep (the main looper's clock stops while
+     * the device sleeps) without waiting for the next minute.
+     *
+     * The tick is aligned to the wall clock and only as fine as the readouts:
+     * once a minute, or once a second when the user turned seconds on (#23).
+     * Everything shown is truncated to that same unit, so each tick is one new
+     * state and `distinctUntilChanged` only drops the odd early wake (D18).
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun state(): Flow<WorldClockUiState.Loaded> =
-        combine(worldClocks.worldClocks(), storedHomeZoneId, ::Pair)
-            .flatMapLatest { (clocks, storedHome) ->
-                ticker.ticks(WorldClockDefaults.Tick).map { build(clocks, storedHome) }
+    fun state(refreshes: Flow<Unit>): Flow<WorldClockUiState.Loaded> =
+        combine(
+            worldClocks.worldClocks(),
+            storedHomeZoneId,
+            settings.worldClockSeconds,
+            merge(clockChanges.changes(), refreshes).onStart { emit(Unit) },
+        ) { clocks, storedHome, seconds, _ -> Triple(clocks, storedHome, seconds) }
+            .flatMapLatest { (clocks, storedHome, seconds) ->
+                ticker.alignedTicks(WorldClockDefaults.tickFor(seconds))
+                    .map { build(clocks, storedHome, seconds) }
             }
             .distinctUntilChanged()
 
@@ -101,6 +121,7 @@ internal class WorldClockSource @Inject constructor(
     private suspend fun build(
         clocks: List<WorldClock>,
         storedHome: String?,
+        showSeconds: Boolean,
     ): WorldClockUiState.Loaded {
         val now = wallClock.now()
         val homeZone = HomeZone.resolve(storedHome, zones.current())
@@ -112,9 +133,10 @@ internal class WorldClockSource @Inject constructor(
         val entries = directory.entriesFor(zoneIds)
         val zoneNames = directory.displayNamesOf(zoneIds, now)
         return WorldClockUiState.Loaded(
-            home = WorldClockRows.home(homeZone, now, entries, zoneNames),
-            rows = WorldClockRows.from(clocks, homeZone, now, entries, zoneNames),
+            home = WorldClockRows.home(homeZone, now, entries, zoneNames, showSeconds),
+            rows = WorldClockRows.from(clocks, homeZone, now, entries, zoneNames, showSeconds),
             canAdd = clocks.size < WorldClocks.MAX,
+            showSeconds = showSeconds,
         )
     }
 

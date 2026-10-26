@@ -143,6 +143,7 @@ object BackupCodec {
         alarmSilenceAfterMinutes = defaults.alarmSilenceAfterMinutes,
         timerSilenceAfterMinutes = defaults.timerSilenceAfterMinutes,
         volumeButtons = defaults.volumeButtons.name,
+        worldClockSeconds = worldClockSeconds,
         timerPresets = timerPresets.map { it.inWholeMilliseconds },
         bedtime = bedtime?.toDto(),
     )
@@ -301,6 +302,7 @@ object BackupCodec {
                 volumeButtons = settingsDto.volumeButtons.toEnum(VolumeButtonAction.CONTROL_VOLUME),
             ),
             timerPresets = settingsDto.timerPresets?.map { it.milliseconds } ?: TimerPresets.BUILT_IN,
+            worldClockSeconds = settingsDto.worldClockSeconds,
             bedtime = settingsDto.bedtime?.toBedtime(),
         )
 

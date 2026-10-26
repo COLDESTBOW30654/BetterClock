@@ -43,6 +43,7 @@ class BackupEngineTest {
         source.settings.setThemeMode(ThemeMode.DARK)
         source.settings.setSnoozeMinutes(7)
         source.settings.setHomeZoneId("America/New_York")
+        source.settings.setWorldClockSeconds(true)
 
         val exported = source.backupEngine.export()
 
@@ -68,6 +69,7 @@ class BackupEngineTest {
         assertThat(target.settings.themeMode.first()).isEqualTo(ThemeMode.DARK)
         assertThat(target.settings.currentDefaults().snoozeMinutes).isEqualTo(7)
         assertThat(target.settings.currentDefaults().homeZoneId).isEqualTo("America/New_York")
+        assertThat(target.settings.worldClockSeconds.first()).isTrue()
     }
 
     @Test

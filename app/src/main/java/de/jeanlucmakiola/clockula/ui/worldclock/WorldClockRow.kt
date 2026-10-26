@@ -7,22 +7,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.worldclock.DayLabel
@@ -52,6 +61,8 @@ internal fun WorldClockRow(
     row: WorldClockRowState,
     position: Position,
     formatTime: (LocalTime) -> String,
+    formatSpokenTime: (LocalTime) -> String,
+    timeStyle: RowTimeStyle,
     dragHandle: Modifier,
     isDragging: Boolean,
     onMoveUp: () -> Unit,
@@ -63,26 +74,36 @@ internal fun WorldClockRow(
     val time = row.time?.let(formatTime)
     // One sentence for TalkBack, in the order the row is read aloud in. A row
     // whose zone is gone has no time, and its summary already *is* the
-    // unknown-zone sentence, so naming it twice would be a stutter.
-    val description = if (time != null) {
-        stringResource(R.string.world_clock_row_description, row.name, time, summary)
+    // unknown-zone sentence, so naming it twice would be a stutter. Spoken to
+    // the minute even with seconds on: a description that changed every
+    // second would be re-announced every second while the row had focus.
+    val spokenTime = row.time?.let(formatSpokenTime)
+    val description = if (spokenTime != null) {
+        stringResource(R.string.world_clock_row_description, row.name, spokenTime, summary)
     } else {
         stringResource(R.string.world_clock_row_description_unknown, row.name, summary)
     }
-    val actions = listOf(
-        CustomAccessibilityAction(stringResource(R.string.world_clock_row_move_up)) {
-            onMoveUp()
-            true
-        },
-        CustomAccessibilityAction(stringResource(R.string.world_clock_row_move_down)) {
-            onMoveDown()
-            true
-        },
-        CustomAccessibilityAction(stringResource(R.string.world_clock_row_remove)) {
-            onRemove()
-            true
-        },
-    )
+    val moveUpLabel = stringResource(R.string.world_clock_row_move_up)
+    val moveDownLabel = stringResource(R.string.world_clock_row_move_down)
+    val removeLabel = stringResource(R.string.world_clock_row_remove)
+    // Remembered, so a row that ticks every second keeps equal actions and its
+    // semantics only change when what TalkBack would say changes.
+    val actions = remember(moveUpLabel, moveDownLabel, removeLabel, onMoveUp, onMoveDown, onRemove) {
+        listOf(
+            CustomAccessibilityAction(moveUpLabel) {
+                onMoveUp()
+                true
+            },
+            CustomAccessibilityAction(moveDownLabel) {
+                onMoveDown()
+                true
+            },
+            CustomAccessibilityAction(removeLabel) {
+                onRemove()
+                true
+            },
+        )
+    }
 
     GroupedSurface(
         position = position,
@@ -134,8 +155,17 @@ internal fun WorldClockRow(
                     text = time,
                     // Tabular, because M7 made the headline role tabular
                     // app-wide: a column of times must not jitter as it ticks.
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = timeStyle.style,
+                    // One line only when capped (seconds on); without seconds
+                    // the time wraps at a huge font scale, as it always did.
+                    maxLines = if (timeStyle.capped) 1 else Int.MAX_VALUE,
+                    softWrap = !timeStyle.capped,
+                    overflow = if (timeStyle.capped) TextOverflow.Ellipsis else TextOverflow.Clip,
+                    // The row's description already says the time, to the
+                    // minute; the ticking text itself stays out of the tree.
+                    modifier = Modifier
+                        .widthIn(max = timeStyle.maxWidth)
+                        .clearAndSetSemantics {},
                     color = if (isDragging) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -144,6 +174,63 @@ internal fun WorldClockRow(
                 )
             }
         }
+    }
+}
+
+/** How a row draws its time; the same for every row, so the screen builds it once. */
+@Immutable
+internal data class RowTimeStyle(val style: TextStyle, val maxWidth: Dp) {
+    val capped: Boolean get() = maxWidth != Dp.Infinity
+}
+
+private const val FitMargin = 0.95f
+
+/**
+ * The least the time may take: wide enough for "12:59:59 PM" at the default
+ * scale. On a wider window the cap grows with it, to [SecondsMaxShare] of the
+ * window, so a larger font scale is honoured wherever there is room for it.
+ */
+private val SecondsMinCap = 168.dp
+
+private const val SecondsMaxShare = 0.45f
+
+/**
+ * Wide times in every format: a two-digit hour, eights, and each day period,
+ * since a locale's AM marker can be wider than its PM one.
+ */
+private val WidestSamples: List<LocalTime> = listOf(LocalTime.of(10, 58, 58), LocalTime.of(22, 58, 58))
+
+/**
+ * Without seconds, the row's time exactly as it always was: `headlineMedium`,
+ * bold, uncapped. With seconds, a size down, and shrunk further only if the
+ * widest sample would not fit the cap, so at a large font scale the
+ * time cannot take the whole row and leave the city no width at all.
+ * Measured once per format, style and density, never per tick: the digits are
+ * tabular, so no time is wider than the samples.
+ */
+@Composable
+internal fun rememberRowTimeStyle(showSeconds: Boolean, formatTime: (LocalTime) -> String): RowTimeStyle {
+    val base = if (showSeconds) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val density = LocalDensity.current
+    val windowWidth = LocalConfiguration.current.screenWidthDp.dp
+    val maxWidth = maxOf(SecondsMinCap, windowWidth * SecondsMaxShare)
+    return remember(showSeconds, base, formatTime, density, measurer, maxWidth) {
+        val style = base.copy(fontWeight = FontWeight.Bold)
+        if (!showSeconds) return@remember RowTimeStyle(style, Dp.Infinity)
+        val width = WidestSamples.maxOf { sample ->
+            measurer.measure(formatTime(sample), style, maxLines = 1, softWrap = false).size.width
+        }
+        val cap = with(density) { maxWidth.toPx() }
+        // Through px and back, not by scaling the sp value: from Android 14
+        // large font scales are non-linear, so sp and px are not proportional.
+        val fitted = if (width <= cap) {
+            style
+        } else {
+            // A few percent spare: hinted glyph advances do not scale exactly.
+            style.copy(fontSize = with(density) { (style.fontSize.toPx() * FitMargin * cap / width).toSp() })
+        }
+        RowTimeStyle(fitted, maxWidth)
     }
 }
 

@@ -221,6 +221,18 @@ class SettingsViewModelTest {
             advanceUntilIdle()
 
             assertThat(alarmScheduler.autoSilence?.fireAt).isEqualTo(wallClock.instant + 25.minutes)
+    }
+
+    @Test
+    fun `the world clock's seconds switch writes through`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val viewModel = collecting(newViewModel(tempDir))
+            advanceUntilIdle()
+
+            viewModel.onWorldClockSecondsChanged(true)
+            advanceUntilIdle()
+
+            assertThat((viewModel.state.value as SettingsUiState.Loaded).worldClockSeconds).isTrue()
         }
 
     @Test

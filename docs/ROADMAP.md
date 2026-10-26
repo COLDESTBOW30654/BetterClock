@@ -453,7 +453,9 @@ deliberate showpiece.
   January and eight in July; labels are data, not strings, so Kathmandu is
   `Ahead(4, 45)` rather than a signed 285 for a translator to interpret; the
   cadence is 200 ms with the state truncated to the second (face) and the
-  minute (rows) and `distinctUntilChanged` over it; the list is capped at
+  minute (rows) and `distinctUntilChanged` over it (since #23, a tick aligned
+  to the wall clock: once a minute, or once a second with "Display time with
+  seconds" on); the list is capped at
   24, with the cap spelled out on the screen once it is reached, because
   M3's `ExtendedFloatingActionButton` has no `enabled` to dim; and
   reduce-motion snaps the morph but never stops the second hand,

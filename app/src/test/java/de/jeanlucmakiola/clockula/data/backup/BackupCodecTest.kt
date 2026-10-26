@@ -74,6 +74,7 @@ class BackupCodecTest {
                 volumeButtons = VolumeButtonAction.SNOOZE,
             ),
             timerPresets = listOf(1.minutes, 2.minutes, 10.minutes),
+            worldClockSeconds = true,
             bedtime = BedtimeSettings(
                 enabled = true,
                 bedtime = TimeOfDay(23, 15),
@@ -109,6 +110,7 @@ class BackupCodecTest {
                 dynamicColor = true,
                 defaults = ClockDefaults(),
                 timerPresets = emptyList(),
+                worldClockSeconds = false,
             ),
         )
         val decoded = BackupCodec.decode(BackupCodec.encode(original))
@@ -461,6 +463,17 @@ class BackupCodecTest {
         val json = BackupCodec.encode(sampleContent())
         assertThat(json).contains("\"default_alarm_silence_after_minutes\": 25")
         assertThat(json).contains("\"default_timer_silence_after_minutes\": 0")
+    }
+
+    @Test
+    fun `a file from before show-seconds existed keeps it off`() {
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        assertThat(settings.worldClockSeconds).isFalse()
+    }
+
+    @Test
+    fun `show-seconds is written under its preference key`() {
+        assertThat(BackupCodec.encode(sampleContent())).contains("\"world_clock_show_seconds\": true")
     }
 
     @Test

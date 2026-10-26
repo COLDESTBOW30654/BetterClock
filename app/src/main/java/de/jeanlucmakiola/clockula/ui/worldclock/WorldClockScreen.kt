@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Home
@@ -20,16 +21,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.worldclock.WorldClocks
@@ -65,10 +71,19 @@ fun WorldClockScreen(
     viewModel: WorldClockViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // A language change recreates the activity and nothing else tells the
+    // tab: without this, city names would wait for the next minute's tick.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResumed()
+        onPauseOrDispose {}
+    }
     val picker by viewModel.picker.collectAsStateWithLifecycle()
     val pillInset = LocalLivePillInset.current
-    val formatTime = rememberLocalTimeFormatter()
     val loaded = state as? WorldClockUiState.Loaded
+    val formatTime = rememberLocalTimeFormatter(withSeconds = loaded?.showSeconds == true)
+    // What TalkBack is given, always to the minute: see WorldClockRow.
+    val formatSpokenTime = rememberLocalTimeFormatter()
+    val rowTimeStyle = rememberRowTimeStyle(showSeconds = loaded?.showSeconds == true, formatTime = formatTime)
 
     // Saveable, not remembered: a rotation mid-confirmation must not lose the
     // question it was asking (D13).
@@ -112,27 +127,43 @@ fun WorldClockScreen(
         },
     ) {
         if (loaded != null) {
-            HomeFace(home = loaded.home, formatTime = formatTime)
+            HomeFace(
+                home = loaded.home,
+                showSeconds = loaded.showSeconds,
+                formatTime = formatTime,
+                formatSpokenTime = formatSpokenTime,
+            )
 
             if (loaded.rows.isEmpty()) {
                 EmptyWorldClocks()
             } else {
+                // The column is handed ids, not rows: it re-seeds its working
+                // order whenever its items change, and rows that tick (every
+                // second with seconds on) would snap a drag back mid-gesture.
+                val rowsById = loaded.rows.associateBy { it.id }
                 ReorderableColumn(
-                    items = loaded.rows,
-                    keyOf = { it.id },
-                    onReorder = { rows -> viewModel.onReorder(rows.map { it.id }) },
+                    items = loaded.rows.map { it.id },
+                    keyOf = { it },
+                    onReorder = viewModel::onReorder,
                     modifier = Modifier.fillMaxWidth(),
                     rowHeight = 80.dp,
-                ) { row, position, dragHandle, isDragging ->
+                ) { id, position, dragHandle, isDragging ->
+                    // Always present while the column re-seeds in composition;
+                    // drawn as nothing rather than crashing if that ever lags.
+                    val row = rowsById[id] ?: return@ReorderableColumn
                     WorldClockRow(
                         row = row,
                         position = position,
                         formatTime = formatTime,
+                        formatSpokenTime = formatSpokenTime,
+                        timeStyle = rowTimeStyle,
                         dragHandle = dragHandle,
                         isDragging = isDragging,
-                        onMoveUp = { viewModel.onMoveUp(row.id) },
-                        onMoveDown = { viewModel.onMoveDown(row.id) },
-                        onRemove = { pendingRemoval = row.id },
+                        // Remembered per id: a row that ticks every second must
+                        // not hand TalkBack new custom actions every second.
+                        onMoveUp = remember(id) { { viewModel.onMoveUp(id) } },
+                        onMoveDown = remember(id) { { viewModel.onMoveDown(id) } },
+                        onRemove = remember(id) { { pendingRemoval = id } },
                     )
                 }
             }
@@ -184,7 +215,12 @@ fun WorldClockScreen(
 }
 
 @Composable
-private fun HomeFace(home: HomeFaceState, formatTime: (LocalTime) -> String) {
+private fun HomeFace(
+    home: HomeFaceState,
+    showSeconds: Boolean,
+    formatTime: (LocalTime) -> String,
+    formatSpokenTime: (LocalTime) -> String,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -195,6 +231,7 @@ private fun HomeFace(home: HomeFaceState, formatTime: (LocalTime) -> String) {
         WorldClockFace(
             time = home.time,
             dayFraction = home.dayFraction,
+            showSecondHand = showSeconds,
             modifier = Modifier.padding(bottom = 12.dp),
         )
         // One TalkBack stop for the time and whose time it is ("14:05, Home,
@@ -206,12 +243,27 @@ private fun HomeFace(home: HomeFaceState, formatTime: (LocalTime) -> String) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            // Spoken to the minute: with seconds on, a merged node whose text
+            // changed every second would be re-announced every second. Set as
+            // the text, not a description, so the merge still reads "Home",
+            // the city and the zone name after it.
+            val spokenTime = formatSpokenTime(home.time)
             Text(
                 text = formatTime(home.time),
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 8.dp),
+                // With seconds, one line that shrinks to fit rather than a
+                // readout that wraps, and moves the list, as the hour widens.
+                maxLines = if (showSeconds) 1 else Int.MAX_VALUE,
+                autoSize = if (showSeconds) {
+                    TextAutoSize.StepBased(maxFontSize = MaterialTheme.typography.displaySmall.fontSize)
+                } else {
+                    null
+                },
+                modifier = Modifier
+                    .padding(bottom = 8.dp)
+                    .clearAndSetSemantics { text = AnnotatedString(spokenTime) },
             )
             // The face has no other label saying whose time it is, and a city
             // here is otherwise indistinguishable from a city in the list below.
