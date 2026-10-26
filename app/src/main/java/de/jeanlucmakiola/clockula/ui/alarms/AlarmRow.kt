@@ -5,6 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AlarmOff
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -48,6 +54,7 @@ internal fun AlarmRow(
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onDismissComing: () -> Unit = {},
 ) {
     val formatTime = rememberAlarmTimeFormatter()
     val time = formatTime(row.time)
@@ -113,6 +120,25 @@ internal fun AlarmRow(
                 style = MaterialTheme.typography.bodyMedium,
                 color = supportingColor,
             )
+            // Inside the upcoming notification's window, its Dismiss is here
+            // too, for whoever opens the app instead (#16).
+            if (row.enabled && row.dismissibleFireAt != null) {
+                val dismissDescription = stringResource(R.string.alarm_row_dismiss_upcoming, time)
+                AssistChip(
+                    onClick = onDismissComing,
+                    label = { Text(stringResource(R.string.alarm_action_dismiss)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.AlarmOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(AssistChipDefaults.IconSize),
+                        )
+                    },
+                    // "Dismiss the alarm at 07:00": the bare word names neither
+                    // the row nor that it is the coming ring, not this one.
+                    modifier = Modifier.semantics { contentDescription = dismissDescription },
+                )
+            }
         }
     }
 }

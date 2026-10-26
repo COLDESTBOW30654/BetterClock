@@ -5,4 +5,6 @@
          otherwise prompt again after a restore. Keep in step with
          data_extraction_rules.xml. -->
     <exclude domain="file" path="crash/" />
+    <!-- Which upcoming-alarm notices were swiped away: this device's shade only. -->
+    <exclude domain="sharedpref" path="alarm_upcoming_notices.xml" />
 </full-backup-content>
