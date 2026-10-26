@@ -3,18 +3,19 @@ package de.jeanlucmakiola.clockula.ui.ring
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.data.timers.TimerRingStateStore
 import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.domain.time.Ticker
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.timer.TimerReadings
-import de.jeanlucmakiola.clockula.domain.timer.TimerRing
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
@@ -29,6 +30,7 @@ import javax.inject.Inject
 class TimerRingViewModel @Inject constructor(
     timers: TimerRepository,
     ringState: TimerRingStateStore,
+    settings: SettingsPrefs,
     private val engine: TimerEngine,
     elapsed: ElapsedRealtimeClock,
     wall: WallClock,
@@ -41,7 +43,12 @@ class TimerRingViewModel @Inject constructor(
      * the auto-silence window ends without anything being written at all.
      */
     val state: StateFlow<TimerRingUiState> =
-        combine(timers.timers(), ringState.soundingSince, ticker.ticks(TICK)) { rows, soundingSince, _ ->
+        combine(
+            timers.timers(),
+            ringState.soundingSince,
+            settings.defaults.map { it.timerSilenceAfter }.distinctUntilChanged(),
+            ticker.ticks(TICK),
+        ) { rows, soundingSince, silenceAfter, _ ->
             val now = wall.now()
             val expired = TimerReadings.expired(
                 TimerReadings.active(rows, elapsed.elapsedRealtime(), now),
@@ -49,7 +56,7 @@ class TimerRingViewModel @Inject constructor(
             val subject = expired.firstOrNull()
             // Auto-silence leaves the rows EXPIRED (D11) but ends the ring, and a
             // screen held on over a silent timer is only a battery drain.
-            val silenced = soundingSince != null && now - soundingSince >= TimerRing.AUTO_SILENCE_AFTER
+            val silenced = soundingSince != null && now - soundingSince >= silenceAfter
             if (subject == null || silenced) {
                 TimerRingUiState.Finished
             } else {

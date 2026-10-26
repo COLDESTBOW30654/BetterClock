@@ -2,8 +2,8 @@ package de.jeanlucmakiola.clockula.alarm
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.RepeatDays
-import de.jeanlucmakiola.clockula.domain.alarm.AlarmRing
 import de.jeanlucmakiola.clockula.domain.alarm.DismissOutcome
 import de.jeanlucmakiola.clockula.domain.alarm.SnoozeOutcome
 import de.jeanlucmakiola.clockula.testing.BERLIN
@@ -246,7 +246,7 @@ class AlarmEngineInteropTest {
         harness.givenAlarm(id = 1L, hour = 7, deleteAfterUse = true)
         harness.engine.reschedule()
         harness.givenRinging(alarmId = 1L, at = sevenToday)
-        harness.wallClock.instant = sevenToday + AlarmRing.AUTO_SILENCE_AFTER
+        harness.wallClock.instant = sevenToday + ClockDefaults().alarmSilenceAfter
 
         harness.engine.onAutoSilence(1L)
 

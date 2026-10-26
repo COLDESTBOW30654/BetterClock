@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.data.prefs
 import de.jeanlucmakiola.clockula.domain.ClockLimits
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.Zones
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.floret.prefs.Pref
 import de.jeanlucmakiola.floret.prefs.booleanPref
 import de.jeanlucmakiola.floret.prefs.enumPref
@@ -30,6 +31,20 @@ object ClockPrefs {
 
     val dismissChallenge: Pref<DismissChallenge> =
         enumPref("default_dismiss_challenge", DismissChallenge.NONE)
+
+    /**
+     * How long a ringing alarm, and a finished timer, keep going before they
+     * stop on their own (#17): minutes, or [SilenceAfter.NEVER], sanitised both
+     * ways through [SilenceAfter.sanitise]. An absent key reads as v1's fixed
+     * ten minutes, so an upgrade changes nothing.
+     */
+    val alarmSilenceAfterMinutes: Pref<Int> =
+        intPref("default_alarm_silence_after_minutes", SilenceAfter.DEFAULT_MINUTES)
+            .map(decode = SilenceAfter::sanitise, encode = SilenceAfter::sanitise)
+
+    val timerSilenceAfterMinutes: Pref<Int> =
+        intPref("default_timer_silence_after_minutes", SilenceAfter.DEFAULT_MINUTES)
+            .map(decode = SilenceAfter::sanitise, encode = SilenceAfter::sanitise)
 
     /** Normalised through [Zones] both ways, so a zone the device dropped reads as absent. */
     val homeZoneId: Pref<String?> = nullableStringPref("home_zone_id")

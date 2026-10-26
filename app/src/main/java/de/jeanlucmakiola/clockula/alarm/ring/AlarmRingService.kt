@@ -17,6 +17,7 @@ import de.jeanlucmakiola.clockula.alarm.AlarmIntents
 import de.jeanlucmakiola.clockula.domain.alarm.RingPresentationPolicy
 import de.jeanlucmakiola.clockula.domain.alarm.RingSession
 import de.jeanlucmakiola.clockula.domain.ring.RingFallbackPolicy
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.clockula.ring.RingAudioPlayer
 import de.jeanlucmakiola.clockula.ring.RingVibrator
 import kotlinx.coroutines.CoroutineScope
@@ -198,8 +199,8 @@ class AlarmRingService : Service() {
         private const val ACTION_REPOST = AlarmIntents.ACTION_DISMISS + ".SERVICE_REPOST"
         private const val WAKE_LOCK_TAG = "clockula:alarm-ring"
 
-        /** A backstop on the backstop: the ring window is ten minutes. */
-        private const val WAKE_LOCK_TIMEOUT_MILLIS = 15L * 60L * 1_000L
+        /** A backstop on the backstop, shared with the other ring service. */
+        private val WAKE_LOCK_TIMEOUT_MILLIS = SilenceAfter.WAKE_LOCK_TIMEOUT.inWholeMilliseconds
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, AlarmRingService::class.java))

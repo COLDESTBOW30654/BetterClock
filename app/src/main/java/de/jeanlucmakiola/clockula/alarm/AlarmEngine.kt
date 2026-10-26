@@ -21,6 +21,7 @@ import de.jeanlucmakiola.clockula.domain.resolveSettings
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
 import de.jeanlucmakiola.clockula.system.RebootRepair
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -29,6 +30,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import javax.inject.Inject
@@ -80,11 +83,41 @@ class AlarmEngine @Inject constructor(
 
     suspend fun onAutoSilence(alarmId: Long): Unit = lock.withLock {
         val state = states.state(alarmId)
-        if (state.ringingSince == null) return@withLock
+        val since = state.ringingSince ?: return@withLock
+
+        // A ring still inside the window in force keeps ringing: a backstop
+        // broadcast already queued when "Silence after" was raised must not end
+        // the time just granted. A negative age is a clock moved back whose
+        // TIME_SET has not been handled yet; the backstop has then had its
+        // window in real time, and closes the ring as in v1.
+        val age = wallClock.now() - since
+        if (age >= Duration.ZERO && rearmIfInsideWindowLocked(state)) return@withLock
 
         // Missed, not snoozed: the ring stops, the cycle closes, the next
         // occurrence is scheduled. There is no missed-alarm notification in v1.
         closeCycleLocked(alarmId, state)
+    }
+
+    /**
+     * Writes the alarms' "Silence after" — the engine is its only writer outside
+     * a backup restore — and measures a ring in progress against the new
+     * window at once: one already past it closes as missed, exactly as the
+     * backstop would close it, and one still inside it has its backstop moved
+     * to the new end. Measured from when the ring started, so changing the
+     * setting back and forth cannot buy a ring a fresh window.
+     */
+    suspend fun setAlarmSilenceAfter(minutes: Int): Unit = withContext(NonCancellable) {
+        // Not cancellable: a write that lands without the re-measure would leave
+        // a ring in progress on the old window.
+        lock.withLock {
+            settings.setAlarmSilenceAfterMinutes(minutes)
+            remeasureRingLocked()
+        }
+    }
+
+    private suspend fun remeasureRingLocked() {
+        val state = states.ringing() ?: return
+        if (!rearmIfInsideWindowLocked(state)) closeCycleLocked(state.alarmId, state)
     }
 
     /** [minutesOverride] is a one-off, already clamped; it is never persisted anywhere (M9 D15). */
@@ -156,7 +189,15 @@ class AlarmEngine @Inject constructor(
         rescheduleLocked()
     }
 
-    suspend fun onSystemTimeOrZoneChanged(): ScheduledFire? = reschedule()
+    /**
+     * The backstop is a wall-clock registration, so a clock change moves it. A
+     * ring in progress is re-measured first: a clock moved forward past its
+     * window closes it, one moved back re-arms it a window from now at most.
+     */
+    suspend fun onSystemTimeOrZoneChanged(): ScheduledFire? = lock.withLock {
+        remeasureRingLocked()
+        rescheduleLocked()
+    }
 
     suspend fun onPackageReplaced(): ScheduledFire? = reschedule()
 
@@ -204,7 +245,12 @@ class AlarmEngine @Inject constructor(
      * emission; a live readout passes a `Ticker`'s flow (M5 D8).
      */
     fun upcoming(refresh: Flow<Unit> = flowOf(Unit)): Flow<List<UpcomingAlarm>> =
-        combine(alarms.alarms(), states.states(), refresh) { alarms, states, _ ->
+        combine(
+            alarms.alarms(),
+            states.states(),
+            settings.defaults.map { it.alarmSilenceAfter }.distinctUntilChanged(),
+            refresh,
+        ) { alarms, states, silenceAfter, _ ->
             val now = wallClock.now()
             val zone = zones.current()
             val byId = states.associateBy { it.alarmId }
@@ -217,6 +263,7 @@ class AlarmEngine @Inject constructor(
                         byId[alarm.id] ?: AlarmRingState.initial(alarm.id),
                         now,
                         zone,
+                        silenceAfter,
                     )
                     UpcomingAlarm(alarm, resolution.nextFire, resolution.source)
                 }
@@ -234,13 +281,14 @@ class AlarmEngine @Inject constructor(
     private suspend fun rescheduleLocked(deferUpcomingTo: MutableList<UpcomingSync>? = null): ScheduledFire? {
         val now = wallClock.now()
         val zone = zones.current()
+        val silenceAfter = settings.currentDefaults().alarmSilenceAfter
 
         var earliest: Pair<Alarm, AlarmResolution>? = null
         val resolved = mutableListOf<UpcomingAlarm>()
         val pendingSkips = mutableListOf<Instant>()
         for (alarm in alarms.alarms().first()) {
             val state = states.state(alarm.id)
-            val resolution = AlarmResolver.resolve(alarm, state, now, zone)
+            val resolution = AlarmResolver.resolve(alarm, state, now, zone, silenceAfter)
             persist(alarm, state, resolution)
             resolved += UpcomingAlarm(alarm, resolution.nextFire, resolution.source)
             resolution.state.skippedOccurrence?.let { pendingSkips += it }
@@ -311,10 +359,11 @@ class AlarmEngine @Inject constructor(
         val alarm = alarms.find(alarmId)
         val state = states.state(alarmId)
         val isSnoozeFire = state.snoozedUntil != null && state.snoozedUntil == scheduledFor
+        val silenceAfter = settings.currentDefaults().alarmSilenceAfter
         // A snooze is kept for as long as the resolver keeps it pending, so one
         // delivered late (after a reboot, or by Doze) still rings. Rejecting it
         // here would only re-register the same past instant and fire again.
-        val lateBy = if (isSnoozeFire) AlarmRing.AUTO_SILENCE_AFTER else AlarmRing.FIRE_GRACE
+        val lateBy = if (isSnoozeFire) AlarmRing.snoozeGrace(silenceAfter) else AlarmRing.FIRE_GRACE
         // A skip armed on this very occurrence after its fire was already on its
         // way: the user dismissed it in advance (#16), so it must not ring.
         // Only the armed skip, not the handled-occurrence watermark: the
@@ -331,16 +380,22 @@ class AlarmEngine @Inject constructor(
         // At most one alarm rings, and the newly-firing one takes over. The one
         // it displaces keeps its handled-occurrence watermark, so it does not
         // come back the moment the slot is re-resolved.
+        // Its cycle has closed undismissed, so a one-shot alarm is switched off
+        // as on every other such close, rather than armed for tomorrow.
         states.ringing()?.takeIf { it.alarmId != alarmId }?.let { other ->
             ring.stopRinging(other.alarmId)
             states.save(other.copy(ringingSince = null, snoozedUntil = null, snoozeCount = 0))
+            alarms.find(other.alarmId)?.takeIf { !it.repeatDays.isRepeating }?.let { disableOrDeleteLocked(it) }
         }
 
+        // `ringingSince` is cleared too: this fire opens the ring afresh, and a
+        // stale value left behind would let the re-resolution below close (and
+        // switch off) the very alarm that is about to ring.
         val opened = if (isSnoozeFire) {
             // The cycle is the same one: the count and the watermark carry over.
-            state.copy(snoozedUntil = null)
+            state.copy(ringingSince = null, snoozedUntil = null)
         } else {
-            state.copy(snoozedUntil = null, snoozeCount = 0, handledOccurrence = scheduledFor)
+            state.copy(ringingSince = null, snoozedUntil = null, snoozeCount = 0, handledOccurrence = scheduledFor)
         }
         // The watermark is written before anything else can interrupt, and the
         // slot is re-resolved while the alarm is not yet marked as ringing — so
@@ -355,7 +410,7 @@ class AlarmEngine @Inject constructor(
         try {
             states.save(states.state(alarmId).copy(ringingSince = now))
             ring.startRinging(alarmId)
-            scheduler.scheduleAutoSilence(now + AlarmRing.AUTO_SILENCE_AFTER, alarmId)
+            scheduler.scheduleAutoSilence(now + silenceAfter, alarmId)
         } finally {
             upcoming.forEach { syncUpcomingLocked(it, now) }
         }
@@ -394,21 +449,58 @@ class AlarmEngine @Inject constructor(
 
     private suspend fun resumeRingingIfAnyLocked(): Long? {
         val state = states.ringing() ?: return null
-        val since = state.ringingSince ?: return null
-        // Slept through it: leave it to the next resolution to close the cycle.
-        if (wallClock.now() - since >= AlarmRing.AUTO_SILENCE_AFTER) return null
         val alarm = alarms.find(state.alarmId)?.takeIf { it.enabled } ?: return null
+        // Slept through it: leave it to the next resolution to close the cycle.
+        if (!rearmIfInsideWindowLocked(state)) return null
 
         ring.startRinging(alarm.id)
-        // The backstop is measured from when the ring started, not from now, so
-        // a reboot does not buy the alarm another ten minutes.
-        scheduler.scheduleAutoSilence(since + AlarmRing.AUTO_SILENCE_AFTER, alarm.id)
         return alarm.id
     }
 
-    /** Everything the resolver asked to be written, and nothing it did not. */
+    /**
+     * The one rule for measuring a ring against "Silence after": still inside
+     * the window ⇒ the backstop is (re-)armed at its end and this returns true;
+     * run out ⇒ false, and the caller closes or drops it. Measured from when the
+     * ring started, so neither a reboot nor a setting change buys it a fresh
+     * window.
+     *
+     * A clock moved back behind that start is re-anchored to now and stored, so
+     * a negative age never lingers for a later re-measure to read as "a whole
+     * window left": a clock moved back adds at most the time already rung, once.
+     */
+    private suspend fun rearmIfInsideWindowLocked(state: AlarmRingState): Boolean {
+        val stored = state.ringingSince ?: return false
+        val now = wallClock.now()
+        val since = if (now < stored) {
+            states.save(state.copy(ringingSince = now))
+            now
+        } else {
+            stored
+        }
+        val silenceAfter = settings.currentDefaults().alarmSilenceAfter
+        if (now - since >= silenceAfter) return false
+        scheduler.scheduleAutoSilence(since + silenceAfter, state.alarmId)
+        return true
+    }
+
+    /**
+     * Everything the resolver asked to be written, and nothing it did not —
+     * plus stopping the sound of a ring it closed, which storage alone cannot do.
+     */
     private suspend fun persist(alarm: Alarm, before: AlarmRingState, resolution: AlarmResolution) {
         if (resolution.state != before) states.save(resolution.state)
+        // A snooze the resolver dropped (it never fired, or the alarm was
+        // switched off) takes its "Snoozed until" notification with it.
+        if (before.snoozedUntil != null && resolution.state.snoozedUntil == null) notifier.clearSnoozed(alarm.id)
+        // The resolver closed a ring: its window ran out before the backstop
+        // fired ("Silence after" was shortened mid-ring, or the clock jumped),
+        // or the alarm was switched off while ringing. Storage now says it is
+        // not ringing, so the sound stops with it rather than waiting for a
+        // backstop registered against the old window.
+        if (before.ringingSince != null && resolution.state.ringingSince == null) {
+            ring.stopRinging(alarm.id)
+            scheduler.cancelAutoSilence()
+        }
         if (resolution.clearSkipFlag) alarms.setSkipNextOccurrence(alarm.id, false)
         // A transient alarm is deleted wherever a permanent one would be
         // disabled: the cycle has closed either way (M9 D10).

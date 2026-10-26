@@ -57,6 +57,10 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   with Clockula. A voice-set alarm cleans up after itself once dismissed.
 - Settings: theme, dynamic colour, language, and the defaults every new alarm
   and timer inherits.
+- Choose how long a ringing alarm or a finished timer keeps going before it
+  stops on its own: 1, 5, 10, 15, 20 or 25 minutes, or Never, separately for
+  alarms and timers. Ten minutes stays the default, and Never still stops
+  after an hour so a phone left at home can't ring its battery flat.
 - Back up alarms, timers, world clocks and settings to a JSON file, and restore
   them on this device or another one.
 - "Why might my alarm not ring?", a self-check that reads your device's real

@@ -9,6 +9,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.floret.prefs.PrefStore
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +54,8 @@ class ClockPrefsTest {
         prefs.setTimerRingtoneUri("content://t")
         prefs.setDismissChallenge(DismissChallenge.HOLD)
         prefs.setHomeZoneId("Europe/Berlin")
+        prefs.setAlarmSilenceAfterMinutes(25)
+        prefs.setTimerSilenceAfterMinutes(SilenceAfter.NEVER)
 
         assertThat(prefs.defaults.first()).isEqualTo(
             ClockDefaults(
@@ -64,6 +67,8 @@ class ClockPrefsTest {
                 timerRingtoneUri = "content://t",
                 dismissChallenge = DismissChallenge.HOLD,
                 homeZoneId = "Europe/Berlin",
+                alarmSilenceAfterMinutes = 25,
+                timerSilenceAfterMinutes = SilenceAfter.NEVER,
             ),
         )
     }
@@ -147,5 +152,22 @@ class ClockPrefsTest {
             expectNoEvents()
             cancel()
         }
+    }
+
+    @Test
+    fun `silence after clamps on write and on read`(@TempDir tempDir: Path) = runTest {
+        val dataStore = newDataStore(tempDir)
+        val prefs = SettingsPrefs(PrefStore(dataStore))
+
+        prefs.setAlarmSilenceAfterMinutes(999)
+        prefs.setTimerSilenceAfterMinutes(-3)
+        assertThat(prefs.defaults.first().alarmSilenceAfterMinutes).isEqualTo(SilenceAfter.NEVER)
+        assertThat(prefs.defaults.first().timerSilenceAfterMinutes).isEqualTo(SilenceAfter.DEFAULT_MINUTES)
+
+        dataStore.updateData { stored ->
+            stored.toMutablePreferences()
+                .apply { this[intPreferencesKey("default_alarm_silence_after_minutes")] = 5_000 }
+        }
+        assertThat(prefs.defaults.first().alarmSilenceAfter).isEqualTo(SilenceAfter.HARD_STOP)
     }
 }

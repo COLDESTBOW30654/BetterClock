@@ -130,6 +130,8 @@ object BackupCodec {
         timerRingtoneUri = defaults.timerRingtoneUri,
         dismissChallenge = defaults.dismissChallenge.name,
         homeZoneId = defaults.homeZoneId,
+        alarmSilenceAfterMinutes = defaults.alarmSilenceAfterMinutes,
+        timerSilenceAfterMinutes = defaults.timerSilenceAfterMinutes,
         timerPresets = timerPresets.map { it.inWholeMilliseconds },
         bedtime = bedtime?.toDto(),
     )
@@ -272,6 +274,9 @@ object BackupCodec {
                 timerRingtoneUri = settingsDto.timerRingtoneUri?.takeIf { it.isNotBlank() },
                 dismissChallenge = settingsDto.dismissChallenge.toEnum(DismissChallenge.NONE),
                 homeZoneId = settingsDto.homeZoneId?.let(Zones::normalise),
+                // Clamped on apply, by the preference, like every other default.
+                alarmSilenceAfterMinutes = settingsDto.alarmSilenceAfterMinutes,
+                timerSilenceAfterMinutes = settingsDto.timerSilenceAfterMinutes,
             ),
             timerPresets = settingsDto.timerPresets?.map { it.milliseconds } ?: TimerPresets.BUILT_IN,
             bedtime = settingsDto.bedtime?.toBedtime(),

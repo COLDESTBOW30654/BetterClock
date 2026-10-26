@@ -14,6 +14,7 @@ import de.jeanlucmakiola.clockula.alarm.AlarmCapabilities
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.domain.ring.RingFallbackPolicy
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationState
 import de.jeanlucmakiola.clockula.domain.timer.TimerMode
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
@@ -95,11 +96,11 @@ class TimerService : Service() {
     private var alreadyAlerted: Boolean = false
 
     /**
-     * The auto-silence window the heads-up above was spent inside. A window is
-     * one ring session (D10), so a *new* session is a new event and gets its
-     * own one heads-up — even while an earlier timer stays EXPIRED.
+     * The anchor of the ring session the heads-up above was spent inside. A
+     * *new* session is a new event and gets its own one heads-up (D10) — even
+     * while an earlier timer stays EXPIRED.
      */
-    private var alertedWindow: Instant? = null
+    private var alertedSession: Instant? = null
 
     /**
      * `startForeground` is for going foreground, not for posting: every engine
@@ -204,8 +205,10 @@ class TimerService : Service() {
     }
 
     /**
-     * A ring session's window is its identity (D10), so when the window moves the
-     * flag that spends the session's one heads-up moves with it. The state is
+     * A ring session's anchor is its identity (D10), so when a new session opens
+     * the flag that spends the session's one heads-up moves with it. The anchor
+     * rather than the window's end, which a "Silence after" edit can move
+     * mid-session without making it a new one. The state is
      * asked for again, because it was computed from the answer that has just
      * changed — a second pass rather than a notification that says the right
      * thing one trigger too late.
@@ -214,9 +217,9 @@ class TimerService : Service() {
         // Only a sounding decision carries a window; a suppressed or silenced one
         // must not clear the record, or an alarm ringing across a session would
         // buy it a second heads-up (D9).
-        val window = (state.ring as? TimerRingDecision.Sound)?.silenceAt ?: return state
-        val reopened = alreadyAlerted && window != alertedWindow
-        alertedWindow = window
+        val session = (state.ring as? TimerRingDecision.Sound)?.openedAt ?: return state
+        val reopened = alreadyAlerted && session != alertedSession
+        alertedSession = session
         if (!reopened) return state
         alreadyAlerted = false
         return engine.serviceState(alreadyAlerted)
@@ -363,8 +366,8 @@ class TimerService : Service() {
     companion object {
         private const val WAKE_LOCK_TAG = "clockula:timer-ring"
 
-        /** A backstop on the backstop: the ring window is ten minutes. */
-        private const val WAKE_LOCK_TIMEOUT_MILLIS = 15L * 60L * 1_000L
+        /** A backstop on the backstop, shared with the other ring service. */
+        private val WAKE_LOCK_TIMEOUT_MILLIS = SilenceAfter.WAKE_LOCK_TIMEOUT.inWholeMilliseconds
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, TimerService::class.java))

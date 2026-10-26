@@ -1,8 +1,15 @@
 package de.jeanlucmakiola.clockula.domain
 
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
+import kotlin.time.Duration
+
 /**
  * The app-wide defaults an alarm or timer inherits when it has no override.
  * Backed by DataStore, edited in M10's settings screen.
+ *
+ * The two silence-after values are app-wide only: no alarm or timer overrides
+ * them (#17). They are stored as [SilenceAfter] minutes; read them as a window
+ * through [alarmSilenceAfter] and [timerSilenceAfter].
  */
 data class ClockDefaults(
     val snoozeMinutes: Int = 10,
@@ -13,7 +20,15 @@ data class ClockDefaults(
     val timerRingtoneUri: String? = null,
     val dismissChallenge: DismissChallenge = DismissChallenge.NONE,
     val homeZoneId: String? = null,
-)
+    val alarmSilenceAfterMinutes: Int = SilenceAfter.DEFAULT_MINUTES,
+    val timerSilenceAfterMinutes: Int = SilenceAfter.DEFAULT_MINUTES,
+) {
+    /** How long a ringing alarm rings before it is silenced as missed. */
+    val alarmSilenceAfter: Duration get() = SilenceAfter.window(alarmSilenceAfterMinutes)
+
+    /** How long a finished timer sounds before the noise stops. */
+    val timerSilenceAfter: Duration get() = SilenceAfter.window(timerSilenceAfterMinutes)
+}
 
 /**
  * The ranges a user can choose from, for the defaults and for an alarm's own

@@ -96,11 +96,12 @@ class AlarmsViewModel @Inject internal constructor(
     }
 
     /**
-     * The ring service is a single global slot the resolver cannot reach, and
-     * its auto-silence backstop disarms itself once `ringingSince` is null — so
-     * switching off a *ringing* alarm has to go through the engine first, or it
-     * sounds until the wake lock expires. Conditional, because dismissing a
-     * merely snoozed alarm would drop a snooze it should keep (M5 D11).
+     * Switching off a *ringing* alarm goes through the engine first, so the ring
+     * closes as a dismissal: the snooze notification cleared and the cycle
+     * closed under the engine's lock. (Since #17 the engine would also stop the
+     * sound when the next resolution sees the alarm disabled, but that is a
+     * backstop, not the path.) Conditional, because dismissing a merely
+     * snoozed alarm would drop a snooze it should keep (M5 D11).
      */
     private suspend fun stopRingIfRinging(alarmId: Long) {
         if (engine.ringSession()?.alarm?.id == alarmId) engine.dismiss(alarmId)

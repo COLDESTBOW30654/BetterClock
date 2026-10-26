@@ -1,10 +1,10 @@
 package de.jeanlucmakiola.clockula.timer
 
 import com.google.common.truth.Truth.assertThat
+import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.TimerState
 import de.jeanlucmakiola.clockula.domain.time.BootId
 import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationAction
-import de.jeanlucmakiola.clockula.domain.timer.TimerRing
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
 import de.jeanlucmakiola.clockula.testing.T0
 import de.jeanlucmakiola.clockula.testing.TimerEngineHarness
@@ -497,7 +497,39 @@ class TimerEngineTest {
 
         val state = harness.engine.serviceState(alreadyAlerted = false)
 
-        assertThat(state.silenceIn).isEqualTo(TimerRing.AUTO_SILENCE_AFTER - 30.seconds)
+        assertThat(state.silenceIn).isEqualTo(ClockDefaults().timerSilenceAfter - 30.seconds)
+    }
+
+    /** #17 */
+    @Test
+    fun `raising silence-after keeps a session that lapsed unseen silent`(
+        @TempDir tempDir: Path,
+    ) = runTest {
+        val harness = timerEngineHarness(tempDir)
+        harness.settings.setTimerSilenceAfterMinutes(1)
+        harness.given(expiredTimer(id = 1L))
+        // The session opened ten minutes ago and no pass ran when its window ended.
+        harness.ringState.set(T0 - 10.minutes)
+
+        harness.engine.setTimerSilenceAfter(25)
+        val state = harness.engine.serviceState(alreadyAlerted = true)
+
+        assertThat(state.ring).isInstanceOf(TimerRingDecision.AutoSilenced::class.java)
+    }
+
+    /** #17 */
+    @Test
+    fun `the ring session's window is the timer's silence-after setting`(
+        @TempDir tempDir: Path,
+    ) = runTest {
+        val harness = timerEngineHarness(tempDir)
+        harness.settings.setTimerSilenceAfterMinutes(25)
+        harness.given(expiredTimer(id = 1L))
+        harness.ringState.set(T0 - 30.seconds)
+
+        val state = harness.engine.serviceState(alreadyAlerted = false)
+
+        assertThat(state.silenceIn).isEqualTo(25.minutes - 30.seconds)
     }
 
     /** §5.8 #31 */
@@ -688,7 +720,7 @@ class TimerEngineTest {
         harness.engine.onExpiryDue()
         // The first timer sounds, and is then left alone until the window lapses.
         harness.engine.serviceState(alreadyAlerted = false)
-        harness.advance(TimerRing.AUTO_SILENCE_AFTER)
+        harness.advance(ClockDefaults().timerSilenceAfter)
         val lapsed = harness.engine.serviceState(alreadyAlerted = true)
 
         harness.engine.start(2L)
@@ -699,7 +731,7 @@ class TimerEngineTest {
         assertThat(lapsed.ring).isInstanceOf(TimerRingDecision.AutoSilenced::class.java)
         assertThat(second.ring).isInstanceOf(TimerRingDecision.Sound::class.java)
         assertThat((second.ring as TimerRingDecision.Sound).silenceAt)
-            .isEqualTo(harness.wallClock.instant + TimerRing.AUTO_SILENCE_AFTER)
+            .isEqualTo(harness.wallClock.instant + ClockDefaults().timerSilenceAfter)
     }
 
     /** §5.8 #42 — added with the review fix for finding 2. */

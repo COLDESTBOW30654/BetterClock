@@ -26,11 +26,12 @@ import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 
 /** Which of the alarm-default pickers is open. Mirrors [de.jeanlucmakiola.clockula.ui.alarms.AlarmEditorScreen]'s shape. */
-private enum class OpenAlarmPicker { VIBRATE, VOLUME_RAMP, SNOOZE_LENGTH, SNOOZE_LIMIT, CHALLENGE }
+private enum class OpenAlarmPicker { VIBRATE, VOLUME_RAMP, SNOOZE_LENGTH, SNOOZE_LIMIT, CHALLENGE, SILENCE_AFTER }
 
 /**
  * What every new alarm starts with: how it sounds, how it snoozes, and how it
- * is dismissed. The ringtone picker itself is ViewModel state, drawn by the hub.
+ * is dismissed; then how long any alarm rings, which no alarm overrides (#17).
+ * The ringtone picker itself is ViewModel state, drawn by the hub.
  */
 @Composable
 internal fun AlarmDefaultsScreen(
@@ -85,6 +86,17 @@ internal fun AlarmDefaultsScreen(
             position = Position.Alone,
             onClick = { openPicker = OpenAlarmPicker.CHALLENGE },
         )
+
+        // Its own group with its own hint: unlike everything above, this one is
+        // not a default an alarm can change in its editor.
+        Spacer(Modifier.height(24.dp))
+        GroupedRow(
+            title = stringResource(R.string.settings_silence_after),
+            summary = silenceAfterText(defaults.alarmSilenceAfterMinutes),
+            position = Position.Alone,
+            onClick = { openPicker = OpenAlarmPicker.SILENCE_AFTER },
+        )
+        SettingsHint(stringResource(R.string.settings_alarm_silence_after_hint))
     }
 
     when (openPicker) {
@@ -122,6 +134,11 @@ internal fun AlarmDefaultsScreen(
             default = defaults.dismissChallenge,
             includeAppDefault = false,
             onSelect = { viewModel.onDismissChallengeChanged(it ?: defaults.dismissChallenge) },
+            onDismiss = { openPicker = null },
+        )
+        OpenAlarmPicker.SILENCE_AFTER -> SilenceAfterPicker(
+            selected = defaults.alarmSilenceAfterMinutes,
+            onSelect = { viewModel.onAlarmSilenceAfterChanged(it) },
             onDismiss = { openPicker = null },
         )
     }
