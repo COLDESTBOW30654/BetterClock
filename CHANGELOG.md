@@ -58,6 +58,14 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   state: permissions, battery optimisation, Do Not Disturb, alarm volume, and
   whether the system has Clockula's next alarm. It links straight to the
   setting that fixes each problem.
+- **Bedtime**, under Settings: Clockula can turn on a Do Not Disturb mode of
+  its own at bedtime and off at your wake-up time, on the nights you choose,
+  with an optional reminder before it starts. On Android 15 and later it is a
+  real mode in Settings › Modes and can also turn the screen grayscale, dim the
+  wallpaper, switch to the dark theme and hide the always-on display. It needs
+  Do Not Disturb access, which the screen helps you grant, and it always lets
+  alarms through. It is separate from Digital Wellbeing's own Bedtime mode,
+  which apps can't turn on.
 - Home-screen widgets: next alarm, timer (with controls), a quick timer, and
   analog and digital clocks that show your world clocks at larger sizes. Each
   widget can follow the system theme or stay light or dark, and choose what a

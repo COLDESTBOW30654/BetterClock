@@ -155,9 +155,9 @@ object SelfCheck {
     /**
      * Only total silence (`INTERRUPTION_FILTER_NONE`) is treated as blocking
      * alarms: Priority and Alarms-only modes leave the system's own alarm
-     * exemption in effect. Clockula never requests `ACCESS_NOTIFICATION_POLICY`
-     * and never changes DND itself — it only reports what the user already has
-     * (`docs/PLAN.md` §4).
+     * exemption in effect. The check never changes DND itself — it only
+     * reports what the user already has (`docs/PLAN.md` §4). The opt-in
+     * bedtime mode does change it, with a rule that always allows alarms.
      */
     private fun dnd(state: DeviceState): CheckResult {
         val blocked = state.interruptionFilter == INTERRUPTION_FILTER_NONE

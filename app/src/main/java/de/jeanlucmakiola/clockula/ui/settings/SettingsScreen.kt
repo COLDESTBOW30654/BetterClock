@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Gavel
@@ -83,6 +84,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenSelfCheck: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenBedtime: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -127,6 +129,7 @@ fun SettingsScreen(
             onOpenSection = { section = it },
             onOpenSelfCheck = onOpenSelfCheck,
             onOpenBackup = onOpenBackup,
+            onOpenBedtime = onOpenBedtime,
         )
 
         if (loaded != null) {
@@ -183,8 +186,8 @@ private fun SlideInSection(visible: Boolean, content: @Composable () -> Unit) {
 // ---------------------------------------------------------------------------
 
 /**
- * Four named groups of category rows, after Calendula's hub: look & behaviour,
- * data, app, and a foot of reference links. Source, licence and privacy sit in that
+ * Five named groups of category rows, after Calendula's hub: look & behaviour,
+ * sleep, data, app, and a foot of reference links. Source, licence and privacy sit in that
  * last group rather than as buttons inside the About card — they are reference
  * material, and the card is the app's identity.
  */
@@ -195,6 +198,7 @@ private fun SettingsHub(
     onOpenSection: (SettingsSection) -> Unit,
     onOpenSelfCheck: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenBedtime: () -> Unit,
 ) {
     CollapsingScaffold(title = stringResource(R.string.settings_title), onBack = onBack) {
         // Card and support row are one grouped block, so the call to action
@@ -233,6 +237,18 @@ private fun SettingsHub(
             position = Position.Bottom,
             leading = { CategoryIcon(Icons.Default.Public, ChipAccent.Neutral) },
             onClick = { onOpenSection(SettingsSection.Clock) },
+        )
+
+        // Opt-in and its own destination (issue #1): a Do Not Disturb mode,
+        // not a default every alarm inherits, so not one of the rows above.
+        Spacer(Modifier.height(8.dp))
+        GroupedSectionHeader(stringResource(R.string.settings_group_sleep))
+        GroupedRow(
+            title = stringResource(R.string.bedtime_title),
+            summary = stringResource(R.string.settings_bedtime_summary),
+            position = Position.Alone,
+            leading = { CategoryIcon(Icons.Default.Bedtime, ChipAccent.Tertiary) },
+            onClick = onOpenBedtime,
         )
 
         Spacer(Modifier.height(8.dp))

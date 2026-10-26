@@ -3,11 +3,17 @@ package de.jeanlucmakiola.clockula.data.prefs
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
+import de.jeanlucmakiola.clockula.domain.RepeatDays
+import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
+import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
+import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.PrefStore
 import de.jeanlucmakiola.floret.prefs.ThemeMode
@@ -141,6 +147,48 @@ class SettingsPrefsTest {
             expectNoEvents()
             cancel()
         }
+    }
+
+    // --- issue #1: bedtime ---
+
+    @Test
+    fun `a fresh install has bedtime off`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        assertThat(prefs.currentBedtime()).isEqualTo(BedtimeSettings())
+    }
+
+    @Test
+    fun `the bedtime schedule survives process death`(@TempDir tempDir: Path) = runTest {
+        val stored = BedtimeSettings(
+            enabled = true,
+            bedtime = TimeOfDay(0, 30),
+            wakeTime = TimeOfDay(8, 15),
+            days = RepeatDays.WEEKENDS,
+            reminderMinutes = 45,
+            effects = BedtimeEffects(grayscale = false, dimWallpaper = false, darkTheme = true, hideAlwaysOnDisplay = true),
+        )
+        val firstProcess = newScope()
+        SettingsPrefs(PrefStore(newDataStore(tempDir, firstProcess))).setBedtime(stored)
+        firstProcess.coroutineContext.job.cancelAndJoin()
+
+        val reopened = SettingsPrefs(PrefStore(newDataStore(tempDir, newScope())))
+
+        assertThat(reopened.currentBedtime()).isEqualTo(stored)
+    }
+
+    @Test
+    fun `a corrupt bedtime value reads back clamped`(@TempDir tempDir: Path) = runTest {
+        val dataStore = newDataStore(tempDir)
+        dataStore.edit {
+            it[intPreferencesKey("bedtime_start_minutes")] = 5_000
+            it[intPreferencesKey("bedtime_reminder_minutes")] = -3
+        }
+
+        val bedtime = SettingsPrefs(PrefStore(dataStore)).currentBedtime()
+
+        assertThat(bedtime.bedtime).isEqualTo(TimeOfDay(23, 59))
+        assertThat(bedtime.reminderMinutes).isEqualTo(0)
     }
 
     // --- M4: the one-shot notification permission request ---

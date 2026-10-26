@@ -42,6 +42,7 @@ import androidx.navigation.compose.rememberNavController
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmEditorScreen
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmRoutes
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmsScreen
+import de.jeanlucmakiola.clockula.ui.bedtime.BedtimeScreen
 import de.jeanlucmakiola.clockula.ui.settings.BackupScreen
 import de.jeanlucmakiola.clockula.ui.settings.SelfCheckScreen
 import de.jeanlucmakiola.clockula.ui.settings.SettingsRoutes
@@ -158,6 +159,12 @@ fun ClockulaShell(
                 select(ShellNavigation.onTabRequested(route, ClockulaDestination.ALARMS))
                 dismissCandidates = request.alarmIds.toLongArray()
             }
+            ShellRequest.OpenBedtime -> {
+                // Over whichever tab is showing, after popping anything nested,
+                // so back from it returns to the tabs.
+                select(ShellNavigation.onTabRequested(route, selected))
+                navController.navigate(SettingsRoutes.BEDTIME)
+            }
         }
         onRequestConsumed()
     }
@@ -255,6 +262,7 @@ fun ClockulaShell(
                             onBack = { navController.popBackStack() },
                             onOpenSelfCheck = { navController.navigate(SettingsRoutes.SELF_CHECK) },
                             onOpenBackup = { navController.navigate(SettingsRoutes.BACKUP) },
+                            onOpenBedtime = { navController.navigate(SettingsRoutes.BEDTIME) },
                         )
                     }
                     composable(SettingsRoutes.SELF_CHECK) {
@@ -262,6 +270,9 @@ fun ClockulaShell(
                     }
                     composable(SettingsRoutes.BACKUP) {
                         BackupScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable(SettingsRoutes.BEDTIME) {
+                        BedtimeScreen(onBack = { navController.popBackStack() })
                     }
                 }
             }

@@ -611,8 +611,15 @@ Deferred deliberately, in rough priority order:
 - **Dock / screensaver mode**: a `DreamService` full-screen clock. Cheapest big
   win, and the surface people look at most.
 - **Quick Settings tile**: timer control and next alarm from the shade.
-- **Bedtime / sleep schedule**: wind-down and wake, with DND handoff. A feature
-  in its own right, realistically v2.
+- 🚧 **Bedtime / sleep schedule** (issue #1): a first version exists as an
+  opt-in screen under Settings, not a fifth tab. Clockula's own Do Not Disturb
+  mode (a real mode in Settings › Modes on Android 15+, with grayscale, dimmed
+  wallpaper, dark theme and hidden always-on display; a plain DND rule on 10–14),
+  bedtime and wake-up times, nights, an optional reminder, and backup. Digital
+  Wellbeing's Bedtime mode stays out of reach (the platform refuses
+  `TYPE_BEDTIME` to third parties). Still open: a wind-down phase before
+  bedtime, and whether the wake-up should tie into an alarm. See
+  `ARCHITECTURE.md` §18.
 - **`core-notification` in floret-kit**: revisit once Clockula's real
   notification surface is known (`PLAN.md` §3).
 - **Migrate Calendula and Agendula onto `core-prefs` + `core-di`**: tracked in

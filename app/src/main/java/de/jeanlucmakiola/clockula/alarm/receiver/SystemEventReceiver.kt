@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.glance.appwidget.updateAll
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
+import de.jeanlucmakiola.clockula.bedtime.BedtimeEngine
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchEngine
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.clockula.widget.AnalogClockWidget
@@ -22,7 +23,7 @@ import javax.inject.Inject
  * granting "Alarms & reminders" again, which turns an inexact registration
  * back into an exact one.
  *
- * Both engines are told, in that order. For the timers a clock change
+ * Both engines are told, in that order, and the bedtime schedule after them. For the timers a clock change
  * reschedules nothing (their slot is elapsed-realtime anchored); it re-anchors
  * the wall-clock fallback, which is what the notification's chronometer counts
  * to and what a reboot would fall back on.
@@ -41,6 +42,9 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
 
     @Inject
     lateinit var stopwatchEngine: StopwatchEngine
+
+    @Inject
+    lateinit var bedtimeEngine: BedtimeEngine
 
     @Inject
     @ApplicationScope
@@ -98,6 +102,11 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
                     }
                 }
             } finally {
+                // Last, and on its own: every one of these events can move or
+                // clear the bedtime slot too, but nothing bedtime does may
+                // delay or break the alarm and timer passes above, and a
+                // failure up there must not cost bedtime its pass either.
+                runCatching { bedtimeEngine.resync() }
                 pendingResult.finish()
             }
         }

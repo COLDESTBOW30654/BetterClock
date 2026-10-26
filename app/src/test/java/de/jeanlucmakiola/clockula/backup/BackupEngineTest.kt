@@ -71,6 +71,57 @@ class BackupEngineTest {
     }
 
     @Test
+    fun `the bedtime schedule round-trips and is applied on import`(@TempDir tempDir: Path) = runTest {
+        val source = backupHarness(tempDir.resolve("bedtimeSource").also { it.toFile().mkdirs() })
+        source.bedtimeEngine.update {
+            it.copy(enabled = true, bedtime = TimeOfDay(23, 0), wakeTime = TimeOfDay(7, 0), reminderMinutes = 15)
+        }
+
+        val exported = source.backupEngine.export()
+
+        val target = backupHarness(tempDir.resolve("bedtimeTarget").also { it.toFile().mkdirs() })
+        target.backupEngine.import(exported)
+
+        val restored = target.settings.currentBedtime()
+        assertThat(restored.enabled).isTrue()
+        assertThat(restored.bedtime).isEqualTo(TimeOfDay(23, 0))
+        assertThat(restored.reminderMinutes).isEqualTo(15)
+        // The device's own rule and slot follow the restored settings: 05:00
+        // is inside last night's window, so the mode is on until 07:00.
+        assertThat(target.bedtimeMode.rule).isEqualTo(restored)
+        assertThat(target.bedtimeMode.on).isTrue()
+        assertThat(target.bedtimeScheduler.armedAt).isEqualTo(instantAt(BERLIN, "2026-06-10T07:00"))
+    }
+
+    @Test
+    fun `a backup from before bedtime existed keeps the current bedtime`(@TempDir tempDir: Path) = runTest {
+        val harness = backupHarness(tempDir.resolve("bedtimeKept").also { it.toFile().mkdirs() })
+        harness.bedtimeEngine.update { it.copy(enabled = true, bedtime = TimeOfDay(23, 0), wakeTime = TimeOfDay(7, 0)) }
+        val before = harness.settings.currentBedtime()
+        val ruleBefore = harness.bedtimeMode.rule
+
+        harness.backupEngine.import(harness.backupEngine.export().let { it.copy(settings = it.settings.copy(bedtime = null)) })
+
+        assertThat(harness.settings.currentBedtime()).isEqualTo(before)
+        assertThat(harness.bedtimeMode.rule).isEqualTo(ruleBefore)
+    }
+
+    @Test
+    fun `restoring a reminder-only change leaves a hand-switched mode alone`(@TempDir tempDir: Path) = runTest {
+        val harness = backupHarness(tempDir.resolve("bedtimeManual").also { it.toFile().mkdirs() })
+        harness.bedtimeEngine.update { it.copy(enabled = true, bedtime = TimeOfDay(23, 0), wakeTime = TimeOfDay(7, 0)) }
+        // 05:00 is inside last night's window; the user switched it off by hand.
+        harness.bedtimeMode.on = false
+        val exported = harness.backupEngine.export()
+
+        harness.backupEngine.import(
+            exported.copy(settings = exported.settings.copy(bedtime = exported.settings.bedtime!!.copy(reminderMinutes = 30))),
+        )
+
+        assertThat(harness.bedtimeMode.on).isFalse()
+    }
+
+    @Test
     fun `import never carries ring state`(@TempDir tempDir: Path) = runTest {
         val source = backupHarness(tempDir.resolve("source2").also { it.toFile().mkdirs() })
         source.givenAlarm(alarmAt(id = 1L, hour = 7, minute = 0, repeatDays = RepeatDays.EVERY_DAY))

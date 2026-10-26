@@ -10,6 +10,8 @@ import de.jeanlucmakiola.clockula.domain.backup.BackupContent
 import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
 import de.jeanlucmakiola.clockula.domain.backup.BackupTimer
 import de.jeanlucmakiola.clockula.domain.backup.BackupWorldClock
+import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
+import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import org.junit.jupiter.api.Test
@@ -62,6 +64,19 @@ class BackupCodecTest {
                 homeZoneId = "America/New_York",
             ),
             timerPresets = listOf(1.minutes, 2.minutes, 10.minutes),
+            bedtime = BedtimeSettings(
+                enabled = true,
+                bedtime = TimeOfDay(23, 15),
+                wakeTime = TimeOfDay(6, 45),
+                days = RepeatDays.WEEKDAYS,
+                reminderMinutes = 30,
+                effects = BedtimeEffects(
+                    grayscale = false,
+                    dimWallpaper = true,
+                    darkTheme = false,
+                    hideAlwaysOnDisplay = true,
+                ),
+            ),
         ),
     )
 
@@ -261,6 +276,27 @@ class BackupCodecTest {
     fun `a file without timer presets keeps the built-in ones`() {
         val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
         assertThat(settings.timerPresets).isEqualTo(TimerPresets.BUILT_IN)
+    }
+
+    @Test
+    fun `a file from before bedtime existed carries no bedtime, so restoring it keeps the current one`() {
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        assertThat(settings.bedtime).isNull()
+    }
+
+    @Test
+    fun `out-of-range bedtime values are clamped rather than rejected`() {
+        val json = minimalDocument().replace(
+            "\"settings\": {}",
+            "\"settings\": {\"bedtime\": {\"enabled\": true, \"bedtime_minutes\": 99999, " +
+                "\"wake_minutes\": -5, \"days\": 255, \"reminder_minutes\": 999}}",
+        )
+        val bedtime = (BackupCodec.decode(json) as BackupResult.Success).content.settings.bedtime!!
+        assertThat(bedtime.enabled).isTrue()
+        assertThat(bedtime.bedtime).isEqualTo(TimeOfDay(23, 59))
+        assertThat(bedtime.wakeTime).isEqualTo(TimeOfDay(0, 0))
+        assertThat(bedtime.days).isEqualTo(RepeatDays.EVERY_DAY)
+        assertThat(bedtime.reminderMinutes).isEqualTo(120)
     }
 
     @Test
