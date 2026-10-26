@@ -11,8 +11,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -62,8 +59,6 @@ fun AlarmEditorScreen(
     val previewPlaying by viewModel.previewPlaying.collectAsStateWithLifecycle()
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     val formatTime = rememberAlarmTimeFormatter()
-    val snackbarHost = remember { SnackbarHostState() }
-    AlarmSetSnackbarEffect(viewModel.alarmSetNotice, snackbarHost, viewModel::onAlarmSetNoticeShown)
 
     // Registered unconditionally, and deliberately **not** inside the
     // `picker?.let` below: the picker's open flag is ViewModel state that does
@@ -89,9 +84,14 @@ fun AlarmEditorScreen(
         onBack = onBack,
         modifier = modifier,
         predictiveBack = true,
-        // Lifted over the live pill, which floats above every screen.
+        // In the snackbar slot, so it follows the predictive-back preview, and
+        // lifted over the live pill, which floats above every screen.
         snackbarHost = {
-            SnackbarHost(snackbarHost, Modifier.padding(bottom = LocalLivePillInset.current))
+            AlarmSetChipBand(
+                notice = viewModel.alarmSetNotice,
+                onShown = viewModel::onAlarmSetNoticeShown,
+                modifier = Modifier.padding(bottom = LocalLivePillInset.current),
+            )
         },
         actions = {
             if (state is AlarmEditorUiState.Editing) {

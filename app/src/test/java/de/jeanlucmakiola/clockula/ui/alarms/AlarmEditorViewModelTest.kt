@@ -270,7 +270,7 @@ class AlarmEditorViewModelTest {
             assertThat(viewModel.editing().canSkipNext).isTrue()
         }
 
-    // --- "Alarm set for … from now" (#19) ---
+    // --- "Alarm in …" (#19) ---
 
     private suspend fun AlarmEditorViewModel.countdown() = alarmSetNotice.first()?.countdown
 
@@ -296,7 +296,7 @@ class AlarmEditorViewModelTest {
             val viewModel = editor(harness)
             advanceUntilIdle()
 
-            // The AM/PM slip the snackbar is there to catch: 4:30 is behind
+            // The AM/PM slip the chip is there to catch: 4:30 is behind
             // us, so it rings tomorrow, 23½ hours away.
             viewModel.onTimePicked(4, 30)
             advanceUntilIdle()
@@ -362,7 +362,7 @@ class AlarmEditorViewModelTest {
                 expectNoEvents()
                 advanceUntilIdle()
 
-                // One more snackbar, once settled: Wednesday 05:00 to Monday 09:00.
+                // One more chip, once settled: Wednesday 05:00 to Monday 09:00.
                 assertThat(awaitItem()?.countdown).isEqualTo(NextFireLabel.InDaysHours(5, 4))
                 expectNoEvents()
             }

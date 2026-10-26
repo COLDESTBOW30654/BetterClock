@@ -12,7 +12,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
- * "Alarm set for … from now" speaks only for an alarm that will ring at a
+ * "Alarm in …" speaks only for an alarm that will ring at a
  * natural occurrence, and rounds the way the row's countdown does (#19).
  */
 class AlarmSetCountdownTest {

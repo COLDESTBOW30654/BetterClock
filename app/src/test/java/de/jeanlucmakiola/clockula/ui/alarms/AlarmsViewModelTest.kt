@@ -258,7 +258,7 @@ class AlarmsViewModelTest {
             advanceUntilIdle()
 
             // Skipped, still on — and still not re-announced: the dismissal is
-            // the AlarmClock contract's, which the snackbar stays out of.
+            // the AlarmClock contract's, which the chip stays out of.
             assertThat(viewModel.alarmSetNotice.first()).isNull()
         }
 

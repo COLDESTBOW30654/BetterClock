@@ -113,9 +113,9 @@
     <string name="alarm_next_in_days_hours">in %1$dd %2$dh</string>
     <string name="alarm_next_ringing">Ringing now</string>
     <string name="alarm_next_snoozed">Snoozed \u00b7 %1$s</string>
-    <!-- #19: the snackbar after the user sets an alarm. %1$s is alarm_set_days/hours/minutes, or two of them joined by alarm_set_units_pair. -->
-    <string name="alarm_set_for">Alarm set for %1$s from now</string>
-    <string name="alarm_set_imminent">Alarm set for less than 1 minute from now</string>
+    <!-- #19: the chip after the user sets an alarm, short enough to sit beside the FAB. %1$s is alarm_set_days/hours/minutes, or two of them joined by alarm_set_units_pair. -->
+    <string name="alarm_set_for">Alarm in %1$s</string>
+    <string name="alarm_set_imminent">Alarm in less than 1 minute</string>
     <string name="alarm_set_units_pair">%1$s and %2$s</string>
     <plurals name="alarm_set_days">
         <item quantity="one">%1$d day</item>

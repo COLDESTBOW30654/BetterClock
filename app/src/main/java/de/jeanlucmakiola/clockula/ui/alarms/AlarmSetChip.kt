@@ -1,12 +1,25 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
 import android.content.res.Resources
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -16,6 +29,9 @@ import de.jeanlucmakiola.clockula.domain.alarm.AlarmSetCountdown
 import de.jeanlucmakiola.clockula.domain.format.NextFireLabel
 import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.domain.time.WallClock
+import de.jeanlucmakiola.floret.components.SnackChip
+import de.jeanlucmakiola.floret.components.SnackChipHeight
+import de.jeanlucmakiola.floret.components.SnackChipMargin
 import de.jeanlucmakiola.floret.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,7 +52,7 @@ import javax.inject.Singleton
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** "Alarm set for … from now", about one alarm, as a screen should show it (#19). */
+/** "Alarm in …", about one alarm, as a screen should show it (#19). */
 data class AlarmSetNotice(
     val alarmId: Long,
     val countdown: NextFireLabel,
@@ -59,7 +75,7 @@ data class AlarmSetNotice(
  *
  * App-wide, and a **state** rather than an event: the announcement stands
  * until a screen has shown it to the end ([consumed]). The usual way to set an
- * alarm is pick → OK → back, and back disposes the editor's snackbar a moment
+ * alarm is pick → OK → back, and back disposes the editor's chip a moment
  * after it appeared; the list underneath picks the same announcement up. The
  * settle runs on the application scope for the same reason — leaving the
  * editor while its repeat days settle must not lose them.
@@ -101,7 +117,7 @@ internal class AlarmSetAnnouncer @Inject constructor(
             } else {
                 // Worded once, from the first read: later writes — the next
                 // repeat-day tap, a label keystroke across a minute — must not
-                // restart a snackbar already showing. They can only take it
+                // restart a chip already showing. They can only take it
                 // down, when the alarm stops ringing at all.
                 var worded: AlarmSetNotice? = null
                 engine.upcoming().map { upcoming ->
@@ -125,7 +141,7 @@ internal class AlarmSetAnnouncer @Inject constructor(
     /**
      * Call once the write is stored. Announces [alarmId] after [settle], unless
      * a newer request replaces this one first. Latest wins, across alarms too:
-     * the snackbar names no alarm, so a settling announcement about one must
+     * the chip names no alarm, so a settling announcement about one must
      * never land on top of the user's newer action on another and read as
      * that one's countdown.
      */
@@ -159,7 +175,7 @@ internal class AlarmSetAnnouncer @Inject constructor(
         }
     }
 
-    /** [notice] was shown until it timed out or was swiped away. */
+    /** [notice] was shown until it timed out. */
     fun consumed(notice: AlarmSetNotice) = clear(notice.sequence)
 
     private fun clear(sequence: Long) {
@@ -167,43 +183,92 @@ internal class AlarmSetAnnouncer @Inject constructor(
     }
 
     private companion object {
-        /** Comfortably longer than a short snackbar, so a hand-over between screens fits. */
+        /** Comfortably longer than the chip stands, so a hand-over between screens fits. */
         val FRESH_FOR = 10.seconds
     }
 }
 
 /**
- * Shows [notice] on [host] while the screen is resumed. Latest wins: a new
- * countdown replaces the one on screen rather than queueing behind it, and a
- * null takes it down.
+ * Shows [notice] as the family's [SnackChip] while the screen is resumed, in a
+ * FAB-height band along the bottom edge. Latest wins: a new countdown replaces
+ * the one on screen rather than queueing behind it, and a null takes it down.
  *
  * Resumed, not merely composed: during a navigation cross-fade only the screen
  * arriving is resumed, so the two never show it at once, and in the background
- * nobody would see it. [onShown] runs only when the snackbar ended on its own or
- * was swiped away; one cut short — by leaving, a rotation, the app going to the
+ * nobody would see it. [onShown] runs only when the chip stood for its full
+ * time; one cut short — by leaving, a rotation, the app going to the
  * background — stays pending for whichever screen resumes next.
+ *
+ * The chip carries no timer of its own, so the stand is a short snackbar's,
+ * stretched the way the accessibility settings ask.
+ *
+ * [endClearance] is what the band keeps free at its end for a FAB sharing it;
+ * the message ellipsises short of it instead of running underneath.
  */
 @Composable
-internal fun AlarmSetSnackbarEffect(
+internal fun AlarmSetChipBand(
     notice: Flow<AlarmSetNotice?>,
-    host: SnackbarHostState,
     onShown: (AlarmSetNotice) -> Unit,
+    modifier: Modifier = Modifier,
+    endClearance: Dp = 0.dp,
 ) {
     val resources = LocalResources.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val accessibility = LocalAccessibilityManager.current
     val shown by rememberUpdatedState(onShown)
-    LaunchedEffect(notice, host, resources, lifecycle) {
+    // Kept after the chip hides, so its exit animation still has words in it.
+    var message by remember { mutableStateOf<String?>(null) }
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(notice, resources, lifecycle, accessibility) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             notice.collectLatest { current ->
                 if (current == null) return@collectLatest
                 // A notice with nothing to say is used up all the same, so it
                 // cannot sit pending for ever.
-                alarmSetMessage(resources, current.countdown)?.let { host.showSnackbar(it) }
+                alarmSetMessage(resources, current.countdown)?.let { text ->
+                    message = text
+                    visible = true
+                    try {
+                        delay(
+                            accessibility?.calculateRecommendedTimeoutMillis(
+                                SHOWN_FOR_MILLIS,
+                                containsIcons = false,
+                                containsText = true,
+                                containsControls = false,
+                            ) ?: SHOWN_FOR_MILLIS,
+                        )
+                    } finally {
+                        visible = false
+                    }
+                }
                 shown(current)
             }
         }
     }
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = SnackChipMargin, end = SnackChipMargin, bottom = SnackChipMargin)
+            .height(SnackChipHeight),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        message?.let { text ->
+            // The band's full height, as a chip with an Undo stands in the
+            // other apps; on the secondary container, so it reads apart from
+            // the alarm cards behind it.
+            SnackChip(
+                visible = visible,
+                message = text,
+                modifier = Modifier.fillMaxHeight(),
+                maxWidth = maxWidth - endClearance,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            )
+        }
+    }
 }
+
+/** A short snackbar's stand. */
+private const val SHOWN_FOR_MILLIS = 4_000L
 
 /**
  * The full sentence: proper plurals, and the unit pairs the row's countdown

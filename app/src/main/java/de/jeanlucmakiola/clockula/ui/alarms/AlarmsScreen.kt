@@ -1,11 +1,17 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
 import android.content.Intent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -15,13 +21,11 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -62,73 +66,81 @@ fun AlarmsScreen(
     val context = LocalContext.current
     val pillInset = LocalLivePillInset.current
     val addAlarm = stringResource(R.string.alarms_add)
-    val snackbarHost = remember { SnackbarHostState() }
 
     LaunchedEffect(viewModel) {
         // The FAB creates the alarm and the editor edits a persisted row, so
         // the id to navigate to arrives from the ViewModel (M5 D2, D22).
         viewModel.openEditor.collectLatest(onCreateAlarm)
     }
-    AlarmSetSnackbarEffect(viewModel.alarmSetNotice, snackbarHost, viewModel::onAlarmSetNoticeShown)
 
-    CollapsingScaffold(
-        title = stringResource(R.string.tab_alarms),
-        modifier = modifier,
-        scrollable = false,
-        actions = {
-            IconButton(onClick = onOpenSettings) {
-                Icon(
-                    imageVector = Icons.Rounded.Settings,
-                    contentDescription = stringResource(R.string.settings_title),
-                )
-            }
-        },
-        // The scaffold stacks it above the FAB, which already clears the pill.
-        snackbarHost = { SnackbarHost(snackbarHost) },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = viewModel::onAddAlarm,
-                // The pill is bottom-centre and the FAB bottom-end, so on a
-                // narrow phone they would otherwise overlap (M5 D6).
-                modifier = Modifier.padding(bottom = pillInset),
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = addAlarm)
-            }
-        },
-    ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(
-                top = AlarmsDefaults.ListBottomPadding,
-                bottom = AlarmsDefaults.ListBottomPadding + AlarmsDefaults.FabBand + pillInset,
-            ),
+    Box(modifier = modifier.fillMaxSize()) {
+        CollapsingScaffold(
+            title = stringResource(R.string.tab_alarms),
+            scrollable = false,
+            actions = {
+                IconButton(onClick = onOpenSettings) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = stringResource(R.string.settings_title),
+                    )
+                }
+            },
+            floatingActionButton = {
+                FloatingActionButton(
+                    onClick = viewModel::onAddAlarm,
+                    // The pill is bottom-centre and the FAB bottom-end, so on a
+                    // narrow phone they would otherwise overlap (M5 D6).
+                    modifier = Modifier.padding(bottom = pillInset),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = addAlarm)
+                }
+            },
         ) {
-            if (rows != null && rows.isEmpty()) {
-                item { AlarmsEmptyState() }
-            }
-            items(rows.orEmpty(), key = { row -> row.id }) { row ->
-                AlarmRow(
-                    row = row,
-                    // A ringing alarm's row leads back to its ring screen, the
-                    // way out if its notification was swiped away.
-                    onClick = {
-                        if (row.ringing) {
-                            context.startActivity(
-                                Intent(context, AlarmRingActivity::class.java)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        } else {
-                            onEditAlarm(row.id)
-                        }
-                    },
-                    onToggle = { enabled -> viewModel.onToggleEnabled(row.id, enabled) },
-                    // An alarm whose time changed slides to its new place
-                    // instead of teleporting.
-                    modifier = animateItemMotion(),
-                )
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(
+                    top = AlarmsDefaults.ListBottomPadding,
+                    bottom = AlarmsDefaults.ListBottomPadding + AlarmsDefaults.FabBand + pillInset,
+                ),
+            ) {
+                if (rows != null && rows.isEmpty()) {
+                    item { AlarmsEmptyState() }
+                }
+                items(rows.orEmpty(), key = { row -> row.id }) { row ->
+                    AlarmRow(
+                        row = row,
+                        // A ringing alarm's row leads back to its ring screen, the
+                        // way out if its notification was swiped away.
+                        onClick = {
+                            if (row.ringing) {
+                                context.startActivity(
+                                    Intent(context, AlarmRingActivity::class.java)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            } else {
+                                onEditAlarm(row.id)
+                            }
+                        },
+                        onToggle = { enabled -> viewModel.onToggleEnabled(row.id, enabled) },
+                        // An alarm whose time changed slides to its new place
+                        // instead of teleporting.
+                        modifier = animateItemMotion(),
+                    )
+                }
             }
         }
+        // Beside the FAB, not stacked above it as a snackbar would be: the band is
+        // the FAB's own, measured from the same insets the scaffold gives it.
+        AlarmSetChipBand(
+            notice = viewModel.alarmSetNotice,
+            onShown = viewModel::onAlarmSetNoticeShown,
+            endClearance = AlarmsDefaults.FabBand,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
+                .padding(bottom = pillInset),
+        )
     }
 
     // "Which alarm should I dismiss?" — asked only when a search named more

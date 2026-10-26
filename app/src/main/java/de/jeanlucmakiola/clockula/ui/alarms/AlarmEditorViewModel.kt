@@ -83,7 +83,7 @@ class AlarmEditorViewModel @Inject internal constructor(
     private var previewing: String? = null
 
     /**
-     * "Alarm set for … from now" after a change that moves when the alarm rings
+     * "Alarm in …" after a change that moves when the alarm rings
      * (#19). Nothing for a switched-off alarm, and nothing for the label or the
      * sound: those move no fire time. Only ever about *this* alarm — the
      * countdown names no alarm, so one about the row the user just switched
@@ -131,7 +131,7 @@ class AlarmEditorViewModel @Inject internal constructor(
      */
     fun onNewAlarmTimeKept() = announcer.announce(alarmId)
 
-    /** Announced once the taps settle: setting Mon–Fri is one snackbar, not five (#19). */
+    /** Announced once the taps settle: setting Mon–Fri is one chip, not five (#19). */
     fun onDayToggled(day: DayOfWeek) = edit(reschedule = true, announces = true, settle = ANNOUNCE_SETTLE) { alarm ->
         val days = if (day in alarm.repeatDays) alarm.repeatDays - day else alarm.repeatDays + day
         alarm.copy(
@@ -275,7 +275,7 @@ class AlarmEditorViewModel @Inject internal constructor(
      *
      * A change that moves a fire time runs on the application scope. Pick →
      * OK → back is the usual way to set an alarm, and back clears this
-     * ViewModel: on its own scope the reschedule — and the "Alarm set for …"
+     * ViewModel: on its own scope the reschedule — and the "Alarm in …"
      * the list is meant to pick up — could be cancelled half-way, leaving a
      * stored time the system had not been given yet.
      */
