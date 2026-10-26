@@ -552,4 +552,14 @@
         <item quantity="other">Bedtime in %1$d minutes</item>
     </plurals>
     <string name="bedtime_reminder_text">Bedtime mode starts at %1$s.</string>
+
+    <!-- #26: Quick Settings tiles -->
+    <string name="tile_next_alarm_label">Next alarm</string>
+    <string name="tile_next_alarm_empty">No alarms</string>
+    <!-- The next alarm's day and time, e.g. "Tue 07:00". %1$s: the abbreviated weekday, %2$s: the time. -->
+    <string name="tile_next_alarm_subtitle">%1$s %2$s</string>
+    <string name="tile_quick_timer_label">Quick timer</string>
+    <!-- A running quick timer's end time, e.g. "Until 14:32". -->
+    <string name="tile_quick_timer_until">Until %1$s</string>
+    <string name="tile_quick_timer_config_title">Quick timer tile</string>
 </resources>

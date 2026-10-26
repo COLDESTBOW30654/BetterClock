@@ -20,6 +20,7 @@ import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
+import de.jeanlucmakiola.clockula.domain.widget.parseQuickTimerDuration
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import de.jeanlucmakiola.floret.prefs.toEnum
 import kotlinx.serialization.SerializationException
@@ -151,6 +152,7 @@ object BackupCodec {
         bedtime = bedtime?.toDto(),
         screenSaverStyle = screenSaver.style.name,
         screenSaverNightMode = screenSaver.nightMode,
+        quickTileDurationMillis = quickTileDuration.inWholeMilliseconds,
     )
 
     private fun BedtimeSettings.toDto() = BedtimeDto(
@@ -313,6 +315,7 @@ object BackupCodec {
                 style = settingsDto.screenSaverStyle.toEnum(ScreenSaverStyle.DIGITAL),
                 nightMode = settingsDto.screenSaverNightMode,
             ),
+            quickTileDuration = parseQuickTimerDuration(settingsDto.quickTileDurationMillis),
             bedtime = settingsDto.bedtime?.toBedtime(),
         )
 

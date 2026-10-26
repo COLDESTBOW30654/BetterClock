@@ -1,11 +1,13 @@
 package de.jeanlucmakiola.clockula.ui.common
 
+import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.ui.widget.currentLocale as contextLocale
 import de.jeanlucmakiola.floret.locale.currentLocale
 import java.time.LocalTime
 import java.time.chrono.IsoChronology
@@ -52,6 +54,16 @@ internal fun localTimePattern(is24Hour: Boolean, locale: Locale, withSeconds: Bo
     } else {
         val style = if (withSeconds) FormatStyle.MEDIUM else FormatStyle.SHORT
         DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, style, IsoChronology.INSTANCE, locale)
+    }
+
+/**
+ * The same rule as a formatter, the non-Composable half of
+ * [rememberLocalTimeFormatter], for the surfaces outside a composition: the
+ * next-alarm widget and the Quick Settings tiles.
+ */
+internal fun localTimeFormatter(context: Context, withSeconds: Boolean = false): DateTimeFormatter {
+    val locale = contextLocale(context)
+    return DateTimeFormatter.ofPattern(localTimePattern(DateFormat.is24HourFormat(context), locale, withSeconds), locale)
     }
 
 /** Delegates to [rememberLocalTimeFormatter]. Unchanged for every existing caller. */

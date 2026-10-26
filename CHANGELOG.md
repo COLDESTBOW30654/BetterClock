@@ -109,3 +109,7 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   nothing burns into the screen. Pick it in Android's screen saver settings,
   or open it any time from the menu on each tab. Its settings are in Settings
   → Clock and are included in backups.
+- Quick Settings tiles: "Next alarm" shows the day and time of your next alarm
+  and opens the Alarms tab, and "Quick timer" starts a timer with one tap,
+  shows when it ends, and resets it on a second tap. Long-press the quick
+  timer tile to choose its length.

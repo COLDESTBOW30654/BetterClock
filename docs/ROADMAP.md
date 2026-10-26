@@ -616,7 +616,13 @@ Deferred deliberately, in rough priority order:
   `ClockulaDreamService` plus `ScreenSaverActivity` for the overflow menu's
   "Screen saver", digital or analog, with a dim night mode and a once-a-minute
   drift against burn-in (`ARCHITECTURE.md` §3, §6).
-- **Quick Settings tile**: timer control and next alarm from the shade.
+- ✅ **Quick Settings tiles** (#26): next alarm and a quick timer from the
+  shade. "Next alarm" reads the next-alarm widget's model and opens the Alarms
+  tab (after an unlock, on a locked device); "Quick timer" is the quick-timer
+  widget's twin, with its own duration (long-press to choose; in the backup),
+  and works on a locked device as the timer notification does. Both are active
+  tiles, redrawn by `WidgetSync` on a write rather than bound on every panel
+  open. No new permission.
 - 🚧 **Bedtime / sleep schedule** (issue #1): a first version exists as an
   opt-in screen under Settings, not a fifth tab. Clockula's own Do Not Disturb
   mode (a real mode in Settings › Modes on Android 15+, with grayscale, dimmed

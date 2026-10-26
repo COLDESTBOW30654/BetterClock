@@ -91,8 +91,9 @@ class ClockulaApp : Application() {
             }
         }
 
-        // Never completes on its own — it is the widgets' one refresh trigger
-        // for as long as the process lives (M10, docs/PLAN.md §9).
+        // Never completes on its own — it is the widgets' and the Quick
+        // Settings tiles' one refresh trigger for as long as the process
+        // lives (M10, docs/PLAN.md §9; #26).
         scope.launch { widgetSync.run() }
 
         scope.launch { settleTimerVibrate() }

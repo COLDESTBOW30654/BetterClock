@@ -54,6 +54,10 @@ written here.
   `default_timer_volume_ramp_seconds` restores 0, the ring timers had then.
 - A missing `timer_presets` keeps the built-in presets. An empty list is a
   user who removed them all, and is imported as such.
+- A missing `quick_tile_duration_millis` (a file from before the Quick
+  Settings tiles), or one outside the quick-timer range of 1 second to 59:59,
+  keeps the quick-timer tile's default of five minutes — the same reading the
+  quick-timer widget gives its own stored duration.
 - An enum field with a name this version does not recognise (a `dismiss_
   challenge` or `theme_mode` from a future version, say) degrades to that
   field's default, the same forgiving-read posture `AlarmMapper` already uses
@@ -174,7 +178,8 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
     "hide_always_on_display": false
   },
   "screen_saver_style": "DIGITAL",
-  "screen_saver_night_mode": false
+  "screen_saver_night_mode": false,
+  "quick_tile_duration_millis": 300000
 }
 ```
 

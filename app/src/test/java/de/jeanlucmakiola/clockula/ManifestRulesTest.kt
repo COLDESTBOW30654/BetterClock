@@ -31,7 +31,7 @@ class ManifestRulesTest {
     }
 
     @Test
-    fun `exactly the launcher and its two icon aliases, the door, the six widget configurators, the six widget receivers and the screen saver are exported`() {
+    fun `exactly the launcher and its two icon aliases, the door, the six widget configurators, the six widget receivers, the screen saver and the tile surfaces are exported`() {
         val exported = Regex("<(activity|service|receiver|provider)\\b[\\s\\S]*?(?:/>|</\\1>)")
             .findAll(text)
             .map { it.value }
@@ -51,6 +51,8 @@ class ManifestRulesTest {
         // screen saver's dream is bound by the system's dream manager and its
         // settings screen started by the Settings app, both from another
         // process; `the screen saver is bound only by the system` guards them.
+        // The two Quick Settings tiles and their long-press screen (#26) are
+        // exported for System UI, and pinned to that below the same way.
         assertThat(exported).containsExactly(
             ".MainActivity",
             ".BloomIconAlias",
@@ -70,6 +72,9 @@ class ManifestRulesTest {
             ".widget.QuickTimerWidgetReceiver",
             ".ui.screensaver.ClockulaDreamService",
             ".ui.screensaver.ScreenSaverSettingsActivity",
+            ".tile.NextAlarmTileService",
+            ".tile.QuickTimerTileService",
+            ".ui.tile.TilePreferencesActivity",
         )
     }
 
@@ -91,6 +96,40 @@ class ManifestRulesTest {
         assertThat(dream).contains("android:permission=\"android.permission.BIND_DREAM_SERVICE\"")
         assertThat(activityBlock(".ui.screensaver.ScreenSaverSettingsActivity")).doesNotContain("<intent-filter")
         assertThat(activityBlock(".ui.screensaver.ScreenSaverActivity")).contains("android:exported=\"false\"")
+    }
+
+    /**
+     * #26: a tile is exported so System UI can bind it, and only System UI
+     * can: `BIND_QUICK_SETTINGS_TILE` is a signature permission. Without it,
+     * any app could bind the quick-timer tile and click it.
+     */
+    @Test
+    fun `the two tiles demand the system's bind permission and answer only QS_TILE`() {
+        for (name in listOf(".tile.NextAlarmTileService", ".tile.QuickTimerTileService")) {
+            val block = Regex("<service\\b[\\s\\S]*?(?:/>|</service>)")
+                .findAll(text)
+                .map { it.value }
+                .first { it.contains("android:name=\"$name\"") }
+
+            val actions = Regex("<action\\s+android:name=\"([^\"]+)\"").findAll(block)
+                .map { it.groupValues[1] }
+                .toList()
+
+            assertThat(actions).containsExactly("android.service.quicksettings.action.QS_TILE")
+            assertThat(block).contains("android:permission=\"android.permission.BIND_QUICK_SETTINGS_TILE\"")
+        }
+    }
+
+    @Test
+    fun `the tile preferences screen answers only QS_TILE_PREFERENCES`() {
+        val block = activityBlock(".ui.tile.TilePreferencesActivity")
+
+        val actions = Regex("<action\\s+android:name=\"([^\"]+)\"").findAll(block)
+            .map { it.groupValues[1] }
+            .toList()
+
+        assertThat(actions).containsExactly("android.service.quicksettings.action.QS_TILE_PREFERENCES")
+        assertThat(block).doesNotContain("android:permission")
     }
 
     /**

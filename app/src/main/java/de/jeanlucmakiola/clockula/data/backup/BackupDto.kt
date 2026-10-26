@@ -108,6 +108,8 @@ data class SettingsDto(
     /** Absent in files from before the screen saver; they restore its defaults. */
     @SerialName("screen_saver_style") val screenSaverStyle: String = "DIGITAL",
     @SerialName("screen_saver_night_mode") val screenSaverNightMode: Boolean = false,
+    /** Absent (a file from before #26) or out of range keeps the tile's default. */
+    @SerialName("quick_tile_duration_millis") val quickTileDurationMillis: Long? = null,
 )
 
 /**

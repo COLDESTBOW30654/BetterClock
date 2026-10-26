@@ -133,6 +133,7 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
             backup.bedtime?.let { prefs.putBedtime(it) }
             prefs[ScreenSaverPrefs.style] = backup.screenSaver.style
             prefs[ScreenSaverPrefs.nightMode] = backup.screenSaver.nightMode
+            prefs[TimerPrefs.quickTileDuration] = backup.quickTileDuration
         }
     }
 
@@ -287,6 +288,13 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
     suspend fun setScreenSaverStyle(style: ScreenSaverStyle) = store.set(ScreenSaverPrefs.style, style)
 
     suspend fun setScreenSaverNightMode(enabled: Boolean) = store.set(ScreenSaverPrefs.nightMode, enabled)
+
+    // --- quick-timer tile (#26) ---
+
+    /** What the quick-timer Quick Settings tile starts; bounded as the quick-timer widget's duration is. */
+    val quickTileDuration: Flow<Duration> = store.flow(TimerPrefs.quickTileDuration)
+
+    suspend fun setQuickTileDuration(value: Duration) = store.set(TimerPrefs.quickTileDuration, value)
 
     // --- first-launch bookkeeping (M4) ---
 

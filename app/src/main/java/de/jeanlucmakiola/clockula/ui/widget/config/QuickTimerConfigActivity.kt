@@ -88,15 +88,22 @@ class QuickTimerConfigActivity : WidgetConfigActivity() {
  * The listed durations, then "Custom…", which opens the timer keypad. A
  * stored duration that isn't listed marks the Custom row instead, with the
  * value as its summary, so the picker always shows what the widget starts.
- * Picking either closes it.
+ * Picking either closes it. Also the quick-timer Quick Settings tile's whole
+ * settings screen (`ui/tile/TilePreferencesActivity.kt`), which shares the
+ * widget's durations.
  */
 @Composable
-private fun QuickTimerPicker(selected: Duration, onSelect: (Duration) -> Unit, onDismiss: () -> Unit) {
+internal fun QuickTimerPicker(
+    selected: Duration,
+    onSelect: (Duration) -> Unit,
+    onDismiss: () -> Unit,
+    title: String = stringResource(R.string.timer_editor_duration),
+) {
     var typing by rememberSaveable { mutableStateOf(false) }
     val options = QuickTimerWidgetSettings.OPTIONS
     val count = options.size + 1
 
-    FullScreenPicker(title = stringResource(R.string.timer_editor_duration), onDismiss = onDismiss) {
+    FullScreenPicker(title = title, onDismiss = onDismiss) {
         options.forEachIndexed { index, option ->
             val isSelected = option == selected
             GroupedRow(
