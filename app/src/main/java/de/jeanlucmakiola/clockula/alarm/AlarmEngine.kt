@@ -5,11 +5,13 @@ import de.jeanlucmakiola.clockula.data.alarms.AlarmStateRepository
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.domain.Alarm
 import de.jeanlucmakiola.clockula.domain.AlarmSettings
+import de.jeanlucmakiola.clockula.domain.alarm.AlarmDeletion
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmResolution
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmResolver
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmRing
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmRingState
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmSchedule
+import de.jeanlucmakiola.clockula.domain.alarm.DeletedAlarm
 import de.jeanlucmakiola.clockula.domain.alarm.DismissOutcome
 import de.jeanlucmakiola.clockula.domain.alarm.FireOutcome
 import de.jeanlucmakiola.clockula.domain.alarm.RingSession
@@ -211,6 +213,61 @@ class AlarmEngine @Inject constructor(
 
     suspend fun dismiss(alarmId: Long): Unit =
         lock.withLock { closeCycleLocked(alarmId, states.state(alarmId)) }
+
+    /**
+     * The user's delete, from the list's swipe or the editor. Returns what an
+     * Undo would put back ([AlarmDeletion.snapshot]), or null when there is
+     * nothing to put back.
+     *
+     * On the engine, under its lock, for the same reason as [dismissUpcoming]:
+     * a ringing alarm's service and auto-silence backstop are global slots
+     * only the engine may touch, and a snoozed alarm's notification would
+     * otherwise outlive the row it belongs to. The ring state goes with the row
+     * (the foreign key cascades). Non-cancellable, like [restore]: a caller
+     * cancelled half-way must not leave the slot registered for a deleted row.
+     *
+     * [unlessRinging] is the list's delete: a swipe released just as the alarm
+     * fired, before the list knew, must not silence it round its dismiss
+     * challenge, so it writes nothing and returns null. Checked here, under the
+     * lock, because only here is the answer not already stale.
+     */
+    suspend fun delete(alarmId: Long, unlessRinging: Boolean = false): DeletedAlarm? = lock.withLock {
+        withContext(NonCancellable) { deleteLocked(alarmId, unlessRinging) }
+    }
+
+    private suspend fun deleteLocked(alarmId: Long, unlessRinging: Boolean): DeletedAlarm? {
+        val alarm = alarms.find(alarmId) ?: return null
+        val state = states.state(alarmId)
+        if (unlessRinging && state.isRinging) return null
+        silenceLocked(alarmId, state)
+        alarms.delete(alarmId)
+        rescheduleLocked()
+        return AlarmDeletion.snapshot(alarm, state)
+    }
+
+    /**
+     * The Undo: the row back under its own id, its ring state with it, and the
+     * slot re-resolved, which is what re-registers it with AlarmManager. False
+     * when the id is taken, which writes nothing.
+     *
+     * A snooze comes back with its notification, but only if the resolver
+     * still holds it pending once the slot is re-resolved: one that lapsed
+     * while the alarm was gone is closed there, like any other.
+     *
+     * Non-cancellable: a row restored but never rescheduled would be an alarm
+     * on the list that AlarmManager does not know about.
+     */
+    suspend fun restore(deleted: DeletedAlarm): Boolean = lock.withLock {
+        withContext(NonCancellable) { restoreLocked(deleted) }
+    }
+
+    private suspend fun restoreLocked(deleted: DeletedAlarm): Boolean {
+        if (!alarms.restore(deleted.alarm)) return false
+        if (deleted.state != AlarmRingState.initial(deleted.alarm.id)) states.save(deleted.state)
+        rescheduleLocked()
+        states.state(deleted.alarm.id).snoozedUntil?.let { until -> notifier.showSnoozed(deleted.alarm, until) }
+        return true
+    }
 
     /** Boot repair (timers + stopwatch), then resume any interrupted ring, then reschedule. */
     suspend fun onBootCompleted(): ScheduledFire? = lock.withLock {
@@ -575,11 +632,7 @@ class AlarmEngine @Inject constructor(
      * with its backstop intact.
      */
     private suspend fun closeCycleLocked(alarmId: Long, state: AlarmRingState) {
-        if (state.ringingSince != null) {
-            ring.stopRinging(alarmId)
-            scheduler.cancelAutoSilence()
-        }
-        notifier.clearSnoozed(alarmId)
+        silenceLocked(alarmId, state)
 
         val closed = state.copy(ringingSince = null, snoozedUntil = null, snoozeCount = 0)
         if (closed != state) states.save(closed)
@@ -601,6 +654,19 @@ class AlarmEngine @Inject constructor(
             }
         }
         rescheduleLocked()
+    }
+
+    /**
+     * Everything audible or visible an alarm's cycle holds: the ring service and
+     * its backstop if it is the one ringing, and its snooze notification. The
+     * one teardown, for closing a cycle and for deleting the alarm.
+     */
+    private fun silenceLocked(alarmId: Long, state: AlarmRingState) {
+        if (state.ringingSince != null) {
+            ring.stopRinging(alarmId)
+            scheduler.cancelAutoSilence()
+        }
+        notifier.clearSnoozed(alarmId)
     }
 }
 

@@ -7,8 +7,11 @@ import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.data.alarms.AlarmRepository
 import de.jeanlucmakiola.clockula.domain.AlarmDefaults
 import de.jeanlucmakiola.clockula.domain.AlarmDraft
+import de.jeanlucmakiola.clockula.domain.alarm.DeletedAlarm
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
+import de.jeanlucmakiola.floret.di.ApplicationScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,7 +24,7 @@ import kotlinx.coroutines.launch
 import kotlin.time.Instant
 import javax.inject.Inject
 
-/** The alarm list: what it shows, the "+" that creates a row, and the row's switch. */
+/** The alarm list: what it shows, the "+" that creates a row, the row's switch and swipe, and the Undo. */
 @HiltViewModel
 class AlarmsViewModel @Inject internal constructor(
     private val alarms: AlarmRepository,
@@ -30,6 +33,9 @@ class AlarmsViewModel @Inject internal constructor(
     private val zones: ZoneProvider,
     private val source: AlarmListSource,
     private val announcer: AlarmSetAnnouncer,
+    private val undo: AlarmUndo,
+    // `@param:` — see AlarmEditorViewModel.
+    @param:ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     val state: StateFlow<AlarmsUiState> = source.rows()
@@ -99,6 +105,43 @@ class AlarmsViewModel @Inject internal constructor(
     fun onDismissComing(alarmId: Long, fireAt: Instant) {
         viewModelScope.launch { engine.dismissUpcomingOccurrence(alarmId, fireAt) }
     }
+
+    /** The deletion the list's chip offers to undo, from the swipe or the editor. Null when none. */
+    val pendingUndo: StateFlow<DeletedAlarm?> = undo.pending
+
+    /**
+     * The swipe's delete. No confirmation: the chip's Undo is the safety
+     * net, and it catches the same slip a dialog would without taxing every
+     * delete the user meant.
+     */
+    fun onDelete(alarmId: Long) {
+        // Never a ringing alarm: the card leads to its ring screen then, and the
+        // engine re-checks under its lock in case the ring began mid-swipe.
+        // On the application scope: the card has already been thrown away, so
+        // a back press while the engine lock is busy must not drop the delete.
+        appScope.launch { engine.delete(alarmId, unlessRinging = true)?.let(undo::offer) }
+    }
+
+    /**
+     * The chip's Undo. Claimed first, so a double tap restores once, and
+     * restored on the application scope: once claimed there is no second
+     * chance, so a back press that clears this ViewModel must not drop it.
+     */
+    fun onUndoDelete(deleted: DeletedAlarm) {
+        if (!undo.take(deleted)) return
+        appScope.launch { engine.restore(deleted) }
+    }
+
+    /** The chip timed out: the delete stands. */
+    fun onUndoExpired(deleted: DeletedAlarm) {
+        undo.take(deleted)
+    }
+
+    /** Offered too long ago to show a chip for now ([AlarmUndo.isStale]). */
+    fun isUndoStale(deleted: DeletedAlarm): Boolean = undo.isStale(deleted)
+
+    /** The chip is up; only its answer settles the deletion now. */
+    fun onUndoShown(deleted: DeletedAlarm) = undo.markShown(deleted)
 
     /** Dismisses a ring first when switching off (M5 D11), then re-resolves. */
     fun onToggleEnabled(alarmId: Long, enabled: Boolean) {

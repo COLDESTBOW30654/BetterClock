@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -31,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.ui.common.UndoChipBand
+import de.jeanlucmakiola.clockula.ui.common.rememberAlarmTimeFormatter
 import de.jeanlucmakiola.clockula.ui.ring.AlarmRingActivity
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
 import de.jeanlucmakiola.clockula.ui.shell.ShellOverflowMenu
@@ -65,6 +68,9 @@ fun AlarmsScreen(
     val context = LocalContext.current
     val pillInset = LocalLivePillInset.current
     val addAlarm = stringResource(R.string.alarms_add)
+    val pendingUndo by viewModel.pendingUndo.collectAsStateWithLifecycle()
+    val formatTime = rememberAlarmTimeFormatter()
+    val undoMessage = pendingUndo?.let { stringResource(R.string.alarm_deleted, formatTime(it.alarm.time)) }
 
     LaunchedEffect(viewModel) {
         // The FAB creates the alarm and the editor edits a persisted row, so
@@ -120,6 +126,8 @@ fun AlarmsScreen(
                         onDismissComing = {
                             row.dismissibleFireAt?.let { viewModel.onDismissComing(row.id, it) }
                         },
+                        // No confirmation: the chip's Undo is the safety net.
+                        onDelete = { viewModel.onDelete(row.id) },
                         // An alarm whose time changed slides to its new place
                         // instead of teleporting.
                         modifier = animateItemMotion(),
@@ -129,14 +137,31 @@ fun AlarmsScreen(
         }
         // Beside the FAB, not stacked above it as a snackbar would be: the band is
         // the FAB's own, measured from the same insets the scaffold gives it.
-        AlarmSetChipBand(
-            notice = viewModel.alarmSetNotice,
-            onShown = viewModel::onAlarmSetNoticeShown,
+        val chipBand = Modifier
+            .align(Alignment.BottomStart)
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
+            .padding(bottom = pillInset)
+        // One chip at a time in the band: an Undo still open has it, and an
+        // "Alarm in …" waits for it, kept until a screen has shown it.
+        if (pendingUndo == null) {
+            AlarmSetChipBand(
+                notice = viewModel.alarmSetNotice,
+                onShown = viewModel::onAlarmSetNoticeShown,
+                endClearance = AlarmsDefaults.FabBand,
+                modifier = chipBand,
+            )
+        }
+        // The deletion lives in a singleton, not here: one made in the editor
+        // arrives after the editor has gone.
+        UndoChipBand(
+            pending = pendingUndo,
+            message = undoMessage.orEmpty(),
+            onUndo = viewModel::onUndoDelete,
+            onExpired = viewModel::onUndoExpired,
+            isStale = viewModel::isUndoStale,
+            onShown = viewModel::onUndoShown,
             endClearance = AlarmsDefaults.FabBand,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
-                .padding(bottom = pillInset),
+            modifier = chipBand,
         )
     }
 

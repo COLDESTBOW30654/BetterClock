@@ -52,6 +52,7 @@ class AlarmsViewModelTest {
     private fun TestScope.viewModel(
         harness: AlarmEngineHarness,
         announcer: AlarmSetAnnouncer = AlarmSetAnnouncer(harness.engine, harness.wallClock, FakeElapsedRealtimeClock(), this),
+        undo: AlarmUndo = AlarmUndo(FakeElapsedRealtimeClock()),
     ) = AlarmsViewModel(
         alarms = harness.alarms,
         engine = harness.engine,
@@ -59,6 +60,8 @@ class AlarmsViewModelTest {
         zones = harness.zones,
         source = AlarmListSource(harness.engine, harness.wallClock, harness.ticker, harness.zones),
         announcer = announcer,
+        undo = undo,
+        appScope = this,
     ).also { viewModel -> backgroundScope.launch { viewModel.state.collect {} } }
 
     private fun AlarmsUiState.rows(): List<AlarmRowState> = (this as AlarmsUiState.Loaded).rows
@@ -467,6 +470,96 @@ class AlarmsViewModelTest {
             advanceUntilIdle()
 
             assertThat(viewModel.state.value.rows().map { it.id }).containsExactly(2L)
+        }
+
+    // --- swipe to delete, and the Undo ---
+
+    @Test
+    fun `a swiped alarm is deleted at once and offered back`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7)
+            harness.givenAlarm(id = 2L, hour = 9)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+
+            viewModel.onDelete(1L)
+            advanceUntilIdle()
+
+            assertThat(viewModel.state.value.rows().map { it.id } to viewModel.pendingUndo.value?.alarm?.id)
+                .isEqualTo(listOf(2L) to 1L)
+        }
+
+    @Test
+    fun `undo restores the alarm with its id and settings and re-registers it`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7, label = "Gym", repeatDays = RepeatDays.WEEKDAYS, skipNextOccurrence = true)
+            harness.engine.reschedule()
+            val before = harness.alarmDao.stored
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+            viewModel.onDelete(1L)
+            advanceUntilIdle()
+            check(harness.scheduler.next == null)
+
+            viewModel.onUndoDelete(checkNotNull(viewModel.pendingUndo.value))
+            advanceUntilIdle()
+
+            assertThat(Triple(harness.alarmDao.stored, harness.scheduler.next?.alarmId, viewModel.pendingUndo.value))
+                .isEqualTo(Triple(before, 1L, null))
+        }
+
+    @Test
+    fun `a second tap on undo restores once`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir)
+        harness.givenAlarm(id = 1L, hour = 7)
+        val viewModel = viewModel(harness)
+        advanceUntilIdle()
+        viewModel.onDelete(1L)
+        advanceUntilIdle()
+        val deleted = checkNotNull(viewModel.pendingUndo.value)
+
+        viewModel.onUndoDelete(deleted)
+        advanceUntilIdle()
+        harness.alarms.delete(1L)
+        viewModel.onUndoDelete(deleted)
+        advanceUntilIdle()
+
+        assertThat(harness.alarmDao.stored).isEmpty()
+    }
+
+    @Test
+    fun `a timed-out Undo chip lets the delete stand`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val harness = alarmEngineHarness(tempDir)
+        harness.givenAlarm(id = 1L, hour = 7)
+        val viewModel = viewModel(harness)
+        advanceUntilIdle()
+        viewModel.onDelete(1L)
+        advanceUntilIdle()
+        val deleted = checkNotNull(viewModel.pendingUndo.value)
+
+        viewModel.onUndoExpired(deleted)
+        viewModel.onUndoDelete(deleted)
+        advanceUntilIdle()
+
+        assertThat(harness.alarmDao.stored to viewModel.pendingUndo.value).isEqualTo(emptyList<Any>() to null)
+    }
+
+    @Test
+    fun `a ringing alarm cannot be swiped away round its ring screen`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir)
+            harness.givenAlarm(id = 1L, hour = 7, repeatDays = RepeatDays.EVERY_DAY)
+            harness.givenRinging(alarmId = 1L, at = sevenToday)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+
+            viewModel.onDelete(1L)
+            advanceUntilIdle()
+
+            assertThat(listOf(harness.ring.ringing.value, harness.alarms.find(1L)?.id, viewModel.pendingUndo.value))
+                .isEqualTo(listOf(1L, 1L, null))
         }
 
     // --- M9: the AlarmClock contract's dismissal, and the chooser dialog's ---

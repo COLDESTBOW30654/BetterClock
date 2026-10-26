@@ -69,6 +69,7 @@
     <string name="timer_editor_sound">Sound</string>
     <string name="timer_editor_delete">Delete timer</string>
     <string name="timer_editor_delete_confirm">Delete this timer?</string>
+    <string name="timer_deleted">Timer deleted</string>
 
     <!-- M6: the timer notification. One channel, one id, however many timers. -->
     <string name="channel_timers_name">Timers</string>
@@ -166,9 +167,9 @@
     <string name="editor_snooze_limit">Snooze limit</string>
     <string name="editor_dismiss_challenge">To dismiss</string>
     <string name="editor_delete">Delete alarm</string>
-    <string name="editor_delete_title">Delete this alarm?</string>
-    <string name="editor_delete_message">The %1$s alarm will be removed.</string>
+    <string name="alarm_deleted">%1$s alarm deleted</string>
     <string name="action_delete">Delete</string>
+    <string name="action_undo">Undo</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_ok">OK</string>
 

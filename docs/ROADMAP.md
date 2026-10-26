@@ -247,7 +247,8 @@ line ("in 9h 12m") on each row. Built on `GroupedSurface`/`GroupedRow`.
 
   Knowingly open: no hand reordering of alarms (the time order answers it, and
   `alarms` has no `sort_order` column), no multi-select or bulk delete, no undo
-  chip after a delete (traded for a confirmation that names the alarm), no
+  chip after a delete (traded for a confirmation that names the alarm; since
+  replaced by swipe to delete with Undo, #20), no
   repeat presets, and no per-alarm auto-silence (still M10 at the earliest).
   Editing the app-wide defaults every override row offers to follow is M10's
   settings screen. The seven new instrumentation tests compile in the gate but
@@ -316,8 +317,8 @@ Elapsed-realtime anchored.
   per-timer vibrate, volume-ramp or dismiss-challenge overrides (`timers` has
   one nullable settings column and four more would be a schema change), no
   "stop all" when several timers are expired, no undo after a delete (traded for
-  a confirmation, as with alarms), no ramp on a timer's ring (since added as
-  an app-wide timer setting, #22), no presets
+  a confirmation, as with alarms; added since, #20), no ramp on a timer's ring
+  (since added as an app-wide timer setting, #22), no presets
   management screen and no editing of `default_timer_duration_millis` or
   `default_timer_ringtone_uri` (M10's settings screen). `TimerSnapshot.anchorIsStale`
   is still not surfaced in the UI. Of `AlarmClock`'s intent contract only the

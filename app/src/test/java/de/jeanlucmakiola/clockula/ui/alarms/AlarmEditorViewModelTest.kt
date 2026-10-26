@@ -19,7 +19,6 @@ import de.jeanlucmakiola.clockula.testing.FakeRingtonePreviewer
 import de.jeanlucmakiola.clockula.testing.MainDispatcherExtension
 import de.jeanlucmakiola.clockula.testing.PreviewEvent
 import de.jeanlucmakiola.clockula.ui.common.RingtoneChoice
-import de.jeanlucmakiola.clockula.testing.RingEvent
 import de.jeanlucmakiola.clockula.testing.alarmAt
 import de.jeanlucmakiola.clockula.testing.alarmEngineHarness
 import de.jeanlucmakiola.clockula.testing.instantAt
@@ -69,6 +68,7 @@ class AlarmEditorViewModelTest {
         harness: AlarmEngineHarness,
         alarmId: Long = 1L,
         announcer: AlarmSetAnnouncer = announcer(harness),
+        undo: AlarmUndo = AlarmUndo(FakeElapsedRealtimeClock()),
     ) =
         AlarmEditorViewModel(
             savedStateHandle = SavedStateHandle(mapOf(AlarmRoutes.ARG_ALARM_ID to alarmId)),
@@ -80,6 +80,7 @@ class AlarmEditorViewModelTest {
             announcer = announcer,
             wallClock = harness.wallClock,
             zones = harness.zones,
+            undo = undo,
             appScope = this,
         )
 
@@ -957,19 +958,43 @@ class AlarmEditorViewModelTest {
     }
 
     @Test
-    fun `deleting the ringing alarm silences it first`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
-        val harness = alarmEngineHarness(tempDir, now = fiveToday)
-        harness.givenAlarmWith(hour = 7)
-        harness.givenRinging(alarmId = 1L, at = sevenToday)
-        val viewModel = editor(harness)
-        advanceUntilIdle()
+    fun `the ringing alarm is not deleted round its ring screen`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            harness.givenRinging(alarmId = 1L, at = sevenToday)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
 
-        viewModel.onDelete()
-        advanceUntilIdle()
+            viewModel.onDelete()
+            advanceUntilIdle()
 
-        assertThat(harness.ring.events.last() to harness.alarmDao.stored)
-            .isEqualTo(RingEvent.Stopped(1L) to emptyList<Any>())
-    }
+            assertThat(listOf(harness.ring.ringing.value, harness.alarmDao.stored.map { it.id }))
+                .isEqualTo(listOf(1L, listOf(1L)))
+            assertThat(viewModel.state.value).isInstanceOf(AlarmEditorUiState.Editing::class.java)
+            viewModel.openRingScreen.test { assertThat(awaitItem()).isEqualTo(Unit) }
+        }
+
+    @Test
+    fun `deleting hands the alarm to the list's undo, and the undo puts it back`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarmWith(hour = 7)
+            harness.engine.reschedule()
+            val undo = AlarmUndo(FakeElapsedRealtimeClock())
+            val viewModel = editor(harness, undo = undo)
+            advanceUntilIdle()
+            val before = harness.alarmDao.stored
+
+            viewModel.onDelete()
+            advanceUntilIdle()
+            val deleted = checkNotNull(undo.pending.value)
+            // The editor's ViewModel is gone by now; the list's restores.
+            harness.engine.restore(deleted)
+
+            assertThat(harness.alarmDao.stored to harness.scheduler.next?.alarmId)
+                .isEqualTo(before to 1L)
+        }
 
     @Test
     fun `deleting the last alarm clears the slot`(@TempDir tempDir: Path) = runTest(main.dispatcher) {

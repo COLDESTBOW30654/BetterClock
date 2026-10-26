@@ -46,6 +46,7 @@ class AlarmEditorScheduleTest {
         ringtones = FakeRingtoneCatalog(),
         preview = FakeRingtonePreviewer(),
         announcer = AlarmSetAnnouncer(harness.engine, harness.wallClock, FakeElapsedRealtimeClock(), appScope = this),
+        undo = AlarmUndo(FakeElapsedRealtimeClock()),
         wallClock = harness.wallClock,
         zones = harness.zones,
         appScope = this,

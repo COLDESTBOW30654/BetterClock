@@ -23,6 +23,7 @@ import de.jeanlucmakiola.clockula.ui.common.RingtonePickerUiState
 import de.jeanlucmakiola.floret.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,6 +58,7 @@ class AlarmEditorViewModel @Inject internal constructor(
     private val announcer: AlarmSetAnnouncer,
     private val wallClock: WallClock,
     private val zones: ZoneProvider,
+    private val undo: AlarmUndo,
     // `@param:` — the qualifier has no explicit @Target, and K2 resolves a bare
     // annotation on a constructor `val` to the property instead.
     @param:ApplicationScope private val appScope: CoroutineScope,
@@ -78,6 +81,12 @@ class AlarmEditorViewModel @Inject internal constructor(
     private val refreshes = MutableStateFlow(0)
 
     private val _state = MutableStateFlow<AlarmEditorUiState>(AlarmEditorUiState.Loading)
+
+    // Conflated: two refused taps open the ring screen once.
+    private val ringScreenRequests = Channel<Unit>(Channel.CONFLATED)
+
+    /** One-shot: a Delete refused because the alarm is ringing; the screen opens the ring screen. */
+    val openRingScreen: Flow<Unit> = ringScreenRequests.receiveAsFlow()
 
     val state: StateFlow<AlarmEditorUiState> = _state.asStateFlow()
 
@@ -325,13 +334,32 @@ class AlarmEditorViewModel @Inject internal constructor(
         viewModelScope.launch { preview.play(sound) }
     }
 
-    /** Dismisses a ring first (M5 D11), deletes, and the state becomes [AlarmEditorUiState.Gone]. */
+    /**
+     * Deletes through the engine, and the state becomes
+     * [AlarmEditorUiState.Gone]. A ringing alarm is left alone. No confirmation: the editor pops
+     * and the list underneath offers the Undo, through [AlarmUndo] because this
+     * ViewModel is about to be cleared.
+     */
     fun onDelete() {
+        // On the application scope, in tap order with the other schedule
+        // writes: a back press right after the tap clears this ViewModel, and a
+        // delete cut off half-way would leave the slot registered for an alarm
+        // that is no longer there.
         scheduleWrite {
-            if (engine.ringSession()?.alarm?.id == alarmId) engine.dismiss(alarmId)
-            alarms.delete(alarmId)
-            engine.reschedule()
-            _state.value = AlarmEditorUiState.Gone
+            // The label still in flight goes in first, so the Undo brings back
+            // what the user typed rather than what had been written so far.
+            labelWrites.value?.let { text -> alarms.edit(alarmId) { it.copy(label = text) } }
+            // A ringing alarm is not deleted from here either: with no
+            // confirmation in the way, one tap would silence it round its
+            // dismiss challenge. Its ring screen is the way out.
+            val deleted = engine.delete(alarmId, unlessRinging = true)
+            if (deleted != null) {
+                undo.offer(deleted)
+                _state.value = AlarmEditorUiState.Gone
+            } else if (alarms.find(alarmId) != null) {
+                // Refused because it rings: take the user to where it stops.
+                ringScreenRequests.trySend(Unit)
+            }
         }
     }
 

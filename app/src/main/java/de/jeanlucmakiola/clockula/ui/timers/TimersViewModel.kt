@@ -5,9 +5,14 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
+import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerDraft
+import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.clockula.timer.TimerEngine
+import de.jeanlucmakiola.clockula.ui.common.UndoSlot
+import de.jeanlucmakiola.floret.di.ApplicationScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -28,6 +33,10 @@ class TimersViewModel @Inject internal constructor(
     private val engine: TimerEngine,
     private val settings: SettingsPrefs,
     source: TimerListSource,
+    elapsed: ElapsedRealtimeClock,
+    // `@param:` — the qualifier has no explicit @Target, and K2 resolves a bare
+    // annotation on a constructor `val` to the property instead.
+    @param:ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     /** `WhileSubscribed(5_000)`, seeded [TimersUiState.Loading]. */
@@ -78,8 +87,45 @@ class TimersViewModel @Inject internal constructor(
 
     fun onSubtractMinute(timerId: Long) = launchOnEngine { engine.addTime(timerId, -1.minutes) }
 
-    /** Through the engine, so a *ringing* timer cannot be deleted into a stuck ring (D2). */
-    fun onDelete(timerId: Long) = launchOnEngine { engine.delete(timerId) }
+    private val undo = UndoSlot<Timer>(elapsed)
+
+    /**
+     * The deleted timer the chip offers to bring back. Null when none. Held
+     * here, not in the screen, so a rotation re-shows the chip rather than
+     * losing the Undo; a newer delete replaces it.
+     */
+    val pendingUndo: StateFlow<Timer?> = undo.pending
+
+    /**
+     * Through the engine, so a *ringing* timer cannot be deleted into a stuck
+     * ring (D2). Still no confirmation; the chip's Undo now covers the slip.
+     */
+    fun onDelete(timerId: Long) {
+        // On the application scope, as the alarm list's is: a back press while
+        // the engine lock is busy must not drop a delete the user saw happen.
+        appScope.launch { engine.delete(timerId)?.let(undo::offer) }
+    }
+
+    /**
+     * The chip's Undo. Claimed first, so a double tap restores once, and
+     * restored on the application scope: once claimed there is no second
+     * chance, so a back press that clears this ViewModel must not drop it.
+     */
+    fun onUndoDelete(timer: Timer) {
+        if (!undo.take(timer)) return
+        appScope.launch { engine.restore(timer) }
+    }
+
+    /** The chip timed out: the delete stands. */
+    fun onUndoExpired(timer: Timer) {
+        undo.take(timer)
+    }
+
+    /** Offered too long ago to show a chip for now ([UndoSlot.isStale]). */
+    fun isUndoStale(timer: Timer): Boolean = undo.isStale(timer)
+
+    /** The chip is up; only its answer settles the deletion now. */
+    fun onUndoShown(timer: Timer) = undo.markShown(timer)
 
     fun onSavePreset(duration: Duration) {
         viewModelScope.launch { settings.addTimerPreset(duration) }
