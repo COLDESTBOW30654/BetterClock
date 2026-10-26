@@ -90,15 +90,15 @@ class TimersViewModel @Inject internal constructor(
     private val undo = UndoSlot<Timer>(elapsed)
 
     /**
-     * The deleted timer the snackbar offers to bring back. Null when none. Held
-     * here, not in the screen, so a rotation re-shows the snackbar rather than
+     * The deleted timer the chip offers to bring back. Null when none. Held
+     * here, not in the screen, so a rotation re-shows the chip rather than
      * losing the Undo; a newer delete replaces it.
      */
     val pendingUndo: StateFlow<Timer?> = undo.pending
 
     /**
      * Through the engine, so a *ringing* timer cannot be deleted into a stuck
-     * ring (D2). Still no confirmation; the snackbar's Undo now covers the slip.
+     * ring (D2). Still no confirmation; the chip's Undo now covers the slip.
      */
     fun onDelete(timerId: Long) {
         // On the application scope, as the alarm list's is: a back press while
@@ -107,7 +107,7 @@ class TimersViewModel @Inject internal constructor(
     }
 
     /**
-     * The snackbar's Undo. Claimed first, so a double tap restores once, and
+     * The chip's Undo. Claimed first, so a double tap restores once, and
      * restored on the application scope: once claimed there is no second
      * chance, so a back press that clears this ViewModel must not drop it.
      */
@@ -116,15 +116,15 @@ class TimersViewModel @Inject internal constructor(
         appScope.launch { engine.restore(timer) }
     }
 
-    /** The snackbar timed out or was swiped away: the delete stands. */
+    /** The chip timed out: the delete stands. */
     fun onUndoExpired(timer: Timer) {
         undo.take(timer)
     }
 
-    /** Offered too long ago to show a snackbar for now ([UndoSlot.isStale]). */
+    /** Offered too long ago to show a chip for now ([UndoSlot.isStale]). */
     fun isUndoStale(timer: Timer): Boolean = undo.isStale(timer)
 
-    /** The snackbar is up; only its answer settles the deletion now. */
+    /** The chip is up; only its answer settles the deletion now. */
     fun onUndoShown(timer: Timer) = undo.markShown(timer)
 
     fun onSavePreset(duration: Duration) {

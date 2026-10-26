@@ -48,7 +48,7 @@ import java.util.Locale
  *
  * Swiping it towards the end edge deletes it, and so does the card's "Delete"
  * custom action, which is the same verb for a screen reader or switch access,
- * where a swipe is not to be had. The list's snackbar offers the Undo. Neither
+ * where a swipe is not to be had. The list's chip offers the Undo. Neither
  * is offered while the alarm rings: the card leads to the ring screen then, and
  * a swipe must not become a way round its dismiss challenge.
  */

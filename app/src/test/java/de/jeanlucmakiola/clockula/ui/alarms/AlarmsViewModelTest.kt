@@ -407,7 +407,7 @@ class AlarmsViewModelTest {
     }
 
     @Test
-    fun `a timed-out snackbar lets the delete stand`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+    fun `a timed-out Undo chip lets the delete stand`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
         val harness = alarmEngineHarness(tempDir)
         harness.givenAlarm(id = 1L, hour = 7)
         val viewModel = viewModel(harness)

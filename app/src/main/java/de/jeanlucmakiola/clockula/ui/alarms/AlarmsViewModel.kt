@@ -82,11 +82,11 @@ class AlarmsViewModel @Inject internal constructor(
         viewModelScope.launch { engine.dismissUpcoming(alarmId) }
     }
 
-    /** The deletion the list's snackbar offers to undo, from the swipe or the editor. Null when none. */
+    /** The deletion the list's chip offers to undo, from the swipe or the editor. Null when none. */
     val pendingUndo: StateFlow<DeletedAlarm?> = undo.pending
 
     /**
-     * The swipe's delete. No confirmation: the snackbar's Undo is the safety
+     * The swipe's delete. No confirmation: the chip's Undo is the safety
      * net, and it catches the same slip a dialog would without taxing every
      * delete the user meant.
      */
@@ -99,7 +99,7 @@ class AlarmsViewModel @Inject internal constructor(
     }
 
     /**
-     * The snackbar's Undo. Claimed first, so a double tap restores once, and
+     * The chip's Undo. Claimed first, so a double tap restores once, and
      * restored on the application scope: once claimed there is no second
      * chance, so a back press that clears this ViewModel must not drop it.
      */
@@ -108,15 +108,15 @@ class AlarmsViewModel @Inject internal constructor(
         appScope.launch { engine.restore(deleted) }
     }
 
-    /** The snackbar timed out or was swiped away: the delete stands. */
+    /** The chip timed out: the delete stands. */
     fun onUndoExpired(deleted: DeletedAlarm) {
         undo.take(deleted)
     }
 
-    /** Offered too long ago to show a snackbar for now ([AlarmUndo.isStale]). */
+    /** Offered too long ago to show a chip for now ([AlarmUndo.isStale]). */
     fun isUndoStale(deleted: DeletedAlarm): Boolean = undo.isStale(deleted)
 
-    /** The snackbar is up; only its answer settles the deletion now. */
+    /** The chip is up; only its answer settles the deletion now. */
     fun onUndoShown(deleted: DeletedAlarm) = undo.markShown(deleted)
 
     /** Dismisses a ring first when switching off (M5 D11), then re-resolves. */

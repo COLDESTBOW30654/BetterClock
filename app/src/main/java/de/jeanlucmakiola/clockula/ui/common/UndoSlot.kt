@@ -8,11 +8,11 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The one deletion an Undo snackbar can still bring back: offered by a delete,
- * claimed once by the snackbar's answer.
+ * The one deletion an Undo chip can still bring back: offered by a delete,
+ * claimed once by the chip's answer.
  *
  * Deliberately memory only: an Undo that survived process death would be
- * offered with no snackbar anyone remembers.
+ * offered with no chip anyone remembers.
  */
 open class UndoSlot<T : Any>(private val clock: ElapsedRealtimeClock) {
 
@@ -21,14 +21,14 @@ open class UndoSlot<T : Any>(private val clock: ElapsedRealtimeClock) {
     @Volatile
     private var offeredAt: Duration = Duration.ZERO
 
-    /** The offer a snackbar has already been put up for, which can no longer go stale. */
+    /** The offer a chip has already been put up for, which can no longer go stale. */
     @Volatile
     private var shown: T? = null
 
     /** Null when there is nothing to undo. */
     val pending: StateFlow<T?> = slot.asStateFlow()
 
-    /** A newer deletion replaces an older one: only the latest snackbar is on screen. */
+    /** A newer deletion replaces an older one: only the latest chip is on screen. */
     fun offer(deleted: T) {
         offeredAt = clock.elapsedRealtime()
         shown = null
@@ -38,12 +38,12 @@ open class UndoSlot<T : Any>(private val clock: ElapsedRealtimeClock) {
     /**
      * Claims [deleted] for its one answer. False when it has already been
      * answered or replaced, so a second tap cannot restore it twice and a
-     * stale snackbar cannot drop a newer deletion.
+     * stale chip cannot drop a newer deletion.
      */
     fun take(deleted: T): Boolean = slot.compareAndSet(deleted, null)
 
     /**
-     * Whether [deleted] was offered too long ago to put a snackbar up for now.
+     * Whether [deleted] was offered too long ago to put a chip up for now.
      * A delete can land while no list is on screen to show it (the app sent
      * to the background the moment the editor's Delete was tapped); offered
      * hours later, its Undo would restore a snapshot out of any context. Never
@@ -53,7 +53,7 @@ open class UndoSlot<T : Any>(private val clock: ElapsedRealtimeClock) {
         slot.value == deleted && shown != deleted && clock.elapsedRealtime() - offeredAt > SHOW_WITHIN
 
     /**
-     * A snackbar is up for [deleted]. From now on only its answer settles it, so
+     * A chip is up for [deleted]. From now on only its answer settles it, so
      * a rotation after a long accessibility timeout still shows it again.
      */
     fun markShown(deleted: T) {

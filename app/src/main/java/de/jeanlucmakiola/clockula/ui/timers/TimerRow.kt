@@ -67,7 +67,7 @@ import kotlin.time.Duration.Companion.minutes
  * never from enlarging text", and timer progress is one of the three places §8
  * sanctions a showpiece (D29).
  *
- * The top-right delete button asks nothing first: the list's snackbar offers
+ * The top-right delete button asks nothing first: the list's chip offers
  * an Undo that puts the timer back still counting, which covers the slip a
  * dialog would without slowing every delete the user meant.
  */
