@@ -27,6 +27,7 @@ import de.jeanlucmakiola.clockula.ui.widget.config.QuickTimerPicker
 import de.jeanlucmakiola.clockula.ui.widget.openAppIntent
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.isDark
+import de.jeanlucmakiola.floret.prefs.isPureBlack
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -78,7 +79,11 @@ class TilePreferencesActivity : ComponentActivity() {
             // before the stored duration arrives.
             val duration by settingsPrefs.quickTileDuration.collectAsState(initial = null)
             val darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())
-            ClockulaTheme(darkTheme = darkTheme, dynamicColor = appearance.dynamicColor) {
+            ClockulaTheme(
+                darkTheme = darkTheme,
+                dynamicColor = appearance.dynamicColor,
+                pureBlack = appearance.themeMode.isPureBlack,
+            ) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}
                 val current = duration ?: return@ClockulaTheme
                 QuickTimerPicker(

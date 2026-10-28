@@ -78,6 +78,15 @@ class SettingsPrefsTest {
     }
 
     @Test
+    fun `the pure-black theme mode round-trips`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.setThemeMode(ThemeMode.BLACK)
+
+        assertThat(prefs.themeMode.first()).isEqualTo(ThemeMode.BLACK)
+    }
+
+    @Test
     fun `backup settings are applied together using normal preference clamps`(@TempDir tempDir: Path) = runTest {
         val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
         prefs.applyBackup(
