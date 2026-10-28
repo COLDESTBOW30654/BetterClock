@@ -73,8 +73,9 @@ class SettingsViewModel @Inject internal constructor(
         settings.defaults,
         selfCheckProblemCount,
         settings.worldClockSeconds,
-    ) { appearance, defaults, problemCount, worldClockSeconds ->
-        SettingsUiState.Loaded(appearance, defaults, problemCount, worldClockSeconds)
+        settings.ringOverOtherApps,
+    ) { appearance, defaults, problemCount, worldClockSeconds, ringOverOtherApps ->
+        SettingsUiState.Loaded(appearance, defaults, problemCount, worldClockSeconds, ringOverOtherApps)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_GRACE_MS), SettingsUiState.Loading)
 
     /**
@@ -252,6 +253,9 @@ class SettingsViewModel @Inject internal constructor(
 
     fun onWorldClockSecondsChanged(enabled: Boolean) =
         viewModelScope.launch { settings.setWorldClockSeconds(enabled) }
+
+    fun onRingOverOtherAppsChanged(enabled: Boolean) =
+        viewModelScope.launch { settings.setRingOverOtherApps(enabled) }
 
     // --- the home time-zone picker ---
 

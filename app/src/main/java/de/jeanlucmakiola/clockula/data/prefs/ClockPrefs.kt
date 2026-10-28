@@ -75,6 +75,14 @@ object ClockPrefs {
     val worldClockSeconds: Pref<Boolean> = booleanPref("world_clock_show_seconds", false)
 
     /**
+     * Whether a ringing alarm or timer opens its screen over another app
+     * rather than as a heads-up. Off by default, and only in effect while the
+     * "display over other apps" permission is granted, which turning it on
+     * asks for. Not backed up: the permission does not travel with it.
+     */
+    val ringOverOtherApps: Pref<Boolean> = booleanPref("ring_screen_over_other_apps", false)
+
+    /**
      * The World clock tab's temporary local-time row while the device is in a
      * zone whose time differs from home (#24). On by default, as Google Clock's
      * automatic home clock is.

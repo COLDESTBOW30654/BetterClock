@@ -1,15 +1,22 @@
 package de.jeanlucmakiola.clockula.ui.settings
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.ui.alarms.DismissChallengePicker
@@ -32,7 +39,8 @@ private enum class OpenAlarmPicker { VIBRATE, VOLUME_RAMP, SNOOZE_LENGTH, SNOOZE
 
 /**
  * What every new alarm starts with: how it sounds, how it snoozes, and how it
- * is dismissed; then how long any alarm rings, which no alarm overrides (#17).
+ * is dismissed; then how long any alarm rings, which no alarm overrides (#17),
+ * and whether a ring screen may open over another app.
  * The ringtone picker itself is ViewModel state, drawn by the hub.
  */
 @Composable
@@ -107,6 +115,8 @@ internal fun AlarmDefaultsScreen(
             onClick = { openPicker = OpenAlarmPicker.VOLUME_BUTTONS },
         )
         SettingsHint(stringResource(R.string.settings_volume_buttons_hint))
+        Spacer(Modifier.height(24.dp))
+        RingOverOtherAppsRow(state.ringOverOtherApps, viewModel::onRingOverOtherAppsChanged)
     }
 
     when (openPicker) {
@@ -171,3 +181,37 @@ private fun volumeButtonsText(action: VolumeButtonAction): String = stringResour
         VolumeButtonAction.NOTHING -> R.string.volume_buttons_nothing
     },
 )
+
+/**
+ * On only while both the choice and the permission are there, so a permission
+ * revoked in system settings shows as off. Turning it on without the
+ * permission stores the choice and opens the system page that grants it; the
+ * switch catches up on return.
+ */
+@Composable
+private fun RingOverOtherAppsRow(stored: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    var permitted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    LifecycleResumeEffect(Unit) {
+        permitted = Settings.canDrawOverlays(context)
+        onPauseOrDispose {}
+    }
+    val checked = stored && permitted
+    val toggle = { enabled: Boolean ->
+        onChange(enabled)
+        if (enabled && !permitted) {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")),
+                )
+            }
+        }
+    }
+    GroupedRow(
+        title = stringResource(R.string.settings_ring_over_other_apps),
+        summary = stringResource(R.string.settings_ring_over_other_apps_hint),
+        position = Position.Alone,
+        trailing = { Switch(checked = checked, onCheckedChange = { toggle(it) }) },
+        onClick = { toggle(!checked) },
+    )
+}

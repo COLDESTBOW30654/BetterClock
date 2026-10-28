@@ -14,6 +14,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.alarm.AlarmCapabilities
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
+import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.domain.alarm.RingPresentationPolicy
 import de.jeanlucmakiola.clockula.domain.alarm.RingSession
 import de.jeanlucmakiola.clockula.domain.ring.RingFallbackPolicy
@@ -27,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -47,6 +49,9 @@ class AlarmRingService : Service() {
 
     @Inject
     lateinit var capabilities: AlarmCapabilities
+
+    @Inject
+    lateinit var settings: SettingsPrefs
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -95,6 +100,12 @@ class AlarmRingService : Service() {
                 return@launch
             }
             ring(session)
+            // Where the full-screen intent would only show a heads-up.
+            ForegroundRingScreen.launch(
+                context = this@AlarmRingService,
+                screen = AlarmRingActivity::class.java,
+                overOtherApps = settings.ringOverOtherApps.first(),
+            )
         }
         // Re-delivered rather than dropped: a killed ring is resumed with the
         // same intent, and the session is re-read from storage anyway.
@@ -130,12 +141,10 @@ class AlarmRingService : Service() {
      * replaces it with the alarm's own notification as soon as the session is
      * read. Same channel and same id, so the user sees one notification — and
      * the placeholder is the first post, so it is the one that opens the ring
-     * screen. Inside the app the full-screen intent only shows a heads-up,
-     * so the screen is opened directly there.
+     * screen.
      */
     private fun startForegroundPreparing() {
         startForeground(RingNotifications.preparing(this, presentation(), repostPendingIntent()))
-        ForegroundRingScreen.launchIfVisible(this, AlarmRingActivity::class.java)
     }
 
     private fun startForeground(session: RingSession) {

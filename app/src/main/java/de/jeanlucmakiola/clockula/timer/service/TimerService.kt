@@ -37,6 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
@@ -274,7 +275,7 @@ class TimerService : Service() {
         }
     }
 
-    private fun post(state: TimerNotificationState, sounding: Boolean) {
+    private suspend fun post(state: TimerNotificationState, sounding: Boolean) {
         var fullScreen = false
         if (!state.alertOnce) {
             alreadyAlerted = true
@@ -288,8 +289,10 @@ class TimerService : Service() {
             fullScreen = sounding && capabilities.snapshot().canUseFullScreenIntent
         }
         startForeground(TimerNotifications.timer(this, state, fullScreen))
-        // Inside the app the full-screen intent only shows a heads-up.
-        if (!state.alertOnce && sounding) ForegroundRingScreen.launchIfVisible(this, TimerRingActivity::class.java)
+        // Where the full-screen intent would only show a heads-up.
+        if (!state.alertOnce && sounding) {
+            ForegroundRingScreen.launch(this, TimerRingActivity::class.java, settings.ringOverOtherApps.first())
+        }
     }
 
     /**
