@@ -61,6 +61,9 @@ class AlarmRingService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var ringing: Job? = null
 
+    /** The alarm this service last asked a ring screen for. */
+    private var screenFor: Long? = null
+
     /** The notification last posted, put back as it was when the user swipes it away. */
     private var posted: Notification? = null
 
@@ -100,12 +103,7 @@ class AlarmRingService : Service() {
                 return@launch
             }
             ring(session)
-            // Where the full-screen intent would only show a heads-up.
-            ForegroundRingScreen.launch(
-                context = this@AlarmRingService,
-                screen = AlarmRingActivity::class.java,
-                overOtherApps = settings.ringOverOtherApps.first(),
-            )
+            openScreen(session)
         }
         // Re-delivered rather than dropped: a killed ring is resumed with the
         // same intent, and the session is re-read from storage anyway.
@@ -134,6 +132,23 @@ class AlarmRingService : Service() {
             // the alarm vibrates even when the user switched vibration off.
             onSilenced = vibrator::start,
         )
+    }
+
+    /**
+     * Where the full-screen intent would only show a heads-up. The screen
+     * reads its session once, so one already up is left alone only when it
+     * is this alarm's: a restart must not reset a half-done challenge, but
+     * an alarm that took over needs a screen of its own.
+     */
+    private suspend fun openScreen(session: RingSession) {
+        val screen = AlarmRingActivity::class.java
+        ForegroundRingScreen.launch(
+            context = this,
+            screen = screen,
+            screenShowing = screenFor == session.alarm.id && ForegroundRingScreen.isShowing(screen),
+            overOtherApps = settings.ringOverOtherApps.first(),
+        )
+        screenFor = session.alarm.id
     }
 
     /**

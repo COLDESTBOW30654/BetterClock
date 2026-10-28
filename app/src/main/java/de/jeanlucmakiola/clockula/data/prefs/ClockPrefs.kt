@@ -77,8 +77,11 @@ object ClockPrefs {
     /**
      * Whether a ringing alarm or timer opens its screen over another app
      * rather than as a heads-up. Off by default, and only in effect while the
-     * "display over other apps" permission is granted, which turning it on
-     * asks for. Not backed up: the permission does not travel with it.
+     * "display over other apps" permission is granted. Stored only once that
+     * permission is, and cleared when the settings screen finds it gone, so a
+     * restore that brings the value back without the permission cannot leave
+     * the feature waiting to switch itself on. Not in Clockula's own backup
+     * file, since the permission does not travel with it.
      */
     val ringOverOtherApps: Pref<Boolean> = booleanPref("ring_screen_over_other_apps", false)
 

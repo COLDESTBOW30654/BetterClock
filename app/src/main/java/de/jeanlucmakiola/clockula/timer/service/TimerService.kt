@@ -291,7 +291,14 @@ class TimerService : Service() {
         startForeground(TimerNotifications.timer(this, state, fullScreen))
         // Where the full-screen intent would only show a heads-up.
         if (!state.alertOnce && sounding) {
-            ForegroundRingScreen.launch(this, TimerRingActivity::class.java, settings.ringOverOtherApps.first())
+            // An open timer screen follows every expired timer by itself.
+            val screen = TimerRingActivity::class.java
+            ForegroundRingScreen.launch(
+                context = this,
+                screen = screen,
+                screenShowing = ForegroundRingScreen.isShowing(screen),
+                overOtherApps = settings.ringOverOtherApps.first(),
+            )
         }
     }
 

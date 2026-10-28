@@ -17,7 +17,7 @@ internal sealed interface SettingsUiState {
         /** The world clock's "Display time with seconds" (#23); not a clock default. */
         val worldClockSeconds: Boolean,
         /** The stored choice; the screen pairs it with the overlay permission. */
-        val ringOverOtherApps: Boolean = false,
+        val ringOverOtherApps: Boolean,
     ) : SettingsUiState
 }
 

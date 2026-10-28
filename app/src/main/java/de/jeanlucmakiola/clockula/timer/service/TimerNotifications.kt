@@ -14,6 +14,7 @@ import de.jeanlucmakiola.clockula.domain.format.ClockFormat
 import de.jeanlucmakiola.clockula.domain.timer.TimerMode
 import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationAction
 import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationState
+import de.jeanlucmakiola.clockula.ring.ForegroundRingScreen
 import de.jeanlucmakiola.clockula.timer.TimerIntents
 import de.jeanlucmakiola.clockula.timer.receiver.TimerActionReceiver
 import de.jeanlucmakiola.clockula.ui.ring.TimerRingActivity
@@ -203,8 +204,7 @@ object TimerNotifications {
     private fun ringPendingIntent(context: Context): PendingIntent = PendingIntent.getActivity(
         context,
         TimerIntents.REQUEST_RING,
-        Intent(context, TimerRingActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        ForegroundRingScreen.intent(context, TimerRingActivity::class.java),
         PENDING_INTENT_FLAGS,
     )
 

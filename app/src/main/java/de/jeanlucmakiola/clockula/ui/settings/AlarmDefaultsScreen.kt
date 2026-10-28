@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.ui.settings
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -9,7 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -183,35 +184,56 @@ private fun volumeButtonsText(action: VolumeButtonAction): String = stringResour
 )
 
 /**
- * On only while both the choice and the permission are there, so a permission
- * revoked in system settings shows as off. Turning it on without the
- * permission stores the choice and opens the system page that grants it; the
- * switch catches up on return.
+ * On exactly while the choice is stored, and the choice is stored only while
+ * "display over other apps" is granted. Turning it on without the permission
+ * opens the system page that grants it and stores the choice on return if
+ * the user granted it there. A permission found missing (revoked, or a
+ * restore that brought the value back without it) clears the choice, so it
+ * can never come back on by itself.
  */
 @Composable
 private fun RingOverOtherAppsRow(stored: Boolean, onChange: (Boolean) -> Unit) {
     val context = LocalContext.current
-    var permitted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    var awaitingGrant by rememberSaveable { mutableStateOf(false) }
+    // Keyed on nothing, so it runs on each return to the screen and never
+    // because a tap just set [awaitingGrant]; the latest values are read live.
+    val currentStored by rememberUpdatedState(stored)
+    val currentOnChange by rememberUpdatedState(onChange)
     LifecycleResumeEffect(Unit) {
-        permitted = Settings.canDrawOverlays(context)
+        val permitted = Settings.canDrawOverlays(context)
+        if (awaitingGrant) {
+            awaitingGrant = false
+            if (permitted) currentOnChange(true)
+        } else if (currentStored && !permitted) {
+            currentOnChange(false)
+        }
         onPauseOrDispose {}
     }
-    val checked = stored && permitted
     val toggle = { enabled: Boolean ->
-        onChange(enabled)
-        if (enabled && !permitted) {
-            runCatching {
-                context.startActivity(
-                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")),
-                )
-            }
+        when {
+            !enabled -> onChange(false)
+            Settings.canDrawOverlays(context) -> onChange(true)
+            else -> awaitingGrant = openOverlaySettings(context)
         }
     }
     GroupedRow(
         title = stringResource(R.string.settings_ring_over_other_apps),
         summary = stringResource(R.string.settings_ring_over_other_apps_hint),
         position = Position.Alone,
-        trailing = { Switch(checked = checked, onCheckedChange = { toggle(it) }) },
-        onClick = { toggle(!checked) },
+        trailing = { Switch(checked = stored, onCheckedChange = { toggle(it) }) },
+        onClick = { toggle(!stored) },
     )
+}
+
+/**
+ * The permission's own page for Clockula, else the app's details page, where
+ * some builds that lack the first keep the same switch. False when neither
+ * opens, so the choice is never left waiting on a page that never showed.
+ */
+private fun openOverlaySettings(context: Context): Boolean {
+    val pkg = Uri.parse("package:${context.packageName}")
+    return listOf(
+        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg),
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg),
+    ).any { runCatching { context.startActivity(it) }.isSuccess }
 }
