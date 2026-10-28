@@ -140,6 +140,9 @@ internal fun AppearanceScreen(
             options = ThemeMode.entries.toList(),
             selected = state.appearance.themeMode,
             label = { themeModeLabel(it) },
+            summary = { mode ->
+                if (mode == ThemeMode.BLACK) stringResource(R.string.settings_theme_black_summary) else null
+            },
             onSelect = viewModel::onThemeModeSelected,
             onDismiss = { showTheme = false },
         )
@@ -152,6 +155,7 @@ private fun themeModeLabel(mode: ThemeMode): String = stringResource(
         ThemeMode.SYSTEM -> R.string.settings_theme_system
         ThemeMode.LIGHT -> R.string.settings_theme_light
         ThemeMode.DARK -> R.string.settings_theme_dark
+        ThemeMode.BLACK -> R.string.settings_theme_black
     },
 )
 

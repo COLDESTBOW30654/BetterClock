@@ -18,6 +18,7 @@ import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.isDark
+import de.jeanlucmakiola.floret.prefs.isPureBlack
 import javax.inject.Inject
 
 /**
@@ -47,7 +48,11 @@ class ScreenSaverSettingsActivity : ComponentActivity() {
                     navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
                 )
             }
-            ClockulaTheme(darkTheme = darkTheme, dynamicColor = appearance.dynamicColor) {
+            ClockulaTheme(
+                darkTheme = darkTheme,
+                dynamicColor = appearance.dynamicColor,
+                pureBlack = appearance.themeMode.isPureBlack,
+            ) {
                 CollapsingScaffold(title = stringResource(R.string.screen_saver_title), onBack = ::finish) {
                     ScreenSaverSettingsSection(inApp = false)
                 }

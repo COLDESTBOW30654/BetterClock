@@ -30,6 +30,7 @@ import de.jeanlucmakiola.floret.crash.CrashReporter
 import de.jeanlucmakiola.floret.crash.submitCrashReport
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.isDark
+import de.jeanlucmakiola.floret.prefs.isPureBlack
 import javax.inject.Inject
 
 /**
@@ -105,6 +106,7 @@ class MainActivity : ComponentActivity() {
             ClockulaTheme(
                 darkTheme = darkTheme,
                 dynamicColor = appearance.dynamicColor,
+                pureBlack = appearance.themeMode.isPureBlack,
             ) {
                 ClockulaShell(
                     modifier = Modifier.fillMaxSize(),
