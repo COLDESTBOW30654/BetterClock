@@ -20,12 +20,14 @@ import de.jeanlucmakiola.clockula.domain.timer.TimerMode
 import de.jeanlucmakiola.clockula.domain.timer.TimerRing
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
 import de.jeanlucmakiola.clockula.domain.timer.TimerSettings
+import de.jeanlucmakiola.clockula.ring.ForegroundRingScreen
 import de.jeanlucmakiola.clockula.ring.RingAudioPlayer
 import de.jeanlucmakiola.clockula.ring.RingVibrator
 import de.jeanlucmakiola.clockula.timer.AlarmRingStatus
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.clockula.timer.TimerIntents
 import de.jeanlucmakiola.clockula.timer.TimerServiceState
+import de.jeanlucmakiola.clockula.ui.ring.TimerRingActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -286,6 +288,8 @@ class TimerService : Service() {
             fullScreen = sounding && capabilities.snapshot().canUseFullScreenIntent
         }
         startForeground(TimerNotifications.timer(this, state, fullScreen))
+        // Inside the app the full-screen intent only shows a heads-up.
+        if (!state.alertOnce && sounding) ForegroundRingScreen.launchIfVisible(this, TimerRingActivity::class.java)
     }
 
     /**

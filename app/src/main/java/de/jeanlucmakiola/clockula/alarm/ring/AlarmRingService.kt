@@ -18,8 +18,10 @@ import de.jeanlucmakiola.clockula.domain.alarm.RingPresentationPolicy
 import de.jeanlucmakiola.clockula.domain.alarm.RingSession
 import de.jeanlucmakiola.clockula.domain.ring.RingFallbackPolicy
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
+import de.jeanlucmakiola.clockula.ring.ForegroundRingScreen
 import de.jeanlucmakiola.clockula.ring.RingAudioPlayer
 import de.jeanlucmakiola.clockula.ring.RingVibrator
+import de.jeanlucmakiola.clockula.ui.ring.AlarmRingActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -128,10 +130,12 @@ class AlarmRingService : Service() {
      * replaces it with the alarm's own notification as soon as the session is
      * read. Same channel and same id, so the user sees one notification — and
      * the placeholder is the first post, so it is the one that opens the ring
-     * screen.
+     * screen. Inside the app the full-screen intent only shows a heads-up,
+     * so the screen is opened directly there.
      */
     private fun startForegroundPreparing() {
         startForeground(RingNotifications.preparing(this, presentation(), repostPendingIntent()))
+        ForegroundRingScreen.launchIfVisible(this, AlarmRingActivity::class.java)
     }
 
     private fun startForeground(session: RingSession) {
