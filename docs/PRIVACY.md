@@ -171,6 +171,9 @@ on. Clockula only opens the address and sends no data of yours with it.
   Clockula Do Not Disturb access yourself. Clockula then adds one Do Not
   Disturb mode of its own and turns it on and off on your schedule. It does not
   read your notifications.
+- `SYSTEM_ALERT_WINDOW`: only used if you turn on "Ring screen over other apps"
+  and grant it yourself. A ringing alarm or timer then opens its ring screen
+  over the app you're using. Clockula draws nothing else over other apps.
 - `ACCESS_NETWORK_STATE`: added by the Android library that updates the
   home-screen widgets (WorkManager). It lets an app see whether a network
   connection exists. It does not let it use one, and without `INTERNET` no

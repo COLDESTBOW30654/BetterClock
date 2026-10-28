@@ -75,6 +75,17 @@ object ClockPrefs {
     val worldClockSeconds: Pref<Boolean> = booleanPref("world_clock_show_seconds", false)
 
     /**
+     * Whether a ringing alarm or timer opens its screen over another app
+     * rather than as a heads-up. Off by default, and only in effect while the
+     * "display over other apps" permission is granted. Stored only once that
+     * permission is, and cleared when the settings screen finds it gone, so a
+     * restore that brings the value back without the permission cannot leave
+     * the feature waiting to switch itself on. Not in Clockula's own backup
+     * file, since the permission does not travel with it.
+     */
+    val ringOverOtherApps: Pref<Boolean> = booleanPref("ring_screen_over_other_apps", false)
+
+    /**
      * The World clock tab's temporary local-time row while the device is in a
      * zone whose time differs from home (#24). On by default, as Google Clock's
      * automatic home clock is.

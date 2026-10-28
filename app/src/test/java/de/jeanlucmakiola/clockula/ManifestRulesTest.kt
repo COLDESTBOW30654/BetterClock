@@ -285,6 +285,9 @@ class ManifestRulesTest {
             "android.permission.SCHEDULE_EXACT_ALARM",
             "android.permission.RECEIVE_BOOT_COMPLETED",
             "android.permission.USE_FULL_SCREEN_INTENT",
+            // The opt-in ring screen over other apps. Granted by hand, and
+            // only after the user turns the setting on.
+            "android.permission.SYSTEM_ALERT_WINDOW",
             "android.permission.POST_NOTIFICATIONS",
             // Already present for the timer's Live Update chip; not added by
             // M10, which — per docs/PLAN.md's amended §1 #2 — adds no permission

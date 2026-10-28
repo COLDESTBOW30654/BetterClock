@@ -996,13 +996,17 @@ declared because a specific path would otherwise fail, silently, at 07:00.
 | `WAKE_LOCK` | keep the CPU up for the length of a ring |
 | `VIBRATE` | an alarm and a timer both vibrate, and vibrate alone when no audio source opens |
 | `ACCESS_NOTIFICATION_POLICY` | issue #1's opt-in bedtime mode. Install-time, and on its own it does nothing: it lists Clockula under Special app access › Do Not Disturb, which the user grants by hand. With that grant Clockula adds one Do Not Disturb rule of its own, which always lets alarms through (§18) |
+| `SYSTEM_ALERT_WINDOW` | the opt-in "Ring screen over other apps". Granted by hand from the system page the setting opens. It is used only as Android's background-activity-start exemption, so a ring screen opens over the app in use where a full-screen intent would be a heads-up. Clockula draws no overlay window |
 
-**M6 adds no permission at all.** A timer never takes over the screen (no
-full-screen intent, no ring activity, no `showWhenLocked`), because its user set
-it minutes ago and is in the room, so the heads-up notification, the audio, the
-pill's expired state and the tab's expired row are four ways to notice and none
-of them seizes the device. The foreground-service, wake-lock, vibrate and
-notification set above already covers the rest.
+**M6 adds no permission at all.** M6 shipped timers without a screen of their
+own, on the reasoning that their user set them minutes ago and is in the room.
+Issue #15 reversed that: a timer finishing on a locked phone rang behind a black
+screen. An expired, sounding timer now opens `TimerRingActivity` over the lock
+screen through a full-screen intent, as an alarm does, and both ring services
+open their screen directly where that intent would only be a heads-up: inside
+Clockula always, and over another app with the opt-in setting
+(`DirectLaunchPolicy`). The foreground-service, wake-lock, vibrate and
+notification set above covers the rest.
 
 Neither of the two revocable ones can silence an alarm. A denied
 `POST_NOTIFICATIONS` costs the user the notification and nothing else, because the

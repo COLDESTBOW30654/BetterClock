@@ -20,12 +20,14 @@ import de.jeanlucmakiola.clockula.domain.timer.TimerMode
 import de.jeanlucmakiola.clockula.domain.timer.TimerRing
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
 import de.jeanlucmakiola.clockula.domain.timer.TimerSettings
+import de.jeanlucmakiola.clockula.ring.ForegroundRingScreen
 import de.jeanlucmakiola.clockula.ring.RingAudioPlayer
 import de.jeanlucmakiola.clockula.ring.RingVibrator
 import de.jeanlucmakiola.clockula.timer.AlarmRingStatus
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.clockula.timer.TimerIntents
 import de.jeanlucmakiola.clockula.timer.TimerServiceState
+import de.jeanlucmakiola.clockula.ui.ring.TimerRingActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,6 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
@@ -272,7 +275,7 @@ class TimerService : Service() {
         }
     }
 
-    private fun post(state: TimerNotificationState, sounding: Boolean) {
+    private suspend fun post(state: TimerNotificationState, sounding: Boolean) {
         var fullScreen = false
         if (!state.alertOnce) {
             alreadyAlerted = true
@@ -286,6 +289,17 @@ class TimerService : Service() {
             fullScreen = sounding && capabilities.snapshot().canUseFullScreenIntent
         }
         startForeground(TimerNotifications.timer(this, state, fullScreen))
+        // Where the full-screen intent would only show a heads-up.
+        if (!state.alertOnce && sounding) {
+            // An open timer screen follows every expired timer by itself.
+            val screen = TimerRingActivity::class.java
+            ForegroundRingScreen.launch(
+                context = this,
+                screen = screen,
+                screenShowing = ForegroundRingScreen.isShowing(screen),
+                overOtherApps = settings.ringOverOtherApps.first(),
+            )
+        }
     }
 
     /**
