@@ -49,11 +49,17 @@ internal fun AlarmDefaultsScreen(
     state: SettingsUiState.Loaded,
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
+    visible: Boolean,
 ) {
     val defaults = state.defaults
     var openPicker by rememberSaveable { mutableStateOf<OpenAlarmPicker?>(null) }
 
-    CollapsingScaffold(title = stringResource(R.string.settings_section_alarms), onBack = onBack) {
+    CollapsingScaffold(
+        title = stringResource(R.string.settings_section_alarms),
+        onBack = onBack,
+        predictiveBack = true,
+        visible = visible,
+    ) {
         SettingsHint(stringResource(R.string.settings_alarm_defaults_hint))
         Spacer(Modifier.height(8.dp))
 

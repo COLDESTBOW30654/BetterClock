@@ -24,8 +24,14 @@ internal fun ClockSettingsScreen(
     state: SettingsUiState.Loaded,
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
+    visible: Boolean,
 ) {
-    CollapsingScaffold(title = stringResource(R.string.settings_section_clock), onBack = onBack) {
+    CollapsingScaffold(
+        title = stringResource(R.string.settings_section_clock),
+        onBack = onBack,
+        predictiveBack = true,
+        visible = visible,
+    ) {
         SettingsHint(stringResource(R.string.settings_clock_hint))
         Spacer(Modifier.height(8.dp))
 
