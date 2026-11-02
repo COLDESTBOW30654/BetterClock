@@ -73,7 +73,8 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   the offset from your time and whether it's a different day there. Reorder
   them by dragging or with a screen reader, and set a home time zone or follow
   the device. "Display time with seconds" in Settings > Clock adds seconds to
-  every time on the tab and a second hand to the face.
+  every time on the tab and a second hand to the face, and "Compact home
+  clock" swaps the face for a row like the other cities'.
 - An automatic local clock while travelling. When you've set a home time zone
   and your device is somewhere the time differs, the World clock tab adds a
   "Local time" row under the home face. It goes away again once you're back
