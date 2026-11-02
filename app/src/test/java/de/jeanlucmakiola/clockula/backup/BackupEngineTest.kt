@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.TimerState
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.WorldClock
 import de.jeanlucmakiola.clockula.domain.backup.BackupAlarm
 import de.jeanlucmakiola.clockula.testing.BERLIN
@@ -19,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.time.DayOfWeek
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -44,6 +46,7 @@ class BackupEngineTest {
         source.settings.setSnoozeMinutes(7)
         source.settings.setHomeZoneId("America/New_York")
         source.settings.setWorldClockSeconds(true)
+        source.settings.setWeekStart(WeekStartPref.Day(DayOfWeek.MONDAY))
 
         val exported = source.backupEngine.export()
 
@@ -70,6 +73,7 @@ class BackupEngineTest {
         assertThat(target.settings.currentDefaults().snoozeMinutes).isEqualTo(7)
         assertThat(target.settings.currentDefaults().homeZoneId).isEqualTo("America/New_York")
         assertThat(target.settings.worldClockSeconds.first()).isTrue()
+        assertThat(target.settings.weekStart.first()).isEqualTo(WeekStartPref.Day(DayOfWeek.MONDAY))
     }
 
     @Test

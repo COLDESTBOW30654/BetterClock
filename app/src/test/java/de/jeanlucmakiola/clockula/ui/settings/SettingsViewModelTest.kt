@@ -12,6 +12,7 @@ import de.jeanlucmakiola.clockula.data.timers.TimerRepositoryImpl
 import de.jeanlucmakiola.clockula.data.timers.TimerRingStateStore
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.RepeatDays
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.clockula.testing.BERLIN
 import de.jeanlucmakiola.clockula.testing.FakeAlarmDao
@@ -52,6 +53,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.time.DayOfWeek
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -234,6 +236,19 @@ class SettingsViewModelTest {
 
             assertThat((viewModel.state.value as SettingsUiState.Loaded).worldClockSeconds).isTrue()
         }
+
+    @Test
+    fun `the week start writes through`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val viewModel = collecting(newViewModel(tempDir))
+        advanceUntilIdle()
+        assertThat((viewModel.state.value as SettingsUiState.Loaded).weekStart).isEqualTo(WeekStartPref.Auto)
+
+        viewModel.onWeekStartChanged(WeekStartPref.Day(DayOfWeek.SATURDAY))
+        advanceUntilIdle()
+
+        assertThat((viewModel.state.value as SettingsUiState.Loaded).weekStart)
+            .isEqualTo(WeekStartPref.Day(DayOfWeek.SATURDAY))
+    }
 
     @Test
     fun `choosing a default alarm ringtone writes through and closes the picker`(@TempDir tempDir: Path) =

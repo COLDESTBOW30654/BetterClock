@@ -16,6 +16,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,7 +40,9 @@ import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.RepeatDaysSummary
 import de.jeanlucmakiola.clockula.domain.RepeatSummary
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.format.NextFireLabel
+import de.jeanlucmakiola.clockula.domain.resolveFirstDay
 import de.jeanlucmakiola.clockula.ui.common.SwipeToDelete
 import de.jeanlucmakiola.clockula.ui.common.rememberAlarmTimeFormatter
 import de.jeanlucmakiola.floret.components.GroupedListInset
@@ -46,7 +50,6 @@ import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
 import java.time.DayOfWeek
 import java.time.format.TextStyle
-import java.time.temporal.WeekFields
 import java.util.Locale
 
 /**
@@ -268,11 +271,19 @@ internal fun repeatSummaryText(repeatDays: RepeatDays): String {
     }
 }
 
-/** The locale's own first day of week, re-read with the configuration. */
+/**
+ * The stored "Week starts on" choice (#30), provided once by `MainActivity` for
+ * every screen that lays out a week. Auto outside it, as in a preview.
+ */
+internal val LocalWeekStart: ProvidableCompositionLocal<WeekStartPref> =
+    compositionLocalOf { WeekStartPref.Auto }
+
+/** The chosen first day of week, or the locale's own, re-read with the configuration. */
 @Composable
 internal fun rememberWeekStart(): DayOfWeek {
     val locale = rememberLocale()
-    return remember(locale) { WeekFields.of(locale).firstDayOfWeek }
+    val weekStart = LocalWeekStart.current
+    return remember(locale, weekStart) { weekStart.resolveFirstDay(locale) }
 }
 
 @Composable

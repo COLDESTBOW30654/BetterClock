@@ -26,8 +26,9 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   reader. Deleting an alarm, or a timer from its card, doesn't ask first:
   Undo brings it back with all its settings, and a snoozed alarm comes back
   snoozed.
-- Repeat days that start on your locale's first day of the week, and a "skip
-  next alarm" switch so you can sleep in once without turning the alarm off.
+- Repeat days that start on your locale's first day of the week, or on any
+  day you pick under "Week starts on" in Settings > Clock, and a "skip next
+  alarm" switch so you can sleep in once without turning the alarm off.
 - An "Upcoming alarm" notification two hours before an alarm rings, with a
   Dismiss button, so you can turn off today's alarm when you're already awake.
   A repeating alarm skips just that once; a one-time alarm is switched off.

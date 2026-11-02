@@ -5,6 +5,7 @@ import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
 import de.jeanlucmakiola.clockula.domain.widget.QuickTimerWidgetSettings
@@ -68,6 +69,8 @@ data class BackupSettings(
     val screenSaver: ScreenSaverSettings,
     /** What the quick-timer Quick Settings tile starts (#26). */
     val quickTileDuration: Duration = QuickTimerWidgetSettings.DEFAULT,
+    /** The first day of the week (#30). */
+    val weekStart: WeekStartPref = WeekStartPref.Auto,
     /** Null for a file written before bedtime existed: restoring it keeps the current schedule. */
     val bedtime: BedtimeSettings? = null,
 )

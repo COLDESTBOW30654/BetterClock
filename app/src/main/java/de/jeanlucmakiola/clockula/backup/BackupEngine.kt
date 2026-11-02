@@ -118,6 +118,7 @@ class BackupEngine @Inject constructor(
         worldClockSeconds = settings.worldClockSeconds.first(),
         screenSaver = settings.screenSaver.first(),
         quickTileDuration = settings.quickTileDuration.first(),
+        weekStart = settings.weekStart.first(),
         bedtime = settings.currentBedtime(),
     )
 }

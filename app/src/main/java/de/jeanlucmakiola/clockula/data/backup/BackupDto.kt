@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.data.backup
 
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import kotlinx.serialization.SerialName
@@ -110,6 +111,8 @@ data class SettingsDto(
     @SerialName("screen_saver_night_mode") val screenSaverNightMode: Boolean = false,
     /** Absent (a file from before #26) or out of range keeps the tile's default. */
     @SerialName("quick_tile_duration_millis") val quickTileDurationMillis: Long? = null,
+    /** Absent (a file from before #30) or unrecognised follows the locale, the default. */
+    @SerialName("week_start") val weekStart: String = WeekStartPref.AUTO,
 )
 
 /**

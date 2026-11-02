@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.ui.settings
 
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.floret.prefs.Appearance
 
 /**
@@ -18,6 +19,8 @@ internal sealed interface SettingsUiState {
         val worldClockSeconds: Boolean,
         /** The stored choice; the screen pairs it with the overlay permission. */
         val ringOverOtherApps: Boolean,
+        /** "Week starts on" (#30); not a clock default either. */
+        val weekStart: WeekStartPref,
     ) : SettingsUiState
 }
 

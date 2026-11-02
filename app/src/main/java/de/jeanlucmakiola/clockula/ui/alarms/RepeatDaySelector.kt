@@ -27,7 +27,7 @@ import java.util.Locale
  * Seven equal toggle buttons in one row — the Expressive round↔squircle morph
  * on check is the shape play a genuinely clock-specific control earns (M5 D28).
  *
- * The columns start on the locale's own first day of week, and each button
+ * The columns start on the week's first day ([rememberWeekStart]), and each button
  * carries the day's full name as its content description: "M T W T F S S" is
  * not something a screen reader can disambiguate.
  */
