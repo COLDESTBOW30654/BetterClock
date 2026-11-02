@@ -53,13 +53,19 @@ internal fun AppearanceScreen(
     state: SettingsUiState.Loaded,
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
+    visible: Boolean,
 ) {
     val dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     var showTheme by rememberSaveable { mutableStateOf(false) }
     var showAppIcon by rememberSaveable { mutableStateOf(false) }
     val launcherIcon by viewModel.launcherIcon.collectAsStateWithLifecycle()
 
-    CollapsingScaffold(title = stringResource(R.string.settings_section_appearance), onBack = onBack) {
+    CollapsingScaffold(
+        title = stringResource(R.string.settings_section_appearance),
+        onBack = onBack,
+        predictiveBack = true,
+        visible = visible,
+    ) {
         GroupedRow(
             title = stringResource(R.string.settings_theme),
             summary = themeModeLabel(state.appearance.themeMode),

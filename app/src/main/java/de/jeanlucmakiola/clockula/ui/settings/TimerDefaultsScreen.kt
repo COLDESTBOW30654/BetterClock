@@ -35,12 +35,18 @@ internal fun TimerDefaultsScreen(
     state: SettingsUiState.Loaded,
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
+    visible: Boolean,
 ) {
     val defaults = state.defaults
     var showRampPicker by rememberSaveable { mutableStateOf(false) }
     var silenceAfterOpen by rememberSaveable { mutableStateOf(false) }
 
-    CollapsingScaffold(title = stringResource(R.string.settings_section_timers), onBack = onBack) {
+    CollapsingScaffold(
+        title = stringResource(R.string.settings_section_timers),
+        onBack = onBack,
+        predictiveBack = true,
+        visible = visible,
+    ) {
         SettingsHint(stringResource(R.string.settings_timer_defaults_hint))
         Spacer(Modifier.height(8.dp))
 
