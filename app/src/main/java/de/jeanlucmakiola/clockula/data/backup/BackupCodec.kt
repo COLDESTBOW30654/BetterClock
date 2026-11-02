@@ -7,6 +7,7 @@ import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.Zones
 import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.domain.backup.BackupAlarm
@@ -153,6 +154,7 @@ object BackupCodec {
         screenSaverStyle = screenSaver.style.name,
         screenSaverNightMode = screenSaver.nightMode,
         quickTileDurationMillis = quickTileDuration.inWholeMilliseconds,
+        weekStart = weekStart.storageValue,
     )
 
     private fun BedtimeSettings.toDto() = BedtimeDto(
@@ -316,6 +318,7 @@ object BackupCodec {
                 nightMode = settingsDto.screenSaverNightMode,
             ),
             quickTileDuration = parseQuickTimerDuration(settingsDto.quickTileDurationMillis),
+            weekStart = WeekStartPref.parse(settingsDto.weekStart),
             bedtime = settingsDto.bedtime?.toBedtime(),
         )
 

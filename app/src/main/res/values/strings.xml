@@ -357,7 +357,7 @@
     <string name="settings_timer_defaults_hint">How timers ring. A timer can still pick its own sound in its editor.</string>
     <string name="settings_timer_vibrate_off">Off. A timer set to Silent still vibrates</string>
     <string name="settings_section_clock">Clock</string>
-    <string name="settings_clock_subtitle">Home time zone, seconds, local clock and screen saver</string>
+    <string name="settings_clock_subtitle">Home time zone, seconds, local clock, week start and screen saver</string>
     <string name="settings_clock_hint">World clocks show how far each city is from your home time zone.</string>
     <string name="settings_home_zone">Home time zone</string>
     <string name="settings_world_clock_seconds">Display time with seconds</string>
@@ -365,6 +365,10 @@
     <string name="settings_automatic_local_clock">Automatic local clock</string>
     <string name="settings_automatic_local_clock_hint">While you’re somewhere the time differs from home, show the local time under the home clock.</string>
     <string name="settings_automatic_local_clock_needs_home">Needs a home time zone. Home follows the device now, so it’s always local time.</string>
+    <string name="settings_week_start">Week starts on</string>
+    <string name="settings_week_start_auto">Automatic</string>
+    <string name="settings_week_start_auto_summary">Currently %1$s</string>
+    <string name="settings_week_start_hint">The day every week begins on, in alarms and bedtime.</string>
     <string name="screen_saver_title">Screen saver</string>
     <string name="screen_saver_style">Clock style</string>
     <string name="screen_saver_style_digital">Digital</string>

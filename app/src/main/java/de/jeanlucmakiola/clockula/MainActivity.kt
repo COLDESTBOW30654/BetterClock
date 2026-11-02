@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,7 +19,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.bedtime.BedtimeIntents
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.interop.InteropIntents
+import de.jeanlucmakiola.clockula.ui.alarms.LocalWeekStart
 import de.jeanlucmakiola.clockula.ui.crash.CrashReportActivity
 import de.jeanlucmakiola.clockula.ui.shell.ClockulaShell
 import de.jeanlucmakiola.clockula.ui.shell.ShellNavigation
@@ -96,6 +99,10 @@ class MainActivity : ComponentActivity() {
             val appearance by settingsPrefs.appearance
                 .collectAsStateWithLifecycle(initialValue = Appearance())
             val darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())
+            // Read here once rather than by each screen that lays out a week:
+            // the alarm list, the alarm editor and bedtime all do (#30).
+            val weekStart by settingsPrefs.weekStart
+                .collectAsStateWithLifecycle(initialValue = WeekStartPref.Auto)
 
             // The system bars follow the *resolved* theme, not the device night
             // flag: with the device dark and ThemeMode.LIGHT stored, deriving the
@@ -109,14 +116,16 @@ class MainActivity : ComponentActivity() {
                 dynamicColor = appearance.dynamicColor,
                 pureBlack = pureBlack,
             ) {
-                ClockulaShell(
-                    modifier = Modifier.fillMaxSize(),
-                    pureBlack = pureBlack,
-                    openRequest = openRequest,
-                    // Consumed once: a request left standing would re-select the
-                    // tab on every recomposition and fight the user's taps.
-                    onRequestConsumed = { openRequest = null },
-                )
+                CompositionLocalProvider(LocalWeekStart provides weekStart) {
+                    ClockulaShell(
+                        modifier = Modifier.fillMaxSize(),
+                        pureBlack = pureBlack,
+                        openRequest = openRequest,
+                        // Consumed once: a request left standing would re-select the
+                        // tab on every recomposition and fight the user's taps.
+                        onRequestConsumed = { openRequest = null },
+                    )
+                }
                 // First launch asks for notifications once, and only here:
                 // it belongs to starting the app, not to any one tab.
                 RequestNotificationPermissionOnce(settingsPrefs)

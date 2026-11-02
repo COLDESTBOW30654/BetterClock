@@ -6,6 +6,7 @@ import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.domain.backup.BackupAlarm
 import de.jeanlucmakiola.clockula.domain.backup.BackupContent
@@ -21,6 +22,7 @@ import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.clockula.domain.widget.QuickTimerWidgetSettings
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import org.junit.jupiter.api.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -81,6 +83,7 @@ class BackupCodecTest {
             worldClockSeconds = true,
             quickTileDuration = 3.minutes,
             screenSaver = ScreenSaverSettings(style = ScreenSaverStyle.ANALOG, nightMode = true),
+            weekStart = WeekStartPref.Day(DayOfWeek.SATURDAY),
             bedtime = BedtimeSettings(
                 enabled = true,
                 bedtime = TimeOfDay(23, 15),
@@ -192,6 +195,20 @@ class BackupCodecTest {
 
         assertThat(decoded.defaults().vibrate).isTrue()
         assertThat(decoded.defaults().timerVibrate).isFalse()
+    }
+
+    @Test
+    fun `a file from before the week start setting follows the locale`() {
+        val decoded = BackupCodec.decode(settingsOnly(""""default_vibrate": true"""))
+
+        assertThat((decoded as BackupResult.Success).content.settings.weekStart).isEqualTo(WeekStartPref.Auto)
+    }
+
+    @Test
+    fun `an unknown week start follows the locale rather than rejecting the file`() {
+        val decoded = BackupCodec.decode(settingsOnly(""""week_start": "FUNDAY""""))
+
+        assertThat((decoded as BackupResult.Success).content.settings.weekStart).isEqualTo(WeekStartPref.Auto)
     }
 
     private fun settingsOnly(settings: String): String =

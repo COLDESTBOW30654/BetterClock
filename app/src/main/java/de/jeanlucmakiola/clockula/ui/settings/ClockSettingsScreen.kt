@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -15,9 +19,10 @@ import de.jeanlucmakiola.floret.components.Position
 
 /**
  * The clock tab's settings: the home zone, whether the tab shows seconds and
- * the automatic local clock. Then the screen saver's: it is a clock face, and
- * the settings Android's own screen saver screen opens are the same rows.
- * The zone picker itself is ViewModel state, drawn by the hub.
+ * the automatic local clock. Then the day the week starts on, which, like the
+ * home zone, is a matter of where you live (#30). Then the screen saver's: it
+ * is a clock face, and the settings Android's own screen saver screen opens
+ * are the same rows. The zone picker itself is ViewModel state, drawn by the hub.
  */
 @Composable
 internal fun ClockSettingsScreen(
@@ -26,6 +31,8 @@ internal fun ClockSettingsScreen(
     onBack: () -> Unit,
     visible: Boolean,
 ) {
+    var showWeekStart by rememberSaveable { mutableStateOf(false) }
+
     CollapsingScaffold(
         title = stringResource(R.string.settings_section_clock),
         onBack = onBack,
@@ -78,6 +85,22 @@ internal fun ClockSettingsScreen(
             onClick = { viewModel.onAutomaticLocalClockChanged(!automaticLocalClock) },
         )
 
+        Spacer(Modifier.height(24.dp))
+        GroupedRow(
+            title = stringResource(R.string.settings_week_start),
+            summary = weekStartText(state.weekStart),
+            position = Position.Alone,
+            onClick = { showWeekStart = true },
+        )
+
         ScreenSaverSettingsSection(inApp = true)
+    }
+
+    if (showWeekStart) {
+        WeekStartPicker(
+            selected = state.weekStart,
+            onSelect = viewModel::onWeekStartChanged,
+            onDismiss = { showWeekStart = false },
+        )
     }
 }

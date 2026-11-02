@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.data.prefs
 
 import de.jeanlucmakiola.clockula.domain.ClockLimits
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.Zones
 import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
@@ -91,6 +92,14 @@ object ClockPrefs {
      * automatic home clock is.
      */
     val automaticLocalClock: Pref<Boolean> = booleanPref("automatic_local_clock", true)
+
+    /**
+     * The first day of the week (#30), under Calendula's key name. Absent means
+     * [WeekStartPref.Auto], so an upgrade keeps the locale's week. Not a clock
+     * default either: no alarm overrides it.
+     */
+    val weekStart: Pref<WeekStartPref> =
+        nullableStringPref("week_start").map(decode = WeekStartPref::parse, encode = { it.storageValue })
 
     private fun Pref<Int>.clampedTo(range: IntRange): Pref<Int> =
         map(decode = { it.coerceIn(range) }, encode = { it.coerceIn(range) })
