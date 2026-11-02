@@ -82,6 +82,9 @@ internal class WorldClockSource @Inject constructor(
                 ticker.alignedTicks(WorldClockDefaults.tickFor(seconds))
                     .map { build(clocks, storedHome, localClock, seconds) }
             }
+            // Outside the tick: how home is drawn changes nothing it computes,
+            // so flipping it neither restarts the ticker nor waits for it.
+            .combine(settings.compactHomeClock) { loaded, compact -> loaded.copy(compactHome = compact) }
             .distinctUntilChanged()
 
     /**

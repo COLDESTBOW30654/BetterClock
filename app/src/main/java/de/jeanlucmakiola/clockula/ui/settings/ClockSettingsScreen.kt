@@ -14,8 +14,8 @@ import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 
 /**
- * The clock tab's settings: the home zone, whether the tab shows seconds and
- * the automatic local clock. Then the screen saver's: it is a clock face, and
+ * The clock tab's settings: the home zone, whether home is a face or a row,
+ * whether the tab shows seconds and the automatic local clock. Then the screen saver's: it is a clock face, and
  * the settings Android's own screen saver screen opens are the same rows.
  * The zone picker itself is ViewModel state, drawn by the hub.
  */
@@ -34,6 +34,18 @@ internal fun ClockSettingsScreen(
             summary = state.defaults.homeZoneId ?: stringResource(R.string.zone_picker_device_zone),
             position = Position.Top,
             onClick = viewModel::onOpenHomeZonePicker,
+        )
+        GroupedRow(
+            title = stringResource(R.string.settings_compact_home_clock),
+            summary = stringResource(R.string.settings_compact_home_clock_hint),
+            position = Position.Middle,
+            trailing = {
+                Switch(
+                    checked = state.compactHomeClock,
+                    onCheckedChange = viewModel::onCompactHomeClockChanged,
+                )
+            },
+            onClick = { viewModel.onCompactHomeClockChanged(!state.compactHomeClock) },
         )
         GroupedRow(
             title = stringResource(R.string.settings_world_clock_seconds),

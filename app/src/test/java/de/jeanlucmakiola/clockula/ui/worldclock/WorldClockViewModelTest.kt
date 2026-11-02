@@ -420,6 +420,21 @@ class WorldClockViewModelTest {
             assertThat(harness.ticker.requestedPeriods).isEmpty()
         }
 
+    /** #29: how home is drawn is not something the tab ticks for. */
+    @Test
+    fun `the compact home clock reaches the tab without restarting the ticker`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(worldClockHarness(tempDir))
+            advanceUntilIdle()
+            assertThat(harness.loaded().compactHome).isFalse()
+
+            harness.settings.setCompactHomeClock(true)
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().compactHome).isTrue()
+            assertThat(harness.ticker.requestedUnits).containsExactly(WorldClockDefaults.tickFor(showSeconds = false))
+        }
+
     /** #23: the tab wakes every second only while the user asked for seconds. */
     @Test
     fun `turning seconds on and off moves the cadence with it`(@TempDir tempDir: Path) =

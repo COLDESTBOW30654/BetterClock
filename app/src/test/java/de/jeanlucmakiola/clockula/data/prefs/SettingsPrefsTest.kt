@@ -106,6 +106,7 @@ class SettingsPrefsTest {
                 ),
                 timerPresets = listOf(5.minutes, 1.minutes, 5.minutes),
                 worldClockSeconds = false,
+                compactHomeClock = true,
                 quickTileDuration = 2.minutes,
                 screenSaver = ScreenSaverSettings(ScreenSaverStyle.ANALOG, nightMode = true),
             ),
@@ -122,6 +123,7 @@ class SettingsPrefsTest {
         assertThat(prefs.currentDefaults().timerVibrate).isFalse()
         assertThat(prefs.currentDefaults().timerVolumeRampSeconds).isEqualTo(60)
         assertThat(prefs.currentDefaults().automaticLocalClock).isFalse()
+        assertThat(prefs.compactHomeClock.first()).isTrue()
         assertThat(prefs.timerPresets.first()).containsExactly(1.minutes, 5.minutes).inOrder()
         assertThat(prefs.quickTileDuration.first()).isEqualTo(2.minutes)
         assertThat(prefs.screenSaver.first()).isEqualTo(ScreenSaverSettings(ScreenSaverStyle.ANALOG, nightMode = true))

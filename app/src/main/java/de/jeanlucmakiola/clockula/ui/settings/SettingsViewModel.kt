@@ -72,10 +72,18 @@ class SettingsViewModel @Inject internal constructor(
         settings.appearance,
         settings.defaults,
         selfCheckProblemCount,
-        settings.worldClockSeconds,
+        // Paired, since `combine` stops at five typed flows.
+        combine(settings.worldClockSeconds, settings.compactHomeClock, ::Pair),
         settings.ringOverOtherApps,
-    ) { appearance, defaults, problemCount, worldClockSeconds, ringOverOtherApps ->
-        SettingsUiState.Loaded(appearance, defaults, problemCount, worldClockSeconds, ringOverOtherApps)
+    ) { appearance, defaults, problemCount, (worldClockSeconds, compactHomeClock), ringOverOtherApps ->
+        SettingsUiState.Loaded(
+            appearance = appearance,
+            defaults = defaults,
+            selfCheckProblemCount = problemCount,
+            worldClockSeconds = worldClockSeconds,
+            compactHomeClock = compactHomeClock,
+            ringOverOtherApps = ringOverOtherApps,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_GRACE_MS), SettingsUiState.Loading)
 
     /**
@@ -253,6 +261,9 @@ class SettingsViewModel @Inject internal constructor(
 
     fun onWorldClockSecondsChanged(enabled: Boolean) =
         viewModelScope.launch { settings.setWorldClockSeconds(enabled) }
+
+    fun onCompactHomeClockChanged(enabled: Boolean) =
+        viewModelScope.launch { settings.setCompactHomeClock(enabled) }
 
     fun onRingOverOtherAppsChanged(enabled: Boolean) =
         viewModelScope.launch { settings.setRingOverOtherApps(enabled) }

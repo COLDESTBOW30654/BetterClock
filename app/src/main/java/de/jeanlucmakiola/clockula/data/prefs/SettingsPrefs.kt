@@ -128,6 +128,7 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
             prefs[ClockPrefs.volumeButtons] = backup.defaults.volumeButtons
             prefs[ClockPrefs.automaticLocalClock] = backup.defaults.automaticLocalClock
             prefs[ClockPrefs.worldClockSeconds] = backup.worldClockSeconds
+            prefs[ClockPrefs.compactHomeClock] = backup.compactHomeClock
             prefs[TimerPrefs.presets] = backup.timerPresets
             // Absent from a file written before bedtime existed: keep it.
             backup.bedtime?.let { prefs.putBedtime(it) }
@@ -190,6 +191,11 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
     val worldClockSeconds: Flow<Boolean> = store.flow(ClockPrefs.worldClockSeconds)
 
     suspend fun setWorldClockSeconds(enabled: Boolean) = store.set(ClockPrefs.worldClockSeconds, enabled)
+
+    /** Its own flow, as [worldClockSeconds] is (#29). */
+    val compactHomeClock: Flow<Boolean> = store.flow(ClockPrefs.compactHomeClock)
+
+    suspend fun setCompactHomeClock(enabled: Boolean) = store.set(ClockPrefs.compactHomeClock, enabled)
 
     // --- ring screen over other apps ---
 

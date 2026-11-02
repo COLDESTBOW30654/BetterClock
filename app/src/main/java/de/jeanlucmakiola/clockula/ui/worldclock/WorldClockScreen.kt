@@ -60,6 +60,10 @@ import java.time.LocalTime
  * digits cannot: day or night at home, at a glance. The caption is where the
  * ICU long zone name is shown, which is the one place it earns its length.
  *
+ * The compact home clock (#29) trades the face for a row like the cities',
+ * for whoever wants the tab dense and digital throughout. The automatic local
+ * clock then sits under that row exactly as it sits under the face.
+ *
  * `scrollable` stays true: `ReorderableColumn` is not lazy and cannot live
  * inside a `LazyColumn`, and a list capped at twenty-four rows is exactly the
  * shape it was written for (D12).
@@ -122,12 +126,23 @@ fun WorldClockScreen(
         },
     ) {
         if (loaded != null) {
-            HomeFace(
-                home = loaded.home,
-                showSeconds = loaded.showSeconds,
-                formatTime = formatTime,
-                formatSpokenTime = formatSpokenTime,
-            )
+            if (loaded.compactHome) {
+                HomeClockRow(
+                    home = loaded.home,
+                    formatTime = formatTime,
+                    formatSpokenTime = formatSpokenTime,
+                    timeStyle = rowTimeStyle,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+            } else {
+                HomeFace(
+                    home = loaded.home,
+                    showSeconds = loaded.showSeconds,
+                    formatTime = formatTime,
+                    formatSpokenTime = formatSpokenTime,
+                )
+            }
 
             // Above the saved cities and outside their column: it is not one
             // of them, and a drag must not be able to land between the two.

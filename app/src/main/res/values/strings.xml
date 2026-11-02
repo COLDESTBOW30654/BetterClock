@@ -357,9 +357,11 @@
     <string name="settings_timer_defaults_hint">How timers ring. A timer can still pick its own sound in its editor.</string>
     <string name="settings_timer_vibrate_off">Off. A timer set to Silent still vibrates</string>
     <string name="settings_section_clock">Clock</string>
-    <string name="settings_clock_subtitle">Home time zone, seconds, local clock and screen saver</string>
+    <string name="settings_clock_subtitle">Home time zone and clock, seconds, local clock and screen saver</string>
     <string name="settings_clock_hint">World clocks show how far each city is from your home time zone.</string>
     <string name="settings_home_zone">Home time zone</string>
+    <string name="settings_compact_home_clock">Compact home clock</string>
+    <string name="settings_compact_home_clock_hint">Show home as a row like the other cities, without the analog clock.</string>
     <string name="settings_world_clock_seconds">Display time with seconds</string>
     <string name="settings_world_clock_seconds_hint">The world clock shows seconds and a second hand. Uses a little more battery.</string>
     <string name="settings_automatic_local_clock">Automatic local clock</string>

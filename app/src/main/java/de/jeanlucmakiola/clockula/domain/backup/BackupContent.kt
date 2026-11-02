@@ -65,6 +65,8 @@ data class BackupSettings(
     val timerPresets: List<Duration>,
     /** The world clock's "Display time with seconds" (#23). */
     val worldClockSeconds: Boolean,
+    /** The world clock's "Compact home clock" (#29). */
+    val compactHomeClock: Boolean = false,
     val screenSaver: ScreenSaverSettings,
     /** What the quick-timer Quick Settings tile starts (#26). */
     val quickTileDuration: Duration = QuickTimerWidgetSettings.DEFAULT,

@@ -148,6 +148,7 @@ object BackupCodec {
         volumeButtons = defaults.volumeButtons.name,
         automaticLocalClock = defaults.automaticLocalClock,
         worldClockSeconds = worldClockSeconds,
+        compactHomeClock = compactHomeClock,
         timerPresets = timerPresets.map { it.inWholeMilliseconds },
         bedtime = bedtime?.toDto(),
         screenSaverStyle = screenSaver.style.name,
@@ -311,6 +312,7 @@ object BackupCodec {
             ),
             timerPresets = settingsDto.timerPresets?.map { it.milliseconds } ?: TimerPresets.BUILT_IN,
             worldClockSeconds = settingsDto.worldClockSeconds,
+            compactHomeClock = settingsDto.compactHomeClock,
             screenSaver = ScreenSaverSettings(
                 style = settingsDto.screenSaverStyle.toEnum(ScreenSaverStyle.DIGITAL),
                 nightMode = settingsDto.screenSaverNightMode,
