@@ -88,7 +88,7 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
 - Settings: theme, dynamic colour, language, and the defaults every new alarm
   and timer inherits.
 - A Black theme next to Light and Dark: dark with pure black backgrounds,
-  for AMOLED screens.
+  navigation bar included, for AMOLED screens.
 - Choose how long a ringing alarm or a finished timer keeps going before it
   stops on its own: 1, 5, 10, 15, 20 or 25 minutes, or Never, separately for
   alarms and timers. Ten minutes stays the default, and Never still stops

@@ -32,8 +32,8 @@ android {
         // versionCode is derived from versionName by scripts/version_info.sh
         // (1.0.0-beta.1 -> 1000001, 1.0.0 -> 1000099), and CI fails if the
         // committed one doesn't match. See docs/RELEASING.md.
-        versionCode = 1000006
-        versionName = "1.0.0-beta.6"
+        versionCode = 1000007
+        versionName = "1.0.0-beta.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
