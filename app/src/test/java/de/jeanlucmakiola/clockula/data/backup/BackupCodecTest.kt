@@ -212,6 +212,13 @@ class BackupCodecTest {
         assertThat((decoded as BackupResult.Success).content.settings.weekStart).isEqualTo(WeekStartPref.Auto)
     }
 
+    @Test
+    fun `a null week start follows the locale rather than rejecting the file`() {
+        val decoded = BackupCodec.decode(settingsOnly(""""week_start": null"""))
+
+        assertThat((decoded as BackupResult.Success).content.settings.weekStart).isEqualTo(WeekStartPref.Auto)
+    }
+
     private fun settingsOnly(settings: String): String =
         """{ "format": "clockula-backup", "version": 1, "exportedAt": 0, "settings": { $settings } }"""
 

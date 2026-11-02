@@ -63,6 +63,7 @@ import de.jeanlucmakiola.floret.crash.CrashReporter
 import de.jeanlucmakiola.floret.crash.openIssueTracker
 import de.jeanlucmakiola.floret.crash.submitCrashReport
 import de.jeanlucmakiola.floret.identity.predictiveBackExit
+import de.jeanlucmakiola.floret.identity.rememberReduceMotion
 
 /** The settings sub-screens reached from the hub's category rows. */
 private enum class SettingsSection { Appearance, Alarms, Timers, Clock }
@@ -182,9 +183,11 @@ fun SettingsScreen(
 @Composable
 private fun SlideInSection(visible: Boolean, content: @Composable () -> Unit) {
     val slideSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    // Reduced motion fades it in, as predictiveBackExit already fades it out.
+    val enter = if (rememberReduceMotion()) fadeIn() else slideInHorizontally(slideSpec) { it } + fadeIn()
     AnimatedVisibility(
         visible = visible,
-        enter = slideInHorizontally(slideSpec) { it } + fadeIn(),
+        enter = enter,
         exit = predictiveBackExit(),
     ) { content() }
 }

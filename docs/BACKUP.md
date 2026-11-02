@@ -221,7 +221,7 @@ alarm or timer inherits depends on it. The same goes for
 
 `week_start` is the first day of the week (#30): `AUTO`, which follows the
 locale, or a day name from `MONDAY` to `SUNDAY`. A file without it, or with a
-value this version does not know, restores `AUTO`.
+value this version does not know or `null`, restores `AUTO`.
 
 Every numeric/duration value is clamped on *apply* using the same ranges and encoding
 as the existing preference setters, never on parse.

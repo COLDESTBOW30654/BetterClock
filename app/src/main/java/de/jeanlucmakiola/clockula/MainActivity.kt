@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,7 +22,7 @@ import de.jeanlucmakiola.clockula.bedtime.BedtimeIntents
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.interop.InteropIntents
-import de.jeanlucmakiola.clockula.ui.alarms.LocalWeekStart
+import de.jeanlucmakiola.clockula.ui.common.LocalWeekStart
 import de.jeanlucmakiola.clockula.ui.crash.CrashReportActivity
 import de.jeanlucmakiola.clockula.ui.shell.ClockulaShell
 import de.jeanlucmakiola.clockula.ui.shell.ShellNavigation
@@ -100,9 +101,13 @@ class MainActivity : ComponentActivity() {
                 .collectAsStateWithLifecycle(initialValue = Appearance())
             val darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())
             // Read here once rather than by each screen that lays out a week:
-            // the alarm list, the alarm editor and bedtime all do (#30).
+            // the alarm list, the alarm editor and bedtime all do (#30). The
+            // last value is saved with the activity, so a rotation or a theme
+            // change doesn't draw one frame in the locale's order first.
+            var lastWeekStart by rememberSaveable { mutableStateOf(WeekStartPref.AUTO) }
             val weekStart by settingsPrefs.weekStart
-                .collectAsStateWithLifecycle(initialValue = WeekStartPref.Auto)
+                .collectAsStateWithLifecycle(initialValue = WeekStartPref.parse(lastWeekStart))
+            LaunchedEffect(weekStart) { lastWeekStart = weekStart.storageValue }
 
             // The system bars follow the *resolved* theme, not the device night
             // flag: with the device dark and ThemeMode.LIGHT stored, deriving the

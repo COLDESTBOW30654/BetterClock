@@ -16,12 +16,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ProvidableCompositionLocal
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -40,17 +36,15 @@ import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.RepeatDaysSummary
 import de.jeanlucmakiola.clockula.domain.RepeatSummary
-import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.format.NextFireLabel
-import de.jeanlucmakiola.clockula.domain.resolveFirstDay
 import de.jeanlucmakiola.clockula.ui.common.SwipeToDelete
 import de.jeanlucmakiola.clockula.ui.common.rememberAlarmTimeFormatter
+import de.jeanlucmakiola.clockula.ui.common.rememberLocale
+import de.jeanlucmakiola.clockula.ui.common.rememberWeekStart
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
-import java.time.DayOfWeek
 import java.time.format.TextStyle
-import java.util.Locale
 
 /**
  * A standalone alarm card. The time and switch share the first line, leaving
@@ -269,27 +263,4 @@ internal fun repeatSummaryText(repeatDays: RepeatDays): String {
             it.getDisplayName(TextStyle.SHORT, locale)
         }
     }
-}
-
-/**
- * The stored "Week starts on" choice (#30), provided once by `MainActivity` for
- * every screen that lays out a week. Auto outside it, as in a preview.
- */
-internal val LocalWeekStart: ProvidableCompositionLocal<WeekStartPref> =
-    compositionLocalOf { WeekStartPref.Auto }
-
-/** The chosen first day of week, or the locale's own, re-read with the configuration. */
-@Composable
-internal fun rememberWeekStart(): DayOfWeek {
-    val locale = rememberLocale()
-    val weekStart = LocalWeekStart.current
-    return remember(locale, weekStart) { weekStart.resolveFirstDay(locale) }
-}
-
-@Composable
-private fun rememberLocale(): Locale {
-    // Keyed on the configuration, so a language change re-reads both the
-    // locale's day names and where its week begins.
-    val configuration = LocalConfiguration.current
-    return remember(configuration) { Locale.getDefault() }
 }

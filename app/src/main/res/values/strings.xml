@@ -370,6 +370,7 @@
     <string name="settings_week_start">Week starts on</string>
     <string name="settings_week_start_auto">Automatic</string>
     <string name="settings_week_start_auto_summary">Currently %1$s</string>
+    <string name="settings_week_start_auto_row">Automatic (%1$s)</string>
     <string name="settings_week_start_hint">The day every week begins on, in alarms and bedtime.</string>
     <string name="screen_saver_title">Screen saver</string>
     <string name="screen_saver_style">Clock style</string>

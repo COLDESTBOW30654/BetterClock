@@ -8,20 +8,19 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.RepeatDaysOrder
+import de.jeanlucmakiola.clockula.ui.common.rememberLocale
+import de.jeanlucmakiola.clockula.ui.common.rememberWeekStart
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
 import java.time.DayOfWeek
 import java.time.format.TextStyle
-import java.util.Locale
 
 /**
  * Seven equal toggle buttons in one row — the Expressive round↔squircle morph
@@ -39,8 +38,7 @@ internal fun RepeatDaySelector(
     modifier: Modifier = Modifier,
     position: Position = Position.Alone,
 ) {
-    val configuration = LocalConfiguration.current
-    val locale = remember(configuration) { Locale.getDefault() }
+    val locale = rememberLocale()
     val days = RepeatDaysOrder.startingAt(rememberWeekStart())
 
     GroupedSurface(

@@ -101,7 +101,7 @@ internal fun ClockSettingsScreen(
         Spacer(Modifier.height(24.dp))
         GroupedRow(
             title = stringResource(R.string.settings_week_start),
-            summary = weekStartText(state.weekStart),
+            summary = weekStartSummary(state.weekStart),
             position = Position.Alone,
             onClick = { showWeekStart = true },
         )
