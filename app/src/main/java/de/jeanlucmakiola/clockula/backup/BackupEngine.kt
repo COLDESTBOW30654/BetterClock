@@ -116,6 +116,7 @@ class BackupEngine @Inject constructor(
         defaults = settings.currentDefaults(),
         timerPresets = settings.timerPresets.first(),
         worldClockSeconds = settings.worldClockSeconds.first(),
+        compactHomeClock = settings.compactHomeClock.first(),
         screenSaver = settings.screenSaver.first(),
         quickTileDuration = settings.quickTileDuration.first(),
         weekStart = settings.weekStart.first(),

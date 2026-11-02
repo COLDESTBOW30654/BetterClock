@@ -47,6 +47,7 @@ class BackupEngineTest {
         source.settings.setHomeZoneId("America/New_York")
         source.settings.setWorldClockSeconds(true)
         source.settings.setWeekStart(WeekStartPref.Day(DayOfWeek.MONDAY))
+        source.settings.setCompactHomeClock(true)
 
         val exported = source.backupEngine.export()
 
@@ -74,6 +75,7 @@ class BackupEngineTest {
         assertThat(target.settings.currentDefaults().homeZoneId).isEqualTo("America/New_York")
         assertThat(target.settings.worldClockSeconds.first()).isTrue()
         assertThat(target.settings.weekStart.first()).isEqualTo(WeekStartPref.Day(DayOfWeek.MONDAY))
+        assertThat(target.settings.compactHomeClock.first()).isTrue()
     }
 
     @Test

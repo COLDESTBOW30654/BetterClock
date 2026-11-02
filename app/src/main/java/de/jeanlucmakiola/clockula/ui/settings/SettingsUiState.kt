@@ -17,6 +17,8 @@ internal sealed interface SettingsUiState {
         val selfCheckProblemCount: Int? = null,
         /** The world clock's "Display time with seconds" (#23); not a clock default. */
         val worldClockSeconds: Boolean,
+        /** The world clock's "Compact home clock" (#29); not a clock default either. */
+        val compactHomeClock: Boolean,
         /** The stored choice; the screen pairs it with the overlay permission. */
         val ringOverOtherApps: Boolean,
         /** "Week starts on" (#30); not a clock default either. */

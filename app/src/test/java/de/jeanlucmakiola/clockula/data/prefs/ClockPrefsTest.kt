@@ -116,6 +116,25 @@ class ClockPrefsTest {
     }
 
     @Test
+    fun `the compact home clock round-trips without touching the clock defaults`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+        assertThat(prefs.compactHomeClock.first()).isFalse()
+
+        prefs.defaults.test {
+            assertThat(awaitItem()).isEqualTo(ClockDefaults())
+
+            prefs.setCompactHomeClock(true)
+            // A barrier on this same flow, as for show-seconds above.
+            prefs.setSnoozeMinutes(7)
+
+            assertThat(awaitItem()).isEqualTo(ClockDefaults(snoozeMinutes = 7))
+            expectNoEvents()
+            cancel()
+        }
+        assertThat(prefs.compactHomeClock.first()).isTrue()
+    }
+
+    @Test
     fun `snooze minutes clamp on write`(@TempDir tempDir: Path) = runTest {
         val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
 

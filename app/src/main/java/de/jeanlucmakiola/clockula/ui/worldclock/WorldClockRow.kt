@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -227,16 +229,70 @@ internal fun LocalClockRow(
 ) {
     // "Local time · 7 hours ahead": the label is what tells it apart from a
     // saved city, so it leads the summary rather than hiding in a glyph.
-    val summary = stringResource(R.string.world_clock_summary, stringResource(R.string.world_clock_local), summaryFor(row))
-    val time = row.time?.let(formatTime)
     // `LocalClock` only offers a zone the device lists, so the time is there;
-    // the fallback keeps TalkBack from reading an empty slot if that changes.
-    // Spoken to the minute, as a saved row is.
-    val spokenTime = row.time?.let(formatSpokenTime)
+    // the pinned row's fallback keeps TalkBack from reading an empty slot if
+    // that changes.
+    PinnedClockRow(
+        icon = Icons.Rounded.NearMe,
+        name = row.name,
+        summary = stringResource(R.string.world_clock_summary, stringResource(R.string.world_clock_local), summaryFor(row)),
+        time = row.time,
+        formatTime = formatTime,
+        formatSpokenTime = formatSpokenTime,
+        timeStyle = timeStyle,
+        modifier = modifier,
+    )
+}
+
+/**
+ * Home as a row, for the compact home clock (#29): drawn as the local row is,
+ * with a home glyph, and with home's long zone name in the summary where the
+ * face would caption it. Home is not stored in the list either, so it has
+ * nothing to move or remove.
+ */
+@Composable
+internal fun HomeClockRow(
+    home: HomeFaceState,
+    formatTime: (LocalTime) -> String,
+    formatSpokenTime: (LocalTime) -> String,
+    timeStyle: RowTimeStyle,
+    modifier: Modifier = Modifier,
+) {
+    val homeLabel = stringResource(R.string.world_clock_home)
+    PinnedClockRow(
+        icon = Icons.Rounded.Home,
+        name = home.city,
+        summary = home.zoneName?.let { stringResource(R.string.world_clock_summary, homeLabel, it) } ?: homeLabel,
+        time = home.time,
+        formatTime = formatTime,
+        formatSpokenTime = formatSpokenTime,
+        timeStyle = timeStyle,
+        modifier = modifier,
+    )
+}
+
+/**
+ * A row outside the reorderable column: a glyph where the drag handle would
+ * be, no actions, and a summary allowed two lines — a label is prepended to
+ * it, and on a phone the day ("Tomorrow") or the zone name is what an
+ * ellipsis would otherwise eat. Spoken to the minute, as a saved row is.
+ */
+@Composable
+private fun PinnedClockRow(
+    icon: ImageVector,
+    name: String,
+    summary: String,
+    time: LocalTime?,
+    formatTime: (LocalTime) -> String,
+    formatSpokenTime: (LocalTime) -> String,
+    timeStyle: RowTimeStyle,
+    modifier: Modifier = Modifier,
+) {
+    val spokenTime = time?.let(formatSpokenTime)
     val description = if (spokenTime != null) {
-        stringResource(R.string.world_clock_row_description, row.name, spokenTime, summary)
+        stringResource(R.string.world_clock_row_description, name, spokenTime, summary)
     } else {
-        stringResource(R.string.world_clock_row_description_unknown, row.name, summary)
+        stringResource(R.string.world_clock_row_description_unknown, name, summary)
     }
 
     GroupedSurface(
@@ -253,19 +309,17 @@ internal fun LocalClockRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.NearMe,
+                imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp),
             )
-            // Two lines, not one: "Local time · " is prepended, and on a phone
-            // the day ("Tomorrow") is what an ellipsis would otherwise eat.
-            RowText(name = row.name, summary = summary, time = time, timeStyle = timeStyle, summaryMaxLines = 2)
+            RowText(name = name, summary = summary, time = time?.let(formatTime), timeStyle = timeStyle, summaryMaxLines = 2)
         }
     }
 }
 
-/** The name over the summary, then the time: what a saved row and the local row share. */
+/** The name over the summary, then the time: what a saved row and a pinned row share. */
 @Composable
 private fun RowScope.RowText(
     name: String,

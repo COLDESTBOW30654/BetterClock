@@ -251,6 +251,19 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `the compact home clock switch writes through`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val viewModel = collecting(newViewModel(tempDir))
+            advanceUntilIdle()
+            assertThat((viewModel.state.value as SettingsUiState.Loaded).compactHomeClock).isFalse()
+
+            viewModel.onCompactHomeClockChanged(true)
+            advanceUntilIdle()
+
+            assertThat((viewModel.state.value as SettingsUiState.Loaded).compactHomeClock).isTrue()
+        }
+
+    @Test
     fun `choosing a default alarm ringtone writes through and closes the picker`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val viewModel = collecting(newViewModel(tempDir))

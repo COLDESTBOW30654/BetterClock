@@ -81,6 +81,7 @@ class BackupCodecTest {
             ),
             timerPresets = listOf(1.minutes, 2.minutes, 10.minutes),
             worldClockSeconds = true,
+            compactHomeClock = true,
             quickTileDuration = 3.minutes,
             screenSaver = ScreenSaverSettings(style = ScreenSaverStyle.ANALOG, nightMode = true),
             weekStart = WeekStartPref.Day(DayOfWeek.SATURDAY),
@@ -498,6 +499,17 @@ class BackupCodecTest {
     @Test
     fun `show-seconds is written under its preference key`() {
         assertThat(BackupCodec.encode(sampleContent())).contains("\"world_clock_show_seconds\": true")
+    }
+
+    @Test
+    fun `a file from before the compact home clock keeps it off`() {
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        assertThat(settings.compactHomeClock).isFalse()
+    }
+
+    @Test
+    fun `the compact home clock is written under its preference key`() {
+        assertThat(BackupCodec.encode(sampleContent())).contains("\"world_clock_compact_home\": true")
     }
 
     @Test

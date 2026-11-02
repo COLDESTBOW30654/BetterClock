@@ -59,6 +59,8 @@ internal sealed interface WorldClockUiState {
          * `WorldClocks.MAX`.
          */
         val local: WorldClockRowState? = null,
+        /** Home drawn as a row like the cities' rather than the analog face (#29). */
+        val compactHome: Boolean = false,
     ) : WorldClockUiState
 }
 

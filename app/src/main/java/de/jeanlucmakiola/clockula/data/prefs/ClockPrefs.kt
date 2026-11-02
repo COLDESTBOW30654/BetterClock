@@ -76,6 +76,13 @@ object ClockPrefs {
     val worldClockSeconds: Pref<Boolean> = booleanPref("world_clock_show_seconds", false)
 
     /**
+     * The world clock tab's home as a row like the cities' rather than the
+     * analog face (#29). Off by default. Not part of `ClockDefaults`, for the
+     * same reason as [worldClockSeconds].
+     */
+    val compactHomeClock: Pref<Boolean> = booleanPref("world_clock_compact_home", false)
+
+    /**
      * Whether a ringing alarm or timer opens its screen over another app
      * rather than as a heads-up. Off by default, and only in effect while the
      * "display over other apps" permission is granted. Stored only once that

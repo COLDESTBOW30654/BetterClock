@@ -130,6 +130,7 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
             prefs[ClockPrefs.automaticLocalClock] = backup.defaults.automaticLocalClock
             prefs[ClockPrefs.worldClockSeconds] = backup.worldClockSeconds
             prefs[ClockPrefs.weekStart] = backup.weekStart
+            prefs[ClockPrefs.compactHomeClock] = backup.compactHomeClock
             prefs[TimerPrefs.presets] = backup.timerPresets
             // Absent from a file written before bedtime existed: keep it.
             backup.bedtime?.let { prefs.putBedtime(it) }
@@ -199,6 +200,13 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
     val weekStart: Flow<WeekStartPref> = store.flow(ClockPrefs.weekStart)
 
     suspend fun setWeekStart(pref: WeekStartPref) = store.set(ClockPrefs.weekStart, pref)
+
+    // --- compact home clock (#29) ---
+
+    /** Its own flow, as [worldClockSeconds] is (#29). */
+    val compactHomeClock: Flow<Boolean> = store.flow(ClockPrefs.compactHomeClock)
+
+    suspend fun setCompactHomeClock(enabled: Boolean) = store.set(ClockPrefs.compactHomeClock, enabled)
 
     // --- ring screen over other apps ---
 

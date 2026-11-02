@@ -98,6 +98,8 @@ data class SettingsDto(
     @SerialName("automatic_local_clock") val automaticLocalClock: Boolean = true,
     /** Absent in files from before it existed, which keeps the default: off. */
     @SerialName("world_clock_show_seconds") val worldClockSeconds: Boolean = false,
+    /** Absent in files from before #29, which keeps the default: off. */
+    @SerialName("world_clock_compact_home") val compactHomeClock: Boolean = false,
     /**
      * Absent is not empty: an empty list is a user who removed every preset,
      * while a file without the field (an older or hand-written one) keeps the
