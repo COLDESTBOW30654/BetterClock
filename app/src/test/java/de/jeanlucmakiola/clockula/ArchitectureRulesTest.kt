@@ -221,7 +221,7 @@ class ArchitectureRulesTest {
      */
     @Test
     fun `MediaPlayer lives only in the ring path and the ringtone catalog`() {
-        val offenders = kotlinSources.containing("MediaPlayer").filterNot { path ->
+        val offenders = kotlinSources.containing("MediaPlayer", "TonePlayer").filterNot { path ->
             path.contains("/ring/") || path.contains("de/jeanlucmakiola/clockula/data/ringtones/")
         }
 
@@ -249,7 +249,6 @@ class ArchitectureRulesTest {
             // so the needle list has to name it too.
             "PowerManager",
             "WakeLock",
-            "RingWakeLock",
         )
 
         assertThat(offenders).isEmpty()

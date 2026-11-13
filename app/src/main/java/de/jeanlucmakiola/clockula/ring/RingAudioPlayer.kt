@@ -44,8 +44,10 @@ class RingAudioPlayer(private val context: Context) {
 
     /**
      * Which ring is live. [start] and [stop] both move it on, so work a ring
-     * left in flight — a `prepare`, a music app that answers late — sees it is
-     * no longer wanted and releases what it opened rather than starting it.
+     * left in flight — a music app that answers late — sees it is no longer
+     * wanted and releases what it opened rather than starting it. A `prepare`
+     * in flight is [TonePlayer]'s, guarded by its own counter, which [stop]
+     * moves on too.
      */
     private var generation: Int = 0
 
