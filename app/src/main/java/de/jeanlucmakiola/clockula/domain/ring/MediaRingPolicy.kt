@@ -85,7 +85,7 @@ object MediaRingPolicy {
         return ceil(fraction * musicMax).toInt().coerceIn(1, musicMax)
     }
 
-    /** The index for a ramp [level] (`RingAudio.MIN_VOLUME`..1) on the way to [target]. */
+    /** The index for a ramp [level] (`VolumeRamp.MIN_LEVEL`..1) on the way to [target]. */
     fun mediaVolumeIndex(level: Float, target: Int): Int {
         if (target <= 0) return 0
         return (level.coerceIn(0f, 1f) * target).roundToInt().coerceIn(1, target)

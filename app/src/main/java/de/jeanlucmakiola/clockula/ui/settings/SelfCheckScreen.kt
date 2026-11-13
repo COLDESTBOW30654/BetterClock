@@ -33,6 +33,7 @@ import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.components.positionOf
+import de.jeanlucmakiola.floret.ring.fullScreenIntentSettingsIntent
 
 /**
  * The "why might my alarm not ring?" screen (`docs/PLAN.md` §4): one row per
@@ -145,8 +146,8 @@ private fun launchFix(context: Context, fix: SelfCheckFix) {
             Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                 .putExtra(Settings.EXTRA_CHANNEL_ID, RingNotifications.RING_CHANNEL_ID)
-        SelfCheckFix.OpenFullScreenIntentSettings ->
-            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))
+        // Null below Android 14, where the permission cannot be revoked.
+        SelfCheckFix.OpenFullScreenIntentSettings -> context.fullScreenIntentSettingsIntent() ?: return
         SelfCheckFix.OpenBatteryOptimizationSettings ->
             Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         SelfCheckFix.OpenAppDetailsSettings ->

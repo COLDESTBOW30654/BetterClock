@@ -219,6 +219,7 @@ dependencies {
     implementation("de.jeanlucmakiola.floret:identity")
     implementation("de.jeanlucmakiola.floret:components")
     implementation("de.jeanlucmakiola.floret:glance")
+    implementation("de.jeanlucmakiola.floret:ring")
 
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)

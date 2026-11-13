@@ -1,7 +1,6 @@
 package de.jeanlucmakiola.clockula.ui.ring
 
 import android.os.Bundle
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -19,6 +18,7 @@ import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.isDark
+import de.jeanlucmakiola.floret.ring.showOverLockScreen
 import javax.inject.Inject
 
 /**
@@ -43,9 +43,7 @@ class TimerRingActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // As AlarmRingActivity: shown over the lock screen, display on, and
         // kept on for this window's life only.
-        setShowWhenLocked(true)
-        setTurnScreenOn(true)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        showOverLockScreen()
 
         setContent {
             // The app's own appearance, Black theme included: an alarm in a

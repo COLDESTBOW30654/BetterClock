@@ -2,7 +2,6 @@ package de.jeanlucmakiola.clockula.ui.ring
 
 import android.os.Bundle
 import android.view.KeyEvent
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -21,6 +20,7 @@ import de.jeanlucmakiola.clockula.domain.alarm.VolumeKeyEffect
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.isDark
+import de.jeanlucmakiola.floret.ring.showOverLockScreen
 import javax.inject.Inject
 
 /**
@@ -48,6 +48,8 @@ class AlarmRingActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // An alarm the user has to unlock to silence is not an alarm. Keeping
+        // the screen on is scoped to this window, so it cannot outlive the ring.
         showOverLockScreen()
 
         setContent {
@@ -117,21 +119,6 @@ class AlarmRingActivity : ComponentActivity() {
         if (!claimedKeys.remove(keyCode)) return super.onKeyUp(keyCode, event)
         if (!event.isCanceled) viewModel.onVolumeKey()
         return true
-    }
-
-    /**
-     * Shown over the lock screen with the display turned on: an alarm the user
-     * has to unlock to silence is not an alarm. `minSdk` is 29, so the
-     * pre-API-27 window flags are not needed.
-     *
-     * `FLAG_KEEP_SCREEN_ON` is the "wake lock for the ring duration only" that
-     * docs/PLAN.md §4 asks for — scoped to this window's life, so unlike a
-     * `PowerManager.WakeLock` it cannot be leaked past the alarm.
-     */
-    private fun showOverLockScreen() {
-        setShowWhenLocked(true)
-        setTurnScreenOn(true)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     private companion object {

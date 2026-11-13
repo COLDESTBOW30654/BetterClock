@@ -4,9 +4,9 @@ import android.content.Context
 import android.content.Intent
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.alarm.receiver.HiltBroadcastReceiver
-import de.jeanlucmakiola.clockula.ring.HandoffWakeLock
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.floret.di.ApplicationScope
+import de.jeanlucmakiola.floret.ring.RingWakeLock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -29,7 +29,7 @@ class TimerExpiryReceiver : HiltBroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
 
-        HandoffWakeLock.acquire(context, "clockula:timer-expiry")
+        RingWakeLock.handOff(context, "clockula:timer-expiry")
         val pendingResult = goAsync()
         scope.launch {
             try {

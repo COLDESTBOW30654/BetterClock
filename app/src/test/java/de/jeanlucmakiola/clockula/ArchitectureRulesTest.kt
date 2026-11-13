@@ -214,7 +214,8 @@ class ArchitectureRulesTest {
 
     /**
      * M6 D31: "reuses M3's audio path" made mechanical. One `MediaPlayer`
-     * wrapper for both ring paths and one for the picker's preview; a third
+     * wrapper for both ring paths (floret-kit's `TonePlayer`, behind
+     * `ring/RingAudioPlayer`) and one for the picker's preview; a third
      * audio path cannot be added without the build failing. The `/ring/` match
      * covers the wrapper both before and after D8's package move.
      */
@@ -241,12 +242,14 @@ class ArchitectureRulesTest {
             "MediaPlayer",
             "RingAudioPlayer",
             "RingVibrator",
+            "TonePlayer",
             "Vibrator",
             "AudioManager",
             // D3's "no wake lock, ever" is half of the promise this rule makes,
             // so the needle list has to name it too.
             "PowerManager",
             "WakeLock",
+            "RingWakeLock",
         )
 
         assertThat(offenders).isEmpty()
