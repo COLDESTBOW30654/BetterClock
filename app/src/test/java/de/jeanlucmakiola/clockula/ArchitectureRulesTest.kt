@@ -221,8 +221,18 @@ class ArchitectureRulesTest {
      */
     @Test
     fun `MediaPlayer lives only in the ring path and the ringtone catalog`() {
-        val offenders = kotlinSources.containing("MediaPlayer", "TonePlayer").filterNot { path ->
+        val offenders = kotlinSources.containing("MediaPlayer").filterNot { path ->
             path.contains("/ring/") || path.contains("de/jeanlucmakiola/clockula/data/ringtones/")
+        }
+
+        assertThat(offenders).isEmpty()
+    }
+
+    /** floret-kit's `TonePlayer` is that wrapper now, so only `RingAudioPlayer` may hold one. */
+    @Test
+    fun `TonePlayer lives only behind RingAudioPlayer`() {
+        val offenders = kotlinSources.containing("TonePlayer").filterNot {
+            it.endsWith("de/jeanlucmakiola/clockula/ring/RingAudioPlayer.kt")
         }
 
         assertThat(offenders).isEmpty()
