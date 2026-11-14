@@ -6,7 +6,8 @@ import androidx.documentfile.provider.DocumentFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import de.jeanlucmakiola.clockula.backup.BACKUP_FILE_NAME
 import de.jeanlucmakiola.clockula.backup.BackupFiles
-import de.jeanlucmakiola.clockula.data.backup.MAX_BACKUP_BYTES
+import de.jeanlucmakiola.clockula.backup.BackupTooLargeException
+import de.jeanlucmakiola.floret.android.DocumentTooLargeException
 import de.jeanlucmakiola.floret.android.readDocumentBytes
 import de.jeanlucmakiola.floret.android.writeDocumentBytes
 import de.jeanlucmakiola.floret.di.IoDispatcher
@@ -32,14 +33,15 @@ class SafBackupFiles @Inject constructor(
     override suspend fun write(treeUri: String, content: String): Result<Unit> = withContext(io) {
         runCatching {
             val bytes = content.toByteArray(Charsets.UTF_8)
-            if (bytes.size > MAX_BACKUP_BYTES) throw IOException("backup exceeds the 8 MiB limit")
+            if (bytes.size > MAX_BACKUP_BYTES) throw BackupTooLargeException()
             val tree = DocumentFile.fromTreeUri(context, treeUri.toUri())
                 ?: error("could not open the chosen folder")
             val temporary = tree.createFile("application/json", "$BACKUP_FILE_NAME.${UUID.randomUUID()}.tmp")
                 ?: throw IOException("could not create a temporary backup")
             var keepTemporary = false
             try {
-                context.contentResolver.writeDocumentBytes(temporary.uri, bytes)
+                // Just created and empty: plain "w", as before, works on every provider.
+                context.contentResolver.writeDocumentBytes(temporary.uri, bytes, truncate = false)
                 val existing = tree.findFile(BACKUP_FILE_NAME)
                 if (existing != null && !existing.delete()) throw IOException("could not remove the previous backup")
                 // Some SAF providers cannot rename. Once the old file has been
@@ -57,7 +59,16 @@ class SafBackupFiles @Inject constructor(
 
     override suspend fun read(documentUri: String): Result<String> = withContext(io) {
         runCatching {
-            context.contentResolver.readDocumentBytes(documentUri.toUri(), MAX_BACKUP_BYTES).toString(Charsets.UTF_8)
+            val bytes = try {
+                context.contentResolver.readDocumentBytes(documentUri.toUri(), MAX_BACKUP_BYTES)
+            } catch (e: DocumentTooLargeException) {
+                throw BackupTooLargeException()
+            }
+            bytes.toString(Charsets.UTF_8)
         }
+    }
+
+    private companion object {
+        const val MAX_BACKUP_BYTES = 8 * 1024 * 1024
     }
 }

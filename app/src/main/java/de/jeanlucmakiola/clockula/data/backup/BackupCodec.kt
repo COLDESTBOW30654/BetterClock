@@ -53,7 +53,6 @@ object BackupCodec {
         name = BACKUP_FORMAT,
         version = BACKUP_VERSION,
         minVersion = BACKUP_MIN_VERSION,
-        maxChars = MAX_BACKUP_CHARS,
     )
     private const val MAX_ALARMS = 10_000
     private const val MAX_TIMERS = 10_000

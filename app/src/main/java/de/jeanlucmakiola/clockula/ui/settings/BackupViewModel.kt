@@ -5,8 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.jeanlucmakiola.clockula.backup.BackupEngine
 import de.jeanlucmakiola.clockula.backup.BackupFiles
+import de.jeanlucmakiola.clockula.backup.BackupTooLargeException
 import de.jeanlucmakiola.clockula.data.backup.BackupCodec
-import de.jeanlucmakiola.floret.android.DocumentTooLargeException
 import de.jeanlucmakiola.floret.backup.BackupProblem
 import de.jeanlucmakiola.floret.backup.BackupResult
 import kotlinx.coroutines.channels.Channel
@@ -75,7 +75,7 @@ class BackupViewModel @Inject internal constructor(
                 } else {
                     val failure = result.exceptionOrNull()
                     if (failure is CancellationException) throw failure
-                    val problem = if (failure is DocumentTooLargeException) BackupProblem.TOO_LARGE else BackupProblem.UNREADABLE
+                    val problem = if (failure is BackupTooLargeException) BackupProblem.TOO_LARGE else BackupProblem.UNREADABLE
                     BackupEvent.ImportFailed(problem)
                 }
                 _events.trySend(event)
