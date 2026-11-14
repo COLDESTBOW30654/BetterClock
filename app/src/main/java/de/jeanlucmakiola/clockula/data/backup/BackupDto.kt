@@ -12,12 +12,15 @@ const val BACKUP_VERSION: Int = 2
 /** The oldest version this build still reads. v1 is v2 without the alarm dates. */
 const val BACKUP_MIN_VERSION: Int = 1
 
-/** The wire shape of `clockula-backup-v1.json`. See `docs/BACKUP.md`. */
+/** The longest backup Clockula reads or writes: 8 MiB. */
+const val MAX_BACKUP_CHARS: Int = 8 * 1024 * 1024
+
+/**
+ * The sections of `clockula-backup-v1.json`, next to floret's envelope
+ * (`format`, `version`, `exportedAt`). See `docs/BACKUP.md`.
+ */
 @Serializable
-data class BackupDocument(
-    val format: String,
-    val version: Int,
-    @SerialName("exportedAt") val exportedAtMillis: Long,
+data class BackupBody(
     val alarms: List<AlarmDto> = emptyList(),
     val timers: List<TimerDto> = emptyList(),
     val worldClocks: List<WorldClockDto> = emptyList(),

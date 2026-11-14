@@ -6,10 +6,12 @@ import androidx.documentfile.provider.DocumentFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import de.jeanlucmakiola.clockula.backup.BACKUP_FILE_NAME
 import de.jeanlucmakiola.clockula.backup.BackupFiles
+import de.jeanlucmakiola.clockula.data.backup.MAX_BACKUP_CHARS
+import de.jeanlucmakiola.floret.android.readDocumentBytes
+import de.jeanlucmakiola.floret.android.writeDocumentBytes
 import de.jeanlucmakiola.floret.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
@@ -37,9 +39,7 @@ class SafBackupFiles @Inject constructor(
                 ?: throw IOException("could not create a temporary backup")
             var keepTemporary = false
             try {
-                val stream = context.contentResolver.openOutputStream(temporary.uri)
-                    ?: throw IOException("could not open an output stream for ${temporary.uri}")
-                stream.use { it.write(bytes) }
+                context.contentResolver.writeDocumentBytes(temporary.uri, bytes)
                 val existing = tree.findFile(BACKUP_FILE_NAME)
                 if (existing != null && !existing.delete()) throw IOException("could not remove the previous backup")
                 // Some SAF providers cannot rename. Once the old file has been
@@ -57,25 +57,11 @@ class SafBackupFiles @Inject constructor(
 
     override suspend fun read(documentUri: String): Result<String> = withContext(io) {
         runCatching {
-            val stream = context.contentResolver.openInputStream(documentUri.toUri())
-                ?: throw IOException("could not open an input stream for $documentUri")
-            stream.use { input ->
-                val output = ByteArrayOutputStream()
-                val buffer = ByteArray(8192)
-                var total = 0
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    total += count
-                    if (total > MAX_BACKUP_BYTES) throw IOException("backup exceeds the 8 MiB limit")
-                    output.write(buffer, 0, count)
-                }
-                output.toString(Charsets.UTF_8.name())
-            }
+            context.contentResolver.readDocumentBytes(documentUri.toUri(), MAX_BACKUP_BYTES).toString(Charsets.UTF_8)
         }
     }
 
     private companion object {
-        const val MAX_BACKUP_BYTES = 8 * 1024 * 1024
+        const val MAX_BACKUP_BYTES = MAX_BACKUP_CHARS
     }
 }

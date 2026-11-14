@@ -1,6 +1,6 @@
 package de.jeanlucmakiola.clockula.ui.settings
 
-import de.jeanlucmakiola.clockula.data.backup.BackupProblem
+import de.jeanlucmakiola.floret.backup.BackupProblem
 
 /**
  * A one-off result the screen shows as a snackbar and then forgets. A failure

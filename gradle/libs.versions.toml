@@ -35,7 +35,7 @@ room = "2.8.3"
 # package directly, so it is declared at the version that already resolves.
 graphicsShapes = "1.0.1"
 # M10 backup: a pure-Kotlin JSON codec so BackupCodecTest runs on the JVM.
-kotlinxSerialization = "1.11.0"
+kotlinxSerialization = "1.13.0"
 # M10 widgets.
 glance = "1.2.0"
 
