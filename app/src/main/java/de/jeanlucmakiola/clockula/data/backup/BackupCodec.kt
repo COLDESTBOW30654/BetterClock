@@ -29,6 +29,7 @@ import de.jeanlucmakiola.floret.backup.invalidBackup
 import de.jeanlucmakiola.floret.backup.readBackup
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import de.jeanlucmakiola.floret.prefs.toEnum
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -49,10 +50,11 @@ object BackupCodec {
      * mark). The file is still stream-decoded into [BackupFile] in one pass,
      * which skips unknown content without holding it.
      */
-    private val format = BackupFormat(
+    private val envelope = BackupFormat(
         name = BACKUP_FORMAT,
         version = BACKUP_VERSION,
         minVersion = BACKUP_MIN_VERSION,
+        maxChars = BACKUP_MAX_BYTES,
     )
     private const val MAX_ALARMS = 10_000
     private const val MAX_TIMERS = 10_000
@@ -69,17 +71,18 @@ object BackupCodec {
         json.encodeToString(BackupFile.serializer(), content.toFile())
 
     fun decode(input: String): BackupResult<BackupContent> {
-        val text = when (val prepared = format.prepare(input)) {
+        val text = when (val prepared = envelope.prepare(input)) {
             is BackupResult.Failure -> return prepared
             is BackupResult.Success -> prepared.value
         }
         val file = try {
             json.decodeFromString(BackupFile.serializer(), text)
+        } catch (e: SerializationException) {
+            return BackupResult.Failure(BackupProblem.NOT_A_BACKUP, "not a valid backup file: ${e.message}")
         } catch (e: IllegalArgumentException) {
-            // SerializationException is one too.
             return BackupResult.Failure(BackupProblem.NOT_A_BACKUP, "not a valid backup file: ${e.message}")
         }
-        format.checkEnvelope(file.format, file.version)?.let { return it }
+        envelope.checkEnvelope(file.format, file.version)?.let { return it }
         return readBackup { file.toContent() }
     }
 

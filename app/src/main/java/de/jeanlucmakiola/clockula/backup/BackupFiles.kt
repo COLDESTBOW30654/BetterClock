@@ -1,10 +1,13 @@
 package de.jeanlucmakiola.clockula.backup
 
+import de.jeanlucmakiola.clockula.data.backup.BACKUP_MAX_BYTES
+
 /** The fixed filename a backup is written to inside the user-chosen folder (`docs/PLAN.md` §7). */
 const val BACKUP_FILE_NAME: String = "clockula-backup-v1.json"
 
-/** The picked document is larger than a backup can be. */
-class BackupTooLargeException : java.io.IOException("backup exceeds the 8 MiB limit")
+/** A backup to read or write is over [BACKUP_MAX_BYTES]. */
+class BackupTooLargeException(cause: Throwable? = null) :
+    java.io.IOException("backup exceeds $BACKUP_MAX_BYTES bytes", cause)
 
 /**
  * The on-device side of export/import: writing/reading the JSON text through

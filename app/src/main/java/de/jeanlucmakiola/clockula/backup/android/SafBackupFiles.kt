@@ -7,6 +7,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import de.jeanlucmakiola.clockula.backup.BACKUP_FILE_NAME
 import de.jeanlucmakiola.clockula.backup.BackupFiles
 import de.jeanlucmakiola.clockula.backup.BackupTooLargeException
+import de.jeanlucmakiola.clockula.data.backup.BACKUP_MAX_BYTES
 import de.jeanlucmakiola.floret.android.DocumentTooLargeException
 import de.jeanlucmakiola.floret.android.readDocumentBytes
 import de.jeanlucmakiola.floret.android.writeDocumentBytes
@@ -33,7 +34,7 @@ class SafBackupFiles @Inject constructor(
     override suspend fun write(treeUri: String, content: String): Result<Unit> = withContext(io) {
         runCatching {
             val bytes = content.toByteArray(Charsets.UTF_8)
-            if (bytes.size > MAX_BACKUP_BYTES) throw BackupTooLargeException()
+            if (bytes.size > BACKUP_MAX_BYTES) throw BackupTooLargeException()
             val tree = DocumentFile.fromTreeUri(context, treeUri.toUri())
                 ?: error("could not open the chosen folder")
             val temporary = tree.createFile("application/json", "$BACKUP_FILE_NAME.${UUID.randomUUID()}.tmp")
@@ -60,15 +61,11 @@ class SafBackupFiles @Inject constructor(
     override suspend fun read(documentUri: String): Result<String> = withContext(io) {
         runCatching {
             val bytes = try {
-                context.contentResolver.readDocumentBytes(documentUri.toUri(), MAX_BACKUP_BYTES)
+                context.contentResolver.readDocumentBytes(documentUri.toUri(), BACKUP_MAX_BYTES)
             } catch (e: DocumentTooLargeException) {
-                throw BackupTooLargeException()
+                throw BackupTooLargeException(e)
             }
             bytes.toString(Charsets.UTF_8)
         }
-    }
-
-    private companion object {
-        const val MAX_BACKUP_BYTES = 8 * 1024 * 1024
     }
 }
