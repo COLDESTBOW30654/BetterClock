@@ -60,8 +60,18 @@ class BackupFixtureTest {
     }
 
     @Test
+    fun `the file still has floret's envelope`() {
+        val format = de.jeanlucmakiola.floret.backup.BackupFormat(BACKUP_FORMAT, BACKUP_VERSION, BACKUP_MIN_VERSION)
+
+        val document = format.decode(fixture("clockula-backup-v2.json")) as BackupResult.Success
+
+        assertThat(document.value.exportedAtMillis).isEqualTo(1_700_000_000_000L)
+        assertThat(document.value.body.keys).containsExactly("alarms", "timers", "worldClocks", "settings")
+    }
+
+    @Test
     fun `a backup re-saved with a byte-order mark still restores`() {
-        val decoded = BackupCodec.decode("﻿" + fixture("clockula-backup-v1.json"))
+        val decoded = BackupCodec.decode("\uFEFF" + fixture("clockula-backup-v1.json"))
 
         assertThat(decoded).isInstanceOf(BackupResult.Success::class.java)
     }

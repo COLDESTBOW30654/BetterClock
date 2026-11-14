@@ -22,17 +22,14 @@ import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.clockula.domain.widget.parseQuickTimerDuration
-import de.jeanlucmakiola.floret.prefs.ThemeMode
-import de.jeanlucmakiola.floret.prefs.toEnum
-import kotlinx.serialization.SerializationException
-import de.jeanlucmakiola.floret.backup.BackupDocument
 import de.jeanlucmakiola.floret.backup.BackupFormat
 import de.jeanlucmakiola.floret.backup.BackupProblem
 import de.jeanlucmakiola.floret.backup.BackupResult
 import de.jeanlucmakiola.floret.backup.invalidBackup
 import de.jeanlucmakiola.floret.backup.readBackup
+import de.jeanlucmakiola.floret.prefs.ThemeMode
+import de.jeanlucmakiola.floret.prefs.toEnum
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import kotlin.time.Duration.Companion.milliseconds
@@ -47,7 +44,11 @@ import kotlin.time.Instant
  */
 object BackupCodec {
 
-    /** The envelope (`format`, `version`, `exportedAt`) is floret's; the sections are [BackupBody]. */
+    /**
+     * floret's envelope rules (format name, version range, size, byte-order
+     * mark). The file is still stream-decoded into [BackupFile] in one pass,
+     * which skips unknown content without holding it.
+     */
     private val format = BackupFormat(
         name = BACKUP_FORMAT,
         version = BACKUP_VERSION,
@@ -65,32 +66,30 @@ object BackupCodec {
         prettyPrint = true
     }
 
-    fun encode(content: BackupContent): String = format.encode(
-        BackupDocument(
-            version = BACKUP_VERSION,
-            exportedAtMillis = content.exportedAt.toEpochMilliseconds(),
-            body = json.encodeToJsonElement(BackupBody.serializer(), content.toBody()).jsonObject,
-        ),
-    )
+    fun encode(content: BackupContent): String =
+        json.encodeToString(BackupFile.serializer(), content.toFile())
 
-    fun decode(text: String): BackupResult<BackupContent> {
-        val document = when (val decoded = format.decode(text)) {
-            is BackupResult.Failure -> return decoded
-            is BackupResult.Success -> decoded.value
+    fun decode(input: String): BackupResult<BackupContent> {
+        val text = when (val prepared = format.prepare(input)) {
+            is BackupResult.Failure -> return prepared
+            is BackupResult.Success -> prepared.value
         }
-        val body = try {
-            json.decodeFromJsonElement(BackupBody.serializer(), document.body)
-        } catch (e: SerializationException) {
-            return BackupResult.Failure(BackupProblem.NOT_A_BACKUP, "not a valid backup file: ${e.message}")
+        val file = try {
+            json.decodeFromString(BackupFile.serializer(), text)
         } catch (e: IllegalArgumentException) {
+            // SerializationException is one too.
             return BackupResult.Failure(BackupProblem.NOT_A_BACKUP, "not a valid backup file: ${e.message}")
         }
-        return body.toContent(document.exportedAtMillis)
+        format.checkEnvelope(file.format, file.version)?.let { return it }
+        return readBackup { file.toContent() }
     }
 
     // --- encode ---
 
-    private fun BackupContent.toBody(): BackupBody = BackupBody(
+    private fun BackupContent.toFile(): BackupFile = BackupFile(
+        format = BACKUP_FORMAT,
+        version = BACKUP_VERSION,
+        exportedAtMillis = exportedAt.toEpochMilliseconds(),
         alarms = alarms.map { it.toDto() },
         timers = timers.map { it.toDto() },
         worldClocks = worldClocks.map { it.toDto() },
@@ -194,18 +193,10 @@ object BackupCodec {
 
     // --- decode + validate ---
 
-    /** Rejects the file as [BackupProblem.TOO_LARGE]; the [invalidBackup] counterpart. */
-    private class TooLargeException(val reason: String) : Exception(reason)
+    private fun tooLarge(reason: String): Nothing = invalidBackup(reason, BackupProblem.TOO_LARGE)
 
-    private fun tooLarge(reason: String): Nothing = throw TooLargeException(reason)
-
-    private fun BackupBody.toContent(exportedAtMillis: Long): BackupResult<BackupContent> = try {
-        readBackup { parse(exportedAtMillis) }
-    } catch (e: TooLargeException) {
-        BackupResult.Failure(BackupProblem.TOO_LARGE, e.reason)
-    }
-
-    private fun BackupBody.parse(exportedAtMillis: Long): BackupContent {
+    /** Strict about known fields: [invalidBackup] rejects the whole file. */
+    private fun BackupFile.toContent(): BackupContent {
         if (alarms.size > MAX_ALARMS || timers.size > MAX_TIMERS || worldClocks.size > MAX_WORLD_CLOCKS) {
             tooLarge("backup contains too many records")
         }

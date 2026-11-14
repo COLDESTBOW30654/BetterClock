@@ -4,9 +4,10 @@
 own data, written to (and read from) a user-chosen folder via SAF
 (`docs/PLAN.md` §7). This file is the schema's source of truth; the codec
 (`data/backup/BackupDto.kt`, `BackupCodec.kt`) implements exactly what is
-written here. The envelope (`format`, `version`, `exportedAt`) and the
-version and size rules are floret-kit's `core-backup` `BackupFormat`, shared
-with Calendula's settings backup; the sections are Clockula's own.
+written here. The envelope keys (`format`, `version`, `exportedAt`) and the
+format, version and size rules are floret-kit `core-backup`'s `BackupFormat`,
+shared with Calendula's settings backup; the file is still decoded in one
+streaming pass into Clockula's own classes.
 
 ## Top level
 
@@ -32,8 +33,6 @@ with Calendula's settings backup; the sections are Clockula's own.
   tomorrow's, or a paused one back on. The file name stays
   `clockula-backup-v1.json` so an existing backup folder keeps working.
 - `exportedAt`: epoch milliseconds, informational only (not re-imported).
-  A file without `version` or `exportedAt`, or with either not a plain
-  number, is rejected as damaged.
 - A leading byte-order mark (an editor re-saving the file) is ignored.
 
 ## Parsing rules

@@ -234,7 +234,19 @@ class BackupCodecTest {
     @Test
     fun `wrong format rejects the whole file`() {
         val decoded = BackupCodec.decode(minimalDocument(format = "something-else"))
-        assertThat(decoded).isInstanceOf(BackupResult.Failure::class.java)
+        assertThat((decoded as BackupResult.Failure).problem).isEqualTo(BackupProblem.NOT_A_BACKUP)
+    }
+
+    @Test
+    fun `a quoted version and a foreign appVersion still import, as before the floret envelope`() {
+        val json = minimalDocument(extraTopLevel = "\"appVersion\": 3,").replace("\"version\": 1", "\"version\": \"1\"")
+        assertThat(BackupCodec.decode(json)).isInstanceOf(BackupResult.Success::class.java)
+    }
+
+    @Test
+    fun `a file without an export time is not a backup`() {
+        val json = minimalDocument().replace("\"exportedAt\": 0,", "")
+        assertThat((BackupCodec.decode(json) as BackupResult.Failure).problem).isEqualTo(BackupProblem.NOT_A_BACKUP)
     }
 
     @Test
@@ -347,7 +359,7 @@ class BackupCodecTest {
               "settings": {}
             }
         """.trimIndent()
-        assertThat(BackupCodec.decode(json)).isInstanceOf(BackupResult.Failure::class.java)
+        assertThat((BackupCodec.decode(json) as BackupResult.Failure).problem).isEqualTo(BackupProblem.INVALID_DATA)
     }
 
     @Test
@@ -576,7 +588,7 @@ class BackupCodecTest {
     @Test
     fun `oversized document is rejected before parsing`() {
         val result = BackupCodec.decode(" ".repeat(8 * 1024 * 1024 + 1))
-        assertThat(result).isInstanceOf(BackupResult.Failure::class.java)
+        assertThat((result as BackupResult.Failure).problem).isEqualTo(BackupProblem.TOO_LARGE)
     }
 
     @Test
@@ -585,7 +597,7 @@ class BackupCodecTest {
             "\"alarms\": []",
             "\"alarms\": [{\"hour\":7,\"minute\":0,\"label\":\"${"x".repeat(64 * 1024 + 1)}\"}]",
         )
-        assertThat(BackupCodec.decode(json)).isInstanceOf(BackupResult.Failure::class.java)
+        assertThat((BackupCodec.decode(json) as BackupResult.Failure).problem).isEqualTo(BackupProblem.TOO_LARGE)
     }
 
     private fun minimalDocument(

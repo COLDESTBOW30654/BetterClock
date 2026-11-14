@@ -6,7 +6,7 @@ import androidx.documentfile.provider.DocumentFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import de.jeanlucmakiola.clockula.backup.BACKUP_FILE_NAME
 import de.jeanlucmakiola.clockula.backup.BackupFiles
-import de.jeanlucmakiola.clockula.data.backup.MAX_BACKUP_CHARS
+import de.jeanlucmakiola.clockula.data.backup.MAX_BACKUP_BYTES
 import de.jeanlucmakiola.floret.android.readDocumentBytes
 import de.jeanlucmakiola.floret.android.writeDocumentBytes
 import de.jeanlucmakiola.floret.di.IoDispatcher
@@ -59,9 +59,5 @@ class SafBackupFiles @Inject constructor(
         runCatching {
             context.contentResolver.readDocumentBytes(documentUri.toUri(), MAX_BACKUP_BYTES).toString(Charsets.UTF_8)
         }
-    }
-
-    private companion object {
-        const val MAX_BACKUP_BYTES = MAX_BACKUP_CHARS
     }
 }
