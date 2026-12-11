@@ -539,6 +539,21 @@ class AlarmEditorViewModelTest {
         }
 
     @Test
+    fun `confirming a switched-off alarm's unchanged time leaves it off`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarm(id = 1L, hour = 7, enabled = false)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onTimePicked(7, 0)
+            advanceUntilIdle()
+
+            assertThat(harness.alarmDao.stored.single().enabled).isFalse()
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
+        }
+
+    @Test
     fun `an alarm switched off by another path is not announced as set`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val harness = alarmEngineHarness(tempDir, now = fiveToday)
