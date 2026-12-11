@@ -13,7 +13,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,9 +37,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.worldclock.WorldClocks
+import de.jeanlucmakiola.clockula.ui.common.ActionShapes
 import de.jeanlucmakiola.clockula.ui.common.rememberLocalTimeFormatter
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
 import de.jeanlucmakiola.clockula.ui.shell.ShellOverflowMenu
+import de.jeanlucmakiola.floret.components.ActionButton
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
@@ -100,12 +101,12 @@ fun WorldClockScreen(
         title = stringResource(R.string.tab_world_clock),
         modifier = modifier,
         actions = {
-            IconButton(onClick = viewModel::onOpenHomePicker) {
-                Icon(
-                    imageVector = Icons.Rounded.Home,
-                    contentDescription = stringResource(R.string.world_clock_home_action),
-                )
-            }
+            ActionButton(
+                icon = Icons.Rounded.Home,
+                contentDescription = stringResource(R.string.world_clock_home_action),
+                onClick = viewModel::onOpenHomePicker,
+                shape = ActionShapes.Home,
+            )
             ShellOverflowMenu(onOpenSettings = onOpenSettings)
         },
         floatingActionButton = {
