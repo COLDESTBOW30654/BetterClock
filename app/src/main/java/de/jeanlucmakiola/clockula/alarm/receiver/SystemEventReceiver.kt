@@ -80,6 +80,11 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
                         engine.onBootCompleted()
                         timerEngine.onBootCompleted()
                         stopwatchEngine.onBootCompleted()
+                        // A clock or zone change before the first unlock told
+                        // only the alarm engine (see [onLocked]); the rest of
+                        // its pass is caught up here. Idempotent: with no
+                        // change it writes nothing and redraws what boot would.
+                        clockChangedBeyondAlarms(context)
                     }
 
                     Intent.ACTION_MY_PACKAGE_REPLACED -> {
@@ -99,28 +104,7 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
                     Intent.ACTION_TIMEZONE_CHANGED,
                     -> {
                         engine.onSystemTimeOrZoneChanged()
-                        // **Not** to reschedule anything: the expiry slot is on
-                        // the elapsed-realtime base, so a clock change cannot
-                        // move it. What does move is `endsAtWallClock` — the
-                        // notification's chronometer base and the reboot
-                        // fallback, and the one wall-clock value in the timer
-                        // path — so it is re-anchored from the monotonic one
-                        // before the resync (M6 D4, D19).
-                        timerEngine.onSystemTimeOrZoneChanged()
-                        // The stopwatch writes nothing at all here: its reading
-                        // is monotonic, so it cannot move. The call exists so
-                        // the notification re-posts with a freshly derived
-                        // chronometer base (M7 D4, D17).
-                        stopwatchEngine.onSystemTimeChanged()
-                        // The analog faces' date is drawn for the old day or
-                        // zone, and the midnight redraw armed for the old one.
-                        AnalogClockWidget().updateAll(context)
-                        NextAlarmWidget().updateAll(context)
-                        MidnightRefresh.schedule(context)
-                        // Both tiles show a wall-clock time in the zone they
-                        // were drawn in, and the instant behind it need not
-                        // have changed, so no write may reach `WidgetSync`.
-                        requestAllTileUpdates(context)
+                        clockChangedBeyondAlarms(context)
                     }
                 }
             } finally {
@@ -134,10 +118,34 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
         }
     }
 
+    /** Everything a clock or zone change asks of all but the alarm engine. */
+    private suspend fun clockChangedBeyondAlarms(context: Context) {
+        // **Not** to reschedule anything: the expiry slot is on the
+        // elapsed-realtime base, so a clock change cannot move it. What does
+        // move is `endsAtWallClock` — the notification's chronometer base and
+        // the reboot fallback, and the one wall-clock value in the timer path
+        // — so it is re-anchored from the monotonic one before the resync
+        // (M6 D4, D19).
+        timerEngine.onSystemTimeOrZoneChanged()
+        // The stopwatch writes nothing at all here: its reading is monotonic,
+        // so it cannot move. The call exists so the notification re-posts with
+        // a freshly derived chronometer base (M7 D4, D17).
+        stopwatchEngine.onSystemTimeChanged()
+        // The analog faces' date is drawn for the old day or zone, and the
+        // midnight redraw armed for the old one.
+        AnalogClockWidget().updateAll(context)
+        NextAlarmWidget().updateAll(context)
+        MidnightRefresh.schedule(context)
+        // Both tiles show a wall-clock time in the zone they were drawn in,
+        // and the instant behind it need not have changed, so no write may
+        // reach `WidgetSync`.
+        requestAllTileUpdates(context)
+    }
+
     /**
-     * Before first unlock: the alarms only. A clock change's timer re-anchor
-     * is lost here — a timer cannot outlive a reboot's anchors anyway, and the
-     * unlock's pass resyncs what is left.
+     * Before first unlock: the alarms only. The timers', stopwatch's, widgets'
+     * and tiles' part of a clock change waits for `BOOT_COMPLETED`, which
+     * replays it after the unlock.
      */
     private suspend fun onLocked(action: String) {
         when (action) {

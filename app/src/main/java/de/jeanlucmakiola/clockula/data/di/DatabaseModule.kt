@@ -14,6 +14,7 @@ import de.jeanlucmakiola.clockula.data.db.ClockulaDatabase
 import de.jeanlucmakiola.clockula.data.db.Migrations
 import de.jeanlucmakiola.clockula.data.stopwatch.LapDao
 import de.jeanlucmakiola.clockula.data.storage.DeviceStorage
+import de.jeanlucmakiola.clockula.data.storage.Store
 import de.jeanlucmakiola.clockula.data.timers.TimerDao
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockDao
 import javax.inject.Singleton
@@ -24,7 +25,8 @@ import javax.inject.Singleton
  * would quietly drop a user's alarms instead of failing loudly in review.
  *
  * In device-protected storage, so the alarms can be read before first unlock
- * (#37); `DeviceStorage` has moved an older install's file there by now.
+ * (#37); `DeviceStorage` has moved any credential-encrypted copy there by now,
+ * or kept the database where it was for this process if that move failed.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -34,7 +36,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): ClockulaDatabase =
         Room.databaseBuilder(
-            DeviceStorage.context(context),
+            DeviceStorage.storeContext(context, Store.DATABASE),
             ClockulaDatabase::class.java,
             DeviceStorage.databasePath(context),
         )

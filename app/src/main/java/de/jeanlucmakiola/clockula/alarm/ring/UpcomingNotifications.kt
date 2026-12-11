@@ -13,6 +13,7 @@ import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
 import de.jeanlucmakiola.clockula.alarm.receiver.AlarmActionReceiver
 import de.jeanlucmakiola.clockula.data.storage.DeviceStorage
+import de.jeanlucmakiola.clockula.data.storage.Store
 import de.jeanlucmakiola.clockula.domain.alarm.UpcomingNotice
 
 /**
@@ -122,7 +123,8 @@ object UpcomingNotifications {
 
     /** Device-protected, like the rest of storage: the record is written before first unlock too (#37). */
     private fun prefs(context: Context) =
-        DeviceStorage.context(context).getSharedPreferences(RECORD_FILE, Context.MODE_PRIVATE)
+        DeviceStorage.storeContext(context, Store.UPCOMING_RECORD)
+            .getSharedPreferences(RECORD_FILE, Context.MODE_PRIVATE)
 
     /** The alarms list, the same door the status-bar alarm icon opens. */
     private fun showAlarmsPendingIntent(context: Context): PendingIntent = PendingIntent.getActivity(

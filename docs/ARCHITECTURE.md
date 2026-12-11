@@ -1035,10 +1035,15 @@ delivered regardless, so nothing else can fake a fire.
 record live in device-protected storage (`DeviceStorage`), so an alarm rings
 between a reboot and the first unlock. Before that unlock only the alarm
 engine runs: the timer and stopwatch services, bedtime and the widgets are not
-direct-boot aware and catch up at `BOOT_COMPLETED` / `ACTION_USER_UNLOCKED`.
-Installs from before #37 kept their storage credential-encrypted;
-`DeviceStorage.prepare` moves it across once, the first time the app runs
-unlocked, before anything opens it. A ringtone on media storage may not be
+direct-boot aware and catch up at `BOOT_COMPLETED` / `ACTION_USER_UNLOCKED`;
+`BOOT_COMPLETED` also replays their part of a clock change that arrived
+while locked. A credential-encrypted copy of a store is only ever the live
+one (an install from before #37, a restore of an older backup, a move that
+failed), so on every unlocked start `DeviceStorage.prepare` moves any such
+copy across, replacing the device-protected one, before anything opens it.
+A store whose move fails stays credential-encrypted for that process and is
+retried next start; until every store has moved, a start before the first
+unlock waits for it. A ringtone on media storage may not be
 readable before the first unlock; the fallback chain (§11) then ends, as
 always, in forced vibration.
 
