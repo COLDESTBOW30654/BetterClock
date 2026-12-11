@@ -14,7 +14,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
+import de.jeanlucmakiola.floret.prefs.Appearance
+import javax.inject.Inject
 
 /**
  * The window an expired timer gets, opened by the timer notification's
@@ -30,6 +33,10 @@ class TimerRingActivity : ComponentActivity() {
 
     private val viewModel: TimerRingViewModel by viewModels()
 
+    /** Device-protected like the rest of storage, so it reads before the first unlock too. */
+    @Inject
+    lateinit var settingsPrefs: SettingsPrefs
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // As AlarmRingActivity: shown over the lock screen, display on, and
@@ -39,7 +46,10 @@ class TimerRingActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         setContent {
-            ClockulaTheme {
+            // Only the motion choice: the ring keeps its own colours. Until the
+            // first read the defaults stand in, so the ring is never held up.
+            val appearance by settingsPrefs.appearance.collectAsStateWithLifecycle(initialValue = Appearance())
+            ClockulaTheme(reduceMotion = appearance.reduceMotion) {
                 BackHandler(enabled = true) { /* A timer is not stopped by leaving. */ }
 
                 val state by viewModel.state.collectAsStateWithLifecycle()

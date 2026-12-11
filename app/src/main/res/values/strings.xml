@@ -338,6 +338,16 @@
     <string name="settings_app_icon_hint">The icon your launcher shows. After switching, the icon may move to a new spot on your home screen.</string>
     <string name="settings_app_icon_bloom">Bloom</string>
     <string name="settings_app_icon_plain">Plain</string>
+    <string name="settings_density">Density</string>
+    <string name="settings_density_comfortable">Comfortable</string>
+    <string name="settings_density_compact">Compact</string>
+    <string name="settings_density_hint">Compact uses shorter rows, so more fits on the screen.</string>
+    <string name="settings_buttons">Buttons</string>
+    <string name="settings_buttons_icons">Icons only</string>
+    <string name="settings_buttons_shapes">Expressive shapes</string>
+    <string name="settings_motion">Motion</string>
+    <string name="settings_reduce_motion">Reduce motion</string>
+    <string name="settings_reduce_motion_hint">Screens fade instead of sliding, and the ring screen\'s pulse and the world clock\'s dial stay still. The system “Remove animations” setting does the same.</string>
     <string name="settings_app_name">App name</string>
     <string name="settings_app_name_hint">The name your launcher shows under the icon. After switching, the icon may move to a new spot on your home screen.</string>
     <string name="settings_language">Language</string>

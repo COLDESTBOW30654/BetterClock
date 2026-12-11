@@ -31,13 +31,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.data.appicon.LauncherIcon
 import de.jeanlucmakiola.clockula.data.appicon.LauncherName
+import de.jeanlucmakiola.clockula.ui.common.ActionShapes
+import de.jeanlucmakiola.floret.components.ActionStylePreview
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
+import de.jeanlucmakiola.floret.components.ConnectedChoiceRow
 import de.jeanlucmakiola.floret.components.FullScreenPicker
+import de.jeanlucmakiola.floret.components.GroupedHint
 import de.jeanlucmakiola.floret.components.GroupedRow
+import de.jeanlucmakiola.floret.components.GroupedSectionHeader
+import de.jeanlucmakiola.floret.components.GroupedSwitchRow
 import de.jeanlucmakiola.floret.components.LauncherNameChooser
 import de.jeanlucmakiola.floret.components.OptionPicker
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.components.PreviewOptionRow
+import de.jeanlucmakiola.floret.prefs.ActionStyle
+import de.jeanlucmakiola.floret.prefs.LayoutDensity
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 
 /** How the app looks: the theme, wallpaper colours and the launcher icon and name. */
@@ -86,6 +94,39 @@ internal fun AppearanceScreen(
             } else {
                 null
             },
+        )
+
+        Spacer(Modifier.height(8.dp))
+        GroupedSectionHeader(stringResource(R.string.settings_density))
+        ConnectedChoiceRow(
+            options = LayoutDensity.entries,
+            selected = state.appearance.density,
+            label = { densityLabel(it) },
+            onSelect = viewModel::onDensitySelected,
+        )
+        GroupedHint(
+            text = stringResource(R.string.settings_density_hint),
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        Spacer(Modifier.height(8.dp))
+        GroupedSectionHeader(stringResource(R.string.settings_buttons))
+        PreviewOptionRow(
+            options = ActionStyle.entries,
+            selected = state.appearance.actionStyle,
+            label = { actionStyleLabel(it) },
+            onSelect = viewModel::onActionStyleSelected,
+            preview = { ActionStylePreview(ActionShapes.Preview, shaped = it == ActionStyle.SHAPES) },
+        )
+
+        Spacer(Modifier.height(8.dp))
+        GroupedSectionHeader(stringResource(R.string.settings_motion))
+        GroupedSwitchRow(
+            title = stringResource(R.string.settings_reduce_motion),
+            summary = stringResource(R.string.settings_reduce_motion_hint),
+            checked = state.appearance.reduceMotion,
+            onCheckedChange = viewModel::onReduceMotionChanged,
+            position = Position.Alone,
         )
 
         // A launcher concern rather than in-app styling, so its own group.
@@ -183,6 +224,22 @@ private fun launcherIconLabel(icon: LauncherIcon): String = stringResource(
     when (icon) {
         LauncherIcon.BLOOM -> R.string.settings_app_icon_bloom
         LauncherIcon.PLAIN -> R.string.settings_app_icon_plain
+    },
+)
+
+@Composable
+private fun densityLabel(density: LayoutDensity): String = stringResource(
+    when (density) {
+        LayoutDensity.COMFORTABLE -> R.string.settings_density_comfortable
+        LayoutDensity.COMPACT -> R.string.settings_density_compact
+    },
+)
+
+@Composable
+private fun actionStyleLabel(style: ActionStyle): String = stringResource(
+    when (style) {
+        ActionStyle.ICONS -> R.string.settings_buttons_icons
+        ActionStyle.SHAPES -> R.string.settings_buttons_shapes
     },
 )
 

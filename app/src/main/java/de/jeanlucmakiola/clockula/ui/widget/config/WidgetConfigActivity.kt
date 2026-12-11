@@ -96,8 +96,8 @@ abstract class WidgetConfigActivity : ComponentActivity() {
         val appearance by settingsPrefs.appearance.collectAsState(initial = Appearance())
         val darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())
         ClockulaTheme(
+            appearance = appearance,
             darkTheme = darkTheme,
-            dynamicColor = appearance.dynamicColor,
             pureBlack = appearance.themeMode.isPureBlack,
         ) {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}

@@ -15,8 +15,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.domain.alarm.VolumeKeyEffect
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
+import de.jeanlucmakiola.floret.prefs.Appearance
+import javax.inject.Inject
 
 /**
  * The window a firing alarm gets: over the lock screen, with the display turned
@@ -37,12 +40,19 @@ class AlarmRingActivity : ComponentActivity() {
 
     private val viewModel: AlarmRingViewModel by viewModels()
 
+    /** Device-protected like the rest of storage, so it reads before the first unlock too. */
+    @Inject
+    lateinit var settingsPrefs: SettingsPrefs
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showOverLockScreen()
 
         setContent {
-            ClockulaTheme {
+            // Only the motion choice: the ring keeps its own colours. Until the
+            // first read the defaults stand in, so the ring is never held up.
+            val appearance by settingsPrefs.appearance.collectAsStateWithLifecycle(initialValue = Appearance())
+            ClockulaTheme(reduceMotion = appearance.reduceMotion) {
                 // Installed for *every* state below, Loading included, and
                 // deliberately without predictive back: there is nothing behind
                 // this window to preview.

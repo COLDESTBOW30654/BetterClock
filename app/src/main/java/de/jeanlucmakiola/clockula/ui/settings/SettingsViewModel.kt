@@ -27,6 +27,8 @@ import de.jeanlucmakiola.clockula.ui.worldclock.WorldClockSource
 import de.jeanlucmakiola.clockula.ui.worldclock.ZonePickerMode
 import de.jeanlucmakiola.clockula.ui.worldclock.ZonePickerUiState
 import de.jeanlucmakiola.floret.di.IoDispatcher
+import de.jeanlucmakiola.floret.prefs.ActionStyle
+import de.jeanlucmakiola.floret.prefs.LayoutDensity
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -143,6 +145,12 @@ class SettingsViewModel @Inject internal constructor(
     fun onThemeModeSelected(mode: ThemeMode) = viewModelScope.launch { settings.setThemeMode(mode) }
 
     fun onDynamicColorChanged(enabled: Boolean) = viewModelScope.launch { settings.setDynamicColor(enabled) }
+
+    fun onDensitySelected(density: LayoutDensity) = viewModelScope.launch { settings.setDensity(density) }
+
+    fun onActionStyleSelected(style: ActionStyle) = viewModelScope.launch { settings.setActionStyle(style) }
+
+    fun onReduceMotionChanged(enabled: Boolean) = viewModelScope.launch { settings.setReduceMotion(enabled) }
 
     /** The card highlights at once, then settles on what the component state reports. */
     internal fun onLauncherIconSelected(icon: LauncherIcon) = setLauncherEntry { it.copy(icon = icon) }

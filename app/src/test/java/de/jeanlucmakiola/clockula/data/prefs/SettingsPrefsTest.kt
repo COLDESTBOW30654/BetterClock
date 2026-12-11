@@ -19,7 +19,9 @@ import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
+import de.jeanlucmakiola.floret.prefs.ActionStyle
 import de.jeanlucmakiola.floret.prefs.Appearance
+import de.jeanlucmakiola.floret.prefs.LayoutDensity
 import de.jeanlucmakiola.floret.prefs.PrefStore
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import kotlinx.coroutines.CoroutineScope
@@ -112,10 +114,16 @@ class SettingsPrefsTest {
                 quickTileDuration = 2.minutes,
                 screenSaver = ScreenSaverSettings(ScreenSaverStyle.ANALOG, nightMode = true),
                 weekStart = WeekStartPref.Day(DayOfWeek.MONDAY),
+                density = LayoutDensity.COMPACT,
+                actionStyle = ActionStyle.SHAPES,
+                reduceMotion = true,
             ),
         )
 
         assertThat(prefs.themeMode.first()).isEqualTo(ThemeMode.DARK)
+        val appearance = prefs.appearance.first()
+        assertThat(Triple(appearance.density, appearance.actionStyle, appearance.reduceMotion))
+            .isEqualTo(Triple(LayoutDensity.COMPACT, ActionStyle.SHAPES, true))
         assertThat(prefs.dynamicColor.first()).isFalse()
         assertThat(prefs.currentDefaults().snoozeMinutes).isEqualTo(60)
         assertThat(prefs.currentDefaults().volumeRampSeconds).isEqualTo(60)

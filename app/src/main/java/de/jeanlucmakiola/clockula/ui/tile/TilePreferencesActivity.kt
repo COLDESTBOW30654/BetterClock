@@ -80,8 +80,8 @@ class TilePreferencesActivity : ComponentActivity() {
             val duration by settingsPrefs.quickTileDuration.collectAsState(initial = null)
             val darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())
             ClockulaTheme(
+                appearance = appearance,
                 darkTheme = darkTheme,
-                dynamicColor = appearance.dynamicColor,
                 pureBlack = appearance.themeMode.isPureBlack,
             ) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}

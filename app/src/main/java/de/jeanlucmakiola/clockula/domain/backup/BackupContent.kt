@@ -9,6 +9,8 @@ import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
 import de.jeanlucmakiola.clockula.domain.widget.QuickTimerWidgetSettings
+import de.jeanlucmakiola.floret.prefs.ActionStyle
+import de.jeanlucmakiola.floret.prefs.LayoutDensity
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import java.time.LocalDate
 import kotlin.time.Duration
@@ -75,4 +77,8 @@ data class BackupSettings(
     val weekStart: WeekStartPref = WeekStartPref.Auto,
     /** Null for a file written before bedtime existed: restoring it keeps the current schedule. */
     val bedtime: BedtimeSettings? = null,
+    /** The family's shared Density, Buttons and Reduce motion choices (floret core-prefs). */
+    val density: LayoutDensity = LayoutDensity.COMFORTABLE,
+    val actionStyle: ActionStyle = ActionStyle.ICONS,
+    val reduceMotion: Boolean = false,
 )

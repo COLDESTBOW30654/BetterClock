@@ -121,6 +121,10 @@ data class SettingsDto(
     @SerialName("quick_tile_duration_millis") val quickTileDurationMillis: Long? = null,
     /** Absent (a file from before #30), null or unrecognised follows the locale, the default. */
     @SerialName("week_start") val weekStart: String? = null,
+    /** The shared appearance choices; absent in older files, unknown values, restore the defaults. */
+    @SerialName("layout_density") val density: String = "COMFORTABLE",
+    @SerialName("action_style") val actionStyle: String = "ICONS",
+    @SerialName("reduce_motion") val reduceMotion: Boolean = false,
 )
 
 /**

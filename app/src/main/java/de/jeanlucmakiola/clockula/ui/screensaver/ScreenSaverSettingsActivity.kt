@@ -49,8 +49,8 @@ class ScreenSaverSettingsActivity : ComponentActivity() {
                 )
             }
             ClockulaTheme(
+                appearance = appearance,
                 darkTheme = darkTheme,
-                dynamicColor = appearance.dynamicColor,
                 pureBlack = appearance.themeMode.isPureBlack,
             ) {
                 CollapsingScaffold(title = stringResource(R.string.screen_saver_title), onBack = ::finish) {

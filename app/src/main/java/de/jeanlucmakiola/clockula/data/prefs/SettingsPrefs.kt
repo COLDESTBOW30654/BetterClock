@@ -12,8 +12,10 @@ import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
+import de.jeanlucmakiola.floret.prefs.ActionStyle
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.AppearancePrefs
+import de.jeanlucmakiola.floret.prefs.LayoutDensity
 import de.jeanlucmakiola.floret.prefs.PrefStore
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import de.jeanlucmakiola.floret.prefs.appearance
@@ -46,6 +48,12 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
     suspend fun setThemeMode(mode: ThemeMode) = store.set(AppearancePrefs.themeMode, mode)
 
     suspend fun setDynamicColor(enabled: Boolean) = store.set(AppearancePrefs.dynamicColor, enabled)
+
+    suspend fun setDensity(density: LayoutDensity) = store.set(AppearancePrefs.density, density)
+
+    suspend fun setActionStyle(style: ActionStyle) = store.set(AppearancePrefs.actionStyle, style)
+
+    suspend fun setReduceMotion(enabled: Boolean) = store.set(AppearancePrefs.reduceMotion, enabled)
 
     // --- clock defaults (M2) ---
 
@@ -114,6 +122,9 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
         store.edit { prefs ->
             prefs[AppearancePrefs.themeMode] = backup.themeMode
             prefs[AppearancePrefs.dynamicColor] = backup.dynamicColor
+            prefs[AppearancePrefs.density] = backup.density
+            prefs[AppearancePrefs.actionStyle] = backup.actionStyle
+            prefs[AppearancePrefs.reduceMotion] = backup.reduceMotion
             prefs[ClockPrefs.snoozeMinutes] = backup.defaults.snoozeMinutes
             prefs[ClockPrefs.snoozeLimit] = backup.defaults.snoozeLimit
             prefs[ClockPrefs.vibrate] = backup.defaults.vibrate

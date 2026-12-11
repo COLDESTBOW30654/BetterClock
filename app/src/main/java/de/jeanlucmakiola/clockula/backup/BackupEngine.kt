@@ -110,16 +110,22 @@ class BackupEngine @Inject constructor(
         failure?.let { throw it }
     }
 
-    private suspend fun settingsSnapshot(): BackupSettings = BackupSettings(
-        themeMode = settings.themeMode.first(),
-        dynamicColor = settings.dynamicColor.first(),
-        defaults = settings.currentDefaults(),
-        timerPresets = settings.timerPresets.first(),
-        worldClockSeconds = settings.worldClockSeconds.first(),
-        compactHomeClock = settings.compactHomeClock.first(),
-        screenSaver = settings.screenSaver.first(),
-        quickTileDuration = settings.quickTileDuration.first(),
-        weekStart = settings.weekStart.first(),
-        bedtime = settings.currentBedtime(),
-    )
+    private suspend fun settingsSnapshot(): BackupSettings {
+        val appearance = settings.appearance.first()
+        return BackupSettings(
+            themeMode = settings.themeMode.first(),
+            dynamicColor = settings.dynamicColor.first(),
+            defaults = settings.currentDefaults(),
+            timerPresets = settings.timerPresets.first(),
+            worldClockSeconds = settings.worldClockSeconds.first(),
+            compactHomeClock = settings.compactHomeClock.first(),
+            screenSaver = settings.screenSaver.first(),
+            quickTileDuration = settings.quickTileDuration.first(),
+            weekStart = settings.weekStart.first(),
+            bedtime = settings.currentBedtime(),
+            density = appearance.density,
+            actionStyle = appearance.actionStyle,
+            reduceMotion = appearance.reduceMotion,
+        )
+    }
 }

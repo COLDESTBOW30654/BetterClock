@@ -116,11 +116,7 @@ class MainActivity : ComponentActivity() {
             val pureBlack = darkTheme && appearance.themeMode.isPureBlack
             LaunchedEffect(darkTheme, pureBlack) { applyEdgeToEdge(darkTheme, pureBlack) }
 
-            ClockulaTheme(
-                darkTheme = darkTheme,
-                dynamicColor = appearance.dynamicColor,
-                pureBlack = pureBlack,
-            ) {
+            ClockulaTheme(appearance = appearance, darkTheme = darkTheme, pureBlack = pureBlack) {
                 CompositionLocalProvider(LocalWeekStart provides weekStart) {
                     ClockulaShell(
                         modifier = Modifier.fillMaxSize(),

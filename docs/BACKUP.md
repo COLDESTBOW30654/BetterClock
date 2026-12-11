@@ -186,7 +186,10 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
   "screen_saver_style": "DIGITAL",
   "screen_saver_night_mode": false,
   "quick_tile_duration_millis": 300000,
-  "week_start": "AUTO"
+  "week_start": "AUTO",
+  "layout_density": "COMFORTABLE",
+  "action_style": "ICONS",
+  "reduce_motion": false
 }
 ```
 
@@ -227,6 +230,12 @@ alarm or timer inherits depends on it. The same goes for
 `week_start` is the first day of the week (#30): `AUTO`, which follows the
 locale, or a day name from `MONDAY` to `SUNDAY`. A file without it, or with a
 value this version does not know or `null`, restores `AUTO`.
+
+`layout_density` (`COMFORTABLE` or `COMPACT`), `action_style` (`ICONS` or
+`SHAPES`) and `reduce_motion` are the appearance choices shared with the
+sibling apps (floret core-prefs' keys). A file without them, or with a value
+this version does not know, restores the defaults: comfortable, icons, motion
+on.
 
 Every numeric/duration value is clamped on *apply* using the same ranges and encoding
 as the existing preference setters, never on parse.
