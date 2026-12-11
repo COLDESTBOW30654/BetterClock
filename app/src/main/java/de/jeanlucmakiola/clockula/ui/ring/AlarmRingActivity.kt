@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,6 +20,7 @@ import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.domain.alarm.VolumeKeyEffect
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 import de.jeanlucmakiola.floret.prefs.Appearance
+import de.jeanlucmakiola.floret.prefs.isDark
 import javax.inject.Inject
 
 /**
@@ -49,10 +51,11 @@ class AlarmRingActivity : ComponentActivity() {
         showOverLockScreen()
 
         setContent {
-            // Only the motion choice: the ring keeps its own colours. Until the
-            // first read the defaults stand in, so the ring is never held up.
+            // The app's own appearance, Black theme included: an alarm in a
+            // dark bedroom should not open on light surfaces. Until the first
+            // read the defaults stand in, so the ring is never held up.
             val appearance by settingsPrefs.appearance.collectAsStateWithLifecycle(initialValue = Appearance())
-            ClockulaTheme(reduceMotion = appearance.reduceMotion) {
+            ClockulaTheme(appearance = appearance, darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())) {
                 // Installed for *every* state below, Loading included, and
                 // deliberately without predictive back: there is nothing behind
                 // this window to preview.

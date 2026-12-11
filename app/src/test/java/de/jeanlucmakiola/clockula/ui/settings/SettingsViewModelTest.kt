@@ -43,6 +43,8 @@ import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.floret.prefs.PrefStore
 import de.jeanlucmakiola.clockula.testing.instantAt
 import de.jeanlucmakiola.clockula.testing.worldClockHarness
+import de.jeanlucmakiola.floret.prefs.ActionStyle
+import de.jeanlucmakiola.floret.prefs.LayoutDensity
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -204,6 +206,21 @@ class SettingsViewModelTest {
 
         assertThat((viewModel.state.value as SettingsUiState.Loaded).appearance.themeMode)
             .isEqualTo(ThemeMode.DARK)
+    }
+
+    @Test
+    fun `density, buttons and reduce motion write through`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val viewModel = collecting(newViewModel(tempDir))
+        advanceUntilIdle()
+
+        viewModel.onDensitySelected(LayoutDensity.COMPACT)
+        viewModel.onActionStyleSelected(ActionStyle.SHAPES)
+        viewModel.onReduceMotionChanged(true)
+        advanceUntilIdle()
+
+        val appearance = (viewModel.state.value as SettingsUiState.Loaded).appearance
+        assertThat(Triple(appearance.density, appearance.actionStyle, appearance.reduceMotion))
+            .isEqualTo(Triple(LayoutDensity.COMPACT, ActionStyle.SHAPES, true))
     }
 
     @Test

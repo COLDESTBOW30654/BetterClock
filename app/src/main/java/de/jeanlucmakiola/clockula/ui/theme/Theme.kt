@@ -56,8 +56,17 @@ fun ClockulaTheme(
     darkTheme = darkTheme,
     dynamicColor = dynamicColor,
     pureBlack = pureBlack,
-    compactLayout = appearance.density == LayoutDensity.COMPACT,
-    shapedActions = appearance.actionStyle == ActionStyle.SHAPES,
-    reduceMotion = appearance.reduceMotion,
+    compactLayout = appearance.layoutFlags().compactLayout,
+    shapedActions = appearance.layoutFlags().shapedActions,
+    reduceMotion = appearance.layoutFlags().reduceMotion,
     content = content,
+)
+
+/** What [ClockulaTheme] hands floret's theme for the shared Density, Buttons and Reduce motion choices. */
+internal data class LayoutFlags(val compactLayout: Boolean, val shapedActions: Boolean, val reduceMotion: Boolean)
+
+internal fun Appearance.layoutFlags(): LayoutFlags = LayoutFlags(
+    compactLayout = density == LayoutDensity.COMPACT,
+    shapedActions = actionStyle == ActionStyle.SHAPES,
+    reduceMotion = reduceMotion,
 )

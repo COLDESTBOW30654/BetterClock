@@ -52,6 +52,7 @@ import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.identity.animateContentSizeMotion
+import de.jeanlucmakiola.floret.identity.byDensity
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.minutes
 
@@ -129,8 +130,8 @@ internal fun TimerRow(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 20.dp, vertical = byDensity(16.dp, 10.dp)),
+                verticalArrangement = Arrangement.spacedBy(byDensity(12.dp, 8.dp)),
             ) {
                 if (row.label.isNotBlank()) {
                     Text(

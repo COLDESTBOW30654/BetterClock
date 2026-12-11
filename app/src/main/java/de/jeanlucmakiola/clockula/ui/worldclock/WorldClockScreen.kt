@@ -47,6 +47,7 @@ import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.components.ReorderableColumn
+import de.jeanlucmakiola.floret.identity.byDensity
 import java.time.LocalTime
 
 /**
@@ -169,7 +170,8 @@ fun WorldClockScreen(
                     keyOf = { it },
                     onReorder = viewModel::onReorder,
                     modifier = Modifier.fillMaxWidth(),
-                    rowHeight = 80.dp,
+                    // Shorter in the compact density, as floret's own card rows are.
+                    rowHeight = byDensity(80.dp, 64.dp),
                 ) { id, position, dragHandle, isDragging ->
                     // Always present while the column re-seeds in composition;
                     // drawn as nothing rather than crashing if that ever lags.

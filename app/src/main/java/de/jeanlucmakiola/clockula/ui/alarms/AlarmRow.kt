@@ -44,6 +44,7 @@ import de.jeanlucmakiola.clockula.ui.common.rememberWeekStart
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
+import de.jeanlucmakiola.floret.identity.byDensity
 import java.time.format.TextStyle
 
 /**
@@ -105,8 +106,8 @@ internal fun AlarmRow(
             },
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = byDensity(20.dp, 12.dp)),
+                verticalArrangement = Arrangement.spacedBy(byDensity(8.dp, 4.dp)),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

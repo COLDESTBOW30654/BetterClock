@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -17,6 +18,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 import de.jeanlucmakiola.floret.prefs.Appearance
+import de.jeanlucmakiola.floret.prefs.isDark
 import javax.inject.Inject
 
 /**
@@ -46,10 +48,11 @@ class TimerRingActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         setContent {
-            // Only the motion choice: the ring keeps its own colours. Until the
-            // first read the defaults stand in, so the ring is never held up.
+            // The app's own appearance, Black theme included: an alarm in a
+            // dark bedroom should not open on light surfaces. Until the first
+            // read the defaults stand in, so the ring is never held up.
             val appearance by settingsPrefs.appearance.collectAsStateWithLifecycle(initialValue = Appearance())
-            ClockulaTheme(reduceMotion = appearance.reduceMotion) {
+            ClockulaTheme(appearance = appearance, darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())) {
                 BackHandler(enabled = true) { /* A timer is not stopped by leaving. */ }
 
                 val state by viewModel.state.collectAsStateWithLifecycle()

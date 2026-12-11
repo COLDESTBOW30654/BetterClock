@@ -45,10 +45,12 @@ import de.jeanlucmakiola.clockula.domain.worldclock.OffsetLabel
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
+import de.jeanlucmakiola.floret.identity.byDensity
 import java.time.LocalTime
 
 /**
- * One city inside a `GroupedSurface` at an 80dp row height — a bespoke
+ * One city inside a `GroupedSurface` at an 80dp row height (64dp in the
+ * compact density) — a bespoke
  * `Row` rather than a `GroupedRow`, for the same reason M7's `LapRow` is:
  * `ListItem` imposes its own minimum and would fight the
  * reorderable column's fixed pitch, and the row already needs a drag handle in
@@ -302,8 +304,8 @@ private fun PinnedClockRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 80.dp)
-                .padding(start = 12.dp, end = 20.dp, top = 8.dp, bottom = 8.dp)
+                .heightIn(min = byDensity(80.dp, 64.dp))
+                .padding(start = 12.dp, end = 20.dp, top = byDensity(8.dp, 4.dp), bottom = byDensity(8.dp, 4.dp))
                 .semantics(mergeDescendants = true) { contentDescription = description },
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
