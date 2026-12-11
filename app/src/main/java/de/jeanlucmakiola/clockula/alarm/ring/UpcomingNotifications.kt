@@ -12,6 +12,7 @@ import de.jeanlucmakiola.clockula.MainActivity
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
 import de.jeanlucmakiola.clockula.alarm.receiver.AlarmActionReceiver
+import de.jeanlucmakiola.clockula.data.storage.DeviceStorage
 import de.jeanlucmakiola.clockula.domain.alarm.UpcomingNotice
 
 /**
@@ -119,7 +120,9 @@ object UpcomingNotifications {
 
     private fun key(alarmId: Long, fireAtMillis: Long): String = "$alarmId@$fireAtMillis"
 
-    private fun prefs(context: Context) = context.getSharedPreferences(RECORD_FILE, Context.MODE_PRIVATE)
+    /** Device-protected, like the rest of storage: the record is written before first unlock too (#37). */
+    private fun prefs(context: Context) =
+        DeviceStorage.context(context).getSharedPreferences(RECORD_FILE, Context.MODE_PRIVATE)
 
     /** The alarms list, the same door the status-bar alarm icon opens. */
     private fun showAlarmsPendingIntent(context: Context): PendingIntent = PendingIntent.getActivity(
@@ -160,7 +163,7 @@ object UpcomingNotifications {
         )
 
     /** Excluded from backup and device transfer: it describes this device's shade. */
-    private const val RECORD_FILE = "alarm_upcoming_notices"
+    private const val RECORD_FILE = DeviceStorage.UPCOMING_RECORD
     private const val SWIPED_KEY = "swiped"
 
     /** Matches `RingNotifications`: keeps a derived request code clear of the small ones. */

@@ -5,6 +5,7 @@ import android.content.Intent
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
+import de.jeanlucmakiola.clockula.data.storage.DeviceStorage
 import de.jeanlucmakiola.floret.di.ApplicationScope
 import de.jeanlucmakiola.floret.ring.RingWakeLock
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +32,10 @@ class AlarmFireReceiver : HiltBroadcastReceiver() {
         // Hilt's injection happens in super.onReceive(); nothing above may touch
         // an injected field.
         super.onReceive(context, intent)
+
+        // Direct-boot aware (#37). Storage that has not moved yet cannot
+        // hold anything scheduled since the reboot, so there is nothing to do.
+        if (!DeviceStorage.prepare(context)) return
 
         val alarmId = intent.getLongExtra(AlarmIntents.EXTRA_ALARM_ID, 0L)
         val action = intent.action ?: return

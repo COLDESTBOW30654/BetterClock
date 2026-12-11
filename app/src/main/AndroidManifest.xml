@@ -212,9 +212,12 @@
 
         <!-- The ring screen. Shown over the lock screen with the display turned
              on; excluded from recents so a dismissed alarm leaves nothing
-             behind. M4 replaces its contents, not its declaration. -->
+             behind. M4 replaces its contents, not its declaration. Direct-boot
+             aware, like the rest of the alarm path below (#37): an alarm rings
+             before the phone's first unlock. -->
         <activity
             android:name=".ui.ring.AlarmRingActivity"
+            android:directBootAware="true"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
@@ -240,6 +243,7 @@
              which caps at ~3 minutes against a 10-minute ring window. -->
         <service
             android:name=".alarm.ring.AlarmRingService"
+            android:directBootAware="true"
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
 
@@ -247,11 +251,13 @@
              app created is delivered regardless, and nothing else may fake a fire. -->
         <receiver
             android:name=".alarm.receiver.AlarmFireReceiver"
+            android:directBootAware="true"
             android:exported="false" />
 
         <!-- The notification's Snooze and Dismiss buttons. -->
         <receiver
             android:name=".alarm.receiver.AlarmActionReceiver"
+            android:directBootAware="true"
             android:exported="false" />
 
         <!-- The timers: one foreground service covering both phases, the
@@ -299,12 +305,15 @@
 
         <!-- Protected system broadcasts are delivered to unexported receivers —
              this is how androidx.work declares its own RescheduleReceiver.
-             LOCKED_BOOT_COMPLETED is deliberately absent: the database and the
-             preferences live in credential-encrypted storage. -->
+             Direct-boot aware, with LOCKED_BOOT_COMPLETED: storage is
+             device-protected (DeviceStorage), so the alarms are re-registered
+             before the first unlock (#37). -->
         <receiver
             android:name=".alarm.receiver.SystemEventReceiver"
+            android:directBootAware="true"
             android:exported="false">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />

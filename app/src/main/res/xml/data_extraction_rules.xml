@@ -5,9 +5,11 @@
     <cloud-backup>
         <exclude domain="file" path="crash/" />
         <exclude domain="sharedpref" path="alarm_upcoming_notices.xml" />
+        <exclude domain="device_sharedpref" path="alarm_upcoming_notices.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="crash/" />
         <exclude domain="sharedpref" path="alarm_upcoming_notices.xml" />
+        <exclude domain="device_sharedpref" path="alarm_upcoming_notices.xml" />
     </device-transfer>
 </data-extraction-rules>

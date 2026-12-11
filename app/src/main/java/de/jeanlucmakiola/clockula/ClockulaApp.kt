@@ -1,6 +1,11 @@
 package de.jeanlucmakiola.clockula
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import dagger.hilt.android.HiltAndroidApp
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.ring.RingNotifications
@@ -8,6 +13,7 @@ import de.jeanlucmakiola.clockula.alarm.ring.UpcomingNotifications
 import de.jeanlucmakiola.clockula.bedtime.BedtimeEngine
 import de.jeanlucmakiola.clockula.bedtime.android.AndroidBedtimeNotifier
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
+import de.jeanlucmakiola.clockula.data.storage.DeviceStorage
 import de.jeanlucmakiola.clockula.ring.ForegroundRingScreen
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchEngine
 import de.jeanlucmakiola.clockula.stopwatch.service.StopwatchNotifications
@@ -20,6 +26,7 @@ import de.jeanlucmakiola.floret.di.ApplicationScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 /**
@@ -31,6 +38,11 @@ import javax.inject.Inject
  * is re-resolved before the user can see a stale one. The same pass closes the
  * reboot's blind spot — a `BOOT_COMPLETED` the system never delivered is still
  * repaired here, because the boot gate is persisted rather than in memory.
+ *
+ * The process can start before the phone's first unlock (Direct Boot, #37),
+ * for the alarm path only. Then just the alarm engine's pass runs; the rest —
+ * timers, stopwatch, bedtime, widgets — touches services and storage that are
+ * not there yet, and waits for `ACTION_USER_UNLOCKED`.
  */
 @HiltAndroidApp
 class ClockulaApp : Application() {
@@ -57,6 +69,15 @@ class ClockulaApp : Application() {
     @ApplicationScope
     lateinit var scope: CoroutineScope
 
+    private val unlockedStarted = AtomicBoolean(false)
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // Before Hilt builds anything that could open a store: an older
+        // install's files move into device-protected storage first (#37).
+        DeviceStorage.prepare(this)
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Install first thing so startup crashes are captured too (privacy-
@@ -76,6 +97,38 @@ class ClockulaApp : Application() {
         TimerNotifications.createChannel(this)
         StopwatchNotifications.createChannel(this)
         AndroidBedtimeNotifier.createChannel(this)
+
+        if (DeviceStorage.isUserUnlocked(this)) onUserUnlocked() else startLocked()
+    }
+
+    /**
+     * Before first unlock: the alarm engine's pass alone, which re-registers
+     * the alarms a reboot cleared and resumes one that was ringing. The rest
+     * follows the unlock. Checked again after registering, so an unlock in
+     * between is not missed; [onUserUnlocked] runs once either way.
+     */
+    private fun startLocked() {
+        if (DeviceStorage.prepare(this)) scope.launch { engine.onBootCompleted() }
+        val unlock = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                runCatching { unregisterReceiver(this) }
+                onUserUnlocked()
+            }
+        }
+        ContextCompat.registerReceiver(
+            this,
+            unlock,
+            IntentFilter(Intent.ACTION_USER_UNLOCKED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        if (DeviceStorage.isUserUnlocked(this)) onUserUnlocked()
+    }
+
+    private fun onUserUnlocked() {
+        if (!unlockedStarted.compareAndSet(false, true)) return
+        // A process started before the first unlock on an install whose
+        // storage had not moved yet moves it now, before anything reads it.
+        DeviceStorage.prepare(this)
 
         // The same three steps as a BOOT_COMPLETED, and taken through the engine
         // rather than one by one so the whole pass runs under the engine's lock:

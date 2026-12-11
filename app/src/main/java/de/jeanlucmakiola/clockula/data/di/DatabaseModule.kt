@@ -13,6 +13,7 @@ import de.jeanlucmakiola.clockula.data.backup.BackupDao
 import de.jeanlucmakiola.clockula.data.db.ClockulaDatabase
 import de.jeanlucmakiola.clockula.data.db.Migrations
 import de.jeanlucmakiola.clockula.data.stopwatch.LapDao
+import de.jeanlucmakiola.clockula.data.storage.DeviceStorage
 import de.jeanlucmakiola.clockula.data.timers.TimerDao
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockDao
 import javax.inject.Singleton
@@ -21,6 +22,9 @@ import javax.inject.Singleton
  * The database and its five DAOs. No destructive-migration fallback: docs/PLAN.md
  * §12 wants every schema change to arrive with a tested migration, and a fallback
  * would quietly drop a user's alarms instead of failing loudly in review.
+ *
+ * In device-protected storage, so the alarms can be read before first unlock
+ * (#37); `DeviceStorage` has moved an older install's file there by now.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -29,7 +33,11 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): ClockulaDatabase =
-        Room.databaseBuilder(context, ClockulaDatabase::class.java, ClockulaDatabase.NAME)
+        Room.databaseBuilder(
+            DeviceStorage.context(context),
+            ClockulaDatabase::class.java,
+            DeviceStorage.databasePath(context),
+        )
             .addMigrations(*Migrations.ALL)
             .build()
 

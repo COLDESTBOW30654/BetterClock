@@ -6,6 +6,7 @@ import androidx.glance.appwidget.updateAll
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.bedtime.BedtimeEngine
+import de.jeanlucmakiola.clockula.data.storage.DeviceStorage
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchEngine
 import de.jeanlucmakiola.clockula.tile.requestAllTileUpdates
 import de.jeanlucmakiola.clockula.timer.TimerEngine
@@ -29,8 +30,11 @@ import javax.inject.Inject
  * the wall-clock fallback, which is what the notification's chronometer counts
  * to and what a reboot would fall back on.
  *
- * `LOCKED_BOOT_COMPLETED` is deliberately not handled: the database and
- * DataStore live in credential-encrypted storage, unreadable before first unlock.
+ * Direct-boot aware (#37): storage is device-protected, so
+ * `LOCKED_BOOT_COMPLETED` re-registers the alarms before the first unlock.
+ * While still locked only the alarm engine is told anything — the timer and
+ * stopwatch services, bedtime and the widgets are not direct-boot aware and
+ * catch up at `BOOT_COMPLETED`, which follows the unlock.
  */
 @AndroidEntryPoint
 class SystemEventReceiver : HiltBroadcastReceiver() {
@@ -55,10 +59,23 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
         super.onReceive(context, intent)
 
         val action = intent.action ?: return
+        val locked = !DeviceStorage.isUserUnlocked(context)
+        // Only an install whose storage could not move yet — first run since
+        // the update, before the first unlock — has nothing to read; its
+        // alarms wait for the unlock, as they did before #37.
+        if (!DeviceStorage.prepare(context)) return
         val pendingResult = goAsync()
         scope.launch {
             try {
+                if (locked) {
+                    onLocked(action)
+                    return@launch
+                }
                 when (action) {
+                    // Also arrives once the user is unlocked (no secure lock
+                    // screen, or late); BOOT_COMPLETED does the rest.
+                    Intent.ACTION_LOCKED_BOOT_COMPLETED -> engine.onBootCompleted()
+
                     Intent.ACTION_BOOT_COMPLETED -> {
                         engine.onBootCompleted()
                         timerEngine.onBootCompleted()
@@ -111,9 +128,28 @@ class SystemEventReceiver : HiltBroadcastReceiver() {
                 // clear the bedtime slot too, but nothing bedtime does may
                 // delay or break the alarm and timer passes above, and a
                 // failure up there must not cost bedtime its pass either.
-                runCatching { bedtimeEngine.resync() }
+                if (!locked) runCatching { bedtimeEngine.resync() }
                 pendingResult.finish()
             }
+        }
+    }
+
+    /**
+     * Before first unlock: the alarms only. A clock change's timer re-anchor
+     * is lost here — a timer cannot outlive a reboot's anchors anyway, and the
+     * unlock's pass resyncs what is left.
+     */
+    private suspend fun onLocked(action: String) {
+        when (action) {
+            Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            Intent.ACTION_BOOT_COMPLETED,
+            -> engine.onBootCompleted()
+
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            -> engine.onSystemTimeOrZoneChanged()
+
+            ACTION_EXACT_ALARM_PERMISSION_CHANGED -> engine.reschedule()
         }
     }
 

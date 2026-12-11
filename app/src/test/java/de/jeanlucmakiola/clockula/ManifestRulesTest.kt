@@ -199,6 +199,31 @@ class ManifestRulesTest {
         assertThat(activityBlock(".MainActivity")).doesNotContain("android.intent.category.LAUNCHER")
     }
 
+    /**
+     * Direct Boot (#37): exactly the alarm path runs before the first unlock.
+     * Anything else marked aware would start before its storage or services
+     * exist; any of these left out, and an alarm after a reboot waits for the
+     * unlock again.
+     */
+    @Test
+    fun `exactly the alarm path is direct-boot aware, and the boot receiver hears the locked boot`() {
+        val aware = Regex("<(activity|service|receiver|provider)\\b[\\s\\S]*?(?:/>|</\\1>)")
+            .findAll(text)
+            .map { it.value }
+            .filter { it.contains("android:directBootAware=\"true\"") }
+            .map { Regex("android:name=\"([^\"]+)\"").find(it)!!.groupValues[1] }
+            .toList()
+
+        assertThat(aware).containsExactly(
+            ".ui.ring.AlarmRingActivity",
+            ".alarm.ring.AlarmRingService",
+            ".alarm.receiver.AlarmFireReceiver",
+            ".alarm.receiver.AlarmActionReceiver",
+            ".alarm.receiver.SystemEventReceiver",
+        )
+        assertThat(text).contains("android.intent.action.LOCKED_BOOT_COMPLETED")
+    }
+
     @Test
     fun `every action the contract answers is named in the manifest`() {
         val missing = AlarmClockContract.ACTIONS.filterNot { text.contains("android:name=\"$it\"") }
