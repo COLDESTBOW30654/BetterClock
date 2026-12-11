@@ -92,9 +92,12 @@
                  below, so the launcher icon can be switched at runtime. -->
         </activity>
 
-        <!-- The launcher entry, once per icon: exactly one alias is enabled at a
-             time, toggled from Settings → Appearance → App icon
-             (LauncherIconManager). The bloom is the manifest default. -->
+        <!-- The launcher entry, once per icon and name: an alias fixes both, so
+             there are four, and exactly one is enabled at a time, toggled from
+             Settings → Appearance → App icon / App name (LauncherEntryManager).
+             The bloom named "Clock" is the manifest default. The two "Clock"
+             aliases keep their original names, so a switched icon survives
+             the update that added the name option. -->
         <activity-alias
             android:name=".BloomIconAlias"
             android:enabled="true"
@@ -114,6 +117,32 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_plain"
             android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_plain_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".BloomBrandAlias"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/app_brand_name"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".PlainBrandAlias"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_plain"
+            android:label="@string/app_brand_name"
             android:roundIcon="@mipmap/ic_launcher_plain_round"
             android:targetActivity=".MainActivity">
             <intent-filter>

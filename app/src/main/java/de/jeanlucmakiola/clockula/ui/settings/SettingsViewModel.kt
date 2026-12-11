@@ -6,8 +6,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.DeviceStateReader
 import de.jeanlucmakiola.clockula.timer.TimerEngine
+import de.jeanlucmakiola.clockula.data.appicon.LauncherEntry
+import de.jeanlucmakiola.clockula.data.appicon.LauncherEntryManager
 import de.jeanlucmakiola.clockula.data.appicon.LauncherIcon
-import de.jeanlucmakiola.clockula.data.appicon.LauncherIconManager
+import de.jeanlucmakiola.clockula.data.appicon.LauncherName
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.ringtones.RingtoneCatalog
 import de.jeanlucmakiola.clockula.data.ringtones.RingtonePreviewer
@@ -58,7 +60,7 @@ class SettingsViewModel @Inject internal constructor(
     private val preview: RingtonePreviewer,
     private val worldClocks: WorldClockSource,
     private val deviceState: DeviceStateReader,
-    private val launcherIcons: LauncherIconManager,
+    private val launcher: LauncherEntryManager,
     @param:IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -89,17 +91,18 @@ class SettingsViewModel @Inject internal constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_GRACE_MS), SettingsUiState.Loading)
 
     /**
-     * The launcher icon, backed by the manifest aliases' component-enabled
-     * state rather than a preference. Seeded with the manifest default and
-     * corrected off the main thread — each read is a binder round-trip.
+     * The launcher icon and name, backed by the manifest aliases'
+     * component-enabled state rather than a preference. Seeded with the
+     * manifest default and corrected off the main thread — each read is a
+     * binder round-trip.
      */
-    private val _launcherIcon = MutableStateFlow(LauncherIcon.BLOOM)
-    internal val launcherIcon: StateFlow<LauncherIcon> = _launcherIcon.asStateFlow()
+    private val _launcherEntry = MutableStateFlow(LauncherEntry.DEFAULT)
+    internal val launcherEntry: StateFlow<LauncherEntry> = _launcherEntry.asStateFlow()
 
     init {
         refreshSelfCheck()
         viewModelScope.launch {
-            _launcherIcon.value = withContext(io) { launcherIcons.current() }
+            _launcherEntry.value = withContext(io) { launcher.current() }
         }
     }
 
@@ -138,12 +141,18 @@ class SettingsViewModel @Inject internal constructor(
     fun onDynamicColorChanged(enabled: Boolean) = viewModelScope.launch { settings.setDynamicColor(enabled) }
 
     /** The card highlights at once, then settles on what the component state reports. */
-    internal fun onLauncherIconSelected(icon: LauncherIcon) {
-        _launcherIcon.value = icon
+    internal fun onLauncherIconSelected(icon: LauncherIcon) = setLauncherEntry { it.copy(icon = icon) }
+
+    /** As [onLauncherIconSelected]: the icon stays as it is, only the name changes (#33). */
+    internal fun onLauncherNameSelected(name: LauncherName) = setLauncherEntry { it.copy(name = name) }
+
+    private fun setLauncherEntry(change: (LauncherEntry) -> LauncherEntry) {
+        val target = change(_launcherEntry.value)
+        _launcherEntry.value = target
         viewModelScope.launch {
-            _launcherIcon.value = withContext(io) {
-                launcherIcons.set(icon)
-                launcherIcons.current()
+            _launcherEntry.value = withContext(io) {
+                launcher.set(target)
+                launcher.current()
             }
         }
     }

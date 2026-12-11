@@ -40,14 +40,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.data.appicon.LauncherIcon
+import de.jeanlucmakiola.clockula.data.appicon.LauncherName
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.FullScreenPicker
 import de.jeanlucmakiola.floret.components.GroupedRow
+import de.jeanlucmakiola.floret.components.LauncherNameChooser
 import de.jeanlucmakiola.floret.components.OptionPicker
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 
-/** How the app looks: the theme, wallpaper colours and launcher icon. */
+/** How the app looks: the theme, wallpaper colours and the launcher icon and name. */
 @Composable
 internal fun AppearanceScreen(
     state: SettingsUiState.Loaded,
@@ -58,7 +60,8 @@ internal fun AppearanceScreen(
     val dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     var showTheme by rememberSaveable { mutableStateOf(false) }
     var showAppIcon by rememberSaveable { mutableStateOf(false) }
-    val launcherIcon by viewModel.launcherIcon.collectAsStateWithLifecycle()
+    var showAppName by rememberSaveable { mutableStateOf(false) }
+    val launcherEntry by viewModel.launcherEntry.collectAsStateWithLifecycle()
 
     CollapsingScaffold(
         title = stringResource(R.string.settings_section_appearance),
@@ -98,10 +101,35 @@ internal fun AppearanceScreen(
         Spacer(Modifier.height(16.dp))
         GroupedRow(
             title = stringResource(R.string.settings_app_icon),
-            summary = launcherIconLabel(launcherIcon),
-            position = Position.Alone,
+            summary = launcherIconLabel(launcherEntry.icon),
+            position = Position.Top,
             onClick = { showAppIcon = true },
         )
+        GroupedRow(
+            title = stringResource(R.string.settings_app_name),
+            summary = launcherNameLabel(launcherEntry.name),
+            position = Position.Bottom,
+            onClick = { showAppName = true },
+        )
+    }
+
+    if (showAppName) {
+        // floret's side-by-side name cards, as Calendula and Agendula show
+        // them; the mark is whichever icon is in effect.
+        FullScreenPicker(
+            title = stringResource(R.string.settings_app_name),
+            onDismiss = { showAppName = false },
+            predictiveBack = true,
+        ) {
+            LauncherNameChooser(
+                summary = stringResource(R.string.settings_app_name_hint),
+                options = LauncherName.entries.toList(),
+                selected = launcherEntry.name,
+                label = { launcherNameLabel(it) },
+                onSelect = viewModel::onLauncherNameSelected,
+                mark = { LauncherIconMark(launcherEntry.icon) },
+            )
+        }
     }
 
     if (showAppIcon) {
@@ -131,7 +159,7 @@ internal fun AppearanceScreen(
                 LauncherIcon.entries.forEach { option ->
                     AppIconOptionCard(
                         icon = option,
-                        selected = launcherIcon == option,
+                        selected = launcherEntry.icon == option,
                         onClick = { viewModel.onLauncherIconSelected(option) },
                         modifier = Modifier.weight(1f),
                     )
@@ -173,6 +201,15 @@ private fun launcherIconLabel(icon: LauncherIcon): String = stringResource(
     },
 )
 
+/** "Clock" follows the device's language; the brand is "Clockula" in all of them. */
+@Composable
+private fun launcherNameLabel(name: LauncherName): String = stringResource(
+    when (name) {
+        LauncherName.CLOCK -> R.string.app_name
+        LauncherName.CLOCKULA -> R.string.app_brand_name
+    },
+)
+
 /** One selectable launcher-icon preview: the icon over its name, framed as a card. */
 @Composable
 private fun AppIconOptionCard(
@@ -197,25 +234,7 @@ private fun AppIconOptionCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // The adaptive icon rebuilt as a squircle, the way AppLogo draws it.
-        Box(
-            modifier = Modifier
-                .size(ICON_PREVIEW_SIZE)
-                .clip(RoundedCornerShape(18.dp))
-                .background(colorResource(R.color.ic_launcher_background)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(
-                    when (icon) {
-                        LauncherIcon.BLOOM -> R.drawable.ic_launcher_foreground
-                        LauncherIcon.PLAIN -> R.drawable.ic_launcher_foreground_plain
-                    },
-                ),
-                contentDescription = null,
-                modifier = Modifier.requiredSize(ICON_PREVIEW_SIZE * ICON_PREVIEW_OVERSCAN),
-            )
-        }
+        LauncherIconMark(icon)
         Text(
             text = launcherIconLabel(icon),
             style = MaterialTheme.typography.titleMedium,
@@ -245,6 +264,29 @@ private fun AppIconOptionCard(
                 )
             }
         }
+    }
+}
+
+/** The adaptive icon rebuilt as a squircle, the way AppLogo draws it. */
+@Composable
+private fun LauncherIconMark(icon: LauncherIcon) {
+    Box(
+        modifier = Modifier
+            .size(ICON_PREVIEW_SIZE)
+            .clip(RoundedCornerShape(18.dp))
+            .background(colorResource(R.color.ic_launcher_background)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(
+                when (icon) {
+                    LauncherIcon.BLOOM -> R.drawable.ic_launcher_foreground
+                    LauncherIcon.PLAIN -> R.drawable.ic_launcher_foreground_plain
+                },
+            ),
+            contentDescription = null,
+            modifier = Modifier.requiredSize(ICON_PREVIEW_SIZE * ICON_PREVIEW_OVERSCAN),
+        )
     }
 }
 

@@ -5,7 +5,9 @@ import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.data.alarms.AlarmMapper
 import de.jeanlucmakiola.clockula.data.alarms.AlarmRepositoryImpl
 import de.jeanlucmakiola.clockula.data.alarms.AlarmStateRepositoryImpl
+import de.jeanlucmakiola.clockula.data.appicon.LauncherEntry
 import de.jeanlucmakiola.clockula.data.appicon.LauncherIcon
+import de.jeanlucmakiola.clockula.data.appicon.LauncherName
 import de.jeanlucmakiola.clockula.data.prefs.BootStateStore
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.timers.TimerRepositoryImpl
@@ -23,7 +25,7 @@ import de.jeanlucmakiola.clockula.testing.FakeAlarmRingStatus
 import de.jeanlucmakiola.clockula.testing.FakeBootIdProvider
 import de.jeanlucmakiola.clockula.testing.FakeDeviceStateReader
 import de.jeanlucmakiola.clockula.testing.FakeElapsedRealtimeClock
-import de.jeanlucmakiola.clockula.testing.FakeLauncherIconManager
+import de.jeanlucmakiola.clockula.testing.FakeLauncherEntryManager
 import de.jeanlucmakiola.clockula.testing.FakeRingtoneCatalog
 import de.jeanlucmakiola.clockula.testing.FakeRingCoordinator
 import de.jeanlucmakiola.clockula.testing.FakeRingtonePreviewer
@@ -102,7 +104,7 @@ class SettingsViewModelTest {
 
     private fun TestScope.newViewModel(
         tempDir: Path,
-        launcherIcons: FakeLauncherIconManager = FakeLauncherIconManager(),
+        launcher: FakeLauncherEntryManager = FakeLauncherEntryManager(),
     ): SettingsViewModel {
         val harness = worldClockHarness(tempDir)
         alarmEngine = AlarmEngine(
@@ -124,7 +126,7 @@ class SettingsViewModelTest {
             preview = FakeRingtonePreviewer(),
             worldClocks = harness.source,
             deviceState = FakeDeviceStateReader(),
-            launcherIcons = launcherIcons,
+            launcher = launcher,
             io = main.dispatcher,
         )
     }
@@ -152,16 +154,30 @@ class SettingsViewModelTest {
     @Test
     fun `the launcher icon reads the component state and writes through`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
-            val icons = FakeLauncherIconManager(LauncherIcon.PLAIN)
-            val viewModel = newViewModel(tempDir, icons)
+            val launcher = FakeLauncherEntryManager(LauncherEntry(LauncherIcon.PLAIN, LauncherName.CLOCK))
+            val viewModel = newViewModel(tempDir, launcher)
             advanceUntilIdle()
-            assertThat(viewModel.launcherIcon.value).isEqualTo(LauncherIcon.PLAIN)
+            assertThat(viewModel.launcherEntry.value.icon).isEqualTo(LauncherIcon.PLAIN)
 
             viewModel.onLauncherIconSelected(LauncherIcon.BLOOM)
             advanceUntilIdle()
 
-            assertThat(icons.icon).isEqualTo(LauncherIcon.BLOOM)
-            assertThat(viewModel.launcherIcon.value).isEqualTo(LauncherIcon.BLOOM)
+            assertThat(launcher.entry).isEqualTo(LauncherEntry.DEFAULT)
+            assertThat(viewModel.launcherEntry.value).isEqualTo(LauncherEntry.DEFAULT)
+        }
+
+    @Test
+    fun `the launcher name changes and the icon stays`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val launcher = FakeLauncherEntryManager(LauncherEntry(LauncherIcon.PLAIN, LauncherName.CLOCK))
+            val viewModel = newViewModel(tempDir, launcher)
+            advanceUntilIdle()
+
+            viewModel.onLauncherNameSelected(LauncherName.CLOCKULA)
+            advanceUntilIdle()
+
+            val expected = LauncherEntry(LauncherIcon.PLAIN, LauncherName.CLOCKULA)
+            assertThat(launcher.entry to viewModel.launcherEntry.value).isEqualTo(expected to expected)
         }
 
     @Test
