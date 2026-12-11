@@ -30,6 +30,7 @@ import de.jeanlucmakiola.floret.di.IoDispatcher
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -94,15 +95,18 @@ class SettingsViewModel @Inject internal constructor(
      * The launcher icon and name, backed by the manifest aliases'
      * component-enabled state rather than a preference. Seeded with the
      * manifest default and corrected off the main thread — each read is a
-     * binder round-trip.
+     * binder round-trip. A pick made before that first read lands wins over
+     * it, so the stale read cannot undo the pick on screen.
      */
     private val _launcherEntry = MutableStateFlow(LauncherEntry.DEFAULT)
+    private var launcherPicked = false
     internal val launcherEntry: StateFlow<LauncherEntry> = _launcherEntry.asStateFlow()
 
     init {
         refreshSelfCheck()
         viewModelScope.launch {
-            _launcherEntry.value = withContext(io) { launcher.current() }
+            val stored = withContext(io) { launcher.current() }
+            if (!launcherPicked) _launcherEntry.value = stored
         }
     }
 
@@ -146,14 +150,18 @@ class SettingsViewModel @Inject internal constructor(
     /** As [onLauncherIconSelected]: the icon stays as it is, only the name changes (#33). */
     internal fun onLauncherNameSelected(name: LauncherName) = setLauncherEntry { it.copy(name = name) }
 
+    /**
+     * The change is applied to the entry in effect, read in the same locked
+     * step as the write — not to what this screen shows, which before the
+     * first read is the manifest default: a name picked then must not reset a
+     * plain icon to the bloom. Non-cancellable, so leaving the screen
+     * mid-switch cannot stop between the enable and the disables.
+     */
     private fun setLauncherEntry(change: (LauncherEntry) -> LauncherEntry) {
-        val target = change(_launcherEntry.value)
-        _launcherEntry.value = target
+        launcherPicked = true
+        _launcherEntry.value = change(_launcherEntry.value)
         viewModelScope.launch {
-            _launcherEntry.value = withContext(io) {
-                launcher.set(target)
-                launcher.current()
-            }
+            _launcherEntry.value = withContext(io + NonCancellable) { launcher.update(change) }
         }
     }
 

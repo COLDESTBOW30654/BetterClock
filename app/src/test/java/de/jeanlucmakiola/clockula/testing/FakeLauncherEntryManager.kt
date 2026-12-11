@@ -10,4 +10,9 @@ class FakeLauncherEntryManager(var entry: LauncherEntry = LauncherEntry.DEFAULT)
     override fun set(entry: LauncherEntry) {
         this.entry = entry
     }
+
+    override fun update(change: (LauncherEntry) -> LauncherEntry): LauncherEntry {
+        entry = change(entry)
+        return entry
+    }
 }

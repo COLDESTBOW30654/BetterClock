@@ -167,6 +167,20 @@ class SettingsViewModelTest {
         }
 
     @Test
+    fun `a name picked before the first read keeps the stored icon`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val launcher = FakeLauncherEntryManager(LauncherEntry(LauncherIcon.PLAIN, LauncherName.CLOCK))
+            val viewModel = newViewModel(tempDir, launcher)
+
+            // No advance: the screen still shows the seeded default.
+            viewModel.onLauncherNameSelected(LauncherName.CLOCKULA)
+            advanceUntilIdle()
+
+            val expected = LauncherEntry(LauncherIcon.PLAIN, LauncherName.CLOCKULA)
+            assertThat(launcher.entry to viewModel.launcherEntry.value).isEqualTo(expected to expected)
+        }
+
+    @Test
     fun `the launcher name changes and the icon stays`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val launcher = FakeLauncherEntryManager(LauncherEntry(LauncherIcon.PLAIN, LauncherName.CLOCK))

@@ -44,6 +44,14 @@ interface LauncherEntryManager {
 
     /** Switch the launcher entry to [entry] (cheap if already active). Blocking. */
     fun set(entry: LauncherEntry)
+
+    /**
+     * Applies [change] to the entry in effect and switches to the result, as
+     * one step: two changes never interleave their enable/disable writes, and
+     * each starts from what the other left. Returns the entry now in effect.
+     * Blocking.
+     */
+    fun update(change: (LauncherEntry) -> LauncherEntry): LauncherEntry
 }
 
 /**
@@ -66,9 +74,18 @@ class SystemLauncherEntryManager @Inject constructor(
         default = LauncherEntry.DEFAULT,
     )
 
-    override fun current(): LauncherEntry = switcher.current()
+    // One lock for reads and writes: interleaved, two switches could each
+    // disable the alias the other just enabled and leave none (#33 review).
+    private val lock = Any()
 
-    override fun set(entry: LauncherEntry) = switcher.set(entry)
+    override fun current(): LauncherEntry = synchronized(lock) { switcher.current() }
+
+    override fun set(entry: LauncherEntry) = synchronized(lock) { switcher.set(entry) }
+
+    override fun update(change: (LauncherEntry) -> LauncherEntry): LauncherEntry = synchronized(lock) {
+        switcher.set(change(switcher.current()))
+        switcher.current()
+    }
 }
 
 /**
