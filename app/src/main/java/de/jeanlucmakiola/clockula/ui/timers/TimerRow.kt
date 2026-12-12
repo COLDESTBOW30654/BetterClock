@@ -18,8 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -37,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -223,7 +227,18 @@ internal fun TimerRow(
 private val DeleteButtonSize = 32.dp
 private val DeleteIconSize = 18.dp
 
-/** The timer's controls, with subtraction while more than one minute remains. */
+/**
+ * The timer's controls in four fixed slots that never move or resize (#36):
+ * Stop, the smallest and furthest left so a stray thumb is least likely to
+ * reach it; the Start / Pause / Resume pill beside it; and −1 / +1 min as a
+ * connected pair on the right, where a timer is adjusted most. Stop and the
+ * pill take the left half, the pair the right.
+ *
+ * A slot that does nothing in the current state is disabled rather than
+ * hidden, so nothing shifts when the state changes. A finished timer's pill
+ * restarts it from its set length, and its Stop is filled so the one thing a
+ * ringing card needs stands out.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TimerControls(
@@ -236,39 +251,103 @@ private fun TimerControls(
     onSubtractMinute: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val primary: Pair<Int, () -> Unit> = when (mode) {
+    val (pillLabel, pillAction) = when (mode) {
         TimerMode.RUNNING -> R.string.timer_pause to onPause
         TimerMode.PAUSED -> R.string.timer_resume to onStart
-        TimerMode.EXPIRED -> R.string.timer_stop to onReset
+        TimerMode.EXPIRED -> R.string.timer_restart to onStart
         TimerMode.IDLE -> R.string.timer_start to onStart
     }
-    val secondary: Pair<Int, () -> Unit> = when (mode) {
-        TimerMode.RUNNING, TimerMode.EXPIRED -> R.string.timer_add_minute to onAddMinute
-        TimerMode.PAUSED -> R.string.timer_reset to onReset
-        TimerMode.IDLE -> R.string.timer_add_minute to onAddMinute
-    }
+    val counting = mode == TimerMode.RUNNING || mode == TimerMode.PAUSED
 
-    Row(modifier = modifier, horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
-        val actions = buildList {
-            add(primary)
-            if (mode == TimerMode.RUNNING || mode == TimerMode.PAUSED) {
-                add(R.string.timer_subtract_minute to onSubtractMinute)
-            }
-            add(secondary)
-        }
-        actions.forEach { (label, action) ->
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StopButton(
+                emphasized = mode == TimerMode.EXPIRED,
+                enabled = mode != TimerMode.IDLE,
+                onClick = onReset,
+            )
             val interaction = remember { MutableInteractionSource() }
             FilledTonalButton(
-                onClick = action,
-                enabled = label != R.string.timer_subtract_minute || canSubtract,
+                onClick = pillAction,
                 interactionSource = interaction,
-                modifier = Modifier.pressMotion(interaction),
+                contentPadding = ButtonDefaults.SmallContentPadding,
+                modifier = Modifier.weight(1f).pressMotion(interaction),
             ) {
-                Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(pillLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
+            AdjustButton(
+                label = R.string.timer_subtract_minute,
+                shape = ButtonGroupDefaults.connectedLeadingButtonShape,
+                enabled = counting && canSubtract,
+                onClick = onSubtractMinute,
+                modifier = Modifier.weight(1f),
+            )
+            AdjustButton(
+                label = R.string.timer_add_minute,
+                shape = ButtonGroupDefaults.connectedTrailingButtonShape,
+                // The engine ignores +1 on an idle timer: there is no countdown to lengthen.
+                enabled = mode != TimerMode.IDLE,
+                onClick = onAddMinute,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
+
+/** The smallest control: a circle, filled only while the timer is ringing. */
+@Composable
+private fun StopButton(emphasized: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val description = stringResource(R.string.timer_stop)
+    val interaction = remember { MutableInteractionSource() }
+    val buttonModifier = Modifier.size(StopButtonSize).pressMotion(interaction)
+    if (emphasized) {
+        FilledIconButton(onClick = onClick, enabled = enabled, interactionSource = interaction, modifier = buttonModifier) {
+            Icon(Icons.Rounded.Stop, contentDescription = description)
+        }
+    } else {
+        FilledTonalIconButton(onClick = onClick, enabled = enabled, interactionSource = interaction, modifier = buttonModifier) {
+            Icon(Icons.Rounded.Stop, contentDescription = description)
+        }
+    }
+}
+
+/** One half of the −1 / +1 min pair. */
+@Composable
+private fun AdjustButton(
+    label: Int,
+    shape: Shape,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        interactionSource = interaction,
+        contentPadding = ButtonDefaults.SmallContentPadding,
+        modifier = modifier.pressMotion(interaction),
+    ) {
+        Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The height of the row's buttons, so Stop is a true circle beside them. */
+private val StopButtonSize = 40.dp
 
 /**
  * An expired card is `tertiaryContainer` — exactly the token M4's live pill

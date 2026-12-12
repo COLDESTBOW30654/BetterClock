@@ -56,13 +56,23 @@ object TimerNotificationPolicy {
         )
     }
 
-    /** The two most useful shade actions for each mode; the app row has more room. */
+    /**
+     * The card's own controls in the card's order (#36), as many as a shade
+     * row holds: Stop, then Pause or Resume, then +1 min. A ringing timer has
+     * nothing to pause, so it keeps Stop and +1 min.
+     */
     private fun actionsFor(mode: TimerMode): List<TimerNotificationAction> = when (mode) {
-        TimerMode.RUNNING -> listOf(TimerNotificationAction.PAUSE, TimerNotificationAction.ADD_MINUTE)
-        TimerMode.PAUSED -> listOf(TimerNotificationAction.RESUME, TimerNotificationAction.RESET)
+        TimerMode.RUNNING -> listOf(
+            TimerNotificationAction.RESET,
+            TimerNotificationAction.PAUSE,
+            TimerNotificationAction.ADD_MINUTE,
+        )
+        TimerMode.PAUSED -> listOf(
+            TimerNotificationAction.RESET,
+            TimerNotificationAction.RESUME,
+            TimerNotificationAction.ADD_MINUTE,
+        )
         TimerMode.EXPIRED -> listOf(TimerNotificationAction.RESET, TimerNotificationAction.ADD_MINUTE)
-        // Unreachable: an idle timer is not active. Offering nothing is the
-        // honest answer rather than a control that would do nothing.
         TimerMode.IDLE -> emptyList()
     }
 }

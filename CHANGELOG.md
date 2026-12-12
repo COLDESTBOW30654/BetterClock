@@ -68,6 +68,10 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   timer turns the screen on and opens over the lock screen with Stop and
   +1 min. Timers keep counting through a reboot and aren't affected by changes
   to the clock.
+- Each timer's controls stay where they are whatever the timer is doing: a
+  small Stop on the left, Start, Pause, Resume or Restart beside it, and
+  −1 min and +1 min together on the right. The notification offers Stop,
+  Pause or Resume, and +1 min in the same order.
 - Timers have their own vibration switch and an optional gradual volume, both
   apart from the alarms'. A kitchen timer can just beep while alarms still
   vibrate; a silent timer still vibrates. Timer vibration starts out matching

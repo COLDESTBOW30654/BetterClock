@@ -49,13 +49,17 @@ class TimerNotificationPolicyTest {
 
     /** §5.5 #2 */
     @Test
-    fun `a running subject offers pause and plus one minute, and a chronometer base`() {
+    fun `a running subject offers stop, pause and plus one minute, and a chronometer base`() {
         val subject = running()
 
         val state = TimerNotificationPolicy.stateFor(listOf(subject), alreadyAlerted = false)!!
 
         assertThat(state.actions to state.chronometerBase).isEqualTo(
-            listOf(TimerNotificationAction.PAUSE, TimerNotificationAction.ADD_MINUTE) to
+            listOf(
+                TimerNotificationAction.RESET,
+                TimerNotificationAction.PAUSE,
+                TimerNotificationAction.ADD_MINUTE,
+            ) to
                 subject.timer.endsAtWallClock,
         )
         assertThat(state.duration).isEqualTo(subject.timer.duration)
@@ -63,11 +67,15 @@ class TimerNotificationPolicyTest {
 
     /** §5.5 #3 */
     @Test
-    fun `a paused subject offers resume and reset, and reads its banked remainder`() {
+    fun `a paused subject offers stop, resume and plus one minute, and reads its banked remainder`() {
         val state = TimerNotificationPolicy.stateFor(listOf(paused()), alreadyAlerted = false)!!
 
         assertThat(listOf(state.actions, state.chronometerBase, state.remaining)).containsExactly(
-            listOf(TimerNotificationAction.RESUME, TimerNotificationAction.RESET),
+            listOf(
+                TimerNotificationAction.RESET,
+                TimerNotificationAction.RESUME,
+                TimerNotificationAction.ADD_MINUTE,
+            ),
             null,
             4.minutes + 32.seconds,
         ).inOrder()

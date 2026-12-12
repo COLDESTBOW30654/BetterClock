@@ -155,7 +155,7 @@ object TimerNotifications {
         state.actions.forEach { action ->
             builder.addAction(
                 R.drawable.ic_notification,
-                context.getString(labelFor(state.mode, action)),
+                context.getString(labelFor(action)),
                 actionPendingIntent(context, action, state.subjectId),
             )
         }
@@ -183,12 +183,12 @@ object TimerNotifications {
      * "Stop" and "Reset" are the same verb — `RESET` — under two names: the one
      * the user reads depends on whether the timer is ringing at them.
      */
-    private fun labelFor(mode: TimerMode, action: TimerNotificationAction): Int = when (action) {
+    private fun labelFor(action: TimerNotificationAction): Int = when (action) {
         TimerNotificationAction.PAUSE -> R.string.timer_pause
         TimerNotificationAction.RESUME -> R.string.timer_resume
         TimerNotificationAction.ADD_MINUTE -> R.string.timer_add_minute
-        TimerNotificationAction.RESET ->
-            if (mode == TimerMode.EXPIRED) R.string.timer_stop else R.string.timer_reset
+        // Stop in every state, as on the card's Stop button.
+        TimerNotificationAction.RESET -> R.string.timer_stop
     }
 
     /** Opens the Timers tab, through the hook M9 will finish (D24). */
