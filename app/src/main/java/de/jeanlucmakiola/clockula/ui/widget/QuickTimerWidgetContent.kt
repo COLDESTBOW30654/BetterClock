@@ -119,7 +119,7 @@ private fun Running(context: Context, item: TimerWidgetItem, elapsedRealtimeNow:
     val expired = item.mode == TimerMode.EXPIRED
     GlyphOverTime(
         icon = if (expired) R.drawable.widget_ic_stop else R.drawable.widget_ic_replay,
-        description = context.getString(if (expired) R.string.timer_stop else R.string.timer_reset),
+        description = context.getString(R.string.timer_stop),
         s = s,
         shape = shape,
     ) { size ->

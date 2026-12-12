@@ -49,8 +49,9 @@
     <string name="timer_start">Start</string>
     <string name="timer_pause">Pause</string>
     <string name="timer_resume">Resume</string>
-    <string name="timer_reset">Reset</string>
     <string name="timer_stop">Stop</string>
+    <string name="timer_restart">Restart</string>
+    <string name="timer_stopped">Timer stopped</string>
     <string name="timer_add_minute">+1 min</string>
     <string name="timer_subtract_minute">−1 min</string>
     <string name="timer_adjustment_added">+%1$d min</string>

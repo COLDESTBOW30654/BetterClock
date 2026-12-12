@@ -46,6 +46,11 @@ class TimerRepositoryImpl @Inject constructor(
     override suspend fun restore(timer: Timer): Boolean =
         dao.insertIfAbsent(TimerMapper.toEntity(timer)) != -1L
 
+    override suspend fun putBack(timer: Timer) {
+        val entity = TimerMapper.toEntity(timer)
+        if (dao.findById(timer.id) != null) dao.updateWithin(timer.id) { entity } else dao.insertIfAbsent(entity)
+    }
+
     override suspend fun start(id: Long) {
         val now = elapsedRealtimeClock.elapsedRealtime()
         val wall = wallClock.now()

@@ -61,7 +61,9 @@ fun TimersScreen(
     val pillInset = LocalLivePillInset.current
     val addTimer = stringResource(R.string.timers_set_title)
     val pendingUndo by viewModel.pendingUndo.collectAsStateWithLifecycle()
-    val undoMessage = stringResource(R.string.timer_deleted)
+    val undoMessage = stringResource(
+        if (pendingUndo?.stopped == true) R.string.timer_stopped else R.string.timer_deleted,
+    )
 
     val loaded = state as? TimersUiState.Loaded
     val rows = loaded?.rows
@@ -122,7 +124,7 @@ fun TimersScreen(
                             onOpen = { onEditTimer(row.id) },
                             onStart = { viewModel.onStart(row.id) },
                             onPause = { viewModel.onPause(row.id) },
-                            onReset = { viewModel.onReset(row.id) },
+                            onReset = { viewModel.onStop(row.id) },
                             onAddMinute = { viewModel.onAddMinute(row.id) },
                             onSubtractMinute = { viewModel.onSubtractMinute(row.id) },
                             // No confirmation: the chip's Undo puts the timer back,
