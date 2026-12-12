@@ -3,15 +3,12 @@ package de.jeanlucmakiola.clockula.ui.ring
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,8 +25,8 @@ import de.jeanlucmakiola.floret.identity.expandEnter
 import de.jeanlucmakiola.floret.ring.RingBadge
 
 /**
- * The ring screen itself: the time, the label, snooze, and the dismiss
- * challenge.
+ * The ring screen itself: the time, the label, the dismiss challenge, and
+ * Dismiss over Snooze as two large stacked buttons (#41).
  *
  * Back is swallowed outright — it must neither silence the alarm nor drop the
  * user back onto the lock screen mid-ring — and deliberately *without*
@@ -90,27 +87,24 @@ internal fun RingScreen(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            RingActions {
+                // A solved challenge dismisses on the spot (D14), so the button
+                // exists only where there is nothing to solve. On top: it is
+                // what the alarm is for.
+                if (state.challenge == ChallengeUiState.Direct) {
+                    RingPrimaryAction(stringResource(R.string.alarm_action_dismiss), onDismissRequested)
+                }
                 if (state.canSnooze) {
                     // Never gated by the challenge: the gate guards dismissal,
                     // and a person who wants nine more minutes has answered
                     // the only question that matters.
-                    OutlinedButton(onClick = onSnooze) {
-                        Text(stringResource(R.string.alarm_action_snooze))
-                    }
+                    RingSecondaryAction(stringResource(R.string.alarm_action_snooze), onSnooze)
                 } else {
                     Text(
                         text = stringResource(R.string.ring_snooze_unavailable),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                // A solved challenge dismisses on the spot (D14), so the button
-                // exists only where there is nothing to solve.
-                if (state.challenge == ChallengeUiState.Direct) {
-                    Button(onClick = onDismissRequested) {
-                        Text(stringResource(R.string.alarm_action_dismiss))
-                    }
                 }
             }
 

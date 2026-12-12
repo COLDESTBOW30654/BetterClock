@@ -57,6 +57,10 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   can't silence an alarm. It also opens when the alarm or a timer goes off
   while you're using Clockula, and with "Ring screen over other apps" turned
   on it opens over any app instead of a notification.
+- The ring screens have large stacked buttons that are easy to hit half
+  awake: Dismiss over Snooze for an alarm, Stop over +1 min for a timer. A
+  finished timer counts up how long ago it ended, such as "+0:42", instead of
+  just saying "Finished".
 - Choose what the volume buttons do while an alarm rings: change the volume
   (as before), snooze, dismiss or nothing. Dismiss still respects the dismiss
   challenge by snoozing instead, and a snooze press with no snoozes left

@@ -126,7 +126,7 @@ class TimerRepositoryImpl @Inject constructor(
     }
 
     override suspend fun markExpired(id: Long) = edit(id) {
-        it.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO).cleared()
+        it.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO).expired(it.endsAtWallClock)
     }
 
     override suspend fun setDuration(id: Long, duration: Duration) = edit(id) { timer ->
@@ -193,7 +193,7 @@ class TimerRepositoryImpl @Inject constructor(
 
                 val left = endsAt - wall
                 if (left <= Duration.ZERO) {
-                    timer.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO).cleared()
+                    timer.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO).expired(endsAt)
                 } else {
                     timer.anchored(left, now, wall)
                 }
@@ -227,4 +227,11 @@ class TimerRepositoryImpl @Inject constructor(
         endsAtElapsedRealtime = null,
         endsAtWallClock = null,
     )
+
+    /**
+     * Cleared, except that the wall-clock end stays as the moment it finished:
+     * the ring screen counts how long ago that was (#41). Nothing reads it as
+     * a countdown, because nothing treats an EXPIRED row as running.
+     */
+    private fun Timer.expired(endedAt: Instant?): Timer = cleared().copy(endsAtWallClock = endedAt)
 }

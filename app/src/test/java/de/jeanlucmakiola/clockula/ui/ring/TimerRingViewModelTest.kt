@@ -53,7 +53,7 @@ class TimerRingViewModelTest {
             advanceUntilIdle()
 
             assertThat(viewModel.state.value)
-                .isEqualTo(TimerRingUiState.Ringing(timerId = 1L, label = "Pasta", otherExpired = 1))
+                .isEqualTo(TimerRingUiState.Ringing(timerId = 1L, label = "Pasta", overtime = null, otherExpired = 1))
         }
 
     @Test
@@ -81,7 +81,7 @@ class TimerRingViewModelTest {
 
             assertThat(harness.stored(1L)!!.state).isEqualTo(TimerState.IDLE)
             assertThat(viewModel.state.value)
-                .isEqualTo(TimerRingUiState.Ringing(timerId = 2L, label = "Eggs", otherExpired = 0))
+                .isEqualTo(TimerRingUiState.Ringing(timerId = 2L, label = "Eggs", overtime = null, otherExpired = 0))
         }
 
     @Test

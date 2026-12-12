@@ -50,9 +50,8 @@ class TimerRingViewModel @Inject constructor(
             ticker.ticks(TICK),
         ) { rows, soundingSince, silenceAfter, _ ->
             val now = wall.now()
-            val expired = TimerReadings.expired(
-                TimerReadings.active(rows, elapsed.elapsedRealtime(), now),
-            )
+            val elapsedNow = elapsed.elapsedRealtime()
+            val expired = TimerReadings.expired(TimerReadings.active(rows, elapsedNow, now))
             val subject = expired.firstOrNull()
             // Auto-silence leaves the rows EXPIRED (D11) but ends the ring, and a
             // screen held on over a silent timer is only a battery drain.
@@ -63,6 +62,9 @@ class TimerRingViewModel @Inject constructor(
                 TimerRingUiState.Ringing(
                     timerId = subject.timer.id,
                     label = subject.timer.label,
+                    // Whole seconds, so the state changes once a tick and not on every read.
+                    overtime = TimerReadings.overtime(subject, elapsedNow, now)
+                        ?.inWholeSeconds?.seconds,
                     otherExpired = expired.size - 1,
                 )
             }
