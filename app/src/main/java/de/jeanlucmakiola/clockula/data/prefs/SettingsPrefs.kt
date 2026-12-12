@@ -1,13 +1,26 @@
 package de.jeanlucmakiola.clockula.data.prefs
 
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
+import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
+import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
+import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
+import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
+import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
+import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
+import de.jeanlucmakiola.floret.prefs.ActionStyle
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.AppearancePrefs
+import de.jeanlucmakiola.floret.prefs.LayoutDensity
 import de.jeanlucmakiola.floret.prefs.PrefStore
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import de.jeanlucmakiola.floret.prefs.appearance
+import de.jeanlucmakiola.floret.prefs.set
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -37,6 +50,12 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
 
     suspend fun setDynamicColor(enabled: Boolean) = store.set(AppearancePrefs.dynamicColor, enabled)
 
+    suspend fun setDensity(density: LayoutDensity) = store.set(AppearancePrefs.density, density)
+
+    suspend fun setActionStyle(style: ActionStyle) = store.set(AppearancePrefs.actionStyle, style)
+
+    suspend fun setReduceMotion(enabled: Boolean) = store.set(AppearancePrefs.reduceMotion, enabled)
+
     // --- clock defaults (M2) ---
 
     /**
@@ -60,18 +79,79 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
                 dismissChallenge = dismissChallenge,
             )
         },
-        store.flow(ClockPrefs.alarmRingtoneUri),
-        store.flow(ClockPrefs.timerRingtoneUri),
-        store.flow(ClockPrefs.homeZoneId),
-    ) { partial, alarmRingtoneUri, timerRingtoneUri, homeZoneId ->
+        combine(
+            store.flow(ClockPrefs.alarmSilenceAfterMinutes),
+            store.flow(ClockPrefs.timerSilenceAfterMinutes),
+            store.flow(ClockPrefs.volumeButtons),
+        ) { alarmMinutes, timerMinutes, volumeButtons -> Triple(alarmMinutes, timerMinutes, volumeButtons) },
+        combine(
+            store.flow(ClockPrefs.timerRingtoneUri),
+            store.flow(ClockPrefs.timerVibrate),
+            store.flow(ClockPrefs.timerVolumeRampSeconds),
+        ) { timerRingtoneUri, timerVibrate, timerVolumeRampSeconds ->
+            Triple(timerRingtoneUri, timerVibrate, timerVolumeRampSeconds)
+        },
+        combine(
+            store.flow(ClockPrefs.alarmRingtoneUri),
+            store.flow(ClockPrefs.homeZoneId),
+            store.flow(ClockPrefs.automaticLocalClock),
+        ) { alarmRingtoneUri, homeZoneId, automaticLocalClock ->
+            Triple(alarmRingtoneUri, homeZoneId, automaticLocalClock)
+        },
+    ) { partial, (alarmSilenceAfter, timerSilenceAfter, volumeButtons), (timerRingtoneUri, timerVibrate, timerVolumeRampSeconds), (alarmRingtoneUri, homeZoneId, automaticLocalClock) ->
         partial.copy(
             alarmRingtoneUri = alarmRingtoneUri,
             timerRingtoneUri = timerRingtoneUri,
+            timerVibrate = timerVibrate,
+            timerVolumeRampSeconds = timerVolumeRampSeconds,
             homeZoneId = homeZoneId,
+            alarmSilenceAfterMinutes = alarmSilenceAfter,
+            timerSilenceAfterMinutes = timerSilenceAfter,
+            volumeButtons = volumeButtons,
+            automaticLocalClock = automaticLocalClock,
         )
     }.distinctUntilChanged()
 
     suspend fun currentDefaults(): ClockDefaults = defaults.first()
+
+    /**
+     * Restore every backed-up preference in one DataStore transaction, each
+     * through its own [de.jeanlucmakiola.floret.prefs.Pref], so a restored value
+     * is clamped and encoded exactly as its setter would store it.
+     */
+    suspend fun applyBackup(backup: BackupSettings) {
+        store.edit { prefs ->
+            prefs[AppearancePrefs.themeMode] = backup.themeMode
+            prefs[AppearancePrefs.dynamicColor] = backup.dynamicColor
+            prefs[AppearancePrefs.density] = backup.density
+            prefs[AppearancePrefs.actionStyle] = backup.actionStyle
+            prefs[AppearancePrefs.reduceMotion] = backup.reduceMotion
+            prefs[ClockPrefs.snoozeMinutes] = backup.defaults.snoozeMinutes
+            prefs[ClockPrefs.snoozeLimit] = backup.defaults.snoozeLimit
+            prefs[ClockPrefs.vibrate] = backup.defaults.vibrate
+            prefs[ClockPrefs.volumeRampSeconds] = backup.defaults.volumeRampSeconds
+            prefs[ClockPrefs.alarmRingtoneUri] = backup.defaults.alarmRingtoneUri
+            prefs[ClockPrefs.timerRingtoneUri] = backup.defaults.timerRingtoneUri
+            prefs[ClockPrefs.timerVibrate] = backup.defaults.timerVibrate
+            prefs[ClockPrefs.timerVolumeRampSeconds] = backup.defaults.timerVolumeRampSeconds
+            prefs[ClockPrefs.dismissChallenge] = backup.defaults.dismissChallenge
+            prefs[ClockPrefs.homeZoneId] = backup.defaults.homeZoneId
+            prefs[ClockPrefs.alarmSilenceAfterMinutes] = backup.defaults.alarmSilenceAfterMinutes
+            prefs[ClockPrefs.timerSilenceAfterMinutes] = backup.defaults.timerSilenceAfterMinutes
+            prefs[ClockPrefs.volumeButtons] = backup.defaults.volumeButtons
+            prefs[ClockPrefs.automaticLocalClock] = backup.defaults.automaticLocalClock
+            prefs[ClockPrefs.worldClockSeconds] = backup.worldClockSeconds
+            prefs[ClockPrefs.weekStart] = backup.weekStart
+            prefs[ClockPrefs.compactHomeClock] = backup.compactHomeClock
+            prefs[ClockPrefs.timerInput] = backup.timerInput
+            prefs[TimerPrefs.presets] = backup.timerPresets
+            // Absent from a file written before bedtime existed: keep it.
+            backup.bedtime?.let { prefs.putBedtime(it) }
+            prefs[ScreenSaverPrefs.style] = backup.screenSaver.style
+            prefs[ScreenSaverPrefs.nightMode] = backup.screenSaver.nightMode
+            prefs[TimerPrefs.quickTileDuration] = backup.quickTileDuration
+        }
+    }
 
     suspend fun setSnoozeMinutes(minutes: Int) = store.set(ClockPrefs.snoozeMinutes, minutes)
 
@@ -85,10 +165,74 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
 
     suspend fun setTimerRingtoneUri(uri: String?) = store.set(ClockPrefs.timerRingtoneUri, uri)
 
+    suspend fun setTimerVibrate(enabled: Boolean) = store.set(ClockPrefs.timerVibrate, enabled)
+
+    /**
+     * Gives the timers' vibration a value of its own, once (#22): the alarm
+     * default, which is what every timer vibrated by until then. From here on
+     * the two move apart. A no-op once the key exists.
+     */
+    suspend fun settleTimerVibrate() {
+        store.edit { prefs ->
+            // Raw keys for the reads: the kit reads a Pref only from a store, not
+            // from a transaction's preferences. Both are plain boolean prefs.
+            if (booleanPreferencesKey(ClockPrefs.timerVibrate.name) in prefs) return@edit
+            prefs[ClockPrefs.timerVibrate] =
+                prefs[booleanPreferencesKey(ClockPrefs.vibrate.name)] ?: ClockPrefs.vibrate.default
+        }
+    }
+
+    suspend fun setTimerVolumeRampSeconds(seconds: Int) = store.set(ClockPrefs.timerVolumeRampSeconds, seconds)
+
     suspend fun setDismissChallenge(challenge: DismissChallenge) =
         store.set(ClockPrefs.dismissChallenge, challenge)
 
+    suspend fun setAlarmSilenceAfterMinutes(minutes: Int) =
+        store.set(ClockPrefs.alarmSilenceAfterMinutes, minutes)
+
+    suspend fun setTimerSilenceAfterMinutes(minutes: Int) =
+        store.set(ClockPrefs.timerSilenceAfterMinutes, minutes)
+
+    suspend fun setVolumeButtons(action: VolumeButtonAction) = store.set(ClockPrefs.volumeButtons, action)
+
     suspend fun setHomeZoneId(zoneId: String?) = store.set(ClockPrefs.homeZoneId, zoneId)
+
+    suspend fun setAutomaticLocalClock(enabled: Boolean) =
+        store.set(ClockPrefs.automaticLocalClock, enabled)
+
+    // --- world clock display (#23) ---
+
+    /** Its own flow, distinct-until-changed, so the clock defaults' watchers never see it move. */
+    val worldClockSeconds: Flow<Boolean> = store.flow(ClockPrefs.worldClockSeconds)
+
+    suspend fun setWorldClockSeconds(enabled: Boolean) = store.set(ClockPrefs.worldClockSeconds, enabled)
+
+    // --- week start (#30) ---
+
+    /** Its own flow, like [worldClockSeconds]: nothing an alarm or timer inherits depends on it. */
+    val weekStart: Flow<WeekStartPref> = store.flow(ClockPrefs.weekStart)
+
+    suspend fun setWeekStart(pref: WeekStartPref) = store.set(ClockPrefs.weekStart, pref)
+
+    // --- compact home clock (#29) ---
+
+    /** Its own flow, as [worldClockSeconds] is (#29). */
+    val compactHomeClock: Flow<Boolean> = store.flow(ClockPrefs.compactHomeClock)
+
+    suspend fun setCompactHomeClock(enabled: Boolean) = store.set(ClockPrefs.compactHomeClock, enabled)
+
+    // --- timer input (#31) ---
+
+    /** Its own flow, as [compactHomeClock] is. */
+    val timerInput: Flow<TimerInput> = store.flow(ClockPrefs.timerInput)
+
+    suspend fun setTimerInput(input: TimerInput) = store.set(ClockPrefs.timerInput, input)
+
+    // --- ring screen over other apps ---
+
+    val ringOverOtherApps: Flow<Boolean> = store.flow(ClockPrefs.ringOverOtherApps)
+
+    suspend fun setRingOverOtherApps(enabled: Boolean) = store.set(ClockPrefs.ringOverOtherApps, enabled)
 
     // --- timer presets (M6) ---
 
@@ -109,6 +253,91 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
     suspend fun removeTimerPreset(value: Duration) {
         store.update(TimerPrefs.presets) { TimerPresets.minus(it, value) }
     }
+
+    // --- bedtime (issue #1) ---
+
+    /** Distinct-until-changed, composed from the individual keys like [defaults]. */
+    val bedtime: Flow<BedtimeSettings> = combine(
+        combine(
+            store.flow(BedtimePrefs.enabled),
+            store.flow(BedtimePrefs.bedtime),
+            store.flow(BedtimePrefs.wakeTime),
+            store.flow(BedtimePrefs.days),
+            store.flow(BedtimePrefs.reminderMinutes),
+        ) { enabled, bedtime, wakeTime, days, reminderMinutes ->
+            BedtimeSettings(
+                enabled = enabled,
+                bedtime = bedtime,
+                wakeTime = wakeTime,
+                days = days,
+                reminderMinutes = reminderMinutes,
+            )
+        },
+        store.flow(BedtimePrefs.grayscale),
+        store.flow(BedtimePrefs.dimWallpaper),
+        store.flow(BedtimePrefs.darkTheme),
+        store.flow(BedtimePrefs.hideAlwaysOnDisplay),
+    ) { partial, grayscale, dimWallpaper, darkTheme, hideAlwaysOnDisplay ->
+        partial.copy(
+            effects = BedtimeEffects(
+                grayscale = grayscale,
+                dimWallpaper = dimWallpaper,
+                darkTheme = darkTheme,
+                hideAlwaysOnDisplay = hideAlwaysOnDisplay,
+            ),
+        )
+    }.distinctUntilChanged()
+
+    suspend fun currentBedtime(): BedtimeSettings = bedtime.first()
+
+    /** Every bedtime key in one transaction. `BedtimeEngine` is the only writer. */
+    suspend fun setBedtime(settings: BedtimeSettings) {
+        store.edit { prefs -> prefs.putBedtime(settings) }
+    }
+
+    suspend fun bedtimeAppliedActive(): Boolean = store.get(BedtimePrefs.appliedActive)
+
+    suspend fun setBedtimeAppliedActive(active: Boolean) = store.set(BedtimePrefs.appliedActive, active)
+
+    suspend fun bedtimeRuleStale(): Boolean = store.get(BedtimePrefs.ruleStale)
+
+    suspend fun setBedtimeRuleStale(stale: Boolean) = store.set(BedtimePrefs.ruleStale, stale)
+
+    suspend fun bedtimeStateOwed(): Boolean = store.get(BedtimePrefs.stateOwed)
+
+    suspend fun setBedtimeStateOwed(owed: Boolean) = store.set(BedtimePrefs.stateOwed, owed)
+
+    private fun MutablePreferences.putBedtime(settings: BedtimeSettings) {
+        this[BedtimePrefs.enabled] = settings.enabled
+        this[BedtimePrefs.bedtime] = settings.bedtime
+        this[BedtimePrefs.wakeTime] = settings.wakeTime
+        this[BedtimePrefs.days] = settings.days
+        this[BedtimePrefs.reminderMinutes] = settings.reminderMinutes
+        this[BedtimePrefs.grayscale] = settings.effects.grayscale
+        this[BedtimePrefs.dimWallpaper] = settings.effects.dimWallpaper
+        this[BedtimePrefs.darkTheme] = settings.effects.darkTheme
+        this[BedtimePrefs.hideAlwaysOnDisplay] = settings.effects.hideAlwaysOnDisplay
+    }
+
+    // --- screen saver (issue #25) ---
+
+    /** Built once and composed from its two keys, for the same reasons [defaults] is. */
+    val screenSaver: Flow<ScreenSaverSettings> = combine(
+        store.flow(ScreenSaverPrefs.style),
+        store.flow(ScreenSaverPrefs.nightMode),
+        ::ScreenSaverSettings,
+    ).distinctUntilChanged()
+
+    suspend fun setScreenSaverStyle(style: ScreenSaverStyle) = store.set(ScreenSaverPrefs.style, style)
+
+    suspend fun setScreenSaverNightMode(enabled: Boolean) = store.set(ScreenSaverPrefs.nightMode, enabled)
+
+    // --- quick-timer tile (#26) ---
+
+    /** What the quick-timer Quick Settings tile starts; bounded as the quick-timer widget's duration is. */
+    val quickTileDuration: Flow<Duration> = store.flow(TimerPrefs.quickTileDuration)
+
+    suspend fun setQuickTileDuration(value: Duration) = store.set(TimerPrefs.quickTileDuration, value)
 
     // --- first-launch bookkeeping (M4) ---
 

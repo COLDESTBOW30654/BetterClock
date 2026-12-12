@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.MediaSources
 import de.jeanlucmakiola.clockula.domain.Ringtones
+import de.jeanlucmakiola.floret.components.BusyIndicator
 import de.jeanlucmakiola.floret.components.FullScreenPicker
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedRow
@@ -101,7 +101,7 @@ internal fun RingtonePickerScreen(
             }
             if (state.loading) {
                 item {
-                    CircularProgressIndicator(
+                    BusyIndicator(
                         modifier = Modifier.padding(GroupedListInset),
                     )
                 }
@@ -225,7 +225,10 @@ private fun RingtoneOptionRow(
             previewUri != null -> {
                 {
                     IconButton(onClick = { onPreview(previewUri) }) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = title)
+                        Icon(
+                            Icons.Rounded.PlayArrow,
+                            contentDescription = stringResource(R.string.ringtone_preview_play, title),
+                        )
                     }
                 }
             }

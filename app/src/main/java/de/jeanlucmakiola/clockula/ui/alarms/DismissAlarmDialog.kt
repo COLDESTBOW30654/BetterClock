@@ -68,7 +68,7 @@ private fun DismissAlarmRow(
     time: String,
     onClick: () -> Unit,
 ) {
-    val repeat = repeatSummaryText(row.repeatDays)
+    val repeat = scheduleSummaryText(row)
     val spoken = if (row.label.isBlank()) time else "$time, ${row.label}"
     val description = stringResource(R.string.interop_dismiss_row_description, spoken)
     OptionCard(

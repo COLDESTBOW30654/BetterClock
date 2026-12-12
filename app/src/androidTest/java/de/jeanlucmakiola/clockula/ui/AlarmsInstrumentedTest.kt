@@ -3,12 +3,14 @@ package de.jeanlucmakiola.clockula.ui
 import android.content.Context
 import android.content.Intent
 import android.text.format.DateFormat
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
@@ -205,12 +207,38 @@ class AlarmsInstrumentedTest {
         composeTestRule.onNodeWithText("Work").performClick()
         composeTestRule.waitForIdle()
 
+        // No confirmation: the list underneath offers the Undo instead.
         composeTestRule.onNodeWithContentDescription(string(R.string.editor_delete)).performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText(string(R.string.action_delete)).performClick()
+        // The delete runs on the application scope, which Compose's idling
+        // does not track, so the test waits for storage rather than for idle.
+        composeTestRule.waitUntil(STORAGE_TIMEOUT_MS) { stored(id) == null }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Work").assertDoesNotExist()
-        assertThat(stored(id)).isNull()
+        composeTestRule.onNodeWithText(string(R.string.action_undo)).assertIsDisplayed()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun theRowsDeleteActionRemovesItAndUndoBringsItBack() {
+        val id = givenAlarm()
+        launch()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Work")
+            .performCustomAccessibilityActionWithLabel(string(R.string.action_delete))
+        composeTestRule.waitUntil(STORAGE_TIMEOUT_MS) { stored(id) == null }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(string(R.string.action_undo)).performClick()
+        composeTestRule.waitUntil(STORAGE_TIMEOUT_MS) { stored(id) != null }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Work").assertIsDisplayed()
+    }
+
+    private companion object {
+        /** Delete and restore run on the application scope, outside Compose's idling. */
+        const val STORAGE_TIMEOUT_MS = 5_000L
     }
 }

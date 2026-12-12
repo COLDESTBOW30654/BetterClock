@@ -22,10 +22,16 @@ data class TimerNotificationState(
 
 /** One notification for however many timers: the subject, and a count (D17). */
 object TimerNotificationPolicy {
-    /** Null when nothing is active. [active] is [TimerReadings.active]'s output. */
+    /**
+     * Null when nothing is active. [active] is [TimerReadings.active]'s output.
+     * [ringSuppressed] is a ringing alarm holding the timer's ring back: its
+     * heads-up waits too, rather than popping over the alarm's screen and
+     * then, when the alarm ends, a second time.
+     */
     fun stateFor(
         active: List<TimerReading>,
         alreadyAlerted: Boolean,
+        ringSuppressed: Boolean = false,
     ): TimerNotificationState? {
         val subject = TimerReadings.subject(active) ?: return null
         return TimerNotificationState(
@@ -46,17 +52,26 @@ object TimerNotificationPolicy {
             actions = actionsFor(subject.mode),
             // An expiry heads-ups exactly once; a countdown update never does,
             // and there is no second notification and no channel gymnastics.
-            alertOnce = subject.mode != TimerMode.EXPIRED || alreadyAlerted,
+            alertOnce = subject.mode != TimerMode.EXPIRED || alreadyAlerted || ringSuppressed,
         )
     }
 
-    /** The two most useful shade actions for each mode; the app row has more room. */
+    /**
+     * The card's own controls in the card's order (#36): Stop, then Pause or
+     * Resume, then +1 min. A running timer leaves Stop out: the shade's
+     * buttons all look alike and sit side by side, it has no Undo for a Stop
+     * that lands on the wrong one, and a measurement lost that way can't be
+     * had back; Pause first, and Stop is there. A ringing timer has nothing
+     * to pause, so it keeps Stop and +1 min.
+     */
     private fun actionsFor(mode: TimerMode): List<TimerNotificationAction> = when (mode) {
         TimerMode.RUNNING -> listOf(TimerNotificationAction.PAUSE, TimerNotificationAction.ADD_MINUTE)
-        TimerMode.PAUSED -> listOf(TimerNotificationAction.RESUME, TimerNotificationAction.RESET)
+        TimerMode.PAUSED -> listOf(
+            TimerNotificationAction.RESET,
+            TimerNotificationAction.RESUME,
+            TimerNotificationAction.ADD_MINUTE,
+        )
         TimerMode.EXPIRED -> listOf(TimerNotificationAction.RESET, TimerNotificationAction.ADD_MINUTE)
-        // Unreachable: an idle timer is not active. Offering nothing is the
-        // honest answer rather than a control that would do nothing.
         TimerMode.IDLE -> emptyList()
     }
 }

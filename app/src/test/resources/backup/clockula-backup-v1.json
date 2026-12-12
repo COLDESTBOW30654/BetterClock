@@ -1,0 +1,41 @@
+{
+    "format": "clockula-backup",
+    "version": 1,
+    "exportedAt": 1690000000000,
+    "alarms": [
+        {
+            "hour": 6,
+            "minute": 45,
+            "label": "Work",
+            "repeat_days": 31,
+            "vibrate": true,
+            "snooze_minutes": 5
+        },
+        {
+            "hour": 9,
+            "minute": 0,
+            "enabled": false
+        }
+    ],
+    "timers": [
+        {
+            "label": "Tea",
+            "duration_millis": 180000
+        }
+    ],
+    "worldClocks": [
+        {
+            "zone_id": "Asia/Tokyo"
+        }
+    ],
+    "settings": {
+        "theme_mode": "BLACK",
+        "dynamic_color": false,
+        "default_snooze_minutes": 8,
+        "default_snooze_limit": 2,
+        "default_vibrate": false,
+        "default_volume_ramp_seconds": 30,
+        "default_dismiss_challenge": "MATH",
+        "default_timer_duration_millis": 600000
+    }
+}

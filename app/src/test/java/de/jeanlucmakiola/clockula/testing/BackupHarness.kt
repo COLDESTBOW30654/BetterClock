@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.testing
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.backup.BackupEngine
+import de.jeanlucmakiola.clockula.bedtime.BedtimeEngine
 import de.jeanlucmakiola.clockula.data.alarms.AlarmMapper
 import de.jeanlucmakiola.clockula.data.alarms.AlarmRepositoryImpl
 import de.jeanlucmakiola.clockula.data.alarms.AlarmStateRepositoryImpl
@@ -99,12 +100,24 @@ class BackupHarness(
         wall = wallClock,
     )
 
+    val bedtimeScheduler: FakeBedtimeScheduler = FakeBedtimeScheduler()
+    val bedtimeMode: FakeBedtimeMode = FakeBedtimeMode()
+
+    val bedtimeEngine: BedtimeEngine = BedtimeEngine(
+        settings = settings,
+        scheduler = bedtimeScheduler,
+        mode = bedtimeMode,
+        notifier = FakeBedtimeNotifier(),
+        wallClock = wallClock,
+        zones = zones,
+    )
+
     val backupEngine: BackupEngine = BackupEngine(
         repository = backupRepository,
         settings = settings,
-        timers = timers,
         alarmEngine = alarmEngine,
         timerEngine = timerEngine,
+        bedtimeEngine = bedtimeEngine,
         wallClock = wallClock,
     )
 

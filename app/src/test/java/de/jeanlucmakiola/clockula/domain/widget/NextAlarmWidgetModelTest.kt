@@ -78,6 +78,26 @@ class NextAlarmWidgetModelTest {
         assertThat(model.isToday).isFalse()
     }
 
+    @Test
+    fun `a fire time within the coming week names only its weekday`() {
+        val rows = listOf(upcomingAlarm(nextFire = T0 + 6.days))
+
+        val model = NextAlarmWidgetPresenter.present(rows, T0, zone)
+
+        assertThat(model.date).isNull()
+    }
+
+    @Test
+    fun `a fire time a week or more away carries its date, since a weekday would be ambiguous`() {
+        val fireAt = T0 + 7.days
+        val rows = listOf(upcomingAlarm(nextFire = fireAt))
+
+        val model = NextAlarmWidgetPresenter.present(rows, T0, zone)
+
+        assertThat(model.date).isEqualTo(fireAt.toJavaTime(zone).toLocalDate())
+    }
+
+
     private fun Instant.toJavaTime(zone: ZoneId): ZonedDateTime =
         ZonedDateTime.ofInstant(toJavaInstant(), zone)
 }

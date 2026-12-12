@@ -24,6 +24,11 @@
          heads-up notification that still sounds — never to silence. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
+    <!-- The opt-in "Ring screen over other apps": while it is granted, a ring
+         screen opens over the app in use instead of a heads-up. Not granted
+         at install; turning the setting on sends the user to grant it. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- The ring notification. Denied, the alarm still sounds: the audio belongs
          to the foreground service, not to the notification. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -49,6 +54,12 @@
 
     <!-- The alarm vibrates, and vibrates on its own when no audio source opens. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- The opt-in bedtime mode (issue #1): lists Clockula under Settings ›
+         Special app access › Do Not Disturb, where the user grants it by hand.
+         Without that grant nothing changes; with it, Clockula adds one Do Not
+         Disturb rule of its own, which always lets alarms through. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <!-- "Choose from a music app…": package visibility for the apps that share
          a library through Android's standard MediaBrowserService, and for
@@ -81,9 +92,12 @@
                  below, so the launcher icon can be switched at runtime. -->
         </activity>
 
-        <!-- The launcher entry, once per icon: exactly one alias is enabled at a
-             time, toggled from Settings → Appearance → App icon
-             (LauncherIconManager). The bloom is the manifest default. -->
+        <!-- The launcher entry, once per icon and name: an alias fixes both, so
+             there are four, and exactly one is enabled at a time, toggled from
+             Settings → Appearance → App icon / App name (LauncherEntryManager).
+             The bloom named "Clock" is the manifest default. The two "Clock"
+             aliases keep their original names, so a switched icon survives
+             the update that added the name option. -->
         <activity-alias
             android:name=".BloomIconAlias"
             android:enabled="true"
@@ -103,6 +117,32 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_plain"
             android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_plain_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".BloomBrandAlias"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/app_brand_name"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".PlainBrandAlias"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_plain"
+            android:label="@string/app_brand_name"
             android:roundIcon="@mipmap/ic_launcher_plain_round"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -172,9 +212,24 @@
 
         <!-- The ring screen. Shown over the lock screen with the display turned
              on; excluded from recents so a dismissed alarm leaves nothing
-             behind. M4 replaces its contents, not its declaration. -->
+             behind. M4 replaces its contents, not its declaration. Direct-boot
+             aware, like the rest of the alarm path below (#37): an alarm rings
+             before the phone's first unlock. -->
         <activity
             android:name=".ui.ring.AlarmRingActivity"
+            android:directBootAware="true"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showOnLockScreen="true"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true" />
+
+        <!-- The timer's ring screen: the alarm's window settings, opened by the
+             expired-timer notification's full-screen intent (issue #15). -->
+        <activity
+            android:name=".ui.ring.TimerRingActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
@@ -188,18 +243,21 @@
              which caps at ~3 minutes against a 10-minute ring window. -->
         <service
             android:name=".alarm.ring.AlarmRingService"
+            android:directBootAware="true"
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
 
-        <!-- The two AlarmManager slots arriving. Unexported: a PendingIntent the
+        <!-- The AlarmManager slots arriving. Unexported: a PendingIntent the
              app created is delivered regardless, and nothing else may fake a fire. -->
         <receiver
             android:name=".alarm.receiver.AlarmFireReceiver"
+            android:directBootAware="true"
             android:exported="false" />
 
         <!-- The notification's Snooze and Dismiss buttons. -->
         <receiver
             android:name=".alarm.receiver.AlarmActionReceiver"
+            android:directBootAware="true"
             android:exported="false" />
 
         <!-- The timers: one foreground service covering both phases, the
@@ -247,18 +305,73 @@
 
         <!-- Protected system broadcasts are delivered to unexported receivers —
              this is how androidx.work declares its own RescheduleReceiver.
-             LOCKED_BOOT_COMPLETED is deliberately absent: the database and the
-             preferences live in credential-encrypted storage. -->
+             Direct-boot aware, with LOCKED_BOOT_COMPLETED: storage is
+             device-protected (DeviceStorage), so the alarms are re-registered
+             before the first unlock (#37). -->
         <receiver
             android:name=".alarm.receiver.SystemEventReceiver"
+            android:directBootAware="true"
             android:exported="false">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- The bedtime slot arriving (issue #1). Unexported, like the alarm's
+             and the timer's: only the PendingIntent the app made reaches it. -->
+        <receiver
+            android:name=".bedtime.receiver.BedtimeReceiver"
+            android:exported="false" />
+
+        <!-- The screen saver (issue #25). The system binds it on a charger or a
+             dock once the user picks it in Settings → Display → Screen saver.
+             Exported, since the dream manager is another process, and guarded
+             by BIND_DREAM_SERVICE, a signature permission only the system
+             holds, so nothing else can bind it. -->
+        <service
+            android:name=".ui.screensaver.ClockulaDreamService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.dream"
+                android:resource="@xml/screen_saver_info" />
+        </service>
+
+        <!-- The screen saver's settings, opened by the gear beside it in the
+             system's screen saver list. Exported because only an exported
+             activity can be started by the Settings app; it reads no extras
+             and changes nothing a user could not change in-app. A task of its
+             own and out of recents, so opening it from Settings never lands
+             in, or clears, the app's own task. -->
+        <activity
+            android:name=".ui.screensaver.ScreenSaverSettingsActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/screen_saver_title"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Clockula" />
+
+        <!-- The same screen saver on demand, from the tabs' overflow menu: an
+             app cannot start the system's dream itself. Not exported; it
+             finishes itself once no longer shown. Rotating it into a stand,
+             docking it, or the dark-theme schedule firing re-lays it out
+             rather than recreating it, which would flash black and reset its
+             brightness. -->
+        <activity
+            android:name=".ui.screensaver.ScreenSaverActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|density|fontScale|locale|layoutDirection"
+            android:exported="false"
+            android:theme="@style/Theme.Clockula.ScreenSaver" />
 
         <!-- Persists the per-app language on API < 33, where the platform
              per-app-languages API is unavailable. On 33+ this is a no-op. -->
@@ -354,7 +467,7 @@
              updatePeriodMillis is 0 in every provider-info XML — WidgetSync
              is the one refresh trigger for the data widgets, and the analog
              widget's date is redrawn at midnight and on a clock or zone
-             change (widget/AnalogDateRefresh.kt). -->
+             change (widget/MidnightRefresh.kt). -->
         <receiver
             android:name=".widget.NextAlarmWidgetReceiver"
             android:label="@string/widget_next_alarm_label"
@@ -426,6 +539,58 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_quick_timer_info" />
         </receiver>
+
+        <!-- #26: the two Quick Settings tiles. A TileService must be exported
+             for System UI to bind it, and BIND_QUICK_SETTINGS_TILE — a
+             signature permission only System UI holds — keeps anyone else
+             from binding it. Both are active tiles: they are redrawn only
+             when the app asks (`widget/WidgetSync.kt`), never on every panel
+             open. -->
+        <service
+            android:name=".tile.NextAlarmTileService"
+            android:exported="true"
+            android:icon="@drawable/widget_ic_alarm"
+            android:label="@string/tile_next_alarm_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+        </service>
+        <service
+            android:name=".tile.QuickTimerTileService"
+            android:exported="true"
+            android:icon="@drawable/tile_ic_timer"
+            android:label="@string/tile_quick_timer_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <!-- What long-pressing either tile opens: the quick-timer tile's
+             duration, or the Alarms tab for the next-alarm one. Exported
+             because System UI starts it; it answers that one action and
+             closes on any other. A task of its own, so finishing it returns
+             to wherever the user was, not into an open Clockula. -->
+        <activity
+            android:name=".ui.tile.TilePreferencesActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Clockula">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

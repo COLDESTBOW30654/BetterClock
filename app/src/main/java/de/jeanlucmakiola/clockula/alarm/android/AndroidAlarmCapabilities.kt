@@ -7,6 +7,7 @@ import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
 import de.jeanlucmakiola.clockula.alarm.AlarmCapabilities
 import de.jeanlucmakiola.clockula.domain.alarm.CapabilitySnapshot
+import de.jeanlucmakiola.floret.ring.canUseFullScreenIntent
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,20 +24,13 @@ class AndroidAlarmCapabilities @Inject constructor(
 
     override fun snapshot(): CapabilitySnapshot = CapabilitySnapshot(
         canScheduleExactAlarms = canScheduleExactAlarms(),
-        canUseFullScreenIntent = canUseFullScreenIntent(),
+        canUseFullScreenIntent = context.canUseFullScreenIntent(),
         notificationsEnabled = notifications().areNotificationsEnabled(),
     )
 
     private fun canScheduleExactAlarms(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
-        } else {
-            true
-        }
-
-    private fun canUseFullScreenIntent(): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            notifications().canUseFullScreenIntent()
         } else {
             true
         }

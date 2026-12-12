@@ -63,11 +63,15 @@ class TimerNotificationPolicyTest {
 
     /** §5.5 #3 */
     @Test
-    fun `a paused subject offers resume and reset, and reads its banked remainder`() {
+    fun `a paused subject offers stop, resume and plus one minute, and reads its banked remainder`() {
         val state = TimerNotificationPolicy.stateFor(listOf(paused()), alreadyAlerted = false)!!
 
         assertThat(listOf(state.actions, state.chronometerBase, state.remaining)).containsExactly(
-            listOf(TimerNotificationAction.RESUME, TimerNotificationAction.RESET),
+            listOf(
+                TimerNotificationAction.RESET,
+                TimerNotificationAction.RESUME,
+                TimerNotificationAction.ADD_MINUTE,
+            ),
             null,
             4.minutes + 32.seconds,
         ).inOrder()
@@ -140,6 +144,17 @@ class TimerNotificationPolicyTest {
     @Test
     fun `the second post of the same session does not heads-up again`() {
         val state = TimerNotificationPolicy.stateFor(listOf(expired()), alreadyAlerted = true)!!
+
+        assertThat(state.alertOnce).isTrue()
+    }
+
+    @Test
+    fun `an expiry held back by a ringing alarm does not heads-up yet`() {
+        val state = TimerNotificationPolicy.stateFor(
+            listOf(expired()),
+            alreadyAlerted = false,
+            ringSuppressed = true,
+        )!!
 
         assertThat(state.alertOnce).isTrue()
     }

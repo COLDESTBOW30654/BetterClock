@@ -29,10 +29,12 @@ import de.jeanlucmakiola.clockula.domain.selfcheck.CheckResult
 import de.jeanlucmakiola.clockula.domain.selfcheck.CheckStatus
 import de.jeanlucmakiola.clockula.domain.selfcheck.SelfCheckFix
 import de.jeanlucmakiola.clockula.domain.selfcheck.SelfCheckId
+import de.jeanlucmakiola.floret.android.openNotificationSettings
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.components.positionOf
+import de.jeanlucmakiola.floret.ring.openFullScreenIntentSettings
 
 /**
  * The "why might my alarm not ring?" screen (`docs/PLAN.md` §4): one row per
@@ -138,15 +140,20 @@ private fun launchFix(context: Context, fix: SelfCheckFix) {
     val intent = when (fix) {
         SelfCheckFix.OpenExactAlarmSettings ->
             Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
-        SelfCheckFix.OpenAppNotificationSettings ->
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        SelfCheckFix.OpenAlarmChannelSettings ->
-            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                .putExtra(Settings.EXTRA_CHANNEL_ID, RingNotifications.RING_CHANNEL_ID)
-        SelfCheckFix.OpenFullScreenIntentSettings ->
-            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))
+        // floret's, which step back to the app's notification list and then
+        // its app-info page where a skin refuses the narrower screen.
+        SelfCheckFix.OpenAppNotificationSettings -> {
+            context.openNotificationSettings()
+            return
+        }
+        SelfCheckFix.OpenAlarmChannelSettings -> {
+            context.openNotificationSettings(RingNotifications.RING_CHANNEL_ID)
+            return
+        }
+        SelfCheckFix.OpenFullScreenIntentSettings -> {
+            context.openFullScreenIntentSettings()
+            return
+        }
         SelfCheckFix.OpenBatteryOptimizationSettings ->
             Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         SelfCheckFix.OpenAppDetailsSettings ->

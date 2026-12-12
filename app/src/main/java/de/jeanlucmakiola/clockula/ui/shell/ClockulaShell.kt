@@ -12,8 +12,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
@@ -42,6 +44,7 @@ import androidx.navigation.compose.rememberNavController
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmEditorScreen
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmRoutes
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmsScreen
+import de.jeanlucmakiola.clockula.ui.bedtime.BedtimeScreen
 import de.jeanlucmakiola.clockula.ui.settings.BackupScreen
 import de.jeanlucmakiola.clockula.ui.settings.SelfCheckScreen
 import de.jeanlucmakiola.clockula.ui.settings.SettingsRoutes
@@ -76,10 +79,15 @@ import kotlin.math.sign
  * state is saveable, so the tab survives rotation and process death with no
  * mirror of ours to drift — and the `NavHost` holds only what is pushed over
  * the tabs: the editors, the timer setup page, Settings.
+ *
+ * With [pureBlack] the bar sits on the black ground rather than on
+ * `surfaceContainer`, so the bottom of the screen is black down to the
+ * system navigation bar (#28).
  */
 @Composable
 fun ClockulaShell(
     modifier: Modifier = Modifier,
+    pureBlack: Boolean = false,
     openRequest: ShellRequest? = null,
     onRequestConsumed: () -> Unit = {},
     viewModel: ShellViewModel = hiltViewModel(),
@@ -158,6 +166,12 @@ fun ClockulaShell(
                 select(ShellNavigation.onTabRequested(route, ClockulaDestination.ALARMS))
                 dismissCandidates = request.alarmIds.toLongArray()
             }
+            ShellRequest.OpenBedtime -> {
+                // Over whichever tab is showing, after popping anything nested,
+                // so back from it returns to the tabs.
+                select(ShellNavigation.onTabRequested(route, selected))
+                navController.navigate(SettingsRoutes.BEDTIME)
+            }
         }
         onRequestConsumed()
     }
@@ -185,6 +199,14 @@ fun ClockulaShell(
             enabled = back is ShellBackAction.GoTo,
         ),
         navigationSuiteType = navigationSuiteType,
+        navigationSuiteColors = if (pureBlack) {
+            NavigationSuiteDefaults.colors(
+                shortNavigationBarContainerColor = MaterialTheme.colorScheme.background,
+                navigationBarContainerColor = MaterialTheme.colorScheme.background,
+            )
+        } else {
+            NavigationSuiteDefaults.colors()
+        },
     ) {
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(
@@ -255,6 +277,7 @@ fun ClockulaShell(
                             onBack = { navController.popBackStack() },
                             onOpenSelfCheck = { navController.navigate(SettingsRoutes.SELF_CHECK) },
                             onOpenBackup = { navController.navigate(SettingsRoutes.BACKUP) },
+                            onOpenBedtime = { navController.navigate(SettingsRoutes.BEDTIME) },
                         )
                     }
                     composable(SettingsRoutes.SELF_CHECK) {
@@ -262,6 +285,9 @@ fun ClockulaShell(
                     }
                     composable(SettingsRoutes.BACKUP) {
                         BackupScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable(SettingsRoutes.BEDTIME) {
+                        BedtimeScreen(onBack = { navController.popBackStack() })
                     }
                 }
             }

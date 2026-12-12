@@ -3,7 +3,10 @@ package de.jeanlucmakiola.clockula.data.ringtones
 import de.jeanlucmakiola.clockula.domain.RingtoneOption
 
 interface RingtoneCatalog {
-    /** The device's alarm sounds, title-sorted. **Empty** rather than throwing. */
+    /**
+     * The sounds bundled with the app, then the device's alarm sounds,
+     * title-sorted. The device part is **empty** rather than throwing.
+     */
     suspend fun alarmTones(): List<RingtoneOption>
 
     /** A display title for [uri], or null when the device cannot name it. */

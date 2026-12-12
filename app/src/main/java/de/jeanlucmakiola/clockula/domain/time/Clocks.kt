@@ -40,4 +40,27 @@ interface ZoneProvider {
  */
 interface Ticker {
     fun ticks(period: Duration): Flow<Unit>
+
+    /**
+     * Emits once immediately, then just after every wall-clock instant that is
+     * a whole multiple of [unit] ([WallBoundaries.untilNext]). For a readout of
+     * whole seconds or minutes: it wakes exactly when the readout changes and
+     * not otherwise, so it is both on time and as rare as it can be.
+     */
+    fun alignedTicks(unit: Duration): Flow<Unit>
+}
+
+/**
+ * The device's clock being changed under a running readout: the time set by
+ * hand or by the network, the zone, or the 12/24-hour choice, which the
+ * platform announces as a time change too. Emits once per change while
+ * collected. Injected, so a test hands the change over instead of making one.
+ */
+interface ClockChanges {
+    fun changes(): Flow<Unit>
+}
+
+/** The device's 12/24-hour choice, read afresh on every call. */
+interface HourFormat {
+    fun is24Hour(): Boolean
 }

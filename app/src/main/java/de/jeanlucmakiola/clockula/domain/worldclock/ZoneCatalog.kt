@@ -57,12 +57,31 @@ object ZoneCatalog {
 
     /**
      * The last `/`-segment with underscores replaced by spaces, trimmed; the
-     * input trimmed when that is blank. Never throws.
+     * input trimmed when that is blank. `Etc/GMT±n` is the exception: it is
+     * named by its real offset instead. Never throws.
      */
     fun cityFallbackFor(zoneId: String): String {
+        etcOffsetName(zoneId)?.let { return it }
         val segment = zoneId.substringAfterLast('/').replace('_', ' ').trim()
         return segment.ifBlank { zoneId.trim() }
     }
+
+    /**
+     * `Etc/GMT-9` is UTC**+**9: POSIX signs these ids the other way round, so
+     * their last segment would name the zone with the wrong sign. A device set
+     * by UTC offset rather than by city (Android 13+ offers it) reports one, so
+     * the face and the local row name it by its real offset ("GMT+9").
+     */
+    private fun etcOffsetName(zoneId: String): String? {
+        val match = ETC_OFFSET.matchEntire(zoneId.trim()) ?: return null
+        val hours = match.groupValues[2].toInt()
+        val sign = if (match.groupValues[1] == "-") 1 else -1
+        return ZoneOffsetFormat.gmtLabel(sign * hours * MINUTES_PER_HOUR)
+    }
+
+    private const val MINUTES_PER_HOUR = 60
+
+    private val ETC_OFFSET = Regex("""Etc/GMT([+-])(\d{1,2})""")
 
     /** By `ZoneSearch.fold(city)` ascending, then [ZoneEntry.zoneId] ascending. */
     fun sorted(entries: List<ZoneEntry>): List<ZoneEntry> =

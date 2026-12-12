@@ -5,9 +5,12 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.jeanlucmakiola.clockula.backup.BackupEngine
 import de.jeanlucmakiola.clockula.backup.BackupFiles
+import de.jeanlucmakiola.clockula.backup.BackupTooLargeException
 import de.jeanlucmakiola.clockula.data.backup.BackupCodec
-import de.jeanlucmakiola.clockula.data.backup.BackupResult
+import de.jeanlucmakiola.floret.backup.BackupProblem
+import de.jeanlucmakiola.floret.backup.BackupResult
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,38 +40,60 @@ class BackupViewModel @Inject internal constructor(
 
     /** `null` means the folder picker was cancelled — a silent no-op. */
     fun onExportFolderPicked(treeUri: String?) {
-        if (treeUri == null) return
+        if (treeUri == null || _busy.value) return
+        _busy.value = true
         viewModelScope.launch {
-            _busy.value = true
-            val json = BackupCodec.encode(engine.export())
-            val event = files.write(treeUri, json).fold(
-                onSuccess = { BackupEvent.ExportSucceeded },
-                onFailure = { BackupEvent.ExportFailed(it.message ?: "unknown error") },
-            )
-            _busy.value = false
-            _events.trySend(event)
+            try {
+                val json = BackupCodec.encode(engine.export())
+                val event = files.write(treeUri, json).fold(
+                    onSuccess = { BackupEvent.ExportSucceeded },
+                    onFailure = {
+                        if (it is CancellationException) throw it
+                        BackupEvent.ExportFailed
+                    },
+                )
+                _events.trySend(event)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                _events.trySend(BackupEvent.ExportFailed)
+            } finally {
+                _busy.value = false
+            }
         }
     }
 
     /** `null` means the file picker was cancelled — a silent no-op. Call only after the user has confirmed the replace. */
     fun onImportFilePicked(documentUri: String?) {
-        if (documentUri == null) return
+        if (documentUri == null || _busy.value) return
+        _busy.value = true
         viewModelScope.launch {
-            _busy.value = true
-            val event = files.read(documentUri).fold(
-                onSuccess = { text -> applyImport(text) },
-                onFailure = { BackupEvent.ImportFailed(it.message ?: "unknown error") },
-            )
-            _busy.value = false
-            _events.trySend(event)
+            try {
+                val result = files.read(documentUri)
+                val event = if (result.isSuccess) {
+                    applyImport(result.getOrThrow())
+                } else {
+                    val failure = result.exceptionOrNull()
+                    if (failure is CancellationException) throw failure
+                    val problem = if (failure is BackupTooLargeException) BackupProblem.TOO_LARGE else BackupProblem.UNREADABLE
+                    BackupEvent.ImportFailed(problem)
+                }
+                _events.trySend(event)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                _events.trySend(BackupEvent.ImportFailed(BackupProblem.NOT_APPLIED))
+            } finally {
+                _busy.value = false
+            }
         }
     }
 
     private suspend fun applyImport(text: String): BackupEvent = when (val decoded = BackupCodec.decode(text)) {
         is BackupResult.Success -> {
-            engine.import(decoded.content)
+            engine.import(decoded.value)
             BackupEvent.ImportSucceeded
         }
-        is BackupResult.Failure -> BackupEvent.ImportFailed(decoded.reason)
+        is BackupResult.Failure -> BackupEvent.ImportFailed(decoded.problem)
     }
 }

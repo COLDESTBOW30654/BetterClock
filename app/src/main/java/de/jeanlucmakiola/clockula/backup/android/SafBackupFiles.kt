@@ -6,10 +6,16 @@ import androidx.documentfile.provider.DocumentFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import de.jeanlucmakiola.clockula.backup.BACKUP_FILE_NAME
 import de.jeanlucmakiola.clockula.backup.BackupFiles
+import de.jeanlucmakiola.clockula.backup.BackupTooLargeException
+import de.jeanlucmakiola.clockula.data.backup.BACKUP_MAX_BYTES
+import de.jeanlucmakiola.floret.android.DocumentTooLargeException
+import de.jeanlucmakiola.floret.android.readDocumentBytes
+import de.jeanlucmakiola.floret.android.writeDocumentBytes
 import de.jeanlucmakiola.floret.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,22 +33,39 @@ class SafBackupFiles @Inject constructor(
 
     override suspend fun write(treeUri: String, content: String): Result<Unit> = withContext(io) {
         runCatching {
+            val bytes = content.toByteArray(Charsets.UTF_8)
+            if (bytes.size > BACKUP_MAX_BYTES) throw BackupTooLargeException()
             val tree = DocumentFile.fromTreeUri(context, treeUri.toUri())
                 ?: error("could not open the chosen folder")
-            tree.findFile(BACKUP_FILE_NAME)?.delete()
-            val file = tree.createFile("application/json", BACKUP_FILE_NAME)
-                ?: error("could not create $BACKUP_FILE_NAME")
-            val stream = context.contentResolver.openOutputStream(file.uri)
-                ?: throw IOException("could not open an output stream for ${file.uri}")
-            stream.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+            val temporary = tree.createFile("application/json", "$BACKUP_FILE_NAME.${UUID.randomUUID()}.tmp")
+                ?: throw IOException("could not create a temporary backup")
+            var keepTemporary = false
+            try {
+                // Just created and empty: plain "w", as before, works on every provider.
+                context.contentResolver.writeDocumentBytes(temporary.uri, bytes, truncate = false)
+                val existing = tree.findFile(BACKUP_FILE_NAME)
+                if (existing != null && !existing.delete()) throw IOException("could not remove the previous backup")
+                // Some SAF providers cannot rename. Once the old file has been
+                // removed, retain the complete temporary file if rename fails.
+                keepTemporary = true
+                if (!temporary.renameTo(BACKUP_FILE_NAME)) {
+                    throw IOException("backup was written as ${temporary.name}; the provider could not rename it")
+                }
+            } catch (failure: Throwable) {
+                if (!keepTemporary) runCatching { temporary.delete() }
+                throw failure
+            }
         }
     }
 
     override suspend fun read(documentUri: String): Result<String> = withContext(io) {
         runCatching {
-            val stream = context.contentResolver.openInputStream(documentUri.toUri())
-                ?: throw IOException("could not open an input stream for $documentUri")
-            stream.use { it.readBytes().toString(Charsets.UTF_8) }
+            val bytes = try {
+                context.contentResolver.readDocumentBytes(documentUri.toUri(), BACKUP_MAX_BYTES)
+            } catch (e: DocumentTooLargeException) {
+                throw BackupTooLargeException(e)
+            }
+            bytes.toString(Charsets.UTF_8)
         }
     }
 }

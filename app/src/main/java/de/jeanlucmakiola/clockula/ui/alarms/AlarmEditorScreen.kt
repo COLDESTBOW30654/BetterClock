@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
@@ -7,13 +8,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -28,9 +26,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.ui.common.ActionShapes
 import de.jeanlucmakiola.clockula.ui.common.RingtonePickerScreen
 import de.jeanlucmakiola.clockula.ui.common.rememberAlarmTimeFormatter
+import de.jeanlucmakiola.clockula.ui.ring.AlarmRingActivity
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
+import de.jeanlucmakiola.floret.components.ActionButton
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedRow
@@ -39,9 +40,10 @@ import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.InlineTextField
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.components.positionOf
+import java.time.LocalDate
 
 /** Which override picker is open. Null is "none"; the ringtone picker is the ViewModel's. */
-private enum class OpenPicker { VIBRATE, VOLUME_RAMP, SNOOZE_LENGTH, SNOOZE_LIMIT, CHALLENGE }
+private enum class OpenPicker { SCHEDULE_DATE, PAUSE, VIBRATE, VOLUME_RAMP, SNOOZE_LENGTH, SNOOZE_LIMIT, CHALLENGE }
 
 /**
  * The alarm editor: every control writes at once, so there is no Save button,
@@ -57,8 +59,6 @@ fun AlarmEditorScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picker by viewModel.ringtonePicker.collectAsStateWithLifecycle()
     val previewPlaying by viewModel.previewPlaying.collectAsStateWithLifecycle()
-    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
-    val formatTime = rememberAlarmTimeFormatter()
 
     // Registered unconditionally, and deliberately **not** inside the
     // `picker?.let` below: the picker's open flag is ViewModel state that does
@@ -79,19 +79,40 @@ fun AlarmEditorScreen(
         if (state is AlarmEditorUiState.Gone) onBack()
     }
 
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        // Delete is refused while the alarm rings; its ring screen, with the
+        // dismiss challenge, is the way out, as it is from the list's card.
+        viewModel.openRingScreen.collect {
+            context.startActivity(
+                Intent(context, AlarmRingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+
     CollapsingScaffold(
         title = stringResource(R.string.editor_title),
         onBack = onBack,
         modifier = modifier,
         predictiveBack = true,
+        // In the snackbar slot, so it follows the predictive-back preview, and
+        // lifted over the live pill, which floats above every screen.
+        snackbarHost = {
+            AlarmSetChipBand(
+                notice = viewModel.alarmSetNotice,
+                onShown = viewModel::onAlarmSetNoticeShown,
+                modifier = Modifier.padding(bottom = LocalLivePillInset.current),
+            )
+        },
         actions = {
             if (state is AlarmEditorUiState.Editing) {
-                IconButton(onClick = { confirmingDelete = true }) {
-                    Icon(
-                        Icons.Rounded.Delete,
-                        contentDescription = stringResource(R.string.editor_delete),
-                    )
-                }
+                // No confirmation: the list underneath offers an Undo instead.
+                ActionButton(
+                    icon = Icons.Rounded.Delete,
+                    contentDescription = stringResource(R.string.editor_delete),
+                    onClick = viewModel::onDelete,
+                    shape = ActionShapes.Delete,
+                )
             }
         },
     ) {
@@ -100,18 +121,6 @@ fun AlarmEditorScreen(
             editing = editing,
             viewModel = viewModel,
             openTimePicker = openTimePicker,
-        )
-    }
-
-    val editing = state as? AlarmEditorUiState.Editing
-    if (confirmingDelete && editing != null) {
-        DeleteConfirmation(
-            time = formatTime(editing.time),
-            onConfirm = {
-                confirmingDelete = false
-                viewModel.onDelete()
-            },
-            onDismiss = { confirmingDelete = false },
         )
     }
 
@@ -144,22 +153,47 @@ private fun AlarmEditorContent(
     // about losing a half-entered time).
     var openPicker by rememberSaveable { mutableStateOf<OpenPicker?>(null) }
     var pickingTime by rememberSaveable { mutableStateOf(openTimePicker) }
+    // True until the picker a new alarm opens on is first closed: cancelling
+    // that one still leaves a freshly set alarm to announce (#19).
+    var pickingNewAlarm by rememberSaveable { mutableStateOf(openTimePicker) }
+    // Epoch days, so they survive a rotation; read from the clock when a date
+    // picker opens, never from a render that may be minutes old.
+    var earliestDay by rememberSaveable { mutableStateOf(editing.earliestScheduleDate.toEpochDay()) }
+    var todayDay by rememberSaveable { mutableStateOf(editing.today.toEpochDay()) }
+    val openDatePicker = { picker: OpenPicker ->
+        val bounds = viewModel.datePickerBounds()
+        earliestDay = bounds.earliestScheduleDate.toEpochDay()
+        todayDay = bounds.today.toEpochDay()
+        viewModel.onOpenDatePicker()
+        openPicker = picker
+    }
 
     TimeCard(time = editing.time, onClick = { pickingTime = true })
     Spacer(Modifier.height(16.dp))
     LabelField(label = editing.label, onLabelTyped = viewModel::onLabelTyped)
 
     GroupedSectionHeader(stringResource(R.string.editor_repeat))
+    // The days, then the date a one-shot rings on — or, for a repeating
+    // alarm, its pause and the skip: one group, so the three ways of saying
+    // "not that day" sit together.
+    val repeatRows = if (editing.canSkipNext) 3 else 2
     RepeatDaySelector(
         repeatDays = editing.repeatDays,
         onDayToggled = viewModel::onDayToggled,
-        position = if (editing.canSkipNext) Position.Top else Position.Alone,
+        position = positionOf(0, repeatRows),
     )
     if (editing.canSkipNext) {
         GroupedRow(
+            title = stringResource(R.string.editor_pause),
+            summary = editing.pause?.let { pauseRangeText(it) }
+                ?: stringResource(R.string.editor_pause_none),
+            position = positionOf(1, repeatRows),
+            onClick = { openDatePicker(OpenPicker.PAUSE) },
+        )
+        GroupedRow(
             title = stringResource(R.string.editor_skip_next),
             summary = stringResource(R.string.editor_skip_next_summary),
-            position = Position.Bottom,
+            position = positionOf(2, repeatRows),
             trailing = {
                 Switch(
                     checked = editing.skipNextOccurrence,
@@ -167,6 +201,14 @@ private fun AlarmEditorContent(
                 )
             },
             onClick = { viewModel.onSkipNextChanged(!editing.skipNextOccurrence) },
+        )
+    } else {
+        GroupedRow(
+            title = stringResource(R.string.editor_schedule),
+            summary = editing.scheduledDate?.let { scheduledDateText(it) }
+                ?: stringResource(R.string.editor_schedule_none),
+            position = positionOf(1, repeatRows),
+            onClick = { openDatePicker(OpenPicker.SCHEDULE_DATE) },
         )
     }
 
@@ -225,12 +267,47 @@ private fun AlarmEditorContent(
             onConfirm = { hour, minute ->
                 viewModel.onTimePicked(hour, minute)
                 pickingTime = false
+                pickingNewAlarm = false
             },
-            onDismiss = { pickingTime = false },
+            onDismiss = {
+                if (pickingNewAlarm) viewModel.onNewAlarmTimeKept()
+                pickingTime = false
+                pickingNewAlarm = false
+            },
         )
     }
     when (openPicker) {
         null -> Unit
+        OpenPicker.SCHEDULE_DATE -> ScheduleDatePickerDialog(
+            initial = editing.scheduledDate,
+            earliest = LocalDate.ofEpochDay(earliestDay),
+            onConfirm = {
+                viewModel.onScheduledDateChosen(it)
+                openPicker = null
+            },
+            onRemove = editing.scheduledDate?.let {
+                {
+                    viewModel.onScheduledDateChosen(null)
+                    openPicker = null
+                }
+            },
+            onDismiss = { openPicker = null },
+        )
+        OpenPicker.PAUSE -> PauseRangePickerDialog(
+            initial = editing.pause,
+            today = LocalDate.ofEpochDay(todayDay),
+            onConfirm = {
+                viewModel.onPauseChosen(it)
+                openPicker = null
+            },
+            onRemove = editing.pause?.let {
+                {
+                    viewModel.onPauseChosen(null)
+                    openPicker = null
+                }
+            },
+            onDismiss = { openPicker = null },
+        )
         OpenPicker.VIBRATE -> VibratePicker(
             stored = editing.vibrate.value.takeUnless { editing.vibrate.inherited },
             default = editing.defaults.vibrate,
@@ -323,25 +400,5 @@ private fun SoundRow(
             .joinToString("\n"),
         position = position,
         onClick = onClick,
-    )
-}
-
-/**
- * A confirmation that names the alarm, deliberately instead of an undo chip:
- * an accidentally deleted alarm is discovered at 07:00, not now, so the cheap
- * moment to ask is before (M5 D29).
- */
-@Composable
-private fun DeleteConfirmation(time: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.editor_delete_title)) },
-        text = { Text(stringResource(R.string.editor_delete_message, time)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_delete)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        },
     )
 }

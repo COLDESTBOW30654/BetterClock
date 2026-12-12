@@ -18,6 +18,7 @@ import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerDraft
 import de.jeanlucmakiola.clockula.domain.alarm.CapabilitySnapshot
 import de.jeanlucmakiola.clockula.domain.alarm.ScheduleMode
+import de.jeanlucmakiola.clockula.domain.alarm.UpcomingNotice
 import de.jeanlucmakiola.clockula.domain.selfcheck.DeviceState
 import de.jeanlucmakiola.clockula.domain.time.BootId
 import de.jeanlucmakiola.clockula.domain.time.BootIdProvider
@@ -32,7 +33,7 @@ import java.time.ZoneId
 import kotlin.time.Duration
 import kotlin.time.Instant
 
-/** One registration in one of the two AlarmManager slots. */
+/** One registration in one of the AlarmManager slots. */
 data class Registration(val fireAt: Instant, val alarmId: Long)
 
 /**
@@ -78,6 +79,18 @@ class FakeAlarmScheduler(
     override fun cancelAutoSilence() {
         cancelAutoSilenceCount++
         autoSilence = null
+    }
+
+    /** The upcoming-alarm check (#16), held as the instant it would wake at. */
+    var upcomingCheck: Instant? = null
+        private set
+
+    override fun scheduleUpcomingCheck(at: Instant) {
+        upcomingCheck = at
+    }
+
+    override fun cancelUpcomingCheck() {
+        upcomingCheck = null
     }
 
     override fun systemNextAlarm(): Instant? = next?.fireAt
@@ -130,6 +143,18 @@ class FakeAlarmNotifier : AlarmNotifier {
 
     override fun clearSnoozed(alarmId: Long) {
         cleared += alarmId
+    }
+
+    /** The upcoming notices as the shade would show them now (#16). */
+    var upcoming: List<UpcomingNotice> = emptyList()
+        private set
+
+    /** Set to make the next sync throw, as a broken notification service might. */
+    var failUpcoming: Boolean = false
+
+    override fun showUpcoming(notices: List<UpcomingNotice>) {
+        check(!failUpcoming) { "notification service unavailable" }
+        upcoming = notices
     }
 }
 
@@ -204,6 +229,8 @@ class RecordingTimerRepository : TimerRepository {
     override suspend fun create(draft: TimerDraft): Long = TODO("not used by the reboot gate")
     override suspend fun rename(id: Long, label: String): Unit = TODO("not used by the reboot gate")
     override suspend fun delete(id: Long): Unit = TODO("not used by the reboot gate")
+    override suspend fun restore(timer: Timer): Boolean = TODO("not used by the reboot gate")
+    override suspend fun putBack(timer: Timer): Unit = TODO("not used by the reboot gate")
     override suspend fun start(id: Long): Unit = TODO("not used by the reboot gate")
     override suspend fun pause(id: Long): Unit = TODO("not used by the reboot gate")
     override suspend fun reset(id: Long): Unit = TODO("not used by the reboot gate")

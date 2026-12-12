@@ -4,16 +4,16 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import de.jeanlucmakiola.clockula.data.appicon.LauncherIconManager
-import de.jeanlucmakiola.clockula.data.appicon.SystemLauncherIconManager
+import de.jeanlucmakiola.clockula.data.appicon.LauncherEntryManager
+import de.jeanlucmakiola.clockula.data.appicon.SystemLauncherEntryManager
 import javax.inject.Singleton
 
-/** The launcher-icon switch behind Settings → Appearance → App icon. */
+/** The launcher icon and name switch behind Settings → Appearance → App icon / App name. */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class AppIconModule {
 
     @Binds
     @Singleton
-    abstract fun bindLauncherIconManager(impl: SystemLauncherIconManager): LauncherIconManager
+    abstract fun bindLauncherEntryManager(impl: SystemLauncherEntryManager): LauncherEntryManager
 }

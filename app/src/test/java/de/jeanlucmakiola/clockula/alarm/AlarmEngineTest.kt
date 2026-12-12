@@ -10,15 +10,16 @@ import de.jeanlucmakiola.clockula.data.alarms.AlarmStateRepositoryImpl
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.domain.Alarm
 import de.jeanlucmakiola.clockula.domain.AlarmDraft
+import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
-import de.jeanlucmakiola.clockula.domain.alarm.AlarmRing
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmRingState
 import de.jeanlucmakiola.clockula.domain.alarm.FireOutcome
 import de.jeanlucmakiola.clockula.domain.alarm.FireSource
 import de.jeanlucmakiola.clockula.domain.alarm.ScheduleMode
 import de.jeanlucmakiola.clockula.domain.alarm.SnoozeOutcome
 import de.jeanlucmakiola.clockula.domain.resolveSettings
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.clockula.testing.BERLIN
 import de.jeanlucmakiola.clockula.testing.FakeAlarmDao
 import de.jeanlucmakiola.clockula.testing.FakeAlarmNotifier
@@ -49,6 +50,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -274,7 +276,7 @@ class AlarmEngineTest {
         assertThat(states.state(1L).ringingSince).isEqualTo(sevenToday)
         assertThat(states.state(1L).handledOccurrence).isEqualTo(sevenToday)
         assertThat(scheduler.autoSilence)
-            .isEqualTo(Registration(sevenToday + AlarmRing.AUTO_SILENCE_AFTER, 1L))
+            .isEqualTo(Registration(sevenToday + ClockDefaults().alarmSilenceAfter, 1L))
     }
 
     @Test
@@ -362,6 +364,40 @@ class AlarmEngineTest {
             assertThat(states.state(1L).handledOccurrence).isEqualTo(sevenToday)
             assertThat(states.state(1L).snoozeCount).isEqualTo(1)
         }
+
+    @Test
+    fun `a snooze delivered late after a reboot still rings`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        val snoozeAt = sevenToday + 9.minutes
+        states.save(
+            ringState(snoozedUntil = snoozeAt, snoozeCount = 1, handledOccurrence = sevenToday),
+        )
+        wallClock.instant = snoozeAt + 4.minutes
+        val engine = engine(dir)
+
+        val outcome = engine.onFire(alarmId = 1L, scheduledFor = snoozeAt)
+
+        assertThat(outcome).isEqualTo(FireOutcome.Ringing(1L))
+        assertThat(states.state(1L).snoozeCount).isEqualTo(1)
+        assertThat(scheduler.next?.fireAt).isEqualTo(sevenTomorrow)
+    }
+
+    @Test
+    fun `a snooze delivered after its ring window is ignored`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        val snoozeAt = sevenToday + 9.minutes
+        states.save(
+            ringState(snoozedUntil = snoozeAt, snoozeCount = 1, handledOccurrence = sevenToday),
+        )
+        wallClock.instant = snoozeAt + 11.minutes
+        val engine = engine(dir)
+
+        val outcome = engine.onFire(alarmId = 1L, scheduledFor = snoozeAt)
+
+        assertThat(outcome).isEqualTo(FireOutcome.Ignored)
+        assertThat(ring.events).isEmpty()
+        assertThat(scheduler.next?.fireAt).isEqualTo(sevenTomorrow)
+    }
 
     @Test
     fun `the ringing alarm never takes the next-alarm slot from another one`(@TempDir dir: Path) = runTest {
@@ -480,6 +516,20 @@ class AlarmEngineTest {
             assertThat(states.state(1L).ringingSince).isNull()
             assertThat(scheduler.next?.fireAt).isEqualTo(sevenTomorrow)
         }
+
+    @Test
+    fun `a refused snooze can keep the alarm ringing instead of dismissing it`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY, snoozeLimit = 0)
+        wallClock.instant = sevenToday
+        val engine = engine(dir)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+
+        val outcome = engine.snooze(1L, dismissIfRefused = false)
+
+        assertThat(outcome).isEqualTo(SnoozeOutcome.Refused(1L))
+        assertThat(ring.ringing.value).isEqualTo(1L)
+        assertThat(states.state(1L).ringingSince).isEqualTo(sevenToday)
+    }
 
     @Test
     fun `a snooze limit of zero refuses the very first snooze`(@TempDir dir: Path) = runTest {
@@ -646,7 +696,7 @@ class AlarmEngineTest {
 
             assertThat(ring.ringing.value).isEqualTo(1L)
             assertThat(scheduler.autoSilence)
-                .isEqualTo(Registration(sevenToday + AlarmRing.AUTO_SILENCE_AFTER, 1L))
+                .isEqualTo(Registration(sevenToday + ClockDefaults().alarmSilenceAfter, 1L))
         }
 
     @Test
@@ -658,7 +708,8 @@ class AlarmEngineTest {
 
         engine.onBootCompleted()
 
-        assertThat(ring.events).isEmpty()
+        // Closing the stale ring stops whatever might still sound; nothing starts.
+        assertThat(ring.events).containsExactly(RingEvent.Stopped(1L))
         assertThat(states.state(1L).ringingSince).isNull()
         assertThat(scheduler.next?.fireAt).isEqualTo(sevenTomorrow)
     }
@@ -764,6 +815,316 @@ class AlarmEngineTest {
         assertThat(scheduler.next).isEqualTo(Registration(sevenToday, 1L))
     }
 
+    // --- #17: the ring window is the "Silence after" setting ---
+
+    @Test
+    fun `the backstop is armed at the chosen silence-after, not ten minutes`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val settings = settings(dir)
+        settings.setAlarmSilenceAfterMinutes(25)
+        val engine = engineOver(settings)
+
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+
+        assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday + 25.minutes, 1L))
+    }
+
+    @Test
+    fun `Never arms the backstop at the hard stop`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val settings = settings(dir)
+        settings.setAlarmSilenceAfterMinutes(SilenceAfter.NEVER)
+        val engine = engineOver(settings)
+
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+
+        assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday + SilenceAfter.HARD_STOP, 1L))
+    }
+
+    @Test
+    fun `a reschedule inside a longer window keeps the ring going`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val settings = settings(dir)
+        settings.setAlarmSilenceAfterMinutes(25)
+        val engine = engineOver(settings)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        wallClock.instant = sevenToday + 20.minutes
+
+        engine.reschedule()
+
+        assertThat(ring.ringing.value).isEqualTo(1L)
+        assertThat(states.state(1L).ringingSince).isEqualTo(sevenToday)
+        assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday + 25.minutes, 1L))
+    }
+
+    @Test
+    fun `shortening silence-after mid-ring stops a ring already past the new window`(@TempDir dir: Path) =
+        runTest {
+            givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+            wallClock.instant = sevenToday
+            val settings = settings(dir)
+            val engine = engineOver(settings)
+            engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+            wallClock.instant = sevenToday + 5.minutes
+
+            settings.setAlarmSilenceAfterMinutes(1)
+            engine.reschedule()
+
+            assertThat(ring.ringing.value).isNull()
+            assertThat(ring.events.last()).isEqualTo(RingEvent.Stopped(1L))
+            assertThat(states.state(1L).ringingSince).isNull()
+            assertThat(scheduler.autoSilence).isNull()
+            assertThat(scheduler.next?.fireAt).isEqualTo(sevenTomorrow)
+        }
+
+    @Test
+    fun `a ring interrupted by a reboot resumes inside a longer window`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday + 20.minutes
+        givenRingingAt(alarmId = 1L, occurrence = sevenToday, since = sevenToday)
+        val settings = settings(dir)
+        settings.setAlarmSilenceAfterMinutes(25)
+        val engine = engineOver(settings)
+
+        engine.onBootCompleted()
+
+        assertThat(ring.ringing.value).isEqualTo(1L)
+        assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday + 25.minutes, 1L))
+    }
+
+    @Test
+    fun `a late snooze is kept for as long as the chosen window`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        val snoozeAt = sevenToday + 9.minutes
+        states.save(
+            ringState(snoozedUntil = snoozeAt, snoozeCount = 1, handledOccurrence = sevenToday),
+        )
+        wallClock.instant = snoozeAt + 20.minutes
+        val settings = settings(dir)
+        settings.setAlarmSilenceAfterMinutes(25)
+        val engine = engineOver(settings)
+
+        val outcome = engine.onFire(alarmId = 1L, scheduledFor = snoozeAt)
+
+        assertThat(outcome).isEqualTo(FireOutcome.Ringing(1L))
+    }
+
+    @Test
+    fun `upcoming measures a ring against the chosen window`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday + 20.minutes
+        givenRingingAt(alarmId = 1L, occurrence = sevenToday, since = sevenToday)
+        val settings = settings(dir)
+        settings.setAlarmSilenceAfterMinutes(25)
+        val engine = engineOver(settings)
+
+        val entry = engine.upcoming().first().single()
+
+        assertThat(entry.source).isEqualTo(FireSource.RESUMED_RING)
+    }
+
+    @Test
+    fun `raising silence-after mid-ring moves the backstop at once`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val settings = settings(dir)
+        val engine = engineOver(settings)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        wallClock.instant = sevenToday + 3.minutes
+
+        engine.setAlarmSilenceAfter(SilenceAfter.NEVER)
+
+        assertThat(ring.ringing.value).isEqualTo(1L)
+        assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday + SilenceAfter.HARD_STOP, 1L))
+    }
+
+    @Test
+    fun `lowering silence-after below a ring's age closes it as missed at once`(@TempDir dir: Path) = runTest {
+        givenAlarm()
+        wallClock.instant = sevenToday
+        val settings = settings(dir)
+        val engine = engineOver(settings)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        wallClock.instant = sevenToday + 5.minutes
+
+        engine.setAlarmSilenceAfter(1)
+
+        assertThat(ring.ringing.value).isNull()
+        assertThat(states.state(1L).ringingSince).isNull()
+        assertThat(scheduler.autoSilence).isNull()
+        // A one-shot alarm's cycle has closed, so it is off, not armed for tomorrow.
+        assertThat(alarms.find(1L)?.enabled).isFalse()
+    }
+
+    @Test
+    fun `changing silence-after with nothing ringing touches nothing`(@TempDir dir: Path) = runTest {
+        givenAlarm()
+        val settings = settings(dir)
+        val engine = engineOver(settings)
+
+        engine.setAlarmSilenceAfter(1)
+
+        assertThat(ring.events).isEmpty()
+        assertThat(scheduler.autoSilence).isNull()
+    }
+
+    @Test
+    fun `a one-shot ring missed across a reboot is disabled, not re-armed for tomorrow`(@TempDir dir: Path) =
+        runTest {
+            givenAlarm()
+            wallClock.instant = sevenToday + 40.minutes
+            givenRingingAt(alarmId = 1L, occurrence = sevenToday, since = sevenToday)
+            val engine = engine(dir)
+
+            engine.onBootCompleted()
+
+            assertThat(alarms.find(1L)?.enabled).isFalse()
+            assertThat(scheduler.next).isNull()
+        }
+
+    @Test
+    fun `a one-shot alarm displaced by another's fire is switched off`(@TempDir dir: Path) = runTest {
+        givenAlarm(id = 1L, hour = 7)
+        val sevenFive = offsetInstant("2026-06-10T07:05+02:00")
+        givenAlarm(id = 2L, hour = 7, minute = 5, repeatDays = RepeatDays.EVERY_DAY)
+        givenRingingAt(alarmId = 1L, occurrence = sevenToday, since = sevenToday)
+        wallClock.instant = sevenFive
+        val engine = engine(dir)
+
+        engine.onFire(alarmId = 2L, scheduledFor = sevenFive)
+
+        assertThat(alarms.find(1L)?.enabled).isFalse()
+        assertThat(ring.ringing.value).isEqualTo(2L)
+    }
+
+    @Test
+    fun `a stale ring left in storage cannot switch off the alarm that is firing`(@TempDir dir: Path) =
+        runTest {
+            givenAlarm()
+            val yesterday = offsetInstant("2026-06-09T07:00+02:00")
+            givenRingingAt(alarmId = 1L, occurrence = yesterday, since = yesterday)
+            wallClock.instant = sevenToday
+            val engine = engine(dir)
+
+            val outcome = engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+
+            assertThat(outcome).isEqualTo(FireOutcome.Ringing(1L))
+            assertThat(alarms.find(1L)?.enabled).isTrue()
+            assertThat(states.state(1L).ringingSince).isEqualTo(sevenToday)
+        }
+
+    @Test
+    fun `a clock moved back mid-ring cannot stretch it past one window`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val settings = settings(dir)
+        val engine = engineOver(settings)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        wallClock.instant = sevenToday - 30.minutes
+
+        engine.setAlarmSilenceAfter(5)
+
+        assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday - 30.minutes + 5.minutes, 1L))
+    }
+
+    @Test
+    fun `a backstop reached with the clock still behind the ring's start closes it`(@TempDir dir: Path) =
+        runTest {
+            givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+            wallClock.instant = sevenToday
+            val engine = engine(dir)
+            engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+            wallClock.instant = sevenToday - 20.minutes
+
+            engine.onAutoSilence(1L)
+
+            assertThat(ring.ringing.value).isNull()
+            assertThat(states.state(1L).ringingSince).isNull()
+        }
+
+    @Test
+    fun `a clock moved back mid-ring re-arms the backstop a window from now`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val engine = engine(dir)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        wallClock.instant = sevenToday - 1.hours
+
+        engine.onSystemTimeOrZoneChanged()
+
+        assertThat(ring.ringing.value).isEqualTo(1L)
+        assertThat(scheduler.autoSilence)
+            .isEqualTo(Registration(sevenToday - 1.hours + ClockDefaults().alarmSilenceAfter, 1L))
+    }
+
+    @Test
+    fun `a clock moved forward past the window closes the ring`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val engine = engine(dir)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        wallClock.instant = sevenToday + 1.hours
+
+        engine.onSystemTimeOrZoneChanged()
+
+        assertThat(ring.ringing.value).isNull()
+        assertThat(states.state(1L).ringingSince).isNull()
+        assertThat(scheduler.autoSilence).isNull()
+    }
+
+    @Test
+    fun `a snooze the resolver drops takes its notification with it`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        states.save(
+            ringState(snoozedUntil = sevenToday + 9.minutes, snoozeCount = 1, handledOccurrence = sevenToday),
+        )
+        wallClock.instant = sevenToday + 2.hours
+        val engine = engine(dir)
+
+        engine.reschedule()
+
+        assertThat(notifier.cleared).contains(1L)
+    }
+
+    @Test
+    fun `a clock moved back re-anchors the ring once, so toggling the setting buys nothing`(
+        @TempDir dir: Path,
+    ) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val engine = engine(dir)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        val moved = sevenToday - 1.hours
+        wallClock.instant = moved
+
+        engine.onSystemTimeOrZoneChanged()
+        wallClock.instant = moved + 4.minutes
+        engine.setAlarmSilenceAfter(25)
+        engine.setAlarmSilenceAfter(5)
+
+        assertThat(states.state(1L).ringingSince).isEqualTo(moved)
+        assertThat(scheduler.autoSilence).isEqualTo(Registration(moved + 5.minutes, 1L))
+    }
+
+    @Test
+    fun `a backstop queued behind a raised window does not end the ring`(@TempDir dir: Path) = runTest {
+        givenAlarm(repeatDays = RepeatDays.EVERY_DAY)
+        wallClock.instant = sevenToday
+        val engine = engine(dir)
+        engine.setAlarmSilenceAfter(5)
+        engine.onFire(alarmId = 1L, scheduledFor = sevenToday)
+        wallClock.instant = sevenToday + 5.minutes
+
+        engine.setAlarmSilenceAfter(25)
+        engine.onAutoSilence(1L)
+
+        assertThat(ring.ringing.value).isEqualTo(1L)
+        assertThat(scheduler.autoSilence).isEqualTo(Registration(sevenToday + 25.minutes, 1L))
+    }
+
     // --- upcoming() ---
 
     @Test
@@ -852,7 +1213,7 @@ class AlarmEngineTest {
             assertThat(ring.ringing.value).isEqualTo(2L)
             assertThat(states.state(2L).ringingSince).isEqualTo(eightToday)
             assertThat(scheduler.autoSilence)
-                .isEqualTo(Registration(eightToday + AlarmRing.AUTO_SILENCE_AFTER, 2L))
+                .isEqualTo(Registration(eightToday + ClockDefaults().alarmSilenceAfter, 2L))
             assertThat(states.state(1L).snoozedUntil).isNull()
             assertThat(notifier.cleared).contains(1L)
         }

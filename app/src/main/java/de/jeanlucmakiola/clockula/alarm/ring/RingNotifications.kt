@@ -11,7 +11,10 @@ import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
 import de.jeanlucmakiola.clockula.alarm.receiver.AlarmActionReceiver
 import de.jeanlucmakiola.clockula.domain.Alarm
+import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.alarm.RingPresentation
+import de.jeanlucmakiola.clockula.domain.alarm.RingSession
+import de.jeanlucmakiola.clockula.ring.ForegroundRingScreen
 import de.jeanlucmakiola.clockula.ui.ring.AlarmRingActivity
 import java.time.Instant as JavaInstant
 import java.time.LocalTime
@@ -72,9 +75,17 @@ object RingNotifications {
      * The notification the service goes foreground with the instant it starts,
      * before it has read anything: `startForeground` must not wait on a database
      * read. [ringing] replaces it under the same id a moment later.
+     *
+     * It already carries the full-screen intent. SystemUI launches one only
+     * when a notification is first *posted*, never on an update, so an intent
+     * that only [ringing] carried would leave a locked phone ringing behind a
+     * black screen (issue #15). The ring screen reads the session itself and
+     * closes when there is none, so a dismiss that lands before the service's
+     * read costs one brief screen wake, never a ring screen left up.
      */
-    fun preparing(context: Context): Notification =
-        NotificationCompat.Builder(context, RING_CHANNEL_ID)
+    fun preparing(context: Context, presentation: RingPresentation, repost: PendingIntent): Notification {
+        val show = showPendingIntent(context)
+        val builder = NotificationCompat.Builder(context, RING_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.alarm_notification_title))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -82,15 +93,51 @@ object RingNotifications {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setContentIntent(showPendingIntent(context))
-            .build()
+            .setContentIntent(show)
+            .setDeleteIntent(repost)
+        if (presentation.useFullScreenIntent) builder.setFullScreenIntent(show, true)
+        return builder.build()
+    }
 
-    /** The ringing notification, presented as [presentation] says the platform allows. */
+    /**
+     * Posted in place of the service when Android refused to start it: the
+     * ring screen through the full-screen intent where that is allowed, and a
+     * heads-up on the alarm channel where it is not. Better a silent alarm on
+     * screen than none at all.
+     */
+    fun refused(context: Context, presentation: RingPresentation): Notification {
+        val show = showPendingIntent(context)
+        val builder = NotificationCompat.Builder(context, RING_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.alarm_notification_title))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setContentIntent(show)
+        if (presentation.useFullScreenIntent) builder.setFullScreenIntent(show, true)
+        return builder.build()
+    }
+
+    /**
+     * The ringing notification, presented as [presentation] says the platform allows.
+     *
+     * Its actions never get round the ring screen's rules. Snooze appears only
+     * while snoozes are left, since a refused snooze dismisses; and an alarm
+     * with a dismiss challenge has its Dismiss open the ring screen, where the
+     * challenge is, rather than end the alarm from a heads-up or the lock screen.
+     *
+     * From Android 14 a foreground service's notification can be swiped away
+     * on an unlocked phone, ongoing or not. [repost] puts it back, so a
+     * sounding alarm never loses its controls.
+     */
     fun ringing(
         context: Context,
-        alarm: Alarm,
+        session: RingSession,
         presentation: RingPresentation,
+        repost: PendingIntent,
     ): Notification {
+        val alarm = session.alarm
         val show = showPendingIntent(context)
         val builder = NotificationCompat.Builder(context, RING_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -102,16 +149,20 @@ object RingNotifications {
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(show)
-            .addAction(
+            .setDeleteIntent(repost)
+        if (session.canSnooze) {
+            builder.addAction(
                 R.drawable.ic_notification,
                 context.getString(R.string.alarm_action_snooze),
                 actionPendingIntent(context, AlarmIntents.ACTION_SNOOZE, AlarmIntents.REQUEST_SNOOZE, alarm.id),
             )
-            .addAction(
-                R.drawable.ic_notification,
-                context.getString(R.string.alarm_action_dismiss),
-                actionPendingIntent(context, AlarmIntents.ACTION_DISMISS, AlarmIntents.REQUEST_DISMISS, alarm.id),
-            )
+        }
+        val dismiss = if (session.settings.dismissChallenge == DismissChallenge.NONE) {
+            actionPendingIntent(context, AlarmIntents.ACTION_DISMISS, AlarmIntents.REQUEST_DISMISS, alarm.id)
+        } else {
+            show
+        }
+        builder.addAction(R.drawable.ic_notification, context.getString(R.string.alarm_action_dismiss), dismiss)
 
         if (presentation.useFullScreenIntent) builder.setFullScreenIntent(show, true)
         return builder.build()
@@ -140,9 +191,7 @@ object RingNotifications {
     private fun showPendingIntent(context: Context): PendingIntent = PendingIntent.getActivity(
         context,
         AlarmIntents.REQUEST_SHOW,
-        Intent(context, AlarmRingActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        },
+        ForegroundRingScreen.intent(context, AlarmRingActivity::class.java),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -166,7 +215,8 @@ object RingNotifications {
     private fun formatTime(context: Context, hour: Int, minute: Int): String =
         format(context, LocalTime.of(hour, minute))
 
-    private fun formatInstant(context: Context, instant: Instant): String = format(
+    /** Also the upcoming notice's (#16): one formatter for every alarm notification. */
+    internal fun formatInstant(context: Context, instant: Instant): String = format(
         context,
         JavaInstant.ofEpochMilli(instant.toEpochMilliseconds()).atZone(ZoneId.systemDefault()).toLocalTime(),
     )

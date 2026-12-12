@@ -1,13 +1,10 @@
 package de.jeanlucmakiola.clockula.ui.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Gavel
@@ -26,8 +24,11 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,12 +36,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.Ringtones
@@ -57,6 +62,8 @@ import de.jeanlucmakiola.floret.crash.CrashReportDialog
 import de.jeanlucmakiola.floret.crash.CrashReporter
 import de.jeanlucmakiola.floret.crash.openIssueTracker
 import de.jeanlucmakiola.floret.crash.submitCrashReport
+import de.jeanlucmakiola.floret.identity.predictiveBackExit
+import de.jeanlucmakiola.floret.identity.rememberReduceMotion
 
 /** The settings sub-screens reached from the hub's category rows. */
 private enum class SettingsSection { Appearance, Alarms, Timers, Clock }
@@ -78,6 +85,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenSelfCheck: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenBedtime: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -86,6 +94,17 @@ fun SettingsScreen(
     val previewPlaying by viewModel.previewPlaying.collectAsStateWithLifecycle()
     val zonePicker by viewModel.zonePicker.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // The hub's problem count, re-read on return from the self-check screen or
+    // from a system settings page it sent the user to.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshSelfCheck()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Registered unconditionally, for the same reason the alarm editor's is
     // (M5 D20): the picker's open flag is ViewModel state that does not
@@ -95,10 +114,6 @@ fun SettingsScreen(
     ) { uri -> viewModel.onDocumentPicked(uri?.toString()) }
 
     val loaded = state as? SettingsUiState.Loaded
-
-    // Inside a sub-screen, system back (button or gesture) returns to the hub
-    // rather than popping the whole Settings destination.
-    BackHandler(enabled = section != null) { section = null }
 
     Box(
         modifier = modifier
@@ -111,20 +126,25 @@ fun SettingsScreen(
             onOpenSection = { section = it },
             onOpenSelfCheck = onOpenSelfCheck,
             onOpenBackup = onOpenBackup,
+            onOpenBedtime = onOpenBedtime,
         )
 
         if (loaded != null) {
-            SlideInSection(visible = section == SettingsSection.Appearance) {
-                AppearanceScreen(state = loaded, viewModel = viewModel, onBack = { section = null })
+            val appearanceOpen = section == SettingsSection.Appearance
+            SlideInSection(visible = appearanceOpen) {
+                AppearanceScreen(state = loaded, viewModel = viewModel, onBack = { section = null }, visible = appearanceOpen)
             }
-            SlideInSection(visible = section == SettingsSection.Alarms) {
-                AlarmDefaultsScreen(state = loaded, viewModel = viewModel, onBack = { section = null })
+            val alarmsOpen = section == SettingsSection.Alarms
+            SlideInSection(visible = alarmsOpen) {
+                AlarmDefaultsScreen(state = loaded, viewModel = viewModel, onBack = { section = null }, visible = alarmsOpen)
             }
-            SlideInSection(visible = section == SettingsSection.Timers) {
-                TimerDefaultsScreen(state = loaded, viewModel = viewModel, onBack = { section = null })
+            val timersOpen = section == SettingsSection.Timers
+            SlideInSection(visible = timersOpen) {
+                TimerDefaultsScreen(state = loaded, viewModel = viewModel, onBack = { section = null }, visible = timersOpen)
             }
-            SlideInSection(visible = section == SettingsSection.Clock) {
-                ClockSettingsScreen(state = loaded, viewModel = viewModel, onBack = { section = null })
+            val clockOpen = section == SettingsSection.Clock
+            SlideInSection(visible = clockOpen) {
+                ClockSettingsScreen(state = loaded, viewModel = viewModel, onBack = { section = null }, visible = clockOpen)
             }
         }
     }
@@ -153,12 +173,22 @@ fun SettingsScreen(
     }
 }
 
+/**
+ * A sub-screen layered over the hub, with Calendula's overlay motion: it slides
+ * in on the motion scheme's spring and leaves from its predictive-back preview.
+ * Inside it, back (button or gesture) returns to the hub rather than popping
+ * the whole Settings destination; the sub-screen's scaffold takes it.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SlideInSection(visible: Boolean, content: @Composable () -> Unit) {
+    val slideSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    // Reduced motion fades it in, as predictiveBackExit already fades it out.
+    val enter = if (rememberReduceMotion()) fadeIn() else slideInHorizontally(slideSpec) { it } + fadeIn()
     AnimatedVisibility(
         visible = visible,
-        enter = slideInHorizontally { it } + fadeIn(),
-        exit = slideOutHorizontally { it } + fadeOut(),
+        enter = enter,
+        exit = predictiveBackExit(),
     ) { content() }
 }
 
@@ -167,8 +197,8 @@ private fun SlideInSection(visible: Boolean, content: @Composable () -> Unit) {
 // ---------------------------------------------------------------------------
 
 /**
- * Four named groups of category rows, after Calendula's hub: look & behaviour,
- * data, app, and a foot of reference links. Source, licence and privacy sit in that
+ * Five named groups of category rows, after Calendula's hub: look & behaviour,
+ * sleep, data, app, and a foot of reference links. Source, licence and privacy sit in that
  * last group rather than as buttons inside the About card — they are reference
  * material, and the card is the app's identity.
  */
@@ -179,6 +209,7 @@ private fun SettingsHub(
     onOpenSection: (SettingsSection) -> Unit,
     onOpenSelfCheck: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenBedtime: () -> Unit,
 ) {
     CollapsingScaffold(title = stringResource(R.string.settings_title), onBack = onBack) {
         // Card and support row are one grouped block, so the call to action
@@ -206,7 +237,7 @@ private fun SettingsHub(
         )
         GroupedRow(
             title = stringResource(R.string.settings_section_timers),
-            summary = stringResource(R.string.settings_timers_sound_subtitle),
+            summary = stringResource(R.string.settings_timers_subtitle),
             position = Position.Middle,
             leading = { CategoryIcon(Icons.Default.Timer, ChipAccent.Tertiary) },
             onClick = { onOpenSection(SettingsSection.Timers) },
@@ -217,6 +248,18 @@ private fun SettingsHub(
             position = Position.Bottom,
             leading = { CategoryIcon(Icons.Default.Public, ChipAccent.Neutral) },
             onClick = { onOpenSection(SettingsSection.Clock) },
+        )
+
+        // Opt-in and its own destination (issue #1): a Do Not Disturb mode,
+        // not a default every alarm inherits, so not one of the rows above.
+        Spacer(Modifier.height(8.dp))
+        GroupedSectionHeader(stringResource(R.string.settings_group_sleep))
+        GroupedRow(
+            title = stringResource(R.string.bedtime_title),
+            summary = stringResource(R.string.settings_bedtime_summary),
+            position = Position.Alone,
+            leading = { CategoryIcon(Icons.Default.Bedtime, ChipAccent.Tertiary) },
+            onClick = onOpenBedtime,
         )
 
         Spacer(Modifier.height(8.dp))
@@ -256,6 +299,12 @@ private fun SettingsHub(
             url = stringResource(R.string.about_source_url),
             icon = ImageVector.vectorResource(R.drawable.ic_codeberg),
             position = Position.Top,
+        )
+        AboutLinkRow(
+            label = stringResource(R.string.settings_translate),
+            url = stringResource(R.string.about_translate_url),
+            icon = Icons.Default.Translate,
+            position = Position.Middle,
         )
         AboutLinkRow(
             label = stringResource(R.string.settings_license),
@@ -363,5 +412,6 @@ private fun selfCheckSummary(problemCount: Int?): String = when {
 internal fun ringtoneSummary(uri: String?): String = when {
     uri == null -> stringResource(R.string.ringtone_device_default)
     Ringtones.isSilent(uri) -> stringResource(R.string.ringtone_silent)
+    Ringtones.isBundled(uri) -> stringResource(R.string.ringtone_timer_expired)
     else -> stringResource(R.string.settings_ringtone_custom)
 }

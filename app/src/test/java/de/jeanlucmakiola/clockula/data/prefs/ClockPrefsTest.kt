@@ -9,6 +9,8 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.floret.prefs.PrefStore
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import kotlinx.coroutines.CoroutineScope
@@ -51,8 +53,14 @@ class ClockPrefsTest {
         prefs.setVolumeRampSeconds(0)
         prefs.setAlarmRingtoneUri("content://a")
         prefs.setTimerRingtoneUri("content://t")
+        prefs.setTimerVibrate(false)
+        prefs.setTimerVolumeRampSeconds(25)
         prefs.setDismissChallenge(DismissChallenge.HOLD)
         prefs.setHomeZoneId("Europe/Berlin")
+        prefs.setAlarmSilenceAfterMinutes(25)
+        prefs.setTimerSilenceAfterMinutes(SilenceAfter.NEVER)
+        prefs.setVolumeButtons(VolumeButtonAction.DISMISS)
+        prefs.setAutomaticLocalClock(false)
 
         assertThat(prefs.defaults.first()).isEqualTo(
             ClockDefaults(
@@ -62,8 +70,14 @@ class ClockPrefsTest {
                 volumeRampSeconds = 0,
                 alarmRingtoneUri = "content://a",
                 timerRingtoneUri = "content://t",
+                timerVibrate = false,
+                timerVolumeRampSeconds = 25,
                 dismissChallenge = DismissChallenge.HOLD,
                 homeZoneId = "Europe/Berlin",
+                alarmSilenceAfterMinutes = 25,
+                timerSilenceAfterMinutes = SilenceAfter.NEVER,
+                volumeButtons = VolumeButtonAction.DISMISS,
+                automaticLocalClock = false,
             ),
         )
     }
@@ -80,6 +94,44 @@ class ClockPrefsTest {
             expectNoEvents()
             cancel()
         }
+    }
+
+    @Test
+    fun `show-seconds round-trips without touching the clock defaults`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+
+        prefs.defaults.test {
+            assertThat(awaitItem()).isEqualTo(ClockDefaults())
+
+            prefs.setWorldClockSeconds(true)
+            // A barrier on this same flow: the next item must be this write,
+            // so a re-emission caused by the seconds write would come first.
+            prefs.setSnoozeMinutes(7)
+
+            assertThat(awaitItem()).isEqualTo(ClockDefaults(snoozeMinutes = 7))
+            expectNoEvents()
+            cancel()
+        }
+        assertThat(prefs.worldClockSeconds.first()).isTrue()
+    }
+
+    @Test
+    fun `the compact home clock round-trips without touching the clock defaults`(@TempDir tempDir: Path) = runTest {
+        val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
+        assertThat(prefs.compactHomeClock.first()).isFalse()
+
+        prefs.defaults.test {
+            assertThat(awaitItem()).isEqualTo(ClockDefaults())
+
+            prefs.setCompactHomeClock(true)
+            // A barrier on this same flow, as for show-seconds above.
+            prefs.setSnoozeMinutes(7)
+
+            assertThat(awaitItem()).isEqualTo(ClockDefaults(snoozeMinutes = 7))
+            expectNoEvents()
+            cancel()
+        }
+        assertThat(prefs.compactHomeClock.first()).isTrue()
     }
 
     @Test
@@ -119,6 +171,19 @@ class ClockPrefsTest {
     }
 
     @Test
+    fun `a corrupt volume-button setting degrades to changing the volume`(@TempDir tempDir: Path) = runTest {
+        val dataStore = newDataStore(tempDir)
+        val prefs = SettingsPrefs(PrefStore(dataStore))
+
+        dataStore.updateData { stored ->
+            stored.toMutablePreferences()
+                .apply { this[stringPreferencesKey("volume_buttons_while_ringing")] = "LAUNCH_ROCKET" }
+        }
+
+        assertThat(prefs.defaults.first().volumeButtons).isEqualTo(VolumeButtonAction.CONTROL_VOLUME)
+    }
+
+    @Test
     fun `a home zone the device no longer knows reads back as absent`(@TempDir tempDir: Path) = runTest {
         val dataStore = newDataStore(tempDir)
         val prefs = SettingsPrefs(PrefStore(dataStore))
@@ -147,5 +212,22 @@ class ClockPrefsTest {
             expectNoEvents()
             cancel()
         }
+    }
+
+    @Test
+    fun `silence after clamps on write and on read`(@TempDir tempDir: Path) = runTest {
+        val dataStore = newDataStore(tempDir)
+        val prefs = SettingsPrefs(PrefStore(dataStore))
+
+        prefs.setAlarmSilenceAfterMinutes(999)
+        prefs.setTimerSilenceAfterMinutes(-3)
+        assertThat(prefs.defaults.first().alarmSilenceAfterMinutes).isEqualTo(SilenceAfter.NEVER)
+        assertThat(prefs.defaults.first().timerSilenceAfterMinutes).isEqualTo(SilenceAfter.DEFAULT_MINUTES)
+
+        dataStore.updateData { stored ->
+            stored.toMutablePreferences()
+                .apply { this[intPreferencesKey("default_alarm_silence_after_minutes")] = 5_000 }
+        }
+        assertThat(prefs.defaults.first().alarmSilenceAfter).isEqualTo(SilenceAfter.HARD_STOP)
     }
 }

@@ -36,6 +36,7 @@ class WorldClockHarness(
     val wallClock: FakeWallClock = FakeWallClock(now)
     val zones: FakeZoneProvider = FakeZoneProvider()
     val ticker: FakeTicker = FakeTicker()
+    val clockChanges: FakeClockChanges = FakeClockChanges()
     val names: FakeZoneNames = FakeZoneNames()
 
     val store: PrefStore = PrefStore(
@@ -58,6 +59,7 @@ class WorldClockHarness(
         zones = zones,
         wallClock = wallClock,
         ticker = ticker,
+        clockChanges = clockChanges,
     )
 
     val viewModel: WorldClockViewModel = WorldClockViewModel(

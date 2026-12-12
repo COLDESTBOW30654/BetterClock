@@ -13,6 +13,20 @@ interface TimerRepository {
     suspend fun rename(id: Long, label: String)
     suspend fun delete(id: Long)
 
+    /**
+     * Puts a deleted timer back under its own id, anchors and place in the
+     * list — the Undo after a delete. False, writing nothing, should that id
+     * be taken (`timers.id` is `AUTOINCREMENT`, so no new timer can have it).
+     */
+    suspend fun restore(timer: Timer): Boolean
+
+    /**
+     * Writes [timer] back exactly as given, over the row with its id or in
+     * its place if that row is gone — the Undo after a Stop, which reset the
+     * row (or deleted it, for a transient timer) rather than removing it.
+     */
+    suspend fun putBack(timer: Timer)
+
     /** Starts an IDLE/EXPIRED timer from its configured duration, resumes a PAUSED one. No-op when RUNNING. */
     suspend fun start(id: Long)
     suspend fun pause(id: Long)

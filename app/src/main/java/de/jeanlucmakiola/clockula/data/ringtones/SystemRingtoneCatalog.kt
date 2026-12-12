@@ -52,9 +52,13 @@ class SystemRingtoneCatalog @Inject constructor(
                 }
             }
         }.getOrDefault(emptyList()).sortedBy { it.title.lowercase() }
+            // The app's own sounds first: they are always there, and the device
+            // has no way to list them.
+            .let { device -> BundledTones.options(context) + device }
     }
 
     override suspend fun titleOf(uri: String): String? = withContext(io) {
+        BundledTones.titleOf(context, uri)?.let { return@withContext it }
         // A sound another app plays carries its own title: naming it would
         // otherwise mean connecting to that app on every editor render.
         MediaSources.decode(uri)?.let { ref ->
@@ -82,7 +86,7 @@ class SystemRingtoneCatalog @Inject constructor(
                 true
             }.getOrDefault(false)
         }
-        val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return@withContext false
+        val parsed = BundledTones.playable(context, uri) ?: return@withContext false
         runCatching {
             context.contentResolver.openInputStream(parsed)?.use { true } ?: false
         }.getOrDefault(false)

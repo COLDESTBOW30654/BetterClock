@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.ui.shell
 
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
+import de.jeanlucmakiola.clockula.bedtime.BedtimeIntents
 import de.jeanlucmakiola.clockula.interop.InteropIntents
 import de.jeanlucmakiola.clockula.stopwatch.StopwatchIntents
 import de.jeanlucmakiola.clockula.timer.TimerIntents
@@ -31,6 +32,9 @@ sealed interface ShellRequest {
     data class OpenAlarmEditor(val alarmId: Long) : ShellRequest
     data object ComposeTimer : ShellRequest
     data class ChooseAlarmToDismiss(val alarmIds: List<Long>) : ShellRequest
+
+    /** The bedtime screen, from its reminder or from the mode's page in Settings (issue #1). */
+    data object OpenBedtime : ShellRequest
 }
 
 sealed interface ShellBackAction {
@@ -156,6 +160,7 @@ object ShellNavigation {
                     ShellRequest.OpenTab(ClockulaDestination.ALARMS)
                 }
             InteropIntents.ACTION_COMPOSE_TIMER -> ShellRequest.ComposeTimer
+            BedtimeIntents.ACTION_SHOW_BEDTIME -> ShellRequest.OpenBedtime
             InteropIntents.ACTION_CHOOSE_ALARM_TO_DISMISS ->
                 if (alarmIds.isEmpty()) {
                     ShellRequest.OpenTab(ClockulaDestination.ALARMS)

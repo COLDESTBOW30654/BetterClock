@@ -12,20 +12,34 @@ import de.jeanlucmakiola.clockula.data.ringtones.RingtonePreviewer
 import de.jeanlucmakiola.clockula.domain.Alarm
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
+import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.alarm.AlarmSchedule
+import de.jeanlucmakiola.clockula.domain.time.WallClock
+import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
 import de.jeanlucmakiola.clockula.ui.common.RingtonePicker
 import de.jeanlucmakiola.clockula.ui.common.RingtonePickerUiState
 import de.jeanlucmakiola.floret.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.DayOfWeek
+import java.time.LocalDate
 import javax.inject.Inject
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The editor writes as the user goes: no Save, no dirty state, no discard
@@ -41,6 +55,10 @@ class AlarmEditorViewModel @Inject internal constructor(
     private val engine: AlarmEngine,
     private val ringtones: RingtoneCatalog,
     private val preview: RingtonePreviewer,
+    private val announcer: AlarmSetAnnouncer,
+    private val wallClock: WallClock,
+    private val zones: ZoneProvider,
+    private val undo: AlarmUndo,
     // `@param:` — the qualifier has no explicit @Target, and K2 resolves a bare
     // annotation on a constructor `val` to the property instead.
     @param:ApplicationScope private val appScope: CoroutineScope,
@@ -59,7 +77,16 @@ class AlarmEditorViewModel @Inject internal constructor(
     /** A picked document whose read grant could not be made persistent (D20). */
     private val accessMayLapse = MutableStateFlow(false)
 
+    /** Bumped to re-render against a fresh `now` — see [onOpenDatePicker]. */
+    private val refreshes = MutableStateFlow(0)
+
     private val _state = MutableStateFlow<AlarmEditorUiState>(AlarmEditorUiState.Loading)
+
+    // Conflated: two refused taps open the ring screen once.
+    private val ringScreenRequests = Channel<Unit>(Channel.CONFLATED)
+
+    /** One-shot: a Delete refused because the alarm is ringing; the screen opens the ring screen. */
+    val openRingScreen: Flow<Unit> = ringScreenRequests.receiveAsFlow()
 
     val state: StateFlow<AlarmEditorUiState> = _state.asStateFlow()
 
@@ -74,6 +101,21 @@ class AlarmEditorViewModel @Inject internal constructor(
     /** What the previewer is sounding, so the next preview knows to stop it. */
     private var previewing: String? = null
 
+    /**
+     * "Alarm in …" after a change that moves when the alarm rings
+     * (#19). Nothing for a switched-off alarm, and nothing for the label or the
+     * sound: those move no fire time. Only ever about *this* alarm — the
+     * countdown names no alarm, so one about the row the user just switched
+     * on in the list would read as this one's.
+     */
+    val alarmSetNotice: Flow<AlarmSetNotice?> =
+        announcer.notice.map { notice -> notice?.takeIf { it.alarmId == alarmId } }
+
+    fun onAlarmSetNoticeShown(notice: AlarmSetNotice) = announcer.consumed(notice)
+
+    /** Orders [scheduleWrite]s. */
+    private val scheduleWrites = Mutex()
+
     /** Memoised catalog answers, keyed on URI — see [metaOf]. */
     private val ringtoneMeta = mutableMapOf<String, RingtoneMeta>()
 
@@ -84,7 +126,8 @@ class AlarmEditorViewModel @Inject internal constructor(
                 settings.defaults,
                 labelWrites,
                 accessMayLapse,
-            ) { alarm, defaults, typedLabel, mayLapse ->
+                refreshes,
+            ) { alarm, defaults, typedLabel, mayLapse, _ ->
                 Inputs(alarm, defaults, typedLabel, mayLapse)
             }.collectLatest { inputs ->
                 _state.value = render(inputs)
@@ -97,11 +140,39 @@ class AlarmEditorViewModel @Inject internal constructor(
         }
     }
 
-    /** Clamped, never throws. */
-    fun onTimePicked(hour: Int, minute: Int) =
-        edit(reschedule = true) { it.copy(time = TimeOfDay.clamped(hour, minute)) }
+    /**
+     * Clamped, never throws. A scheduled date whose day the new time has
+     * already gone by on — today, with an earlier time — is dropped rather
+     * than left to quietly become tomorrow's: the row then says "Once", which
+     * is what the alarm now is.
+     *
+     * Picking a new time switches the alarm on, as picking a date does: a new
+     * time is a request for it to ring then, and a switched-off alarm would
+     * keep the time and stay silent (#40). Confirming the time it already has
+     * changes nothing — opening the picker to look is not a request.
+     */
+    fun onTimePicked(hour: Int, minute: Int) {
+        val time = TimeOfDay.clamped(hour, minute)
+        val now = wallClock.now()
+        val zone = zones.current()
+        edit(reschedule = true, announces = true) { alarm ->
+            alarm.copy(
+                time = time,
+                scheduledDate = alarm.scheduledDate?.takeIf { AlarmSchedule.isAhead(it, time, now, zone) },
+                enabled = alarm.enabled || time != alarm.time,
+            )
+        }
+    }
 
-    fun onDayToggled(day: DayOfWeek) = edit(reschedule = true) { alarm ->
+    /**
+     * The picker a new alarm opens on was closed without a time. The alarm
+     * exists and is enabled at its default hour all the same — this is the
+     * moment it was set, so it is announced (#19).
+     */
+    fun onNewAlarmTimeKept() = announcer.announce(alarmId)
+
+    /** Announced once the taps settle: setting Mon–Fri is one chip, not five (#19). */
+    fun onDayToggled(day: DayOfWeek) = edit(reschedule = true, announces = true, settle = ANNOUNCE_SETTLE) { alarm ->
         val days = if (day in alarm.repeatDays) alarm.repeatDays - day else alarm.repeatDays + day
         alarm.copy(
             repeatDays = days,
@@ -110,7 +181,65 @@ class AlarmEditorViewModel @Inject internal constructor(
             // and `canSkipNext` has just gone false, so the editor would have
             // hidden the only control that could explain it (D14).
             skipNextOccurrence = alarm.skipNextOccurrence && days.isRepeating,
+            // A date and repeat days are exclusive, as in every clock that has
+            // both: picking a day clears the date, and a pause has nothing to
+            // pause once the alarm stops repeating.
+            scheduledDate = alarm.scheduledDate.takeUnless { days.isRepeating },
+            pause = alarm.pause.takeIf { days.isRepeating },
         )
+    }
+
+    /**
+     * null removes the date. A date the picker should not have offered — one
+     * on which this alarm's time is already past — is refused, not stored.
+     * Picking a date switches the alarm on: a date is a request for it to
+     * ring then, and a switched-off alarm would show "Scheduled for" and stay
+     * silent.
+     */
+    fun onScheduledDateChosen(date: LocalDate?) {
+        val now = wallClock.now()
+        val zone = zones.current()
+        edit(reschedule = true) { alarm ->
+            when {
+                alarm.repeatDays.isRepeating -> alarm
+                date == null -> alarm.copy(scheduledDate = null)
+                !AlarmSchedule.isAhead(date, alarm.time, now, zone) -> alarm
+                else -> alarm.copy(scheduledDate = date, enabled = true)
+            }
+        }
+    }
+
+    /** null ends the pause. Only a repeating alarm can pause; a pause wholly in the past is refused. */
+    fun onPauseChosen(pause: PauseRange?) {
+        val today = AlarmSchedule.today(wallClock.now(), zones.current())
+        edit(reschedule = true) { alarm ->
+            when {
+                !alarm.repeatDays.isRepeating -> alarm
+                pause != null && pause.end.isBefore(today) -> alarm
+                else -> alarm.copy(pause = pause)
+            }
+        }
+    }
+
+    /** The two pickers' lower bounds, read from the clock now rather than from the last render. */
+    fun datePickerBounds(): DatePickerBounds {
+        val now = wallClock.now()
+        val zone = zones.current()
+        val time = (_state.value as? AlarmEditorUiState.Editing)?.time
+        val today = AlarmSchedule.today(now, zone)
+        return DatePickerBounds(
+            earliestScheduleDate = time?.let { AlarmSchedule.earliestDate(it, now, zone) } ?: today,
+            today = today,
+        )
+    }
+
+    /**
+     * Re-reads the clock before a date picker opens. The state is otherwise
+     * rendered only when the alarm changes, so an editor left open past the
+     * alarm's time, or past midnight, would offer a day it then refuses.
+     */
+    fun onOpenDatePicker() {
+        refreshes.value += 1
     }
 
     /** Verbatim, conflated (M5 D24). */
@@ -121,9 +250,14 @@ class AlarmEditorViewModel @Inject internal constructor(
     }
 
     fun onSkipNextChanged(skip: Boolean) {
-        viewModelScope.launch {
+        // Absolute, so it must land in tap order against a day toggle that
+        // disarms the skip: see [scheduleWrite].
+        scheduleWrite {
             alarms.setSkipNextOccurrence(alarmId, skip)
             engine.reschedule()
+            // Skipping moves the next ring a day or more out, which is exactly
+            // the kind of jump worth saying out loud.
+            announcer.announce(alarmId)
         }
     }
 
@@ -157,7 +291,7 @@ class AlarmEditorViewModel @Inject internal constructor(
                 loading = false,
                 options = RingtonePicker.optionsFor(tones, stored, editing.ringtone.title),
                 selectedUri = stored,
-                deviceHasNoSounds = tones.isEmpty(),
+                deviceHasNoSounds = tones.all { Ringtones.isBundled(it.uri) },
                 // Resolved, not looked up in the tone list: an app default that
                 // is a SAF-picked file is absent from that list, and the row
                 // would then claim the device default instead (D16).
@@ -206,13 +340,32 @@ class AlarmEditorViewModel @Inject internal constructor(
         viewModelScope.launch { preview.play(sound) }
     }
 
-    /** Dismisses a ring first (M5 D11), deletes, and the state becomes [AlarmEditorUiState.Gone]. */
+    /**
+     * Deletes through the engine, and the state becomes
+     * [AlarmEditorUiState.Gone]. A ringing alarm is left alone. No confirmation: the editor pops
+     * and the list underneath offers the Undo, through [AlarmUndo] because this
+     * ViewModel is about to be cleared.
+     */
     fun onDelete() {
-        viewModelScope.launch {
-            if (engine.ringSession()?.alarm?.id == alarmId) engine.dismiss(alarmId)
-            alarms.delete(alarmId)
-            engine.reschedule()
-            _state.value = AlarmEditorUiState.Gone
+        // On the application scope, in tap order with the other schedule
+        // writes: a back press right after the tap clears this ViewModel, and a
+        // delete cut off half-way would leave the slot registered for an alarm
+        // that is no longer there.
+        scheduleWrite {
+            // The label still in flight goes in first, so the Undo brings back
+            // what the user typed rather than what had been written so far.
+            labelWrites.value?.let { text -> alarms.edit(alarmId) { it.copy(label = text) } }
+            // A ringing alarm is not deleted from here either: with no
+            // confirmation in the way, one tap would silence it round its
+            // dismiss challenge. Its ring screen is the way out.
+            val deleted = engine.delete(alarmId, unlessRinging = true)
+            if (deleted != null) {
+                undo.offer(deleted)
+                _state.value = AlarmEditorUiState.Gone
+            } else if (alarms.find(alarmId) != null) {
+                // Refused because it rings: take the user to where it stops.
+                ringScreenRequests.trySend(Unit)
+            }
         }
     }
 
@@ -235,17 +388,50 @@ class AlarmEditorViewModel @Inject internal constructor(
     /**
      * Every editor write. [reschedule] is on only for a change that can move a
      * fire time — so fiddling with sound settings costs no AlarmManager traffic
-     * (M5 D12).
+     * (M5 D12). [announces] is on for the same changes, after [settle] (#19).
+     *
+     * A change that moves a fire time runs on the application scope. Pick →
+     * OK → back is the usual way to set an alarm, and back clears this
+     * ViewModel: on its own scope the reschedule — and the "Alarm in …"
+     * the list is meant to pick up — could be cancelled half-way, leaving a
+     * stored time the system had not been given yet.
      */
-    private fun edit(reschedule: Boolean = false, transform: (Alarm) -> Alarm) {
-        viewModelScope.launch {
-            alarms.edit(alarmId, transform)
-            if (reschedule) engine.reschedule()
+    private fun edit(
+        reschedule: Boolean = false,
+        announces: Boolean = false,
+        settle: Duration = Duration.ZERO,
+        transform: (Alarm) -> Alarm,
+    ) {
+        if (!reschedule) {
+            viewModelScope.launch { alarms.edit(alarmId, transform) }
+            return
         }
+        scheduleWrite {
+            alarms.edit(alarmId, transform)
+            // A change that can move a fire time also re-arms a pending skip
+            // on the sequence as it now is (#21).
+            engine.onScheduleEdited(alarmId)
+            if (announces) announcer.announce(alarmId, settle)
+        }
+    }
+
+    /**
+     * A write that moves a fire time, its reschedule and whatever follows, on
+     * the application scope (see [edit]) and **in tap order**: started
+     * undispatched, each takes its place in [scheduleWrites]' fair queue on the
+     * caller's thread, before the first suspension. The application scope is
+     * multi-threaded, so without it "skip next" followed at once by untapping
+     * the only repeat day could commit out of order, leaving a one-shot with a
+     * skip armed — which the resolver answers by disabling it (D14).
+     */
+    private fun scheduleWrite(block: suspend () -> Unit) {
+        appScope.launch(start = CoroutineStart.UNDISPATCHED) { scheduleWrites.withLock { block() } }
     }
 
     private suspend fun render(inputs: Inputs): AlarmEditorUiState {
         val alarm = inputs.alarm ?: return AlarmEditorUiState.Gone
+        val now = wallClock.now()
+        val zone = zones.current()
         return AlarmEditorUiState.Editing(
             alarmId = alarm.id,
             time = alarm.time,
@@ -255,6 +441,10 @@ class AlarmEditorViewModel @Inject internal constructor(
             // A one-shot's only occurrence cannot be skipped: the resolver
             // answers that by disabling the alarm (D14).
             canSkipNext = alarm.repeatDays.isRepeating,
+            scheduledDate = AlarmSchedule.upcomingDate(alarm, now, zone),
+            earliestScheduleDate = AlarmSchedule.earliestDate(alarm.time, now, zone),
+            pause = AlarmSchedule.currentPause(alarm, now, zone),
+            today = AlarmSchedule.today(now, zone),
             ringtone = ringtoneSetting(alarm, inputs.defaults, inputs.accessMayLapse),
             vibrate = AlarmOverrides.of(alarm.vibrate, inputs.defaults.vibrate),
             snoozeMinutes = AlarmOverrides.of(alarm.snoozeMinutes, inputs.defaults.snoozeMinutes),
@@ -313,3 +503,6 @@ class AlarmEditorViewModel @Inject internal constructor(
         val accessMayLapse: Boolean,
     )
 }
+
+/** How long the repeat days must stay untouched before the editor says when the alarm rings. */
+private val ANNOUNCE_SETTLE: Duration = 1.seconds

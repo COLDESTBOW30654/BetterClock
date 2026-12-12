@@ -31,7 +31,7 @@ class ManifestRulesTest {
     }
 
     @Test
-    fun `exactly the launcher and its two icon aliases, the door, the six widget configurators and the six widget receivers are exported`() {
+    fun `exactly the launcher and its four aliases, the door, the six widget configurators, the six widget receivers, the screen saver and the tile surfaces are exported`() {
         val exported = Regex("<(activity|service|receiver|provider)\\b[\\s\\S]*?(?:/>|</\\1>)")
             .findAll(text)
             .map { it.value }
@@ -47,11 +47,18 @@ class ManifestRulesTest {
         // timer widgets' colour screens) are exported for the same reason —
         // only the launcher can start an `APPWIDGET_CONFIGURE` activity
         // cross-package — and guarded to that one action by `the six
-        // widget configurators answer only APPWIDGET_CONFIGURE` below.
+        // widget configurators answer only APPWIDGET_CONFIGURE` below. The
+        // screen saver's dream is bound by the system's dream manager and its
+        // settings screen started by the Settings app, both from another
+        // process; `the screen saver is bound only by the system` guards them.
+        // The two Quick Settings tiles and their long-press screen (#26) are
+        // exported for System UI, and pinned to that below the same way.
         assertThat(exported).containsExactly(
             ".MainActivity",
             ".BloomIconAlias",
             ".PlainIconAlias",
+            ".BloomBrandAlias",
+            ".PlainBrandAlias",
             ".interop.AlarmClockActivity",
             ".ui.widget.config.ClockWidgetConfigActivity",
             ".ui.widget.config.AnalogClockConfigActivity",
@@ -65,7 +72,66 @@ class ManifestRulesTest {
             ".widget.AnalogClockWidgetReceiver",
             ".widget.StopwatchWidgetReceiver",
             ".widget.QuickTimerWidgetReceiver",
+            ".ui.screensaver.ClockulaDreamService",
+            ".ui.screensaver.ScreenSaverSettingsActivity",
+            ".tile.NextAlarmTileService",
+            ".tile.QuickTimerTileService",
+            ".ui.tile.TilePreferencesActivity",
         )
+    }
+
+    /**
+     * Issue #25: the dream answers only the platform's DreamService action and
+     * demands BIND_DREAM_SERVICE, which only the system holds; its settings
+     * screen answers no intent at all, so it is reachable only by name.
+     */
+    @Test
+    fun `the screen saver is bound only by the system`() {
+        val dream = Regex("<service\\b[\\s\\S]*?</service>").findAll(text)
+            .map { it.value }
+            .first { it.contains("android:name=\".ui.screensaver.ClockulaDreamService\"") }
+        val actions = Regex("<action\\s+android:name=\"([^\"]+)\"").findAll(dream)
+            .map { it.groupValues[1] }
+            .toList()
+
+        assertThat(actions).containsExactly("android.service.dreams.DreamService")
+        assertThat(dream).contains("android:permission=\"android.permission.BIND_DREAM_SERVICE\"")
+        assertThat(activityBlock(".ui.screensaver.ScreenSaverSettingsActivity")).doesNotContain("<intent-filter")
+        assertThat(activityBlock(".ui.screensaver.ScreenSaverActivity")).contains("android:exported=\"false\"")
+    }
+
+    /**
+     * #26: a tile is exported so System UI can bind it, and only System UI
+     * can: `BIND_QUICK_SETTINGS_TILE` is a signature permission. Without it,
+     * any app could bind the quick-timer tile and click it.
+     */
+    @Test
+    fun `the two tiles demand the system's bind permission and answer only QS_TILE`() {
+        for (name in listOf(".tile.NextAlarmTileService", ".tile.QuickTimerTileService")) {
+            val block = Regex("<service\\b[\\s\\S]*?(?:/>|</service>)")
+                .findAll(text)
+                .map { it.value }
+                .first { it.contains("android:name=\"$name\"") }
+
+            val actions = Regex("<action\\s+android:name=\"([^\"]+)\"").findAll(block)
+                .map { it.groupValues[1] }
+                .toList()
+
+            assertThat(actions).containsExactly("android.service.quicksettings.action.QS_TILE")
+            assertThat(block).contains("android:permission=\"android.permission.BIND_QUICK_SETTINGS_TILE\"")
+        }
+    }
+
+    @Test
+    fun `the tile preferences screen answers only QS_TILE_PREFERENCES`() {
+        val block = activityBlock(".ui.tile.TilePreferencesActivity")
+
+        val actions = Regex("<action\\s+android:name=\"([^\"]+)\"").findAll(block)
+            .map { it.groupValues[1] }
+            .toList()
+
+        assertThat(actions).containsExactly("android.service.quicksettings.action.QS_TILE_PREFERENCES")
+        assertThat(block).doesNotContain("android:permission")
     }
 
     /**
@@ -107,16 +173,18 @@ class ManifestRulesTest {
     }
 
     /**
-     * The launcher entry moved onto one alias per icon (LauncherIconManager).
-     * Exactly one may ship enabled, or a fresh install shows two icons or none.
+     * The launcher entry moved onto one alias per icon and name
+     * (LauncherEntryManager). Exactly one may ship enabled, or a fresh install
+     * shows two icons or none.
      */
     @Test
-    fun `the launcher entry is two icon aliases, only the bloom enabled by default`() {
+    fun `the launcher entry is four aliases, only the bloom named Clock enabled by default`() {
         val aliases = Regex("<activity-alias\\b[\\s\\S]*?</activity-alias>").findAll(text)
             .map { it.value }
             .associateBy { Regex("android:name=\"([^\"]+)\"").find(it)!!.groupValues[1] }
 
-        assertThat(aliases.keys).containsExactly(".BloomIconAlias", ".PlainIconAlias")
+        assertThat(aliases.keys)
+            .containsExactly(".BloomIconAlias", ".PlainIconAlias", ".BloomBrandAlias", ".PlainBrandAlias")
         for (block in aliases.values) {
             assertThat(block).contains("android:targetActivity=\".MainActivity\"")
             assertThat(block).contains("android.intent.category.LAUNCHER")
@@ -124,7 +192,36 @@ class ManifestRulesTest {
         }
         assertThat(aliases.getValue(".BloomIconAlias")).contains("android:enabled=\"true\"")
         assertThat(aliases.getValue(".PlainIconAlias")).contains("android:enabled=\"false\"")
+        for (brand in listOf(".BloomBrandAlias", ".PlainBrandAlias")) {
+            assertThat(aliases.getValue(brand)).contains("android:enabled=\"false\"")
+            assertThat(aliases.getValue(brand)).contains("android:label=\"@string/app_brand_name\"")
+        }
         assertThat(activityBlock(".MainActivity")).doesNotContain("android.intent.category.LAUNCHER")
+    }
+
+    /**
+     * Direct Boot (#37): exactly the alarm path runs before the first unlock.
+     * Anything else marked aware would start before its storage or services
+     * exist; any of these left out, and an alarm after a reboot waits for the
+     * unlock again.
+     */
+    @Test
+    fun `exactly the alarm path is direct-boot aware, and the boot receiver hears the locked boot`() {
+        val aware = Regex("<(activity|service|receiver|provider)\\b[\\s\\S]*?(?:/>|</\\1>)")
+            .findAll(text)
+            .map { it.value }
+            .filter { it.contains("android:directBootAware=\"true\"") }
+            .map { Regex("android:name=\"([^\"]+)\"").find(it)!!.groupValues[1] }
+            .toList()
+
+        assertThat(aware).containsExactly(
+            ".ui.ring.AlarmRingActivity",
+            ".alarm.ring.AlarmRingService",
+            ".alarm.receiver.AlarmFireReceiver",
+            ".alarm.receiver.AlarmActionReceiver",
+            ".alarm.receiver.SystemEventReceiver",
+        )
+        assertThat(text).contains("android.intent.action.LOCKED_BOOT_COMPLETED")
     }
 
     @Test
@@ -221,6 +318,9 @@ class ManifestRulesTest {
             "android.permission.SCHEDULE_EXACT_ALARM",
             "android.permission.RECEIVE_BOOT_COMPLETED",
             "android.permission.USE_FULL_SCREEN_INTENT",
+            // The opt-in ring screen over other apps. Granted by hand, and
+            // only after the user turns the setting on.
+            "android.permission.SYSTEM_ALERT_WINDOW",
             "android.permission.POST_NOTIFICATIONS",
             // Already present for the timer's Live Update chip; not added by
             // M10, which — per docs/PLAN.md's amended §1 #2 — adds no permission
@@ -231,6 +331,10 @@ class ManifestRulesTest {
             "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
             "android.permission.WAKE_LOCK",
             "android.permission.VIBRATE",
+            // Issue #1's opt-in bedtime mode. Install-time and harmless on its
+            // own: it only lists Clockula under Do Not Disturb access, which
+            // the user still has to grant by hand.
+            "android.permission.ACCESS_NOTIFICATION_POLICY",
         )
     }
 }

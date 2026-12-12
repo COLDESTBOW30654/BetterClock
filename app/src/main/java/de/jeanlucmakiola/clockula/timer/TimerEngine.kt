@@ -3,9 +3,12 @@ package de.jeanlucmakiola.clockula.timer
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.data.timers.TimerRingStateStore
+import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerState
+import de.jeanlucmakiola.clockula.domain.snapshotAt
 import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.domain.time.WallClock
+import de.jeanlucmakiola.clockula.domain.timer.TimerDeletion
 import de.jeanlucmakiola.clockula.domain.timer.TimerExpiry
 import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationPolicy
 import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationState
@@ -14,9 +17,11 @@ import de.jeanlucmakiola.clockula.domain.timer.TimerRing
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingPolicy
 import de.jeanlucmakiola.clockula.system.RebootRepair
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 import kotlin.time.Instant
 import javax.inject.Inject
@@ -69,6 +74,12 @@ class TimerEngine @Inject constructor(
     /** Sweep what is due, re-register the earliest deadline, match the service to "anything active". */
     suspend fun resync(): Duration? = lock.withLock { resyncLocked() }
 
+    /** Stop the current service and slot while a backup replaces its rows. */
+    suspend fun suspendForImport(): Unit = lock.withLock {
+        scheduler.cancelExpiry()
+        service.sync(false)
+    }
+
     /**
      * The slot arriving. The sweep is idempotent and carries no id (D5): a fire
      * delivered late expires everything that came due while it was delayed, and
@@ -109,6 +120,23 @@ class TimerEngine @Inject constructor(
     suspend fun serviceState(alreadyAlerted: Boolean): TimerServiceState =
         lock.withLock { serviceStateLocked(alreadyAlerted) }
 
+    /**
+     * Writes the timers' "Silence after". A session that has already run out of
+     * the old window is recorded as lapsed first — even when no service pass was
+     * there to see it go — so raising the setting cannot start it sounding
+     * again. Not cancellable, so the write never lands without that record.
+     */
+    suspend fun setTimerSilenceAfter(minutes: Int): Unit = withContext(NonCancellable) {
+        lock.withLock {
+            val anchor = ringState.current()
+            val now = wall.now()
+            if (anchor != null && TimerRingPolicy.isLapsed(anchor, now, settings.currentDefaults().timerSilenceAfter)) {
+                ringState.set(TimerRingPolicy.lapsedAnchor(anchor, now))
+            }
+            settings.setTimerSilenceAfterMinutes(minutes)
+        }
+    }
+
     /** Starts IDLE/EXPIRED from the configured duration, resumes PAUSED. No-op when RUNNING. */
     suspend fun start(timerId: Long): Unit = lock.withLock {
         val timer = timers.find(timerId) ?: return@withLock
@@ -126,6 +154,32 @@ class TimerEngine @Inject constructor(
         if (timer.state != TimerState.RUNNING) return@withLock
         timers.pause(timerId)
         resyncLocked()
+    }
+
+    /**
+     * The card's Stop (#36): [reset], returning the row as it was so an Undo
+     * can put it back, or null when there is nothing to undo — an idle timer,
+     * or a finished one, whose Stop is the dismissal of its ring.
+     */
+    suspend fun stop(timerId: Long): Timer? = lock.withLock {
+        val timer = timers.find(timerId) ?: return@withLock null
+        val finished = timer.snapshotAt(elapsed.elapsedRealtime(), wall.now()).hasExpired
+        if (!resetLocked(timerId)) return@withLock null
+        resyncLocked()
+        timer.takeUnless { finished }
+    }
+
+    /**
+     * The Undo after [stop]: the row back exactly as it was. Its anchors are
+     * on the monotonic clock, so a running timer has kept counting meanwhile,
+     * and one whose end has passed rings, as it would have had it never been
+     * stopped. Non-cancellable, like [restore].
+     */
+    suspend fun undoStop(timer: Timer): Unit = lock.withLock {
+        withContext(NonCancellable) {
+            timers.putBack(timer)
+            resyncLocked()
+        }
     }
 
     /** Back to IDLE at the configured duration; closes the ring session. No-op when already IDLE. */
@@ -175,10 +229,31 @@ class TimerEngine @Inject constructor(
      * Deletes, then resyncs — so a *ringing* timer cannot be deleted into a
      * stuck ring (D2). It is on the engine and not on a ViewModel-plus-resync
      * path deliberately: the wrong call should be impossible to write.
+     *
+     * Returns what an Undo would put back ([TimerDeletion.snapshot]), or null
+     * when there is nothing to put back. Non-cancellable, like [restore]: a
+     * caller cancelled half-way must not leave the slot or the service behind.
      */
-    suspend fun delete(timerId: Long): Unit = lock.withLock {
-        timers.delete(timerId)
-        resyncLocked()
+    suspend fun delete(timerId: Long): Timer? = lock.withLock {
+        withContext(NonCancellable) {
+            val timer = timers.find(timerId)
+            timers.delete(timerId)
+            resyncLocked()
+            timer?.let { TimerDeletion.snapshot(it, elapsed.elapsedRealtime(), wall.now()) }
+        }
+    }
+
+    /**
+     * The Undo: the row back under its own id, then the same resync every verb
+     * ends with, which hands the expiry slot and the service the restored timer.
+     * False when the id is taken, which writes nothing.
+     */
+    suspend fun restore(timer: Timer): Boolean = lock.withLock {
+        withContext(NonCancellable) {
+            if (!timers.restore(timer)) return@withContext false
+            resyncLocked()
+            true
+        }
     }
 
     /**
@@ -260,7 +335,8 @@ class TimerEngine @Inject constructor(
      */
     private suspend fun dropLapsedSessionLocked() {
         val anchor = ringState.current() ?: return
-        if (wall.now() - anchor >= TimerRing.AUTO_SILENCE_AFTER) ringState.set(null)
+        val window = settings.currentDefaults().timerSilenceAfter
+        if (TimerRingPolicy.isLapsed(anchor, wall.now(), window)) ringState.set(null)
     }
 
     private suspend fun serviceStateLocked(alreadyAlerted: Boolean): TimerServiceState {
@@ -283,7 +359,11 @@ class TimerEngine @Inject constructor(
 
         val sounding = outcome.decision as? TimerRingDecision.Sound
         return TimerServiceState(
-            notification = TimerNotificationPolicy.stateFor(active, alreadyAlerted),
+            notification = TimerNotificationPolicy.stateFor(
+                active,
+                alreadyAlerted,
+                ringSuppressed = outcome.decision is TimerRingDecision.Suppressed,
+            ),
             ring = outcome.decision,
             // Floored, so a rounding error cannot spin the service's loop (D20).
             expiresIn = TimerExpiry.nextDeadline(rows, now, wallNow)

@@ -1,0 +1,3 @@
+The first release of Clockula: alarms, timers, a stopwatch and a world clock.
+
+Alarms ring even before the first unlock after a reboot. Each one has its own sound, snooze and dismiss challenge, and can be set for a date or paused for a holiday. Run several timers at once, time laps, compare cities and turn on Do Not Disturb at bedtime. There are also widgets, Quick Settings tiles and a bedside screen saver. Open source, no account, no tracking.

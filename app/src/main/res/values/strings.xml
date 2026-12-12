@@ -10,6 +10,10 @@
     <string name="channel_alarm_ring_description">The full-screen alarm while it is ringing. Turning this off does not silence an alarm.</string>
     <string name="channel_alarm_snoozed_name">Snoozed alarms</string>
     <string name="channel_alarm_snoozed_description">A quiet reminder that an alarm is snoozed, and when it comes back.</string>
+    <string name="channel_alarm_upcoming_name">Upcoming alarms</string>
+    <string name="channel_alarm_upcoming_description">A silent note up to two hours before an alarm rings, so you can dismiss it if you are already up. Turning this off does not affect the alarm.</string>
+    <string name="alarm_upcoming_title">Upcoming alarm</string>
+    <string name="alarm_upcoming_text_labelled">%1$s · %2$s</string>
     <string name="alarm_notification_title">Alarm</string>
     <string name="alarm_action_snooze">Snooze</string>
     <string name="alarm_action_dismiss">Dismiss</string>
@@ -45,8 +49,20 @@
     <string name="timer_start">Start</string>
     <string name="timer_pause">Pause</string>
     <string name="timer_resume">Resume</string>
-    <string name="timer_reset">Reset</string>
     <string name="timer_stop">Stop</string>
+    <string name="timer_restart">Restart</string>
+    <string name="timer_stopped">Timer stopped</string>
+    <string name="timer_overtime">+%1$s</string>
+    <string name="settings_timer_input">Set timers with</string>
+    <string name="timer_field_hours">Hours</string>
+    <string name="timer_field_minutes">Minutes</string>
+    <string name="timer_field_seconds">Seconds</string>
+    <string name="timers_empty">No timers yet</string>
+    <string name="timers_empty_hint">Tap + to set your first timer</string>
+    <string name="settings_timer_input_keypad">Keypad</string>
+    <string name="settings_timer_input_fields">Text fields</string>
+    <string name="settings_timer_input_hint">Text fields type hours, minutes and seconds on your keyboard, like an alarm\'s time, and the + button opens them.</string>
+    <string name="timer_overtime_description">Finished %1$s ago</string>
     <string name="timer_add_minute">+1 min</string>
     <string name="timer_subtract_minute">−1 min</string>
     <string name="timer_adjustment_added">+%1$d min</string>
@@ -65,6 +81,7 @@
     <string name="timer_editor_sound">Sound</string>
     <string name="timer_editor_delete">Delete timer</string>
     <string name="timer_editor_delete_confirm">Delete this timer?</string>
+    <string name="timer_deleted">Timer deleted</string>
 
     <!-- M6: the timer notification. One channel, one id, however many timers. -->
     <string name="channel_timers_name">Timers</string>
@@ -102,6 +119,7 @@
     <string name="alarms_add">Add alarm</string>
     <string name="alarms_empty_hint">Tap + to set your first alarm</string>
     <string name="alarm_row_toggle">Alarm at %1$s</string>
+    <string name="alarm_row_dismiss_upcoming">Dismiss the alarm at %1$s</string>
     <string name="alarm_next_imminent">in less than a minute</string>
     <plurals name="alarm_next_in_minutes">
         <item quantity="one">in %1$d min</item>
@@ -113,11 +131,33 @@
     <string name="alarm_next_in_days_hours">in %1$dd %2$dh</string>
     <string name="alarm_next_ringing">Ringing now</string>
     <string name="alarm_next_snoozed">Snoozed \u00b7 %1$s</string>
+    <!-- #19: the chip after the user sets an alarm, short enough to sit beside the FAB. %1$s is alarm_set_days/hours/minutes, or two of them joined by alarm_set_units_pair. -->
+    <string name="alarm_set_for">Alarm in %1$s</string>
+    <string name="alarm_set_imminent">Alarm in less than 1 minute</string>
+    <string name="alarm_set_units_pair">%1$s and %2$s</string>
+    <plurals name="alarm_set_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="alarm_set_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="alarm_set_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
     <string name="alarm_skipping_next">Skipping next</string>
     <string name="alarm_repeat_once">Once</string>
     <string name="alarm_repeat_every_day">Every day</string>
     <string name="alarm_repeat_weekdays">Weekdays</string>
     <string name="alarm_repeat_weekends">Weekends</string>
+    <!-- %1$s is a date such as "Wed, Oct 28" -->
+    <string name="alarm_scheduled_for">Scheduled for %1$s</string>
+    <!-- %1$s is a date range such as "Oct 26 – 28" -->
+    <string name="alarm_paused_dates">Paused %1$s</string>
+    <!-- %1$s is the pause's last day, such as "Wed, Oct 28", which is itself still paused: the pause has already begun -->
+    <string name="alarm_paused_through">Paused through %1$s</string>
     <string name="alarm_summary_separator" translatable="false">" \u00b7 "</string>
 
     <!-- M5: the alarm editor -->
@@ -125,6 +165,10 @@
     <string name="editor_repeat">Repeat</string>
     <string name="editor_skip_next">Skip next alarm</string>
     <string name="editor_skip_next_summary">Ring the one after this</string>
+    <string name="editor_schedule">Schedule alarm</string>
+    <string name="editor_schedule_none">Pick a date for this alarm to ring on</string>
+    <string name="editor_pause">Pause alarm</string>
+    <string name="editor_pause_none">Keep it quiet for a few days, such as a holiday</string>
     <string name="editor_label_placeholder">Alarm name</string>
     <string name="editor_section_sound">Sound and vibration</string>
     <string name="editor_section_snooze">Snooze and dismiss</string>
@@ -135,9 +179,9 @@
     <string name="editor_snooze_limit">Snooze limit</string>
     <string name="editor_dismiss_challenge">To dismiss</string>
     <string name="editor_delete">Delete alarm</string>
-    <string name="editor_delete_title">Delete this alarm?</string>
-    <string name="editor_delete_message">The %1$s alarm will be removed.</string>
+    <string name="alarm_deleted">%1$s alarm deleted</string>
     <string name="action_delete">Delete</string>
+    <string name="action_undo">Undo</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_ok">OK</string>
 
@@ -164,16 +208,29 @@
     <string name="challenge_math">Solve a sum</string>
     <string name="challenge_hold">Press and hold</string>
 
+    <!-- #17: how long a ring lasts before it stops on its own -->
+    <string name="settings_silence_after">Silence after</string>
+    <string name="silence_after_never">Never</string>
+    <plurals name="silence_after_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="settings_alarm_silence_after_hint">Applies to every alarm. An alarm nobody stops goes quiet after this long and counts as missed. Never still stops after an hour, so a phone left at home can\'t ring until its battery runs out.</string>
+    <string name="settings_timer_silence_after_hint">Applies to every timer. A finished timer nobody stops goes quiet after this long but stays finished, so you can still add a minute. Never still stops after an hour.</string>
+
     <!-- M5: the ringtone picker -->
     <string name="ringtone_picker_title">Alarm sound</string>
     <string name="ringtone_silent">Silent</string>
     <string name="ringtone_silent_summary">Vibration only</string>
     <string name="ringtone_device_default">Device default alarm sound</string>
+    <string name="ringtone_preview_play">Preview %1$s</string>
     <string name="ringtone_preview_stop">Stop %1$s</string>
     <string name="ringtone_pick_file">Choose from files\u2026</string>
     <string name="ringtone_none_available">This device has no alarm sounds. Clockula will use the system default.</string>
     <string name="ringtone_unavailable">Unavailable \u2014 the default alarm sound will be used</string>
     <string name="ringtone_unknown">Unknown sound</string>
+    <!-- The bundled sound Google Clock and AOSP DeskClock use for an expired timer. -->
+    <string name="ringtone_timer_expired">Timer expired</string>
     <string name="ringtone_access_may_lapse">Clockula may lose access to this file later</string>
     <string name="ringtone_pick_media_app">Choose from a music app\u2026</string>
     <string name="ringtone_pick_media_app_summary">The app plays your alarm</string>
@@ -217,6 +274,8 @@
     <string name="world_clock_limit">Add up to %1$d cities</string>
     <string name="world_clock_home_action">Home time zone</string>
     <string name="world_clock_home">Home</string>
+    <!-- #24: labels the temporary row for the device's own time zone while it differs from home. -->
+    <string name="world_clock_local">Local time</string>
     <string name="world_clock_empty_hint">Add a city to compare its time with your own.</string>
     <string name="world_clock_offset_same">Same time as home</string>
     <string name="world_clock_ahead">%1$s ahead</string>
@@ -263,11 +322,13 @@
     <string name="settings_about_logo_desc">Clockula app icon</string>
     <string name="settings_about_support">Support development</string>
     <string name="settings_about_source">Source</string>
+    <string name="settings_translate">Help translate</string>
     <string name="settings_license">License</string>
     <string name="settings_privacy">Privacy policy</string>
     <string name="settings_about_version">Version %1$s</string>
     <string name="about_source_url" translatable="false">https://codeberg.org/jlmakiola/clockula</string>
     <string name="about_license_url" translatable="false">https://codeberg.org/jlmakiola/clockula/src/branch/main/LICENSE</string>
+    <string name="about_translate_url" translatable="false">https://weblate.dev.jeanlucmakiola.de/engage/clockula/</string>
     <string name="about_privacy_url" translatable="false">https://jeanlucmakiola.de/clockula/privacy</string>
     <string name="about_support_url" translatable="false">https://ko-fi.com/jeanlucmakiola</string>
     <string name="settings_group_look">Look &amp; behaviour</string>
@@ -280,6 +341,8 @@
     <string name="settings_theme_system">Follow system</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_black">Black</string>
+    <string name="settings_theme_black_summary">Dark with pure black backgrounds, for AMOLED screens</string>
     <string name="settings_dynamic_color">Dynamic colour</string>
     <string name="settings_dynamic_color_hint">Use colours from your wallpaper</string>
     <string name="settings_dynamic_color_unavailable">Needs Android 12 or newer</string>
@@ -287,18 +350,66 @@
     <string name="settings_app_icon_hint">The icon your launcher shows. After switching, the icon may move to a new spot on your home screen.</string>
     <string name="settings_app_icon_bloom">Bloom</string>
     <string name="settings_app_icon_plain">Plain</string>
+    <string name="settings_density">Density</string>
+    <string name="settings_density_comfortable">Comfortable</string>
+    <string name="settings_density_compact">Compact</string>
+    <string name="settings_density_hint">Compact uses shorter rows, so more fits on the screen.</string>
+    <string name="settings_buttons">Buttons</string>
+    <string name="settings_buttons_icons">Icons only</string>
+    <string name="settings_buttons_shapes">Expressive shapes</string>
+    <string name="settings_motion">Motion</string>
+    <string name="settings_reduce_motion">Reduce motion</string>
+    <string name="settings_reduce_motion_hint">Screens fade instead of sliding, and the ring screen\'s pulse and the world clock\'s dial stay still. The system “Remove animations” setting does the same.</string>
+    <string name="settings_app_name">App name</string>
+    <string name="settings_app_name_hint">The name your launcher shows under the icon. After switching, the icon may move to a new spot on your home screen.</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_auto">Follow system</string>
     <string name="settings_section_alarms">Alarms</string>
     <string name="settings_alarms_subtitle">Sound, snooze and dismiss for new alarms</string>
     <string name="settings_alarm_defaults_hint">New alarms start with these. Each alarm can still change them in its editor.</string>
+    <!-- #18: what the volume buttons do while an alarm rings -->
+    <string name="settings_volume_buttons">Volume buttons while ringing</string>
+    <string name="settings_volume_buttons_hint">Applies to every alarm while its ring screen is showing. With a dismiss challenge set, Dismiss snoozes instead, so the challenge still has to be done. When a snooze is called for but none are left, the buttons change the volume instead and the alarm keeps ringing.</string>
+    <string name="settings_ring_over_other_apps">Ring screen over other apps</string>
+    <string name="settings_ring_over_other_apps_hint">When an alarm or timer goes off while you\'re using another app, show its ring screen instead of a notification. Needs permission to display over other apps.</string>
+    <string name="volume_buttons_control_volume">Change the volume</string>
+    <string name="volume_buttons_snooze">Snooze</string>
+    <string name="volume_buttons_dismiss">Dismiss</string>
+    <string name="volume_buttons_nothing">Do nothing</string>
     <string name="settings_section_timers">Timers</string>
-    <string name="settings_timers_sound_subtitle">Sound for new timers</string>
-    <string name="settings_timer_sound_hint">New timers ring with this sound. Each timer can still change it in its editor.</string>
+    <string name="settings_timers_subtitle">Sound, vibration and gradual volume</string>
+    <string name="settings_timer_defaults_hint">How timers ring. A timer can still pick its own sound in its editor.</string>
+    <string name="settings_timer_vibrate_off">Off. A timer set to Silent still vibrates</string>
     <string name="settings_section_clock">Clock</string>
-    <string name="settings_clock_subtitle">Home time zone</string>
+    <string name="settings_clock_subtitle">Home time zone and clock, seconds, local clock, week start and screen saver</string>
     <string name="settings_clock_hint">World clocks show how far each city is from your home time zone.</string>
     <string name="settings_home_zone">Home time zone</string>
+    <string name="settings_compact_home_clock">Compact home clock</string>
+    <string name="settings_compact_home_clock_hint">Show home as a row like the other cities, without the analog clock.</string>
+    <string name="settings_world_clock_seconds">Display time with seconds</string>
+    <string name="settings_world_clock_seconds_hint">The world clock shows seconds and a second hand. Uses a little more battery.</string>
+    <string name="settings_automatic_local_clock">Automatic local clock</string>
+    <string name="settings_automatic_local_clock_hint">While you’re somewhere the time differs from home, show the local time under the home clock.</string>
+    <string name="settings_automatic_local_clock_needs_home">Needs a home time zone. Home follows the device now, so it’s always local time.</string>
+    <string name="settings_week_start">Week starts on</string>
+    <string name="settings_week_start_auto">Automatic</string>
+    <string name="settings_week_start_auto_summary">Currently %1$s</string>
+    <string name="settings_week_start_auto_row">Automatic (%1$s)</string>
+    <string name="settings_week_start_hint">The day every week begins on, in alarms and bedtime.</string>
+    <string name="screen_saver_title">Screen saver</string>
+    <string name="screen_saver_style">Clock style</string>
+    <string name="screen_saver_style_digital">Digital</string>
+    <string name="screen_saver_style_analog">Analog</string>
+    <string name="screen_saver_night_mode">Night mode</string>
+    <string name="screen_saver_night_mode_hint">Very dim display, for dark rooms</string>
+    <string name="screen_saver_preview">Open screen saver</string>
+    <string name="screen_saver_system_settings">Choose when it starts</string>
+    <string name="screen_saver_system_settings_hint">Pick Clockula as the screen saver in Android\'s settings</string>
+    <!-- Read by a screen reader for the alarm line on the screen saver; %1$s is the day and time, "Tue 7:00 AM". -->
+    <string name="screen_saver_next_alarm">Next alarm: %1$s</string>
+    <!-- The screen saver's next-alarm line: %1$s is the day ("Tue", or "Thu, Oct 29" a week or more away), %2$s the time ("7:00 AM"). -->
+    <string name="screen_saver_next_alarm_when">%1$s %2$s</string>
+    <string name="menu_more_options">More options</string>
     <string name="settings_self_check">Why might my alarm not ring?</string>
     <string name="settings_self_check_title">Why might my alarm not ring?</string>
     <string name="settings_self_check_summary">Check exact-alarm, notification and battery settings</string>
@@ -324,6 +435,11 @@
     <string name="settings_backup_export_failed">Couldn\'t save the backup</string>
     <string name="settings_backup_import_succeeded">Backup restored</string>
     <string name="settings_backup_import_failed">Couldn\'t restore the backup</string>
+    <string name="settings_backup_import_failed_not_backup">Couldn\'t restore: this isn\'t a Clockula backup</string>
+    <string name="settings_backup_import_failed_newer">Couldn\'t restore: this backup is from a newer Clockula. Update the app first</string>
+    <string name="settings_backup_import_failed_invalid">Couldn\'t restore: the backup has invalid data in it</string>
+    <string name="settings_backup_import_failed_too_large">Couldn\'t restore: the backup is too large</string>
+    <string name="settings_backup_import_failed_unreadable">Couldn\'t restore: the file couldn\'t be opened</string>
     <string name="settings_backup_import_confirm_title">Replace everything?</string>
     <string name="settings_backup_import_confirm_message">This replaces all your current alarms, timers, world clocks and settings with what\'s in the backup file. This can\'t be undone.</string>
     <string name="settings_backup_import_confirm_action">Replace</string>
@@ -367,7 +483,7 @@
     <string name="selfcheck_oem_warn">Some manufacturers aggressively close background apps — see how to keep Clockula exempt</string>
 
     <string name="selfcheck_next_alarm_title">Next alarm, as the system sees it</string>
-    <string name="selfcheck_next_alarm_ok">Matches what Clockula scheduled</string>
+    <string name="selfcheck_next_alarm_ok">Agrees with what Clockula scheduled</string>
     <string name="selfcheck_next_alarm_problem">Doesn\'t match what Clockula scheduled — open the app to re-check</string>
 
     <!-- M10: widgets -->
@@ -429,4 +545,57 @@
     <string name="widget_quick_timer_custom">Custom…</string>
     <string name="widget_quick_timer_custom_title">Custom duration</string>
     <string name="widget_quick_timer_range_hint">Between 1 second and 59:59</string>
+
+    <!-- Issue #1: bedtime -->
+    <string name="settings_group_sleep">Sleep</string>
+    <string name="settings_bedtime_summary">A Do Not Disturb mode for the night</string>
+    <string name="bedtime_title">Bedtime</string>
+    <string name="bedtime_hint">Clockula turns on a Do Not Disturb mode of its own at bedtime and turns it off when you wake up. Alarms always ring.</string>
+    <string name="bedtime_enabled">Bedtime mode</string>
+    <string name="bedtime_enabled_on">On, %1$s to %2$s</string>
+    <string name="bedtime_enabled_off">Off</string>
+    <string name="bedtime_enabled_same_time">Bedtime and wake-up are the same time, so it never starts</string>
+    <string name="bedtime_access_title">Allow Do Not Disturb access</string>
+    <string name="bedtime_access_summary">Clockula needs it to turn its bedtime mode on and off. Find Clockula in the list and allow it. Without it, only the reminder works.</string>
+    <string name="bedtime_access_allow">Allow</string>
+    <string name="bedtime_section_schedule">Schedule</string>
+    <string name="bedtime_start">Bedtime</string>
+    <string name="bedtime_wake">Wake up</string>
+    <string name="bedtime_days_hint">The nights bedtime is for, named by their evening: a bedtime between midnight and 6:00 on Thursday night falls early on Friday. A wake-up time before the bedtime is the next morning.</string>
+    <string name="bedtime_section_reminder">Reminder</string>
+    <string name="bedtime_reminder">Remind me before bedtime</string>
+    <string name="bedtime_reminder_off">Off</string>
+    <plurals name="bedtime_reminder_before">
+        <item quantity="one">%1$d minute before</item>
+        <item quantity="other">%1$d minutes before</item>
+    </plurals>
+    <string name="bedtime_section_effects">Screen</string>
+    <string name="bedtime_effect_grayscale">Grayscale</string>
+    <string name="bedtime_effect_dim_wallpaper">Dim the wallpaper</string>
+    <string name="bedtime_effect_dark_theme">Dark theme</string>
+    <string name="bedtime_effect_hide_aod">Hide the always-on display</string>
+    <string name="bedtime_effects_unavailable">Screen effects need Android 15 or later. On this phone, bedtime silences notifications and calls the way Do Not Disturb does.</string>
+    <string name="bedtime_open_mode">Open in system settings</string>
+    <string name="bedtime_open_mode_summary">Who can reach you, and more effects, under Settings › Modes. Changes you make there are kept while bedtime stays on.</string>
+    <string name="bedtime_alarms_note">Bedtime never silences an alarm or a timer: its mode always lets alarms through.</string>
+    <string name="bedtime_wellbeing_note">This is not Digital Wellbeing\'s Bedtime mode. Android lets only the system turn that one on, so if you use it too you will see two modes in Settings › Modes. Use one of them.</string>
+    <string name="bedtime_mode_name">Clockula bedtime</string>
+    <string name="bedtime_mode_trigger">%1$s to %2$s</string>
+    <string name="channel_bedtime_name">Bedtime reminders</string>
+    <string name="channel_bedtime_description">A reminder shortly before bedtime starts.</string>
+    <plurals name="bedtime_reminder_title">
+        <item quantity="one">Bedtime in %1$d minute</item>
+        <item quantity="other">Bedtime in %1$d minutes</item>
+    </plurals>
+    <string name="bedtime_reminder_text">Bedtime mode starts at %1$s.</string>
+
+    <!-- #26: Quick Settings tiles -->
+    <string name="tile_next_alarm_label">Next alarm</string>
+    <string name="tile_next_alarm_empty">No alarms</string>
+    <!-- The next alarm's day and time, e.g. "Tue 07:00". %1$s: the abbreviated weekday, %2$s: the time. -->
+    <string name="tile_next_alarm_subtitle">%1$s %2$s</string>
+    <string name="tile_quick_timer_label">Quick timer</string>
+    <!-- A running quick timer's end time, e.g. "Until 14:32". -->
+    <string name="tile_quick_timer_until">Until %1$s</string>
+    <string name="tile_quick_timer_config_title">Quick timer tile</string>
 </resources>

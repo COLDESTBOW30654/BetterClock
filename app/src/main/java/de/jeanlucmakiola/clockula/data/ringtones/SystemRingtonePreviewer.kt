@@ -65,7 +65,7 @@ class SystemRingtonePreviewer @Inject constructor(
             stop()
             return
         }
-        val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return
+        val parsed = BundledTones.playable(context, uri) ?: return
         // Stop *before* taking the lock: what is sounding now stops now, and an
         // in-flight `prepare` is told its preview has been superseded.
         stop()

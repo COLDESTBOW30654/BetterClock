@@ -29,7 +29,9 @@ import java.time.LocalTime
 
 /**
  * The app's one deliberate showpiece: a `MaterialShapes.Circle`↔`Sunny` dial
- * whose morph progress is [dayFraction], twelve hour marks and three hands.
+ * whose morph progress is [dayFraction], twelve hour marks and two hands, or
+ * three with [showSecondHand] — the world clock's "show seconds" (#23). Without
+ * it the tab ticks once a minute, and a second hand there would stand still.
  *
  * The morph carries **information**, which is the whole reason it is here
  * (`docs/PLAN.md` §8, D5): a plain circle in the middle of the night there, a
@@ -42,12 +44,17 @@ import java.time.LocalTime
  * Scheme tokens only, no literal colour. The face is hidden from screen
  * readers: the time readout under it says the same time as text, so
  * describing the face as well would read the time twice.
+ *
+ * The screen saver reuses it at its own size (a [modifier] size wins over
+ * the hero size) and without the second hand: it redraws once a minute, and
+ * a second hand that only moved once a minute would be a broken one.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun WorldClockFace(
     time: LocalTime,
     dayFraction: Float,
+    showSecondHand: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val dialColor = MaterialTheme.colorScheme.secondaryContainer
@@ -62,9 +69,9 @@ internal fun WorldClockFace(
     val dialPath = remember { Path() }
     val dialMatrix = remember { Matrix() }
 
-    // Reduce motion touches the morph, not the hands: the second hand is a
-    // discrete position change carrying information, and a clock whose second
-    // hand stops is a broken clock (D19).
+    // Reduce motion touches the morph, not the hands: the second hand, when
+    // shown, is a discrete position change carrying information, and a clock
+    // whose second hand stops is a broken clock (D19).
     val progress by animateFloatAsState(
         targetValue = dayFraction,
         animationSpec = if (reduceMotion) {
@@ -82,7 +89,7 @@ internal fun WorldClockFace(
     ) {
         drawDial(morph, progress, dialPath, dialMatrix, dialColor)
         drawTicks(markColor)
-        drawHands(time, markColor, accentColor)
+        drawHands(time, showSecondHand, markColor, accentColor)
     }
 }
 
@@ -127,11 +134,13 @@ private fun DrawScope.drawTicks(color: Color) {
     }
 }
 
-private fun DrawScope.drawHands(time: LocalTime, handColor: Color, accentColor: Color) {
+private fun DrawScope.drawHands(time: LocalTime, showSecondHand: Boolean, handColor: Color, accentColor: Color) {
     val radius = size.minDimension / 2f
     hand(AnalogFace.hourAngle(time), radius * 0.46f, 5.dp.toPx(), handColor)
     hand(AnalogFace.minuteAngle(time), radius * 0.68f, 4.dp.toPx(), handColor)
-    hand(AnalogFace.secondAngle(time), radius * 0.74f, 2.dp.toPx(), accentColor)
+    if (showSecondHand) {
+        hand(AnalogFace.secondAngle(time), radius * 0.74f, 2.dp.toPx(), accentColor)
+    }
     drawCircle(accentColor, radius = 4.dp.toPx(), center = center)
     drawCircle(handColor, radius = 2.dp.toPx(), center = center, style = Stroke(width = 1.dp.toPx()))
 }

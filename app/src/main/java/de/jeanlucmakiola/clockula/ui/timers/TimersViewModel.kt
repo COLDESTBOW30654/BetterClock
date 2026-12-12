@@ -6,8 +6,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.domain.TimerDraft
+import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.clockula.timer.TimerEngine
+import de.jeanlucmakiola.clockula.ui.common.UndoSlot
+import de.jeanlucmakiola.floret.di.ApplicationScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -28,12 +32,16 @@ class TimersViewModel @Inject internal constructor(
     private val engine: TimerEngine,
     private val settings: SettingsPrefs,
     source: TimerListSource,
+    elapsed: ElapsedRealtimeClock,
+    // `@param:` — the qualifier has no explicit @Target, and K2 resolves a bare
+    // annotation on a constructor `val` to the property instead.
+    @param:ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     /** `WhileSubscribed(5_000)`, seeded [TimersUiState.Loading]. */
     val state: StateFlow<TimersUiState> =
-        combine(source.rows(), settings.timerPresets) { rows, presets ->
-            TimersUiState.Loaded(rows, presets)
+        combine(source.rows(), settings.timerPresets, settings.timerInput) { rows, presets, input ->
+            TimersUiState.Loaded(rows, presets, input)
         }
             // `WhileSubscribed`, not `Eagerly`: the upstream is a one-second
             // ticker over every timer, and eager sharing would keep it running
@@ -74,12 +82,59 @@ class TimersViewModel @Inject internal constructor(
 
     fun onReset(timerId: Long) = launchOnEngine { engine.reset(timerId) }
 
+    /**
+     * The card's Stop: a reset with an Undo (#36), since Stop is now one tap
+     * away on a running timer. On the application scope, as a delete is.
+     */
+    fun onStop(timerId: Long) {
+        appScope.launch { engine.stop(timerId)?.let { undo.offer(TimerUndo(it, stopped = true)) } }
+    }
+
     fun onAddMinute(timerId: Long) = launchOnEngine { engine.addTime(timerId) }
 
     fun onSubtractMinute(timerId: Long) = launchOnEngine { engine.addTime(timerId, -1.minutes) }
 
-    /** Through the engine, so a *ringing* timer cannot be deleted into a stuck ring (D2). */
-    fun onDelete(timerId: Long) = launchOnEngine { engine.delete(timerId) }
+    private val undo = UndoSlot<TimerUndo>(elapsed)
+
+    /**
+     * The deleted or stopped timer the chip offers to bring back. Null when
+     * none. Held here, not in the screen, so a rotation re-shows the chip
+     * rather than losing the Undo; a newer delete or Stop replaces it.
+     */
+    val pendingUndo: StateFlow<TimerUndo?> = undo.pending
+
+    /**
+     * Through the engine, so a *ringing* timer cannot be deleted into a stuck
+     * ring (D2). Still no confirmation; the chip's Undo now covers the slip.
+     */
+    fun onDelete(timerId: Long) {
+        // On the application scope, as the alarm list's is: a back press while
+        // the engine lock is busy must not drop a delete the user saw happen.
+        appScope.launch { engine.delete(timerId)?.let { undo.offer(TimerUndo(it, stopped = false)) } }
+    }
+
+    /**
+     * The chip's Undo. Claimed first, so a double tap restores once, and
+     * restored on the application scope: once claimed there is no second
+     * chance, so a back press that clears this ViewModel must not drop it.
+     */
+    fun onUndoDelete(pending: TimerUndo) {
+        if (!undo.take(pending)) return
+        appScope.launch {
+            if (pending.stopped) engine.undoStop(pending.timer) else engine.restore(pending.timer)
+        }
+    }
+
+    /** The chip timed out: the delete or Stop stands. */
+    fun onUndoExpired(pending: TimerUndo) {
+        undo.take(pending)
+    }
+
+    /** Offered too long ago to show a chip for now ([UndoSlot.isStale]). */
+    fun isUndoStale(pending: TimerUndo): Boolean = undo.isStale(pending)
+
+    /** The chip is up; only its answer settles it now. */
+    fun onUndoShown(pending: TimerUndo) = undo.markShown(pending)
 
     fun onSavePreset(duration: Duration) {
         viewModelScope.launch { settings.addTimerPreset(duration) }

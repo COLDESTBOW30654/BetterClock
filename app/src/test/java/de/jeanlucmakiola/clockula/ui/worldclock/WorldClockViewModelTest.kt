@@ -20,6 +20,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.ZoneId
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -301,6 +302,66 @@ class WorldClockViewModelTest {
         assertThat(harness.loaded().home.zoneId).isEqualTo(harness.zones.current().id)
     }
 
+    /** #24 — the device's zone appears as a temporary row while it is not on home time. */
+    @Test
+    fun `travelling away from a stored home shows a local row`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(worldClockHarness(tempDir))
+            harness.settings.setHomeZoneId("Europe/Berlin")
+            advanceUntilIdle()
+            assertThat(harness.loaded().local).isNull()
+
+            harness.zones.zone = ZoneId.of("Asia/Tokyo")
+            harness.ticker.tick()
+            advanceUntilIdle()
+
+            val local = harness.loaded().local
+            assertThat(local?.zoneId).isEqualTo("Asia/Tokyo")
+            assertThat(local?.id).isEqualTo(WorldClockRows.LOCAL_ROW_ID)
+            assertThat(harness.loaded().home.zoneId).isEqualTo("Europe/Berlin")
+            assertThat(harness.loaded().rows).isEmpty()
+            assertThat(harness.stored()).isEmpty()
+
+            // Back home, on the next tick, with nothing to clean up.
+            harness.zones.zone = ZoneId.of("Europe/Berlin")
+            harness.ticker.tick()
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().local).isNull()
+        }
+
+    /** #24 */
+    @Test
+    fun `the switch turns the local row off`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(worldClockHarness(tempDir))
+            harness.zones.zone = ZoneId.of("Asia/Tokyo")
+            harness.settings.setHomeZoneId("Europe/Berlin")
+            advanceUntilIdle()
+            assertThat(harness.loaded().local).isNotNull()
+
+            harness.settings.setAutomaticLocalClock(false)
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().local).isNull()
+        }
+
+    /** #24 — a saved city on the local offset already shows the local time. */
+    @Test
+    fun `a saved city on the device's offset hides the local row`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val dao = FakeWorldClockDao(
+                listOf(WorldClockEntity(id = 1L, zoneId = "Asia/Seoul", label = null, sortOrder = 0)),
+            )
+            val harness = collecting(worldClockHarness(tempDir, dao = dao))
+            harness.zones.zone = ZoneId.of("Asia/Tokyo")
+            harness.settings.setHomeZoneId("Europe/Berlin")
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().local).isNull()
+            assertThat(harness.loaded().rows.map { it.zoneId }).containsExactly("Asia/Seoul")
+        }
+
     /** §5.9 #17 */
     @Test
     fun `the picker's query filters its rows and clearing it restores them`(@TempDir tempDir: Path) =
@@ -355,12 +416,51 @@ class WorldClockViewModelTest {
 
             advanceUntilIdle()
 
-            assertThat(harness.ticker.requestedPeriods).contains(WorldClockDefaults.Tick)
+            assertThat(harness.ticker.requestedUnits).containsExactly(WorldClockDefaults.tickFor(showSeconds = false))
+            assertThat(harness.ticker.requestedPeriods).isEmpty()
         }
 
-    /** §5.9 #20 */
+    /** #29: how home is drawn is not something the tab ticks for. */
     @Test
-    fun `a second of wall clock moves the face and leaves the rows alone`(@TempDir tempDir: Path) =
+    fun `the compact home clock reaches the tab without restarting the ticker`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(worldClockHarness(tempDir))
+            advanceUntilIdle()
+            assertThat(harness.loaded().compactHome).isFalse()
+
+            harness.settings.setCompactHomeClock(true)
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().compactHome).isTrue()
+            assertThat(harness.ticker.requestedUnits).containsExactly(WorldClockDefaults.tickFor(showSeconds = false))
+        }
+
+    /** #23: the tab wakes every second only while the user asked for seconds. */
+    @Test
+    fun `turning seconds on and off moves the cadence with it`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(worldClockHarness(tempDir))
+            advanceUntilIdle()
+            assertThat(harness.loaded().showSeconds).isFalse()
+
+            harness.settings.setWorldClockSeconds(true)
+            advanceUntilIdle()
+            assertThat(harness.loaded().showSeconds).isTrue()
+
+            harness.settings.setWorldClockSeconds(false)
+            advanceUntilIdle()
+            assertThat(harness.loaded().showSeconds).isFalse()
+
+            assertThat(harness.ticker.requestedUnits).containsExactly(
+                WorldClockDefaults.tickFor(showSeconds = false),
+                WorldClockDefaults.tickFor(showSeconds = true),
+                WorldClockDefaults.tickFor(showSeconds = false),
+            ).inOrder()
+        }
+
+    /** #23 */
+    @Test
+    fun `with seconds off a second of wall clock changes nothing`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val harness = collecting(
                 worldClockHarness(tempDir, dao = FakeWorldClockDao(storedClocks(1))),
@@ -372,9 +472,61 @@ class WorldClockViewModelTest {
             harness.ticker.tick()
             advanceUntilIdle()
 
+            assertThat(harness.loaded()).isEqualTo(before)
+        }
+
+    /** #23: a minute-long cadence must not make a zone change wait a minute. */
+    @Test
+    fun `a zone change shows at once even between minute ticks`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(worldClockHarness(tempDir))
+            advanceUntilIdle()
+            assertThat(harness.loaded().home.zoneId).isEqualTo("Europe/Berlin")
+
+            harness.zones.zone = ZoneId.of("Asia/Tokyo")
+            harness.clockChanges.fire()
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().home.zoneId).isEqualTo("Asia/Tokyo")
+        }
+
+    /** #23: a set clock shows at once, and the tick restarts against the new time. */
+    @Test
+    fun `a clock set shows at once and restarts the minute tick`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(worldClockHarness(tempDir))
+            advanceUntilIdle()
+            val before = harness.loaded().home.time
+
+            harness.wallClock.advance(5.minutes)
+            harness.clockChanges.fire()
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().home.time).isEqualTo(before.plusMinutes(5))
+            assertThat(harness.ticker.requestedUnits).containsExactly(
+                WorldClockDefaults.tickFor(showSeconds = false),
+                WorldClockDefaults.tickFor(showSeconds = false),
+            )
+        }
+
+    /** §5.9 #20, with #23's seconds on. */
+    @Test
+    fun `a second of wall clock moves the face and the rows when seconds are on`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = collecting(
+                worldClockHarness(tempDir, dao = FakeWorldClockDao(storedClocks(1))),
+            )
+            harness.settings.setWorldClockSeconds(true)
+            advanceUntilIdle()
+            val before = harness.loaded()
+
+            harness.wallClock.advance(1.seconds)
+            harness.ticker.tick()
+            advanceUntilIdle()
+
             val after = harness.loaded()
             assertThat(after.home.time).isEqualTo(before.home.time.plusSeconds(1))
-            assertThat(after.rows).isEqualTo(before.rows)
+            assertThat(after.rows.single().time).isEqualTo(before.rows.single().time?.plusSeconds(1))
         }
 
     /** §5.9 #21 */
@@ -411,6 +563,25 @@ class WorldClockViewModelTest {
             harness.names.localeTag = "uk"
             harness.names.cities = mapOf("Europe/Berlin" to "Берлін")
             harness.ticker.tick()
+            advanceUntilIdle()
+
+            assertThat(harness.loaded().rows.single().name).isEqualTo("Берлін")
+        }
+
+    /** #23: with the tick a minute long, a resume is what brings a new language in. */
+    @Test
+    fun `a resume renames the rows without waiting for a tick`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val dao = FakeWorldClockDao(
+                listOf(WorldClockEntity(id = 1L, zoneId = "Europe/Berlin", label = null, sortOrder = 0)),
+            )
+            val harness = collecting(worldClockHarness(tempDir, dao = dao))
+            harness.names.cities = mapOf("Europe/Berlin" to "Berlin")
+            advanceUntilIdle()
+
+            harness.names.localeTag = "uk"
+            harness.names.cities = mapOf("Europe/Berlin" to "Берлін")
+            harness.viewModel.onResumed()
             advanceUntilIdle()
 
             assertThat(harness.loaded().rows.single().name).isEqualTo("Берлін")

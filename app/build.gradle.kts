@@ -27,11 +27,13 @@ android {
         // These committed values ARE the source of truth for a release: merging
         // a bumped versionName into main triggers .gitea/workflows/release.yaml,
         // which builds this version and then creates the matching vX.Y.Z tag +
-        // release itself (versionCode is pinned to MAJOR*10000 + MINOR*100 +
-        // PATCH from versionName, e.g. 0.2.0 -> 200). The Gitea release is marked
-        // as a pre-release while MAJOR is 0. See docs/RELEASING.md.
-        versionCode = 100
-        versionName = "0.1.0"
+        // release itself. A versionName of X.Y.Z-beta.N pushed to a release/*
+        // branch instead cuts a Codeberg-only pre-release (beta.yaml).
+        // versionCode is derived from versionName by scripts/version_info.sh
+        // (1.0.0-beta.1 -> 1000001, 1.0.0 -> 1000099), and CI fails if the
+        // committed one doesn't match. See docs/RELEASING.md.
+        versionCode = 1000099
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -110,6 +112,12 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // Ship the prebuilt .so files (datastore's shared counter) exactly as the
+        // AAR has them. AGP strips them only when an NDK happens to be installed,
+        // so CI and F-Droid's buildserver would otherwise disagree on the bytes.
+        jniLibs {
+            keepDebugSymbols += "**/*.so"
+        }
     }
 
     lint {
@@ -144,6 +152,16 @@ android {
 // reviewable, and only testable, against a recorded previous version.
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+// Compile against the library versions the APK actually ships. floret-kit's
+// `implementation` deps reach only the runtime classpath, so a newer material3
+// there once won at runtime while the app compiled against an older one, and
+// a removed ButtonGroup overload crashed every tab with NoSuchMethodError (#10).
+androidComponents {
+    onVariants { variant ->
+        variant.compileConfiguration.shouldResolveConsistentlyWith(variant.runtimeConfiguration)
+    }
 }
 
 kotlin {
@@ -195,10 +213,13 @@ dependencies {
     implementation("de.jeanlucmakiola.floret:core-locale")
     implementation("de.jeanlucmakiola.floret:core-crash")
     implementation("de.jeanlucmakiola.floret:core-prefs")
+    implementation("de.jeanlucmakiola.floret:core-backup")
+    implementation("de.jeanlucmakiola.floret:core-android")
     implementation("de.jeanlucmakiola.floret:core-di")
     implementation("de.jeanlucmakiola.floret:identity")
     implementation("de.jeanlucmakiola.floret:components")
     implementation("de.jeanlucmakiola.floret:glance")
+    implementation("de.jeanlucmakiola.floret:ring")
 
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)

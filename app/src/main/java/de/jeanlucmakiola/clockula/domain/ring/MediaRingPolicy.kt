@@ -61,6 +61,17 @@ object MediaRingPolicy {
     fun shouldFallBack(stall: Stall): Boolean = stall.stopped >= STALL_GRACE || stall.notPlaying >= BUFFER_GRACE
 
     /**
+     * Whether the app turned down the ring's play request, so the start can
+     * fall back now instead of waiting out [START_TIMEOUT]. YouTube without
+     * Premium does this at once. Only an error reported at or after
+     * [requestedAtMillis] counts: one left over from the user's own listening
+     * says nothing about this request. Both times are `elapsedRealtime`, which
+     * is what `PlaybackState` stamps its updates with.
+     */
+    fun refusedStart(isError: Boolean, updatedAtMillis: Long, requestedAtMillis: Long): Boolean =
+        isError && updatedAtMillis >= requestedAtMillis
+
+    /**
      * The media-stream index a fully ramped ring plays at.
      *
      * Another app's playback is on the *media* stream, which the user may have
@@ -74,7 +85,7 @@ object MediaRingPolicy {
         return ceil(fraction * musicMax).toInt().coerceIn(1, musicMax)
     }
 
-    /** The index for a ramp [level] (`RingAudio.MIN_VOLUME`..1) on the way to [target]. */
+    /** The index for a ramp [level] (`VolumeRamp.MIN_LEVEL`..1) on the way to [target]. */
     fun mediaVolumeIndex(level: Float, target: Int): Int {
         if (target <= 0) return 0
         return (level.coerceIn(0f, 1f) * target).roundToInt().coerceIn(1, target)

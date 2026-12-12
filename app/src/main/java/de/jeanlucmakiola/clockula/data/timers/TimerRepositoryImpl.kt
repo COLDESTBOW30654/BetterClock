@@ -43,6 +43,14 @@ class TimerRepositoryImpl @Inject constructor(
 
     override suspend fun delete(id: Long) = dao.deleteById(id)
 
+    override suspend fun restore(timer: Timer): Boolean =
+        dao.insertIfAbsent(TimerMapper.toEntity(timer)) != -1L
+
+    override suspend fun putBack(timer: Timer) {
+        val entity = TimerMapper.toEntity(timer)
+        if (dao.findById(timer.id) != null) dao.updateWithin(timer.id) { entity } else dao.insertIfAbsent(entity)
+    }
+
     override suspend fun start(id: Long) {
         val now = elapsedRealtimeClock.elapsedRealtime()
         val wall = wallClock.now()
@@ -118,7 +126,10 @@ class TimerRepositoryImpl @Inject constructor(
     }
 
     override suspend fun markExpired(id: Long) = edit(id) {
-        it.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO).cleared()
+        // The anchors stay, as the moment it finished on both clocks: the ring
+        // screen counts up from them (#41). Nothing reads an EXPIRED row's
+        // anchors as a countdown.
+        it.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO)
     }
 
     override suspend fun setDuration(id: Long, duration: Duration) = edit(id) { timer ->
@@ -176,6 +187,15 @@ class TimerRepositoryImpl @Inject constructor(
     override suspend fun repairAfterReboot() {
         val now = elapsedRealtimeClock.elapsedRealtime()
         val wall = wallClock.now()
+        // A finished timer's monotonic end belonged to the last boot, and the
+        // new uptime would one day climb past it and read as this boot's: only
+        // its wall-clock end is kept (#41).
+        for (entity in dao.expired()) {
+            edit(entity.id, wall) { timer ->
+                if (timer.startedAtElapsedRealtime == null && timer.endsAtElapsedRealtime == null) return@edit null
+                timer.expired(timer.endsAtWallClock)
+            }
+        }
         for (entity in dao.running()) {
             edit(entity.id, wall) { timer ->
                 val endsAt = timer.endsAtWallClock
@@ -185,7 +205,7 @@ class TimerRepositoryImpl @Inject constructor(
 
                 val left = endsAt - wall
                 if (left <= Duration.ZERO) {
-                    timer.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO).cleared()
+                    timer.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO).expired(endsAt)
                 } else {
                     timer.anchored(left, now, wall)
                 }
@@ -219,4 +239,11 @@ class TimerRepositoryImpl @Inject constructor(
         endsAtElapsedRealtime = null,
         endsAtWallClock = null,
     )
+
+    /**
+     * Cleared, except that the wall-clock end stays as the moment it
+     * finished, for a timer whose monotonic anchors belong to an earlier boot:
+     * the ring screen counts how long ago that was (#41).
+     */
+    private fun Timer.expired(endedAt: Instant?): Timer = cleared().copy(endsAtWallClock = endedAt)
 }

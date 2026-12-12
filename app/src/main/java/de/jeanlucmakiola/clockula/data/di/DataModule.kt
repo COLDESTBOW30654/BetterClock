@@ -6,12 +6,12 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
-import androidx.datastore.preferences.preferencesDataStoreFile
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import de.jeanlucmakiola.clockula.data.storage.DeviceStorage
 import de.jeanlucmakiola.floret.di.IoDispatcher
 import de.jeanlucmakiola.floret.prefs.PrefStore
 import kotlinx.coroutines.CoroutineDispatcher
@@ -28,14 +28,16 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DataModule {
 
-    /** App-local: the store's name stays out of floret-kit, by its roadmap's rule. */
-    private const val PREFS_NAME = "clockula_prefs"
-
     /**
      * Built explicitly rather than through the `preferencesDataStore` delegate so
      * the store's own coroutine scope runs on the kit's IO dispatcher.
      * `@Singleton` gives the same one-instance-per-file guarantee the delegate
      * exists to provide.
+     *
+     * The file is in device-protected storage (#37), at the path
+     * `preferencesDataStoreFile` gave it before. Not through that helper: it
+     * resolves against the application context, which is credential-encrypted
+     * whatever context it is handed.
      */
     @Provides
     @Singleton
@@ -44,7 +46,7 @@ object DataModule {
         @IoDispatcher io: CoroutineDispatcher,
     ): DataStore<Preferences> = createDataStore(
         scope = CoroutineScope(io + SupervisorJob()),
-        produceFile = { context.preferencesDataStoreFile(PREFS_NAME) },
+        produceFile = { DeviceStorage.dataStoreFile(context) },
     )
 
     @Provides

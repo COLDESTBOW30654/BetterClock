@@ -3,15 +3,15 @@ agp = "9.4.1"
 kotlin = "2.4.20"
 ksp = "2.3.11"
 hilt = "2.60.1"
-coreKtx = "1.19.0"
-appcompat = "1.7.1"
+coreKtx = "1.19.1"
+appcompat = "1.8.0"
 lifecycleRuntime = "2.10.0"
 activityCompose = "1.13.0"
-composeBom = "2026.05.01"
+composeBom = "2026.09.00"
 # Material 3 Expressive APIs currently live only in the 1.5 alpha line.
 # Pin explicitly to override the BOM (which ships stable 1.4.0).
 # Re-evaluate when 1.5.0 stable lands.
-material3 = "1.5.0-alpha21"
+material3 = "1.5.0-alpha29"
 datastore = "1.2.1"
 # SAF directory writing for export/backup (DocumentFile).
 documentfile = "1.1.0"
@@ -35,7 +35,7 @@ room = "2.8.3"
 # package directly, so it is declared at the version that already resolves.
 graphicsShapes = "1.0.1"
 # M10 backup: a pure-Kotlin JSON codec so BackupCodecTest runs on the JVM.
-kotlinxSerialization = "1.11.0"
+kotlinxSerialization = "1.13.0"
 # M10 widgets.
 glance = "1.2.0"
 

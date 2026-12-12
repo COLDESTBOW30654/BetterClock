@@ -1,6 +1,8 @@
 package de.jeanlucmakiola.clockula.ui.settings
 
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.floret.prefs.Appearance
 
 /**
@@ -14,6 +16,16 @@ internal sealed interface SettingsUiState {
         val appearance: Appearance,
         val defaults: ClockDefaults,
         val selfCheckProblemCount: Int? = null,
+        /** The world clock's "Display time with seconds" (#23); not a clock default. */
+        val worldClockSeconds: Boolean,
+        /** The world clock's "Compact home clock" (#29); not a clock default either. */
+        val compactHomeClock: Boolean,
+        /** The stored choice; the screen pairs it with the overlay permission. */
+        val ringOverOtherApps: Boolean,
+        /** "Week starts on" (#30); not a clock default either. */
+        val weekStart: WeekStartPref,
+        /** How a timer's length is typed (#31); not a clock default either. */
+        val timerInput: TimerInput = TimerInput.KEYPAD,
     ) : SettingsUiState
 }
 

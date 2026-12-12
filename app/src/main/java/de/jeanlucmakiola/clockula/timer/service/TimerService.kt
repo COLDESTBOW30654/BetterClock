@@ -4,24 +4,29 @@ import android.app.Notification
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
 import android.os.IBinder
-import android.os.PowerManager
 import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.AndroidEntryPoint
+import de.jeanlucmakiola.clockula.alarm.AlarmCapabilities
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.domain.ring.RingFallbackPolicy
+import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.clockula.domain.timer.TimerNotificationState
 import de.jeanlucmakiola.clockula.domain.timer.TimerMode
+import de.jeanlucmakiola.clockula.domain.timer.TimerRing
 import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
+import de.jeanlucmakiola.clockula.domain.timer.TimerSettings
+import de.jeanlucmakiola.clockula.ring.ForegroundRingScreen
 import de.jeanlucmakiola.clockula.ring.RingAudioPlayer
-import de.jeanlucmakiola.clockula.ring.RingVibrator
 import de.jeanlucmakiola.clockula.timer.AlarmRingStatus
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.clockula.timer.TimerIntents
 import de.jeanlucmakiola.clockula.timer.TimerServiceState
+import de.jeanlucmakiola.clockula.ui.ring.TimerRingActivity
+import de.jeanlucmakiola.floret.ring.RingVibrator
+import de.jeanlucmakiola.floret.ring.RingWakeLock
+import de.jeanlucmakiola.floret.ring.startRingForeground
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,8 +36,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
 import kotlin.time.Instant
 import javax.inject.Inject
 
@@ -71,12 +78,15 @@ class TimerService : Service() {
     @Inject
     lateinit var settings: SettingsPrefs
 
+    @Inject
+    lateinit var capabilities: AlarmCapabilities
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val audio by lazy { RingAudioPlayer(this) }
     private val vibrator by lazy { RingVibrator(this) }
 
-    private var wakeLock: PowerManager.WakeLock? = null
+    private val wakeLock by lazy { RingWakeLock(this, WAKE_LOCK_TAG, WAKE_LOCK_TIMEOUT_MILLIS) }
     private var collector: Job? = null
 
     /** The two independent delays the engine hands down (D20). */
@@ -87,15 +97,18 @@ class TimerService : Service() {
     /** Which timer the audio is currently sounding for, so an unchanged decision does nothing. */
     private var sounding: Long? = null
 
+    /** What [sounding] rings with, so a settings change mid-ring is applied rather than ignored. */
+    private var soundingSettings: TimerSettings? = null
+
     /** Owned here, scoped to the ring session it was spent in: the rule itself is pure (D17). */
     private var alreadyAlerted: Boolean = false
 
     /**
-     * The auto-silence window the heads-up above was spent inside. A window is
-     * one ring session (D10), so a *new* session is a new event and gets its
-     * own one heads-up — even while an earlier timer stays EXPIRED.
+     * The anchor of the ring session the heads-up above was spent inside. A
+     * *new* session is a new event and gets its own one heads-up (D10) — even
+     * while an earlier timer stays EXPIRED.
      */
-    private var alertedWindow: Instant? = null
+    private var alertedSession: Instant? = null
 
     /**
      * `startForeground` is for going foreground, not for posting: every engine
@@ -104,6 +117,13 @@ class TimerService : Service() {
      * chronometer and both buttons — until the collector's next pass (D6).
      */
     private var wentForeground: Boolean = false
+
+    /**
+     * The id the notification is up under. An alerting post moves it to the
+     * other of the two, so an expiry is a *new* notification and its
+     * full-screen intent fires — every other post keeps it where it is.
+     */
+    private var notificationId: Int = TimerNotifications.TIMER_NOTIFICATION_ID
 
     /** The last start command's id, so [stop] can decline to die on a newer one. */
     private var lastStartId: Int = 0
@@ -125,7 +145,16 @@ class TimerService : Service() {
         // a database read is not something to spend them on — but a service that
         // is already foreground has a real notification up, and replacing it with
         // the placeholder on every verb is a visible flicker (D6).
-        if (!wentForeground) startForeground(TimerNotifications.preparing(this))
+        if (!wentForeground) {
+            // A sticky restart after a process death has no user action behind
+            // it, and Android 12+ may refuse it a foreground start. The stored
+            // anchors keep the time, and the next resync brings the service back.
+            val started = runCatching { startForeground(TimerNotifications.preparing(this)) }.isSuccess
+            if (!started) {
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+        }
 
         if (collector == null) {
             collector = scope.launch {
@@ -169,8 +198,8 @@ class TimerService : Service() {
             return
         }
 
-        applyRing(state.ring)
-        post(notification)
+        applyRing(state.ring, state.silenceIn)
+        post(notification, sounding = state.ring is TimerRingDecision.Sound)
         scheduleDelays(state)
         progressRefresh?.cancel()
         progressRefresh = if (notification.mode == TimerMode.RUNNING) {
@@ -184,8 +213,10 @@ class TimerService : Service() {
     }
 
     /**
-     * A ring session's window is its identity (D10), so when the window moves the
-     * flag that spends the session's one heads-up moves with it. The state is
+     * A ring session's anchor is its identity (D10), so when a new session opens
+     * the flag that spends the session's one heads-up moves with it. The anchor
+     * rather than the window's end, which a "Silence after" edit can move
+     * mid-session without making it a new one. The state is
      * asked for again, because it was computed from the answer that has just
      * changed — a second pass rather than a notification that says the right
      * thing one trigger too late.
@@ -194,23 +225,26 @@ class TimerService : Service() {
         // Only a sounding decision carries a window; a suppressed or silenced one
         // must not clear the record, or an alarm ringing across a session would
         // buy it a second heads-up (D9).
-        val window = (state.ring as? TimerRingDecision.Sound)?.silenceAt ?: return state
-        val reopened = alreadyAlerted && window != alertedWindow
-        alertedWindow = window
+        val session = (state.ring as? TimerRingDecision.Sound)?.openedAt ?: return state
+        val reopened = alreadyAlerted && session != alertedSession
+        alertedSession = session
         if (!reopened) return state
         alreadyAlerted = false
         return engine.serviceState(alreadyAlerted)
     }
 
-    private fun applyRing(decision: TimerRingDecision) {
+    private fun applyRing(decision: TimerRingDecision, silenceIn: Duration?) {
         when (decision) {
             is TimerRingDecision.Sound -> {
                 // An unchanged decision does nothing: restarting the player on
-                // every emission would stutter the ring.
-                if (sounding == decision.subjectId) return
+                // every emission would stutter the ring. A changed setting (the
+                // user switched timer vibration off mid-ring, say) restarts it,
+                // the ramp picking up where it was.
+                if (sounding == decision.subjectId && soundingSettings == decision.settings) return
                 releaseRing()
                 sounding = decision.subjectId
-                acquireWakeLock()
+                soundingSettings = decision.settings
+                wakeLock.acquire()
                 // Vibration first, and the sound without waiting for it: a sound
                 // another app plays can take seconds to open, and this runs
                 // inside the collector that posts the notification and its Stop.
@@ -221,6 +255,7 @@ class TimerService : Service() {
                     scope = scope,
                     ringtoneUri = decision.settings.ringtoneUri,
                     rampSeconds = decision.settings.rampSeconds,
+                    rampFrom = TimerRing.rampElapsed(silenceIn, window = decision.silenceAt - decision.openedAt),
                     // Silence is not one of the outcomes: with no audio source at
                     // all the timer vibrates even when vibration is switched off.
                     onSilenced = vibrator::start,
@@ -239,9 +274,31 @@ class TimerService : Service() {
         }
     }
 
-    private fun post(state: TimerNotificationState) {
-        if (!state.alertOnce) alreadyAlerted = true
-        startForeground(TimerNotifications.timer(this, state))
+    private suspend fun post(state: TimerNotificationState, sounding: Boolean) {
+        var fullScreen = false
+        if (!state.alertOnce) {
+            alreadyAlerted = true
+            // Moving the foreground notification to a new id removes the old one,
+            // so the user still sees one notification.
+            notificationId = TimerNotifications.alertingIdAfter(notificationId)
+            // Only a sounding timer opens its ring screen: one suppressed by a
+            // ringing alarm would cover the alarm's screen (D9), and one that
+            // auto-silenced before a process restart would wake the display for
+            // nothing (D11).
+            fullScreen = sounding && capabilities.snapshot().canUseFullScreenIntent
+        }
+        startForeground(TimerNotifications.timer(this, state, fullScreen))
+        // Where the full-screen intent would only show a heads-up.
+        if (!state.alertOnce && sounding) {
+            // An open timer screen follows every expired timer by itself.
+            val screen = TimerRingActivity::class.java
+            ForegroundRingScreen.launch(
+                context = this,
+                screen = screen,
+                screenShowing = ForegroundRingScreen.isShowing(screen),
+                overOtherApps = settings.ringOverOtherApps.first(),
+            )
+        }
     }
 
     /**
@@ -273,37 +330,19 @@ class TimerService : Service() {
     }
 
     private fun startForeground(notification: Notification) {
+        // systemExempted, the same type and justification as the alarm's
+        // ringing service (D6).
+        startRingForeground(notificationId, notification)
         wentForeground = true
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            // systemExempted, the same type and justification as the alarm's
-            // ringing service: an app holding an exact-alarm permission,
-            // continuing an alarm-shaped event in the background (D6).
-            startForeground(
-                TimerNotifications.TIMER_NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
-            )
-        } else {
-            startForeground(TimerNotifications.TIMER_NOTIFICATION_ID, notification)
-        }
-    }
-
-    private fun acquireWakeLock() {
-        if (wakeLock != null) return
-        val power = getSystemService(PowerManager::class.java)
-        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG).apply {
-            setReferenceCounted(false)
-            runCatching { acquire(WAKE_LOCK_TIMEOUT_MILLIS) }
-        }
     }
 
     /** The whole ring released, not just the audio: an orphaned looping player cannot be stopped. */
     private fun releaseRing() {
         sounding = null
+        soundingSettings = null
         audio.stop()
         vibrator.stop()
-        wakeLock?.let { if (it.isHeld) runCatching { it.release() } }
-        wakeLock = null
+        wakeLock.release()
     }
 
     private fun stop() {
@@ -314,7 +353,11 @@ class TimerService : Service() {
         stopForeground(STOP_FOREGROUND_REMOVE)
         // The placeholder is posted before anything is read, so a service that
         // starts with nothing active must take its own notification with it.
-        NotificationManagerCompat.from(this).cancel(TimerNotifications.TIMER_NOTIFICATION_ID)
+        NotificationManagerCompat.from(this).apply {
+            cancel(TimerNotifications.TIMER_NOTIFICATION_ID)
+            cancel(TimerNotifications.TIMER_ALERT_NOTIFICATION_ID)
+        }
+        notificationId = TimerNotifications.TIMER_NOTIFICATION_ID
         wentForeground = false
         // Not `stopSelf()`: resetting the last timer and immediately starting a
         // new one delivers a start command to this still-live instance, and
@@ -328,8 +371,8 @@ class TimerService : Service() {
     companion object {
         private const val WAKE_LOCK_TAG = "clockula:timer-ring"
 
-        /** A backstop on the backstop: the ring window is ten minutes. */
-        private const val WAKE_LOCK_TIMEOUT_MILLIS = 15L * 60L * 1_000L
+        /** A backstop on the backstop, shared with the other ring service. */
+        private val WAKE_LOCK_TIMEOUT_MILLIS = SilenceAfter.WAKE_LOCK_TIMEOUT.inWholeMilliseconds
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, TimerService::class.java))

@@ -21,25 +21,40 @@ internal suspend fun connectMediaBrowser(
     onSuspended: () -> Unit = {},
 ): MediaBrowser? = suspendCancellableCoroutine { continuation ->
     var created: MediaBrowser? = null
+    var handedOff = false
+    fun disconnect() {
+        created?.let { runCatching { it.disconnect() } }
+    }
     val callback = object : MediaBrowser.ConnectionCallback() {
         override fun onConnected() {
-            if (continuation.isActive) continuation.resume(created)
+            if (continuation.isActive) {
+                handedOff = true
+                continuation.resume(created)
+            } else {
+                disconnect()
+            }
         }
 
         override fun onConnectionFailed() {
+            disconnect()
             if (continuation.isActive) continuation.resume(null)
         }
 
         override fun onConnectionSuspended() {
-            if (continuation.isActive) continuation.resume(null) else onSuspended()
+            if (handedOff) {
+                onSuspended()
+            } else {
+                disconnect()
+                if (continuation.isActive) continuation.resume(null)
+            }
         }
     }
     val connecting = runCatching { MediaBrowser(context, component, callback, null) }.getOrNull()
     created = connecting
     if (connecting == null || runCatching { connecting.connect() }.isFailure) {
-        connecting?.let { runCatching { it.disconnect() } }
+        disconnect()
         continuation.resume(null)
         return@suspendCancellableCoroutine
     }
-    continuation.invokeOnCancellation { runCatching { connecting.disconnect() } }
+    continuation.invokeOnCancellation { disconnect() }
 }

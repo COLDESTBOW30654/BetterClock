@@ -189,12 +189,45 @@ class SelfCheckTest {
     }
 
     @Test
-    fun `the system's registration belonging to a different app is a problem`() {
+    fun `another app's alarm before Clockula's is fine, since it hides ours`() {
+        val state = allClear.copy(
+            expectedNextFire = Instant.fromEpochMilliseconds(2_000_000),
+            systemNextAlarm = Instant.fromEpochMilliseconds(1_000_000),
+            systemNextAlarmOwnerPackage = "com.other.clock",
+        )
+
+        assertThat(resultFor(state, SelfCheckId.NEXT_ALARM).status).isEqualTo(CheckStatus.OK)
+    }
+
+    @Test
+    fun `another app's alarm at the same instant as Clockula's is fine`() {
         val at = Instant.fromEpochMilliseconds(1_000_000)
         val state = allClear.copy(
             expectedNextFire = at,
             systemNextAlarm = at,
             systemNextAlarmOwnerPackage = "com.other.clock",
+        )
+
+        assertThat(resultFor(state, SelfCheckId.NEXT_ALARM).status).isEqualTo(CheckStatus.OK)
+    }
+
+    @Test
+    fun `another app's alarm after Clockula's means ours is missing`() {
+        val state = allClear.copy(
+            expectedNextFire = Instant.fromEpochMilliseconds(1_000_000),
+            systemNextAlarm = Instant.fromEpochMilliseconds(2_000_000),
+            systemNextAlarmOwnerPackage = "com.other.clock",
+        )
+
+        assertThat(resultFor(state, SelfCheckId.NEXT_ALARM).status).isEqualTo(CheckStatus.PROBLEM)
+    }
+
+    @Test
+    fun `our own registration earlier than expected is a problem`() {
+        val state = allClear.copy(
+            expectedNextFire = Instant.fromEpochMilliseconds(2_000_000),
+            systemNextAlarm = Instant.fromEpochMilliseconds(1_000_000),
+            systemNextAlarmOwnerPackage = OWN_PACKAGE,
         )
 
         assertThat(resultFor(state, SelfCheckId.NEXT_ALARM).status).isEqualTo(CheckStatus.PROBLEM)

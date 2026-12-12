@@ -170,7 +170,10 @@ Weblate, and partial ones are fine: untranslated strings fall back to English.
 [Help translate Clockula](https://weblate.dev.jeanlucmakiola.de/engage/clockula/)
 
 You don't need to code. Register on the Weblate server, pick a language (or
-request one) and translate in your browser.
+request one) and translate in your browser. The app links here too, from
+**Settings → About → Help translate**.
+
+[![Translation status](https://weblate.dev.jeanlucmakiola.de/widget/clockula/clockula/matrix-auto.svg)](https://weblate.dev.jeanlucmakiola.de/engage/clockula/)
 
 ## Privacy
 

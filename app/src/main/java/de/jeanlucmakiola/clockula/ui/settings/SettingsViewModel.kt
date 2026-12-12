@@ -3,16 +3,23 @@ package de.jeanlucmakiola.clockula.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.DeviceStateReader
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
+import de.jeanlucmakiola.clockula.timer.TimerEngine
+import de.jeanlucmakiola.clockula.data.appicon.LauncherEntry
+import de.jeanlucmakiola.clockula.data.appicon.LauncherEntryManager
 import de.jeanlucmakiola.clockula.data.appicon.LauncherIcon
-import de.jeanlucmakiola.clockula.data.appicon.LauncherIconManager
+import de.jeanlucmakiola.clockula.data.appicon.LauncherName
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.ringtones.RingtoneCatalog
 import de.jeanlucmakiola.clockula.data.ringtones.RingtonePreviewer
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.Ringtones
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.Zones
+import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.domain.selfcheck.CheckStatus
 import de.jeanlucmakiola.clockula.domain.selfcheck.SelfCheck
 import de.jeanlucmakiola.clockula.ui.common.RingtonePicker
@@ -21,9 +28,12 @@ import de.jeanlucmakiola.clockula.ui.worldclock.WorldClockSource
 import de.jeanlucmakiola.clockula.ui.worldclock.ZonePickerMode
 import de.jeanlucmakiola.clockula.ui.worldclock.ZonePickerUiState
 import de.jeanlucmakiola.floret.di.IoDispatcher
+import de.jeanlucmakiola.floret.prefs.ActionStyle
+import de.jeanlucmakiola.floret.prefs.LayoutDensity
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -48,18 +58,20 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject internal constructor(
     private val settings: SettingsPrefs,
+    private val alarmEngine: AlarmEngine,
+    private val timerEngine: TimerEngine,
     private val ringtones: RingtoneCatalog,
     private val preview: RingtonePreviewer,
     private val worldClocks: WorldClockSource,
     private val deviceState: DeviceStateReader,
-    private val launcherIcons: LauncherIconManager,
+    private val launcher: LauncherEntryManager,
     @param:IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
     /**
-     * Null until the one-off self-check read completes. Not live/ticking —
-     * the row only needs to be right when the hub is opened; the self-check
-     * screen itself re-reads on every visit.
+     * Null until the first self-check read completes. Not live/ticking:
+     * the hub re-reads it on every `ON_RESUME` ([refreshSelfCheck]), so a fix
+     * made in the self-check screen or in system settings shows on return.
      */
     private val selfCheckProblemCount = MutableStateFlow<Int?>(null)
 
@@ -67,25 +79,45 @@ class SettingsViewModel @Inject internal constructor(
         settings.appearance,
         settings.defaults,
         selfCheckProblemCount,
-    ) { appearance, defaults, problemCount ->
-        SettingsUiState.Loaded(appearance, defaults, problemCount)
+        // Grouped, since `combine` stops at five typed flows.
+        combine(settings.worldClockSeconds, settings.compactHomeClock, settings.weekStart, ::Triple),
+        combine(settings.ringOverOtherApps, settings.timerInput, ::Pair),
+    ) { appearance, defaults, problemCount, (worldClockSeconds, compactHomeClock, weekStart), (ringOverOtherApps, timerInput) ->
+        SettingsUiState.Loaded(
+            appearance = appearance,
+            defaults = defaults,
+            selfCheckProblemCount = problemCount,
+            worldClockSeconds = worldClockSeconds,
+            compactHomeClock = compactHomeClock,
+            ringOverOtherApps = ringOverOtherApps,
+            weekStart = weekStart,
+            timerInput = timerInput,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_GRACE_MS), SettingsUiState.Loading)
 
     /**
-     * The launcher icon, backed by the manifest aliases' component-enabled
-     * state rather than a preference. Seeded with the manifest default and
-     * corrected off the main thread — each read is a binder round-trip.
+     * The launcher icon and name, backed by the manifest aliases'
+     * component-enabled state rather than a preference. Seeded with the
+     * manifest default and corrected off the main thread — each read is a
+     * binder round-trip. A pick made before that first read lands wins over
+     * it, so the stale read cannot undo the pick on screen.
      */
-    private val _launcherIcon = MutableStateFlow(LauncherIcon.BLOOM)
-    internal val launcherIcon: StateFlow<LauncherIcon> = _launcherIcon.asStateFlow()
+    private val _launcherEntry = MutableStateFlow(LauncherEntry.DEFAULT)
+    private var launcherPicked = false
+    internal val launcherEntry: StateFlow<LauncherEntry> = _launcherEntry.asStateFlow()
 
     init {
+        refreshSelfCheck()
+        viewModelScope.launch {
+            val stored = withContext(io) { launcher.current() }
+            if (!launcherPicked) _launcherEntry.value = stored
+        }
+    }
+
+    fun refreshSelfCheck() {
         viewModelScope.launch {
             val results = SelfCheck.evaluate(deviceState.read())
             selfCheckProblemCount.value = results.count { it.status == CheckStatus.PROBLEM }
-        }
-        viewModelScope.launch {
-            _launcherIcon.value = withContext(io) { launcherIcons.current() }
         }
     }
 
@@ -116,14 +148,32 @@ class SettingsViewModel @Inject internal constructor(
 
     fun onDynamicColorChanged(enabled: Boolean) = viewModelScope.launch { settings.setDynamicColor(enabled) }
 
+    fun onDensitySelected(density: LayoutDensity) = viewModelScope.launch { settings.setDensity(density) }
+
+    fun onActionStyleSelected(style: ActionStyle) = viewModelScope.launch { settings.setActionStyle(style) }
+
+    fun onTimerInputSelected(input: TimerInput) = viewModelScope.launch { settings.setTimerInput(input) }
+
+    fun onReduceMotionChanged(enabled: Boolean) = viewModelScope.launch { settings.setReduceMotion(enabled) }
+
     /** The card highlights at once, then settles on what the component state reports. */
-    internal fun onLauncherIconSelected(icon: LauncherIcon) {
-        _launcherIcon.value = icon
+    internal fun onLauncherIconSelected(icon: LauncherIcon) = setLauncherEntry { it.copy(icon = icon) }
+
+    /** As [onLauncherIconSelected]: the icon stays as it is, only the name changes (#33). */
+    internal fun onLauncherNameSelected(name: LauncherName) = setLauncherEntry { it.copy(name = name) }
+
+    /**
+     * The change is applied to the entry in effect, read in the same locked
+     * step as the write — not to what this screen shows, which before the
+     * first read is the manifest default: a name picked then must not reset a
+     * plain icon to the bloom. Non-cancellable, so leaving the screen
+     * mid-switch cannot stop between the enable and the disables.
+     */
+    private fun setLauncherEntry(change: (LauncherEntry) -> LauncherEntry) {
+        launcherPicked = true
+        _launcherEntry.value = change(_launcherEntry.value)
         viewModelScope.launch {
-            _launcherIcon.value = withContext(io) {
-                launcherIcons.set(icon)
-                launcherIcons.current()
-            }
+            _launcherEntry.value = withContext(io + NonCancellable) { launcher.update(change) }
         }
     }
 
@@ -137,6 +187,21 @@ class SettingsViewModel @Inject internal constructor(
 
     fun onDismissChallengeChanged(value: DismissChallenge) =
         viewModelScope.launch { settings.setDismissChallenge(value) }
+
+    /** The engine re-measures a ring in progress against the new window at once. */
+    fun onAlarmSilenceAfterChanged(minutes: Int) = viewModelScope.launch {
+        alarmEngine.setAlarmSilenceAfter(minutes)
+    }
+
+    fun onTimerSilenceAfterChanged(minutes: Int) =
+        viewModelScope.launch { timerEngine.setTimerSilenceAfter(minutes) }
+
+    fun onVolumeButtonsChanged(value: VolumeButtonAction) =
+        viewModelScope.launch { settings.setVolumeButtons(value) }
+
+    fun onTimerVibrateChanged(value: Boolean) = viewModelScope.launch { settings.setTimerVibrate(value) }
+
+    fun onTimerVolumeRampChanged(value: Int) = viewModelScope.launch { settings.setTimerVolumeRampSeconds(value) }
 
     // --- the default ringtone pickers ---
 
@@ -159,7 +224,7 @@ class SettingsViewModel @Inject internal constructor(
                 loading = false,
                 options = RingtonePicker.optionsFor(tones, stored, title),
                 selectedUri = stored,
-                deviceHasNoSounds = tones.isEmpty(),
+                deviceHasNoSounds = tones.all { Ringtones.isBundled(it.uri) },
                 defaultTitle = null,
             )
         }
@@ -225,6 +290,17 @@ class SettingsViewModel @Inject internal constructor(
             DefaultRingtoneKind.TIMER -> timerRingtoneUri
         }
 
+    fun onWorldClockSecondsChanged(enabled: Boolean) =
+        viewModelScope.launch { settings.setWorldClockSeconds(enabled) }
+
+    fun onWeekStartChanged(pref: WeekStartPref) = viewModelScope.launch { settings.setWeekStart(pref) }
+
+    fun onCompactHomeClockChanged(enabled: Boolean) =
+        viewModelScope.launch { settings.setCompactHomeClock(enabled) }
+
+    fun onRingOverOtherAppsChanged(enabled: Boolean) =
+        viewModelScope.launch { settings.setRingOverOtherApps(enabled) }
+
     // --- the home time-zone picker ---
 
     fun onOpenHomeZonePicker() {
@@ -253,6 +329,9 @@ class SettingsViewModel @Inject internal constructor(
         onDismissZonePicker()
         viewModelScope.launch { settings.setHomeZoneId(null) }
     }
+
+    fun onAutomaticLocalClockChanged(value: Boolean) =
+        viewModelScope.launch { settings.setAutomaticLocalClock(value) }
 
     private companion object {
         const val SUBSCRIPTION_GRACE_MS = 5_000L

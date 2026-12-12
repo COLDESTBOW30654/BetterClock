@@ -227,4 +227,43 @@ class TimerReadingsTest {
 
         assertThat(listOf(forward, backward)).containsExactly(before, before)
     }
+
+    // --- #41: how long ago a timer finished ---
+
+    @Test
+    fun `a running row past its end has run over by what its elapsed anchor says`() {
+        val timer = runningTimerWith(left = 100.seconds, elapsedNow = now - 142.seconds, wallNow = wall)
+
+        val reading = read(timer)
+
+        assertThat(TimerReadings.overtime(reading, now, wall)).isEqualTo(42.seconds)
+    }
+
+    @Test
+    fun `an expired row has run over since the wall-clock end it kept`() {
+        val reading = read(expiredTimer().copy(endsAtWallClock = wall - 3.minutes))
+
+        assertThat(TimerReadings.overtime(reading, now, wall)).isEqualTo(3.minutes)
+    }
+
+    @Test
+    fun `an expired row with this boot's anchors ignores a change of the wall clock`() {
+        val ended = runningTimerWith(left = 100.seconds, elapsedNow = now - 130.seconds, wallNow = wall)
+        val reading = read(ended.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO))
+
+        // The clock was moved back ten minutes since: the count-up does not care.
+        assertThat(TimerReadings.overtime(reading, now, wall - 10.minutes)).isEqualTo(30.seconds)
+    }
+
+    @Test
+    fun `an expired row that kept no end has no overtime to show`() {
+        assertThat(TimerReadings.overtime(read(expiredTimer()), now, wall)).isNull()
+    }
+
+    @Test
+    fun `a timer still counting has no overtime`() {
+        val reading = read(runningTimerWith(left = 100.seconds, elapsedNow = now, wallNow = wall))
+
+        assertThat(TimerReadings.overtime(reading, now, wall)).isNull()
+    }
 }

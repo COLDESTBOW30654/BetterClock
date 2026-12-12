@@ -21,6 +21,7 @@ import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.isDark
+import de.jeanlucmakiola.floret.prefs.isPureBlack
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -94,7 +95,11 @@ abstract class WidgetConfigActivity : ComponentActivity() {
     private fun ConfigTheme(content: @Composable () -> Unit) {
         val appearance by settingsPrefs.appearance.collectAsState(initial = Appearance())
         val darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())
-        ClockulaTheme(darkTheme = darkTheme, dynamicColor = appearance.dynamicColor) {
+        ClockulaTheme(
+            appearance = appearance,
+            darkTheme = darkTheme,
+            pureBlack = appearance.themeMode.isPureBlack,
+        ) {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}
             content()
         }

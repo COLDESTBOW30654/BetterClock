@@ -98,8 +98,8 @@ class ZoneDirectory @Inject constructor(
 
     /**
      * One display name per id in [zoneIds], on the same memo. Batched for the
-     * same reason [entriesFor] is: the tab asks five times a second, and a
-     * dispatch and a lock per row would be a hundred and twenty-five of each.
+     * same reason [entriesFor] is: the tab asks on every tick (once a second with
+     * seconds on), and a dispatch and a lock per row would be twenty-five of each.
      */
     suspend fun displayNamesOf(zoneIds: List<String>, at: Instant): Map<String, String?> =
         withContext(io) {

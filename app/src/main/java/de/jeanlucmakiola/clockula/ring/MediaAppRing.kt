@@ -6,6 +6,7 @@ import android.media.AudioManager
 import android.media.browse.MediaBrowser
 import android.media.session.MediaController
 import android.media.session.PlaybackState
+import android.os.SystemClock
 import de.jeanlucmakiola.clockula.data.ringtones.connectMediaBrowser
 import de.jeanlucmakiola.clockula.domain.MediaSourceRef
 import de.jeanlucmakiola.clockula.domain.ring.MediaPlayback
@@ -36,9 +37,6 @@ internal class MediaAppRing(private val context: Context, private val ref: Media
 
     /** The fully ramped media index, fixed when the ring starts. */
     private var target: Int = 0
-
-    /** The index last written, so an unchanged ramp step writes nothing. */
-    private var lastIndex: Int? = null
 
     private var holding: Boolean = false
 
@@ -89,6 +87,7 @@ internal class MediaAppRing(private val context: Context, private val ref: Media
             }
         }
         if (stopped) return false
+        val requestedAt = SystemClock.elapsedRealtime()
         runCatching {
             if (ref.mediaId != null) controls.playFromMediaId(ref.mediaId, null) else controls.play()
         }.onFailure { return false }
@@ -96,9 +95,21 @@ internal class MediaAppRing(private val context: Context, private val ref: Media
         return withTimeoutOrNull(MediaRingPolicy.START_TIMEOUT) {
             // Strictly PLAYING here: an app stuck buffering a stream it cannot
             // reach must not count as a ring that started.
-            while (!stopped && playbackState() != PlaybackState.STATE_PLAYING) delay(POLL_MILLIS)
+            while (!stopped && playbackState() != PlaybackState.STATE_PLAYING) {
+                if (connectionLost || refused(requestedAt)) return@withTimeoutOrNull false
+                delay(POLL_MILLIS)
+            }
             !stopped
         } ?: false
+    }
+
+    private fun refused(requestedAt: Long): Boolean {
+        val state = runCatching { controller?.playbackState }.getOrNull() ?: return false
+        return MediaRingPolicy.refusedStart(
+            isError = state.state == PlaybackState.STATE_ERROR,
+            updatedAtMillis = state.lastPositionUpdateTime,
+            requestedAtMillis = requestedAt,
+        )
     }
 
     fun playback(): MediaPlayback {
@@ -114,9 +125,7 @@ internal class MediaAppRing(private val context: Context, private val ref: Media
     fun setLevel(level: Float) {
         if (!holding) return
         val index = MediaRingPolicy.mediaVolumeIndex(level, target)
-        if (index == lastIndex) return
-        lastIndex = index
-        runCatching { audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0) }
+        MediaRingRegistry.setLevel(index, audioManager)
     }
 
     /** Pauses the app (unless another ring still uses it), disconnects, releases the volume. Idempotent. */

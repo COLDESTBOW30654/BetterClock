@@ -60,6 +60,9 @@ open class FakeAlarmDao(
         return id
     }
 
+    override suspend fun insertIfAbsent(alarm: AlarmEntity): Long =
+        if (rows.value.any { it.id == alarm.id }) -1L else insert(alarm)
+
     override suspend fun update(alarm: AlarmEntity) {
         rows.update { rows -> rows.map { if (it.id == alarm.id) alarm else it } }
     }
@@ -67,6 +70,30 @@ open class FakeAlarmDao(
     override suspend fun deleteById(id: Long) {
         rows.update { rows -> rows.filterNot { it.id == id } }
         onDeleted?.invoke(id)
+    }
+
+    override suspend fun clearScheduledDate(id: Long, expected: Long, updatedAt: Long) {
+        rows.update { rows ->
+            rows.map {
+                if (it.id == id && it.scheduledDate == expected) it.copy(scheduledDate = null, updatedAt = updatedAt) else it
+            }
+        }
+    }
+
+    override suspend fun clearPause(id: Long, expectedStart: Long, expectedEnd: Long, updatedAt: Long) {
+        rows.update { rows ->
+            rows.map {
+                val start = it.pauseStart
+                val end = it.pauseEnd
+                val matches = start != null && end != null &&
+                    minOf(start, end) == expectedStart && maxOf(start, end) == expectedEnd
+                if (it.id == id && matches) {
+                    it.copy(pauseStart = null, pauseEnd = null, updatedAt = updatedAt)
+                } else {
+                    it
+                }
+            }
+        }
     }
 
     override suspend fun setEnabled(id: Long, enabled: Boolean, updatedAt: Long) {
@@ -101,6 +128,8 @@ open class FakeTimerDao(initial: List<TimerEntity> = emptyList()) : TimerDao() {
 
     override suspend fun running(): List<TimerEntity> = sorted(rows.value).filter { it.state == "RUNNING" }
 
+    override suspend fun expired(): List<TimerEntity> = sorted(rows.value).filter { it.state == "EXPIRED" }
+
     override suspend fun maxSortOrder(): Int? = rows.value.maxOfOrNull { it.sortOrder }
 
     override suspend fun insert(timer: TimerEntity): Long {
@@ -108,6 +137,9 @@ open class FakeTimerDao(initial: List<TimerEntity> = emptyList()) : TimerDao() {
         rows.update { it + timer.copy(id = id) }
         return id
     }
+
+    override suspend fun insertIfAbsent(timer: TimerEntity): Long =
+        if (rows.value.any { it.id == timer.id }) -1L else insert(timer)
 
     override suspend fun update(timer: TimerEntity) {
         rows.update { rows -> rows.map { if (it.id == timer.id) timer else it } }
@@ -251,6 +283,17 @@ class FakeBackupDao(
     private val timerDao: FakeTimerDao,
     private val worldClockDao: FakeWorldClockDao,
 ) : BackupDao() {
+
+    var failureBeforeReplace: RuntimeException? = null
+
+    override suspend fun replaceAll(
+        alarms: List<AlarmEntity>,
+        timers: List<TimerEntity>,
+        worldClocks: List<WorldClockEntity>,
+    ) {
+        failureBeforeReplace?.let { throw it }
+        super.replaceAll(alarms, timers, worldClocks)
+    }
 
     override suspend fun deleteAllAlarms() {
         for (row in alarmDao.stored) alarmDao.deleteById(row.id)

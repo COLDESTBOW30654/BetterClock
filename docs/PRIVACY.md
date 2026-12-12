@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy — Clockula
 description: What Clockula does with your data. It collects nothing, sends nothing, and has no internet permission at all.
-updated: 2026-10-02
+updated: 2026-10-22
 ---
 
 <!--
@@ -20,7 +20,7 @@ updated: 2026-10-02
   render on the published page.
 -->
 
-**Last updated:** 2 October 2026  
+**Last updated:** 22 October 2026  
 Applies to the Android app **Clockula** (package `de.jeanlucmakiola.clockula`),
 all versions and all distribution channels.
 
@@ -167,6 +167,13 @@ on. Clockula only opens the address and sends no data of yours with it.
   stopwatch going while the app is in the background.
 - `WAKE_LOCK`: keep the phone awake while an alarm or timer rings.
 - `VIBRATE`: vibrate when an alarm or timer rings.
+- `ACCESS_NOTIFICATION_POLICY`: only used if you turn on Bedtime and allow
+  Clockula Do Not Disturb access yourself. Clockula then adds one Do Not
+  Disturb mode of its own and turns it on and off on your schedule. It does not
+  read your notifications.
+- `SYSTEM_ALERT_WINDOW`: only used if you turn on "Ring screen over other apps"
+  and grant it yourself. A ringing alarm or timer then opens its ring screen
+  over the app you're using. Clockula draws nothing else over other apps.
 - `ACCESS_NETWORK_STATE`: added by the Android library that updates the
   home-screen widgets (WorkManager). It lets an app see whether a network
   connection exists. It does not let it use one, and without `INTERNET` no

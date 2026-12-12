@@ -155,9 +155,9 @@ object SelfCheck {
     /**
      * Only total silence (`INTERRUPTION_FILTER_NONE`) is treated as blocking
      * alarms: Priority and Alarms-only modes leave the system's own alarm
-     * exemption in effect. Clockula never requests `ACCESS_NOTIFICATION_POLICY`
-     * and never changes DND itself — it only reports what the user already has
-     * (`docs/PLAN.md` §4).
+     * exemption in effect. The check never changes DND itself — it only
+     * reports what the user already has (`docs/PLAN.md` §4). The opt-in
+     * bedtime mode does change it, with a rule that always allows alarms.
      */
     private fun dnd(state: DeviceState): CheckResult {
         val blocked = state.interruptionFilter == INTERRUPTION_FILTER_NONE
@@ -186,21 +186,24 @@ object SelfCheck {
 
     /**
      * Compares Clockula's own computed next fire against what the system
-     * actually has registered. No alarm scheduled is not a problem; an
-     * unknown owner is given the benefit of the doubt (the platform does not
-     * always expose it), but a *confirmed* foreign owner, a missing system
-     * registration, or a mismatched time all mean the registration this app
-     * made is not the one the system will honour.
+     * actually has registered. The system reports only the earliest alarm
+     * clock of *any* app, so another app's alarm at or before Clockula's hides
+     * Clockula's registration rather than disproving it, and is not a problem.
+     * No alarm scheduled is not a problem either. A missing registration, our
+     * own at the wrong time, or anything later than our next fire all mean the
+     * registration this app made is not the one the system will honour.
      */
     private fun nextAlarm(state: DeviceState): CheckResult {
         val expected = state.expectedNextFire
+        val system = state.systemNextAlarm
         val owner = state.systemNextAlarmOwnerPackage
         val ok = when {
             expected == null -> true
-            state.systemNextAlarm == null -> false
-            owner != null && owner != state.ownPackageName -> false
-            state.systemNextAlarm != expected -> false
-            else -> true
+            system == null -> false
+            system == expected -> true
+            system > expected -> false
+            // Earlier than ours: someone else's, unless the owner is confirmed as us.
+            else -> owner != state.ownPackageName
         }
         return CheckResult(
             SelfCheckId.NEXT_ALARM,

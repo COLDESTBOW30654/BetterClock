@@ -4,8 +4,10 @@ import com.google.common.truth.Truth.assertThat
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.TimerState
+import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.WorldClock
 import de.jeanlucmakiola.clockula.domain.backup.BackupAlarm
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.testing.BERLIN
 import de.jeanlucmakiola.clockula.testing.RingEvent
 import de.jeanlucmakiola.clockula.testing.alarmAt
@@ -19,6 +21,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.time.DayOfWeek
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -43,6 +46,10 @@ class BackupEngineTest {
         source.settings.setThemeMode(ThemeMode.DARK)
         source.settings.setSnoozeMinutes(7)
         source.settings.setHomeZoneId("America/New_York")
+        source.settings.setWorldClockSeconds(true)
+        source.settings.setWeekStart(WeekStartPref.Day(DayOfWeek.MONDAY))
+        source.settings.setTimerInput(TimerInput.FIELDS)
+        source.settings.setCompactHomeClock(true)
 
         val exported = source.backupEngine.export()
 
@@ -68,6 +75,61 @@ class BackupEngineTest {
         assertThat(target.settings.themeMode.first()).isEqualTo(ThemeMode.DARK)
         assertThat(target.settings.currentDefaults().snoozeMinutes).isEqualTo(7)
         assertThat(target.settings.currentDefaults().homeZoneId).isEqualTo("America/New_York")
+        assertThat(target.settings.worldClockSeconds.first()).isTrue()
+        assertThat(target.settings.weekStart.first()).isEqualTo(WeekStartPref.Day(DayOfWeek.MONDAY))
+        assertThat(target.settings.compactHomeClock.first()).isTrue()
+        assertThat(target.settings.timerInput.first()).isEqualTo(TimerInput.FIELDS)
+    }
+
+    @Test
+    fun `the bedtime schedule round-trips and is applied on import`(@TempDir tempDir: Path) = runTest {
+        val source = backupHarness(tempDir.resolve("bedtimeSource").also { it.toFile().mkdirs() })
+        source.bedtimeEngine.update {
+            it.copy(enabled = true, bedtime = TimeOfDay(23, 0), wakeTime = TimeOfDay(7, 0), reminderMinutes = 15)
+        }
+
+        val exported = source.backupEngine.export()
+
+        val target = backupHarness(tempDir.resolve("bedtimeTarget").also { it.toFile().mkdirs() })
+        target.backupEngine.import(exported)
+
+        val restored = target.settings.currentBedtime()
+        assertThat(restored.enabled).isTrue()
+        assertThat(restored.bedtime).isEqualTo(TimeOfDay(23, 0))
+        assertThat(restored.reminderMinutes).isEqualTo(15)
+        // The device's own rule and slot follow the restored settings: 05:00
+        // is inside last night's window, so the mode is on until 07:00.
+        assertThat(target.bedtimeMode.rule).isEqualTo(restored)
+        assertThat(target.bedtimeMode.on).isTrue()
+        assertThat(target.bedtimeScheduler.armedAt).isEqualTo(instantAt(BERLIN, "2026-06-10T07:00"))
+    }
+
+    @Test
+    fun `a backup from before bedtime existed keeps the current bedtime`(@TempDir tempDir: Path) = runTest {
+        val harness = backupHarness(tempDir.resolve("bedtimeKept").also { it.toFile().mkdirs() })
+        harness.bedtimeEngine.update { it.copy(enabled = true, bedtime = TimeOfDay(23, 0), wakeTime = TimeOfDay(7, 0)) }
+        val before = harness.settings.currentBedtime()
+        val ruleBefore = harness.bedtimeMode.rule
+
+        harness.backupEngine.import(harness.backupEngine.export().let { it.copy(settings = it.settings.copy(bedtime = null)) })
+
+        assertThat(harness.settings.currentBedtime()).isEqualTo(before)
+        assertThat(harness.bedtimeMode.rule).isEqualTo(ruleBefore)
+    }
+
+    @Test
+    fun `restoring a reminder-only change leaves a hand-switched mode alone`(@TempDir tempDir: Path) = runTest {
+        val harness = backupHarness(tempDir.resolve("bedtimeManual").also { it.toFile().mkdirs() })
+        harness.bedtimeEngine.update { it.copy(enabled = true, bedtime = TimeOfDay(23, 0), wakeTime = TimeOfDay(7, 0)) }
+        // 05:00 is inside last night's window; the user switched it off by hand.
+        harness.bedtimeMode.on = false
+        val exported = harness.backupEngine.export()
+
+        harness.backupEngine.import(
+            exported.copy(settings = exported.settings.copy(bedtime = exported.settings.bedtime!!.copy(reminderMinutes = 30))),
+        )
+
+        assertThat(harness.bedtimeMode.on).isFalse()
     }
 
     @Test
@@ -159,4 +221,27 @@ class BackupEngineTest {
         assertThat(target.settings.timerPresets.first())
             .containsExactly(1.minutes, 3.minutes, 9.minutes).inOrder()
     }
+
+    @Test
+    fun `failed database replace restores settings and the previous ring`(@TempDir tempDir: Path) = runTest {
+        val harness = backupHarness(tempDir.resolve("failedReplace").also { it.toFile().mkdirs() })
+        harness.givenAlarm(alarmAt(id = 1L, hour = 7, minute = 0, repeatDays = RepeatDays.EVERY_DAY))
+        harness.givenRinging(1L, instantAt(BERLIN, "2026-06-10T07:00"))
+        harness.settings.setThemeMode(ThemeMode.DARK)
+        val replacement = harness.backupEngine.export().copy(
+            alarms = emptyList(),
+            settings = harness.backupEngine.export().settings.copy(themeMode = ThemeMode.LIGHT),
+        )
+        harness.backupDao.failureBeforeReplace = IllegalStateException("database unavailable")
+
+        val failure = runCatching { harness.backupEngine.import(replacement) }.exceptionOrNull()
+
+        assertThat(failure).isInstanceOf(IllegalStateException::class.java)
+        assertThat(harness.storedAlarms()).hasSize(1)
+        assertThat(harness.settings.themeMode.first()).isEqualTo(ThemeMode.DARK)
+        assertThat(harness.alarmEngine.ringSession()?.alarm?.id).isEqualTo(1L)
+        assertThat(harness.ring.events).contains(RingEvent.Stopped(1L))
+        assertThat(harness.ring.events.last()).isEqualTo(RingEvent.Started(1L))
+    }
+
 }

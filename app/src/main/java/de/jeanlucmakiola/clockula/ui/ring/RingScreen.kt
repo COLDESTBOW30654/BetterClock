@@ -1,35 +1,20 @@
 package de.jeanlucmakiola.clockula.ui.ring
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,11 +22,11 @@ import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.ui.common.rememberAlarmTimeFormatter
 import de.jeanlucmakiola.floret.identity.collapseExit
 import de.jeanlucmakiola.floret.identity.expandEnter
-import de.jeanlucmakiola.floret.identity.rememberReduceMotion
+import de.jeanlucmakiola.floret.ring.RingBadge
 
 /**
- * The ring screen itself: the time, the label, snooze, and the dismiss
- * challenge.
+ * The ring screen itself: the time, the label, the dismiss challenge, and
+ * Dismiss over Snooze as two large stacked buttons (#41).
  *
  * Back is swallowed outright — it must neither silence the alarm nor drop the
  * user back onto the lock screen mid-ring — and deliberately *without*
@@ -68,7 +53,7 @@ internal fun RingScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            RingingBadge()
+            RingBadge(icon = Icons.Rounded.Alarm)
             Text(
                 text = formatTime(state.time),
                 style = MaterialTheme.typography.displayLarge,
@@ -102,27 +87,24 @@ internal fun RingScreen(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            RingActions {
+                // A solved challenge dismisses on the spot (D14), so the button
+                // exists only where there is nothing to solve. On top: it is
+                // what the alarm is for.
+                if (state.challenge == ChallengeUiState.Direct) {
+                    RingPrimaryAction(stringResource(R.string.alarm_action_dismiss), onDismissRequested)
+                }
                 if (state.canSnooze) {
                     // Never gated by the challenge: the gate guards dismissal,
                     // and a person who wants nine more minutes has answered
                     // the only question that matters.
-                    OutlinedButton(onClick = onSnooze) {
-                        Text(stringResource(R.string.alarm_action_snooze))
-                    }
+                    RingSecondaryAction(stringResource(R.string.alarm_action_snooze), onSnooze)
                 } else {
                     Text(
                         text = stringResource(R.string.ring_snooze_unavailable),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                // A solved challenge dismisses on the spot (D14), so the button
-                // exists only where there is nothing to solve.
-                if (state.challenge == ChallengeUiState.Direct) {
-                    Button(onClick = onDismissRequested) {
-                        Text(stringResource(R.string.alarm_action_dismiss))
-                    }
                 }
             }
 
@@ -137,35 +119,6 @@ internal fun RingScreen(
                 }
             }
         }
-    }
-}
-
-/** One pulsing circular badge — the screen's only motion flourish. */
-@Composable
-private fun RingingBadge() {
-    val reduceMotion = rememberReduceMotion()
-    val pulse = rememberInfiniteTransition(label = "ring-pulse")
-    val scale by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = if (reduceMotion) 1f else 1.08f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "ring-pulse-scale",
-    )
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(96.dp)
-            .scale(scale)
-            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Alarm,
-            // The time and the label below say what this is; the badge is the
-            // same sentence in a circle.
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(48.dp),
-        )
     }
 }
 

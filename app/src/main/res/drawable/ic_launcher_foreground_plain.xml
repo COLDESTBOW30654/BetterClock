@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     The plain launcher icon foreground, offered next to the bloom mark in
-    Settings → Appearance → App icon (LauncherIconManager).
+    Settings → Appearance → App icon (LauncherEntryManager).
 
     The bloom icon's dial and hands with the badge left off: the dial closes
     into a full circle and is re-centred on the canvas, so the face sits in

@@ -140,6 +140,7 @@ class ArchitectureRulesTest {
                 path.endsWith("de/jeanlucmakiola/clockula/interop/AlarmClockHandler.kt") ||
                 path.endsWith("de/jeanlucmakiola/clockula/timer/TimerEngine.kt") ||
                 path.endsWith("de/jeanlucmakiola/clockula/stopwatch/StopwatchEngine.kt") ||
+                path.endsWith("de/jeanlucmakiola/clockula/bedtime/BedtimeEngine.kt") ||
                 path.endsWith("de/jeanlucmakiola/clockula/alarm/AlarmResolver.kt") ||
                 path.contains("de/jeanlucmakiola/clockula/system/")
         }
@@ -213,7 +214,8 @@ class ArchitectureRulesTest {
 
     /**
      * M6 D31: "reuses M3's audio path" made mechanical. One `MediaPlayer`
-     * wrapper for both ring paths and one for the picker's preview; a third
+     * wrapper for both ring paths (floret-kit's `TonePlayer`, behind
+     * `ring/RingAudioPlayer`) and one for the picker's preview; a third
      * audio path cannot be added without the build failing. The `/ring/` match
      * covers the wrapper both before and after D8's package move.
      */
@@ -221,6 +223,16 @@ class ArchitectureRulesTest {
     fun `MediaPlayer lives only in the ring path and the ringtone catalog`() {
         val offenders = kotlinSources.containing("MediaPlayer").filterNot { path ->
             path.contains("/ring/") || path.contains("de/jeanlucmakiola/clockula/data/ringtones/")
+        }
+
+        assertThat(offenders).isEmpty()
+    }
+
+    /** floret-kit's `TonePlayer` is that wrapper now, so only `RingAudioPlayer` may hold one. */
+    @Test
+    fun `TonePlayer lives only behind RingAudioPlayer`() {
+        val offenders = kotlinSources.containing("TonePlayer").filterNot {
+            it.endsWith("de/jeanlucmakiola/clockula/ring/RingAudioPlayer.kt")
         }
 
         assertThat(offenders).isEmpty()
@@ -240,6 +252,7 @@ class ArchitectureRulesTest {
             "MediaPlayer",
             "RingAudioPlayer",
             "RingVibrator",
+            "TonePlayer",
             "Vibrator",
             "AudioManager",
             // D3's "no wake lock, ever" is half of the promise this rule makes,
@@ -283,12 +296,17 @@ class ArchitectureRulesTest {
      * The shape morph is the world clock's one showpiece; the ring screen and
      * timer progress are sanctioned too, so widening this allowlist is a
      * deliberate edit rather than a drift.
+     *
+     * The one widening: `ActionShapes`, the top-bar actions' shapes, drawn
+     * only under the opt-in Shapes action style shared with the sibling apps
+     * (floret's `ActionButton`). Icons stay the default.
      */
     @Test
-    fun `MaterialShapes is drawn only on the world clock face`() {
+    fun `MaterialShapes is drawn only on the world clock face and the opt-in shaped actions`() {
         val offenders = kotlinSources
             .usingInCode("MaterialShapes", "androidx.graphics.shapes")
             .filterNot { it.contains("de/jeanlucmakiola/clockula/ui/worldclock/") }
+            .filterNot { it.endsWith("de/jeanlucmakiola/clockula/ui/common/ActionShapes.kt") }
 
         assertThat(offenders).isEmpty()
     }
