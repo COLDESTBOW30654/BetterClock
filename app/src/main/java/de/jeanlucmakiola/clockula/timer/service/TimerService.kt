@@ -4,10 +4,7 @@ import android.app.Notification
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
 import android.os.IBinder
-import android.os.PowerManager
 import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.alarm.AlarmCapabilities
@@ -22,12 +19,14 @@ import de.jeanlucmakiola.clockula.domain.timer.TimerRingDecision
 import de.jeanlucmakiola.clockula.domain.timer.TimerSettings
 import de.jeanlucmakiola.clockula.ring.ForegroundRingScreen
 import de.jeanlucmakiola.clockula.ring.RingAudioPlayer
-import de.jeanlucmakiola.clockula.ring.RingVibrator
 import de.jeanlucmakiola.clockula.timer.AlarmRingStatus
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.clockula.timer.TimerIntents
 import de.jeanlucmakiola.clockula.timer.TimerServiceState
 import de.jeanlucmakiola.clockula.ui.ring.TimerRingActivity
+import de.jeanlucmakiola.floret.ring.RingVibrator
+import de.jeanlucmakiola.floret.ring.RingWakeLock
+import de.jeanlucmakiola.floret.ring.startRingForeground
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -87,7 +86,7 @@ class TimerService : Service() {
     private val audio by lazy { RingAudioPlayer(this) }
     private val vibrator by lazy { RingVibrator(this) }
 
-    private var wakeLock: PowerManager.WakeLock? = null
+    private val wakeLock by lazy { RingWakeLock(this, WAKE_LOCK_TAG, WAKE_LOCK_TIMEOUT_MILLIS) }
     private var collector: Job? = null
 
     /** The two independent delays the engine hands down (D20). */
@@ -245,7 +244,7 @@ class TimerService : Service() {
                 releaseRing()
                 sounding = decision.subjectId
                 soundingSettings = decision.settings
-                acquireWakeLock()
+                wakeLock.acquire()
                 // Vibration first, and the sound without waiting for it: a sound
                 // another app plays can take seconds to open, and this runs
                 // inside the collector that posts the notification and its Stop.
@@ -331,28 +330,10 @@ class TimerService : Service() {
     }
 
     private fun startForeground(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            // systemExempted, the same type and justification as the alarm's
-            // ringing service: an app holding an exact-alarm permission,
-            // continuing an alarm-shaped event in the background (D6).
-            startForeground(
-                notificationId,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
-            )
-        } else {
-            startForeground(notificationId, notification)
-        }
+        // systemExempted, the same type and justification as the alarm's
+        // ringing service (D6).
+        startRingForeground(notificationId, notification)
         wentForeground = true
-    }
-
-    private fun acquireWakeLock() {
-        if (wakeLock != null) return
-        val power = getSystemService(PowerManager::class.java)
-        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG).apply {
-            setReferenceCounted(false)
-            runCatching { acquire(WAKE_LOCK_TIMEOUT_MILLIS) }
-        }
     }
 
     /** The whole ring released, not just the audio: an orphaned looping player cannot be stopped. */
@@ -361,8 +342,7 @@ class TimerService : Service() {
         soundingSettings = null
         audio.stop()
         vibrator.stop()
-        wakeLock?.let { if (it.isHeld) runCatching { it.release() } }
-        wakeLock = null
+        wakeLock.release()
     }
 
     private fun stop() {

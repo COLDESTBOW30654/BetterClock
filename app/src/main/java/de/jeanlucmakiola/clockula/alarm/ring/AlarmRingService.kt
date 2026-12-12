@@ -6,10 +6,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
 import android.os.IBinder
-import android.os.PowerManager
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.alarm.AlarmCapabilities
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
@@ -21,8 +18,10 @@ import de.jeanlucmakiola.clockula.domain.ring.RingFallbackPolicy
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.clockula.ring.ForegroundRingScreen
 import de.jeanlucmakiola.clockula.ring.RingAudioPlayer
-import de.jeanlucmakiola.clockula.ring.RingVibrator
 import de.jeanlucmakiola.clockula.ui.ring.AlarmRingActivity
+import de.jeanlucmakiola.floret.ring.RingVibrator
+import de.jeanlucmakiola.floret.ring.RingWakeLock
+import de.jeanlucmakiola.floret.ring.startRingForeground
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,7 +57,7 @@ class AlarmRingService : Service() {
     private val audio by lazy { RingAudioPlayer(this) }
     private val vibrator by lazy { RingVibrator(this) }
 
-    private var wakeLock: PowerManager.WakeLock? = null
+    private val wakeLock by lazy { RingWakeLock(this, WAKE_LOCK_TAG, WAKE_LOCK_TIMEOUT_MILLIS) }
     private var ringing: Job? = null
 
     /** The alarm this service last asked a ring screen for. */
@@ -94,7 +93,7 @@ class AlarmRingService : Service() {
         // database read is not something to spend them on.
         startForegroundPreparing()
         // Also before the read: the fire broadcast's own wake lock is gone by now.
-        acquireWakeLock()
+        wakeLock.acquire()
         ringing = scope.launch {
             val session = engine.ringSession()
             if (session == null) {
@@ -184,26 +183,7 @@ class AlarmRingService : Service() {
 
     private fun startForeground(notification: Notification) {
         posted = notification
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            // systemExempted: Android's own guidance names an app holding an
-            // exact-alarm permission and continuing an alarm in the background.
-            startForeground(
-                RingNotifications.RING_NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
-            )
-        } else {
-            startForeground(RingNotifications.RING_NOTIFICATION_ID, notification)
-        }
-    }
-
-    private fun acquireWakeLock() {
-        if (wakeLock != null) return
-        val power = getSystemService(PowerManager::class.java)
-        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG).apply {
-            setReferenceCounted(false)
-            runCatching { acquire(WAKE_LOCK_TIMEOUT_MILLIS) }
-        }
+        startRingForeground(RingNotifications.RING_NOTIFICATION_ID, notification)
     }
 
     private fun releaseRing() {
@@ -211,8 +191,7 @@ class AlarmRingService : Service() {
         ringing = null
         audio.stop()
         vibrator.stop()
-        wakeLock?.let { if (it.isHeld) runCatching { it.release() } }
-        wakeLock = null
+        wakeLock.release()
     }
 
     private fun stop() {

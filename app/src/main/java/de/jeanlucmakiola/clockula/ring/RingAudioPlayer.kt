@@ -1,35 +1,28 @@
 package de.jeanlucmakiola.clockula.ring
 
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
-import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import de.jeanlucmakiola.clockula.data.ringtones.BundledTones
 import de.jeanlucmakiola.clockula.domain.MediaSources
 import de.jeanlucmakiola.clockula.domain.ring.AudioSourcePolicy
 import de.jeanlucmakiola.clockula.domain.ring.MediaRingPolicy
-import de.jeanlucmakiola.clockula.domain.ring.RingAudio
 import de.jeanlucmakiola.clockula.domain.ring.RingtoneSourceKind
-import de.jeanlucmakiola.clockula.domain.ring.VolumeRamp
+import de.jeanlucmakiola.floret.ring.TonePlayer
+import de.jeanlucmakiola.floret.ring.VolumeRamp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * `MediaPlayer` over `USAGE_ALARM`, plus the ramp loop. The ramp is stepped into
- * [MediaPlayer.setVolume] and **never** into `AudioManager.setStreamVolume`,
- * which would edit the user's own alarm volume and leave it edited. (A ring
- * another app plays is the one exception — see [MediaAppRing].)
+ * floret-kit's [TonePlayer] over the ringing thing's sources, plus a ring
+ * another app plays ([MediaAppRing]) in front of it. The ramp never edits the
+ * user's own alarm volume; a ring another app plays is the one exception.
  *
  * [start] does not wait for the sound: opening one can take seconds when
  * another app plays it, and the caller has a notification to post and a
@@ -39,18 +32,10 @@ import kotlin.time.Duration.Companion.seconds
  */
 class RingAudioPlayer(private val context: Context) {
 
-    private val audioManager: AudioManager = context.getSystemService(AudioManager::class.java)
+    private val tones = TonePlayer(context)
 
     private val routes by lazy { MediaRouteCheck(context) }
 
-    private val attributes: AudioAttributes = AudioAttributes.Builder()
-        // USAGE_ALARM is what makes Do Not Disturb's alarm exemption apply.
-        .setUsage(AudioAttributes.USAGE_ALARM)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-        .build()
-
-    private var player: MediaPlayer? = null
-    private var focusRequest: AudioFocusRequest? = null
     private var ramp: Job? = null
 
     /** Set while another app plays the ring ([MediaAppRing]). */
@@ -59,8 +44,10 @@ class RingAudioPlayer(private val context: Context) {
 
     /**
      * Which ring is live. [start] and [stop] both move it on, so work a ring
-     * left in flight — a `prepare`, a music app that answers late — sees it is
-     * no longer wanted and releases what it opened rather than starting it.
+     * left in flight — a music app that answers late — sees it is no longer
+     * wanted and releases what it opened rather than starting it. A `prepare`
+     * in flight is [TonePlayer]'s, guarded by its own counter, which [stop]
+     * moves on too.
      */
     private var generation: Int = 0
 
@@ -104,9 +91,7 @@ class RingAudioPlayer(private val context: Context) {
         ramp = null
         mediaRing?.stop()
         mediaRing = null
-        player?.let(::release)
-        player = null
-        abandonFocus()
+        tones.stop()
     }
 
     /** False when there is no media source, or it would not be heard, or the app would not play. */
@@ -143,12 +128,8 @@ class RingAudioPlayer(private val context: Context) {
     }
 
     /**
-     * Prepares on IO, because [MediaPlayer.prepare] is blocking I/O and the
-     * moment the alarm rings is the worst possible moment to block the main
-     * thread with it.
-     *
-     * A player that errors once it is playing (the media server died, the file
-     * went away) hands the ring to the sources after its own, unramped, and to
+     * The ordinary chain, through [TonePlayer]: a player that errors once it is
+     * playing hands the ring to the sources after its own, unramped, and to
      * [onSilenced] when none is left — a ring never goes quiet mid-alarm.
      */
     private suspend fun startPlayer(
@@ -158,47 +139,9 @@ class RingAudioPlayer(private val context: Context) {
         rampFor: Duration,
         rampStart: Duration,
         onSilenced: () -> Unit,
-        from: Int = 0,
     ): Boolean {
         if (ring != generation) return false
-        for ((index, uri) in sources(ringtoneUri).withIndex()) {
-            if (index < from) continue
-            val prepared = withContext(Dispatchers.IO) { prepare(uri) } ?: continue
-            // Stopped while preparing: never start an obsolete ring.
-            if (ring != generation) {
-                release(prepared)
-                return false
-            }
-            requestFocus()
-            val initial = VolumeRamp.levelAt(rampStart, rampFor)
-            val started = runCatching {
-                prepared.setVolume(initial, initial)
-                prepared.start()
-            }.isSuccess
-            if (!started) {
-                release(prepared)
-                abandonFocus()
-                continue
-            }
-            player = prepared
-            prepared.setOnErrorListener { failed, _, _ ->
-                if (player === failed && ring == generation) {
-                    ramp?.cancel()
-                    ramp = null
-                    player = null
-                    release(failed)
-                    abandonFocus()
-                    scope.launch {
-                        val next = startPlayer(ring, scope, ringtoneUri, Duration.ZERO, Duration.ZERO, onSilenced, index + 1)
-                        if (!next && ring == generation) onSilenced()
-                    }
-                }
-                true
-            }
-            ramp = launchRamp(scope, rampFor, rampStart) { level -> runCatching { player?.setVolume(level, level) } }
-            return true
-        }
-        return false
+        return tones.play(scope, sources(ringtoneUri), rampFor, rampStart, onSilenced)
     }
 
     /**
@@ -218,7 +161,7 @@ class RingAudioPlayer(private val context: Context) {
         onSilenced: () -> Unit,
     ) {
         media.setLevel(VolumeRamp.levelAt(rampStart, rampFor))
-        ramp = launchRamp(scope, rampFor, rampStart, media::setLevel)
+        ramp = VolumeRamp.launch(scope, rampFor, rampStart, media::setLevel)
         watchdog = scope.launch {
             var stall = MediaRingPolicy.Stall()
             while (isActive && ring == generation) {
@@ -234,22 +177,6 @@ class RingAudioPlayer(private val context: Context) {
             if (!startPlayer(ring, scope, ringtoneUri, Duration.ZERO, Duration.ZERO, onSilenced) && ring == generation) onSilenced()
         }
     }
-
-    /** Steps [setLevel] along [VolumeRamp] every [RingAudio.RAMP_TICK] from [from] until [rampFor] has passed. */
-    private fun launchRamp(
-        scope: CoroutineScope,
-        rampFor: Duration,
-        from: Duration,
-        setLevel: (Float) -> Unit,
-    ): Job =
-        scope.launch {
-            var elapsed = from
-            while (isActive && elapsed < rampFor) {
-                delay(RingAudio.RAMP_TICK)
-                elapsed += RingAudio.RAMP_TICK
-                setLevel(VolumeRamp.levelAt(elapsed, rampFor))
-            }
-        }
 
     /**
      * The order is [AudioSourcePolicy]'s, so the decision — including the silent
@@ -268,42 +195,4 @@ class RingAudioPlayer(private val context: Context) {
                     RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             }
         }
-
-    /**
-     * A prepared, not-yet-started player, or null. A source that throws has its
-     * player released here: one leaked [MediaPlayer] per unusable fallback is
-     * still a leak, and there are three fallbacks.
-     */
-    private fun prepare(uri: Uri): MediaPlayer? {
-        val candidate = MediaPlayer()
-        return runCatching {
-            candidate.setAudioAttributes(attributes)
-            candidate.setDataSource(context, uri)
-            candidate.isLooping = true
-            candidate.prepare()
-            candidate
-        }.getOrElse {
-            release(candidate)
-            null
-        }
-    }
-
-    private fun release(player: MediaPlayer) {
-        runCatching { player.stop() }
-        runCatching { player.release() }
-    }
-
-    /** GAIN_TRANSIENT: an alarm interrupts what is playing; it does not duck it. */
-    private fun requestFocus() {
-        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-            .setAudioAttributes(attributes)
-            .build()
-        focusRequest = request
-        runCatching { audioManager.requestAudioFocus(request) }
-    }
-
-    private fun abandonFocus() {
-        focusRequest?.let { runCatching { audioManager.abandonAudioFocusRequest(it) } }
-        focusRequest = null
-    }
 }

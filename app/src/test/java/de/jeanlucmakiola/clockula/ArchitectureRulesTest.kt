@@ -214,7 +214,8 @@ class ArchitectureRulesTest {
 
     /**
      * M6 D31: "reuses M3's audio path" made mechanical. One `MediaPlayer`
-     * wrapper for both ring paths and one for the picker's preview; a third
+     * wrapper for both ring paths (floret-kit's `TonePlayer`, behind
+     * `ring/RingAudioPlayer`) and one for the picker's preview; a third
      * audio path cannot be added without the build failing. The `/ring/` match
      * covers the wrapper both before and after D8's package move.
      */
@@ -222,6 +223,16 @@ class ArchitectureRulesTest {
     fun `MediaPlayer lives only in the ring path and the ringtone catalog`() {
         val offenders = kotlinSources.containing("MediaPlayer").filterNot { path ->
             path.contains("/ring/") || path.contains("de/jeanlucmakiola/clockula/data/ringtones/")
+        }
+
+        assertThat(offenders).isEmpty()
+    }
+
+    /** floret-kit's `TonePlayer` is that wrapper now, so only `RingAudioPlayer` may hold one. */
+    @Test
+    fun `TonePlayer lives only behind RingAudioPlayer`() {
+        val offenders = kotlinSources.containing("TonePlayer").filterNot {
+            it.endsWith("de/jeanlucmakiola/clockula/ring/RingAudioPlayer.kt")
         }
 
         assertThat(offenders).isEmpty()
@@ -241,6 +252,7 @@ class ArchitectureRulesTest {
             "MediaPlayer",
             "RingAudioPlayer",
             "RingVibrator",
+            "TonePlayer",
             "Vibrator",
             "AudioManager",
             // D3's "no wake lock, ever" is half of the promise this rule makes,

@@ -1,35 +1,23 @@
 package de.jeanlucmakiola.clockula.ui.ring
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,7 +25,7 @@ import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.ui.common.rememberAlarmTimeFormatter
 import de.jeanlucmakiola.floret.identity.collapseExit
 import de.jeanlucmakiola.floret.identity.expandEnter
-import de.jeanlucmakiola.floret.identity.rememberReduceMotion
+import de.jeanlucmakiola.floret.ring.RingBadge
 
 /**
  * The ring screen itself: the time, the label, snooze, and the dismiss
@@ -68,7 +56,7 @@ internal fun RingScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            RingingBadge()
+            RingBadge(icon = Icons.Rounded.Alarm)
             Text(
                 text = formatTime(state.time),
                 style = MaterialTheme.typography.displayLarge,
@@ -137,35 +125,6 @@ internal fun RingScreen(
                 }
             }
         }
-    }
-}
-
-/** One pulsing circular badge — the screen's only motion flourish. */
-@Composable
-private fun RingingBadge() {
-    val reduceMotion = rememberReduceMotion()
-    val pulse = rememberInfiniteTransition(label = "ring-pulse")
-    val scale by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = if (reduceMotion) 1f else 1.08f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "ring-pulse-scale",
-    )
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(96.dp)
-            .scale(scale)
-            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Alarm,
-            // The time and the label below say what this is; the badge is the
-            // same sentence in a circle.
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(48.dp),
-        )
     }
 }
 

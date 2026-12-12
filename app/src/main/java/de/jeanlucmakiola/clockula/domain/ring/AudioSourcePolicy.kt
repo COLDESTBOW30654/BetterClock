@@ -45,13 +45,3 @@ object RingFallbackPolicy {
     fun vibrationRequired(audioAvailable: Boolean, vibrateSetting: Boolean): Boolean =
         vibrateSetting || !audioAvailable
 }
-
-/** Long buzz, short gap, long buzz, longer gap — loudly rhythmic, not a doorbell. */
-object VibrationPattern {
-    val TIMINGS: LongArray = longArrayOf(500L, 250L, 500L, 1_000L)
-
-    val AMPLITUDES: IntArray = intArrayOf(255, 0, 255, 0)
-
-    /** The index the pattern loops from: 0, so the whole pattern repeats. */
-    const val REPEAT_INDEX: Int = 0
-}
