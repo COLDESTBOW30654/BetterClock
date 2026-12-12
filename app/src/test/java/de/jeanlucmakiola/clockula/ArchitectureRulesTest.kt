@@ -284,12 +284,17 @@ class ArchitectureRulesTest {
      * The shape morph is the world clock's one showpiece; the ring screen and
      * timer progress are sanctioned too, so widening this allowlist is a
      * deliberate edit rather than a drift.
+     *
+     * The one widening: `ActionShapes`, the top-bar actions' shapes, drawn
+     * only under the opt-in Shapes action style shared with the sibling apps
+     * (floret's `ActionButton`). Icons stay the default.
      */
     @Test
-    fun `MaterialShapes is drawn only on the world clock face`() {
+    fun `MaterialShapes is drawn only on the world clock face and the opt-in shaped actions`() {
         val offenders = kotlinSources
             .usingInCode("MaterialShapes", "androidx.graphics.shapes")
             .filterNot { it.contains("de/jeanlucmakiola/clockula/ui/worldclock/") }
+            .filterNot { it.endsWith("de/jeanlucmakiola/clockula/ui/common/ActionShapes.kt") }
 
         assertThat(offenders).isEmpty()
     }

@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.MediaApp
 import de.jeanlucmakiola.clockula.domain.MediaEntry
+import de.jeanlucmakiola.floret.components.BusyIndicator
 import de.jeanlucmakiola.floret.components.FullScreenPicker
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedRow
@@ -84,7 +84,7 @@ internal fun MediaAppPickerScreen(
         ) {
             when {
                 state.loading -> item {
-                    CircularProgressIndicator(modifier = Modifier.padding(GroupedListInset))
+                    BusyIndicator(modifier = Modifier.padding(GroupedListInset))
                 }
                 state.app == null -> appRows(state.apps, viewModel::onAppChosen)
                 state.refused -> item {

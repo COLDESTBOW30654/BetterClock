@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,8 +26,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.format.ClockFormat
+import de.jeanlucmakiola.clockula.ui.common.ActionShapes
 import de.jeanlucmakiola.clockula.ui.common.RingtonePickerScreen
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
+import de.jeanlucmakiola.floret.components.ActionButton
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedRow
@@ -79,12 +79,12 @@ fun TimerEditorScreen(
         predictiveBack = true,
         actions = {
             if (state is TimerEditorUiState.Editing) {
-                IconButton(onClick = { confirmingDelete = true }) {
-                    Icon(
-                        Icons.Rounded.Delete,
-                        contentDescription = stringResource(R.string.timer_editor_delete),
-                    )
-                }
+                ActionButton(
+                    icon = Icons.Rounded.Delete,
+                    contentDescription = stringResource(R.string.timer_editor_delete),
+                    onClick = { confirmingDelete = true },
+                    shape = ActionShapes.Delete,
+                )
             }
         },
     ) {

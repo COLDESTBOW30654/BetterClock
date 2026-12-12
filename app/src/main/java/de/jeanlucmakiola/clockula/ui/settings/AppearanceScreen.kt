@@ -3,23 +3,14 @@ package de.jeanlucmakiola.clockula.ui.settings
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -34,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +37,7 @@ import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.LauncherNameChooser
 import de.jeanlucmakiola.floret.components.OptionPicker
 import de.jeanlucmakiola.floret.components.Position
+import de.jeanlucmakiola.floret.components.PreviewOptionRow
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 
 /** How the app looks: the theme, wallpaper colours and the launcher icon and name. */
@@ -150,21 +141,15 @@ internal fun AppearanceScreen(
                     .padding(horizontal = 24.dp),
             )
             Spacer(Modifier.height(24.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                LauncherIcon.entries.forEach { option ->
-                    AppIconOptionCard(
-                        icon = option,
-                        selected = launcherEntry.icon == option,
-                        onClick = { viewModel.onLauncherIconSelected(option) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
+            // floret's preview cards, the same as the App name picker's.
+            PreviewOptionRow(
+                options = LauncherIcon.entries.toList(),
+                selected = launcherEntry.icon,
+                label = { launcherIconLabel(it) },
+                onSelect = viewModel::onLauncherIconSelected,
+                preview = { LauncherIconMark(it) },
+                spacing = 16.dp,
+            )
         }
     }
 
@@ -209,63 +194,6 @@ private fun launcherNameLabel(name: LauncherName): String = stringResource(
         LauncherName.CLOCKULA -> R.string.app_brand_name
     },
 )
-
-/** One selectable launcher-icon preview: the icon over its name, framed as a card. */
-@Composable
-private fun AppIconOptionCard(
-    icon: LauncherIcon,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(24.dp)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(if (selected) scheme.primaryContainer.copy(alpha = 0.4f) else scheme.surfaceContainerHigh)
-            .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) scheme.primary else scheme.outlineVariant,
-                shape = shape,
-            )
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = 20.dp, horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        LauncherIconMark(icon)
-        Text(
-            text = launcherIconLabel(icon),
-            style = MaterialTheme.typography.titleMedium,
-            color = scheme.onSurface,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-        )
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .then(
-                    if (selected) {
-                        Modifier.background(scheme.primary)
-                    } else {
-                        Modifier.border(1.dp, scheme.outlineVariant, CircleShape)
-                    },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = scheme.onPrimary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-    }
-}
 
 /** The adaptive icon rebuilt as a squircle, the way AppLogo draws it. */
 @Composable
