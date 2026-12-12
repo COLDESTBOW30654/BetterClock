@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.ui.timers
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -17,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,10 +33,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.timer.TimerDurationEntry
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.ui.common.UndoChipBand
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
 import de.jeanlucmakiola.clockula.ui.shell.ShellOverflowMenu
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
+import de.jeanlucmakiola.floret.components.GroupedListInset
+import de.jeanlucmakiola.floret.components.GroupedSurface
+import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.components.SnackChipHeight
 import de.jeanlucmakiola.floret.components.SnackChipMargin
 import de.jeanlucmakiola.floret.identity.animateItemMotion
@@ -47,7 +54,8 @@ import de.jeanlucmakiola.floret.identity.animateItemMotion
  * *to* yet — so the tab hosts the same readout/keypad/Start the full screen
  * does, inline, in place of a "tap + to start" card: the keypad *is* the
  * empty state, the same call D23 originally made, carried over to the
- * redesigned input.
+ * redesigned input. With "Set timers with: Text fields" (#31) the FAB opens
+ * the fields in a dialog instead, and an empty tab is the Alarms tab's card.
  */
 @Composable
 fun TimersScreen(
@@ -67,7 +75,11 @@ fun TimersScreen(
 
     val loaded = state as? TimersUiState.Loaded
     val rows = loaded?.rows
-    val hasFab = rows != null && rows.isNotEmpty()
+    // With text fields (#31) the FAB opens them and the empty tab is a card;
+    // with the keypad an empty tab *is* the keypad, so there is no FAB.
+    val fields = loaded?.input == TimerInput.FIELDS
+    val hasFab = rows != null && (rows.isNotEmpty() || fields)
+    var typingNew by rememberSaveable { mutableStateOf(false) }
     // Deleting the last timer leaves the keypad on screen, and the Undo chip
     // would sit on its bottom row: the keypad, which shrinks to fit, gives up
     // the chip's band while an Undo is on offer.
@@ -88,7 +100,7 @@ fun TimersScreen(
                 // screen, and a FAB that opens what is in front of you is noise.
                 if (hasFab) {
                     FloatingActionButton(
-                        onClick = onAddTimer,
+                        onClick = { if (fields) typingNew = true else onAddTimer() },
                         // The pill is bottom-centre and the FAB bottom-end, so on a
                         // narrow phone they would otherwise overlap (M5 D6).
                         modifier = Modifier.padding(bottom = pillInset),
@@ -98,7 +110,9 @@ fun TimersScreen(
                 }
             },
         ) {
-            if (rows != null && rows.isEmpty()) {
+            if (rows != null && rows.isEmpty() && fields) {
+                TimersEmptyState(modifier = Modifier.padding(top = TimersDefaults.ListBottomPadding))
+            } else if (rows != null && rows.isEmpty()) {
                 // Outside the list, not an item of it: a lazy item has unbounded
                 // height, and the keypad needs the real height to fit itself into.
                 InlineTimerSetup(
@@ -139,6 +153,18 @@ fun TimersScreen(
                     }
                 }
             }
+        }
+        if (typingNew) {
+            TimerDurationDialog(
+                title = addTimer,
+                confirmLabel = stringResource(R.string.timer_start),
+                input = TimerInput.FIELDS,
+                onConfirm = {
+                    typingNew = false
+                    viewModel.onStartNew(it)
+                },
+                onDismiss = { typingNew = false },
+            )
         }
         // Beside the FAB over a list, measured from the same insets the scaffold
         // gives it; above the pill either way.
@@ -182,4 +208,28 @@ private fun InlineTimerSetup(onStartNew: (kotlin.time.Duration) -> Unit, modifie
         keypadInThumbZone = false,
         modifier = modifier.padding(horizontal = 16.dp, vertical = 16.dp),
     )
+}
+
+/** The empty tab when timers are set with text fields: the Alarms tab's card. */
+@Composable
+private fun TimersEmptyState(modifier: Modifier = Modifier) {
+    GroupedSurface(
+        position = Position.Alone,
+        modifier = modifier.padding(horizontal = GroupedListInset),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.timers_empty),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.timers_empty_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }

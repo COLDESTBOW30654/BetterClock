@@ -17,11 +17,14 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.ui.alarms.VolumeRampPicker
 import de.jeanlucmakiola.clockula.ui.alarms.vibrateText
 import de.jeanlucmakiola.clockula.ui.alarms.volumeRampText
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
+import de.jeanlucmakiola.floret.components.ConnectedChoiceRow
 import de.jeanlucmakiola.floret.components.GroupedRow
+import de.jeanlucmakiola.floret.components.GroupedSectionHeader
 import de.jeanlucmakiola.floret.components.Position
 
 /**
@@ -94,6 +97,16 @@ internal fun TimerDefaultsScreen(
             onClick = { silenceAfterOpen = true },
         )
         SettingsHint(stringResource(R.string.settings_timer_silence_after_hint))
+
+        Spacer(Modifier.height(16.dp))
+        GroupedSectionHeader(stringResource(R.string.settings_timer_input))
+        ConnectedChoiceRow(
+            options = TimerInput.entries,
+            selected = state.timerInput,
+            label = { timerInputLabel(it) },
+            onSelect = viewModel::onTimerInputSelected,
+        )
+        SettingsHint(stringResource(R.string.settings_timer_input_hint))
     }
 
     if (showRampPicker) {
@@ -114,3 +127,11 @@ internal fun TimerDefaultsScreen(
         )
     }
 }
+
+@Composable
+private fun timerInputLabel(input: TimerInput): String = stringResource(
+    when (input) {
+        TimerInput.KEYPAD -> R.string.settings_timer_input_keypad
+        TimerInput.FIELDS -> R.string.settings_timer_input_fields
+    },
+)

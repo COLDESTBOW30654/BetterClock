@@ -6,6 +6,7 @@ import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.Zones
 import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.floret.prefs.Pref
 import de.jeanlucmakiola.floret.prefs.booleanPref
 import de.jeanlucmakiola.floret.prefs.enumPref
@@ -81,6 +82,13 @@ object ClockPrefs {
      * same reason as [worldClockSeconds].
      */
     val compactHomeClock: Pref<Boolean> = booleanPref("world_clock_compact_home", false)
+
+    /**
+     * How a timer's length is typed (#31): the keypad, or text fields on the
+     * device keyboard. Not part of `ClockDefaults`, for the same reason as
+     * [worldClockSeconds]: no alarm or timer watches it.
+     */
+    val timerInput: Pref<TimerInput> = enumPref("timer_input", TimerInput.KEYPAD)
 
     /**
      * Whether a ringing alarm or timer opens its screen over another app

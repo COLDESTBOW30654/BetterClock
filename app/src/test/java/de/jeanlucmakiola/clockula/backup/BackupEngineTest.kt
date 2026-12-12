@@ -7,6 +7,7 @@ import de.jeanlucmakiola.clockula.domain.TimerState
 import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.WorldClock
 import de.jeanlucmakiola.clockula.domain.backup.BackupAlarm
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.testing.BERLIN
 import de.jeanlucmakiola.clockula.testing.RingEvent
 import de.jeanlucmakiola.clockula.testing.alarmAt
@@ -47,6 +48,7 @@ class BackupEngineTest {
         source.settings.setHomeZoneId("America/New_York")
         source.settings.setWorldClockSeconds(true)
         source.settings.setWeekStart(WeekStartPref.Day(DayOfWeek.MONDAY))
+        source.settings.setTimerInput(TimerInput.FIELDS)
         source.settings.setCompactHomeClock(true)
 
         val exported = source.backupEngine.export()
@@ -76,6 +78,7 @@ class BackupEngineTest {
         assertThat(target.settings.worldClockSeconds.first()).isTrue()
         assertThat(target.settings.weekStart.first()).isEqualTo(WeekStartPref.Day(DayOfWeek.MONDAY))
         assertThat(target.settings.compactHomeClock.first()).isTrue()
+        assertThat(target.settings.timerInput.first()).isEqualTo(TimerInput.FIELDS)
     }
 
     @Test

@@ -20,6 +20,7 @@ import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeLimits
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.clockula.domain.widget.parseQuickTimerDuration
 import de.jeanlucmakiola.floret.backup.BackupFormat
@@ -160,6 +161,7 @@ object BackupCodec {
         weekStart = weekStart.storageValue,
         density = density.name,
         actionStyle = actionStyle.name,
+        timerInput = timerInput.name,
         reduceMotion = reduceMotion,
     )
 
@@ -310,6 +312,7 @@ object BackupCodec {
             bedtime = settingsDto.bedtime?.toBedtime(),
             density = settingsDto.density.toEnum(LayoutDensity.COMFORTABLE),
             actionStyle = settingsDto.actionStyle.toEnum(ActionStyle.ICONS),
+            timerInput = settingsDto.timerInput.toEnum(TimerInput.KEYPAD),
             reduceMotion = settingsDto.reduceMotion,
         )
 

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.DeviceStateReader
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.clockula.data.appicon.LauncherEntry
 import de.jeanlucmakiola.clockula.data.appicon.LauncherEntryManager
@@ -80,8 +81,8 @@ class SettingsViewModel @Inject internal constructor(
         selfCheckProblemCount,
         // Grouped, since `combine` stops at five typed flows.
         combine(settings.worldClockSeconds, settings.compactHomeClock, settings.weekStart, ::Triple),
-        settings.ringOverOtherApps,
-    ) { appearance, defaults, problemCount, (worldClockSeconds, compactHomeClock, weekStart), ringOverOtherApps ->
+        combine(settings.ringOverOtherApps, settings.timerInput, ::Pair),
+    ) { appearance, defaults, problemCount, (worldClockSeconds, compactHomeClock, weekStart), (ringOverOtherApps, timerInput) ->
         SettingsUiState.Loaded(
             appearance = appearance,
             defaults = defaults,
@@ -90,6 +91,7 @@ class SettingsViewModel @Inject internal constructor(
             compactHomeClock = compactHomeClock,
             ringOverOtherApps = ringOverOtherApps,
             weekStart = weekStart,
+            timerInput = timerInput,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_GRACE_MS), SettingsUiState.Loading)
 
@@ -149,6 +151,8 @@ class SettingsViewModel @Inject internal constructor(
     fun onDensitySelected(density: LayoutDensity) = viewModelScope.launch { settings.setDensity(density) }
 
     fun onActionStyleSelected(style: ActionStyle) = viewModelScope.launch { settings.setActionStyle(style) }
+
+    fun onTimerInputSelected(input: TimerInput) = viewModelScope.launch { settings.setTimerInput(input) }
 
     fun onReduceMotionChanged(enabled: Boolean) = viewModelScope.launch { settings.setReduceMotion(enabled) }
 

@@ -16,6 +16,7 @@ import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.testing.BERLIN
 import de.jeanlucmakiola.clockula.testing.FakeAlarmDao
 import de.jeanlucmakiola.clockula.testing.FakeAlarmNotifier
@@ -221,6 +222,18 @@ class SettingsViewModelTest {
         val appearance = (viewModel.state.value as SettingsUiState.Loaded).appearance
         assertThat(Triple(appearance.density, appearance.actionStyle, appearance.reduceMotion))
             .isEqualTo(Triple(LayoutDensity.COMPACT, ActionStyle.SHAPES, true))
+    }
+
+    @Test
+    fun `set timers with writes through`(@TempDir tempDir: Path) = runTest(main.dispatcher) {
+        val viewModel = collecting(newViewModel(tempDir))
+        advanceUntilIdle()
+        check((viewModel.state.value as SettingsUiState.Loaded).timerInput == TimerInput.KEYPAD)
+
+        viewModel.onTimerInputSelected(TimerInput.FIELDS)
+        advanceUntilIdle()
+
+        assertThat((viewModel.state.value as SettingsUiState.Loaded).timerInput).isEqualTo(TimerInput.FIELDS)
     }
 
     @Test

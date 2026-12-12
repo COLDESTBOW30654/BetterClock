@@ -124,6 +124,7 @@ data class SettingsDto(
     /** The shared appearance choices; absent in older files, unknown values, restore the defaults. */
     @SerialName("layout_density") val density: String = "COMFORTABLE",
     @SerialName("action_style") val actionStyle: String = "ICONS",
+    @SerialName("timer_input") val timerInput: String = "KEYPAD",
     @SerialName("reduce_motion") val reduceMotion: Boolean = false,
 )
 
