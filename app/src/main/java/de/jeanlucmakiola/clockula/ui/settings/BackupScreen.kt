@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
-import de.jeanlucmakiola.clockula.data.backup.BackupProblem
+import de.jeanlucmakiola.floret.backup.BackupProblem
 import de.jeanlucmakiola.floret.components.BusyIndicator
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedListInset

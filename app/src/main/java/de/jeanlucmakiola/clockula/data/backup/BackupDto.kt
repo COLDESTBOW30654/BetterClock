@@ -12,9 +12,16 @@ const val BACKUP_VERSION: Int = 2
 /** The oldest version this build still reads. v1 is v2 without the alarm dates. */
 const val BACKUP_MIN_VERSION: Int = 1
 
-/** The wire shape of `clockula-backup-v1.json`. See `docs/BACKUP.md`. */
+/** The largest backup Clockula reads or writes, in bytes (and, decoded, in characters). */
+const val BACKUP_MAX_BYTES: Int = 8 * 1024 * 1024
+
+/**
+ * The wire shape of `clockula-backup-v1.json`. `format`, `version` and
+ * `exportedAt` are floret core-backup's envelope keys; `format` and
+ * `version` are checked by its rules. See `docs/BACKUP.md`.
+ */
 @Serializable
-data class BackupDocument(
+data class BackupFile(
     val format: String,
     val version: Int,
     @SerialName("exportedAt") val exportedAtMillis: Long,

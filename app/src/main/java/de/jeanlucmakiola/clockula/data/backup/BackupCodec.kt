@@ -22,6 +22,11 @@ import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.clockula.domain.widget.parseQuickTimerDuration
+import de.jeanlucmakiola.floret.backup.BackupFormat
+import de.jeanlucmakiola.floret.backup.BackupProblem
+import de.jeanlucmakiola.floret.backup.BackupResult
+import de.jeanlucmakiola.floret.backup.invalidBackup
+import de.jeanlucmakiola.floret.backup.readBackup
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import de.jeanlucmakiola.floret.prefs.toEnum
 import kotlinx.serialization.SerializationException
@@ -32,23 +37,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 /**
- * Why a restore failed, in words a user can act on. The codec's own four, plus
- * the two the caller meets around it: the file would not open, or the import
- * itself failed after the file was valid.
- */
-enum class BackupProblem { NOT_A_BACKUP, NEWER_VERSION, INVALID_DATA, TOO_LARGE, UNREADABLE, NOT_APPLIED }
-
-/**
- * The result of [BackupCodec.decode]: either a validated [BackupContent], or
- * why not — [problem] for the user, [reason] the specific detail, in English,
- * for tests and logs.
- */
-sealed interface BackupResult {
-    data class Success(val content: BackupContent) : BackupResult
-    data class Failure(val problem: BackupProblem, val reason: String) : BackupResult
-}
-
-/**
  * The JSON wire format ↔ [BackupContent]. Pure Kotlin — no Android import —
  * so the round trip and every rejection path are JVM-unit-testable.
  * See `docs/BACKUP.md` for the schema this implements, including exactly
@@ -57,7 +45,17 @@ sealed interface BackupResult {
  */
 object BackupCodec {
 
-    private const val MAX_DOCUMENT_CHARS = 8 * 1024 * 1024
+    /**
+     * floret's envelope rules (format name, version range, size, byte-order
+     * mark). The file is still stream-decoded into [BackupFile] in one pass,
+     * which skips unknown content without holding it.
+     */
+    private val envelope = BackupFormat(
+        name = BACKUP_FORMAT,
+        version = BACKUP_VERSION,
+        minVersion = BACKUP_MIN_VERSION,
+        maxChars = BACKUP_MAX_BYTES,
+    )
     private const val MAX_ALARMS = 10_000
     private const val MAX_TIMERS = 10_000
     private const val MAX_WORLD_CLOCKS = 1_000
@@ -70,25 +68,27 @@ object BackupCodec {
     }
 
     fun encode(content: BackupContent): String =
-        json.encodeToString(BackupDocument.serializer(), content.toDocument())
+        json.encodeToString(BackupFile.serializer(), content.toFile())
 
-    fun decode(text: String): BackupResult {
-        if (text.length > MAX_DOCUMENT_CHARS) {
-            return BackupResult.Failure(BackupProblem.TOO_LARGE, "backup exceeds the 8 MiB limit")
+    fun decode(input: String): BackupResult<BackupContent> {
+        val text = when (val prepared = envelope.prepare(input)) {
+            is BackupResult.Failure -> return prepared
+            is BackupResult.Success -> prepared.value
         }
-        val document = try {
-            json.decodeFromString(BackupDocument.serializer(), text)
+        val file = try {
+            json.decodeFromString(BackupFile.serializer(), text)
         } catch (e: SerializationException) {
             return BackupResult.Failure(BackupProblem.NOT_A_BACKUP, "not a valid backup file: ${e.message}")
         } catch (e: IllegalArgumentException) {
             return BackupResult.Failure(BackupProblem.NOT_A_BACKUP, "not a valid backup file: ${e.message}")
         }
-        return document.toContent()
+        envelope.checkEnvelope(file.format, file.version)?.let { return it }
+        return readBackup { file.toContent() }
     }
 
     // --- encode ---
 
-    private fun BackupContent.toDocument(): BackupDocument = BackupDocument(
+    private fun BackupContent.toFile(): BackupFile = BackupFile(
         format = BACKUP_FORMAT,
         version = BACKUP_VERSION,
         exportedAtMillis = exportedAt.toEpochMilliseconds(),
@@ -195,38 +195,25 @@ object BackupCodec {
 
     // --- decode + validate ---
 
-    private fun BackupDocument.toContent(): BackupResult {
-        if (format != BACKUP_FORMAT) {
-            return BackupResult.Failure(BackupProblem.NOT_A_BACKUP, "unknown format: '$format'")
-        }
-        if (version !in BACKUP_MIN_VERSION..BACKUP_VERSION) {
-            val problem = if (version > BACKUP_VERSION) BackupProblem.NEWER_VERSION else BackupProblem.INVALID_DATA
-            return BackupResult.Failure(problem, "unsupported backup version: $version")
-        }
+    private fun tooLarge(reason: String): Nothing = invalidBackup(reason, BackupProblem.TOO_LARGE)
+
+    /** Strict about known fields: [invalidBackup] rejects the whole file. */
+    private fun BackupFile.toContent(): BackupContent {
         if (alarms.size > MAX_ALARMS || timers.size > MAX_TIMERS || worldClocks.size > MAX_WORLD_CLOCKS) {
-            return BackupResult.Failure(BackupProblem.TOO_LARGE, "backup contains too many records")
+            tooLarge("backup contains too many records")
         }
 
         val alarms = mutableListOf<BackupAlarm>()
         for ((index, dto) in this.alarms.withIndex()) {
             if (dto.hour !in 0..23 || dto.minute !in 0..59) {
-                return BackupResult.Failure(
-                    BackupProblem.INVALID_DATA,
-                    "alarms[$index]: hour/minute out of range (${dto.hour}:${dto.minute})",
-                )
+                invalidBackup("alarms[$index]: hour/minute out of range (${dto.hour}:${dto.minute})")
             }
             if (dto.label.length > MAX_LABEL_CHARS || (dto.ringtoneUri?.length ?: 0) > MAX_URI_CHARS) {
-                return BackupResult.Failure(
-                    BackupProblem.TOO_LARGE,
-                    "alarms[$index]: label or ringtone URI is too long",
-                )
+                tooLarge("alarms[$index]: label or ringtone URI is too long")
             }
             val repeatDays = RepeatDays.fromMask(dto.repeatDays)
             val dates = dto.dates(repeatDays.isRepeating)
-                ?: return BackupResult.Failure(
-                    BackupProblem.INVALID_DATA,
-                    "alarms[$index]: scheduled_date or pause is not a valid date range",
-                )
+                ?: invalidBackup("alarms[$index]: scheduled_date or pause is not a valid date range")
             alarms += BackupAlarm(
                 time = TimeOfDay(dto.hour, dto.minute),
                 label = dto.label,
@@ -250,13 +237,10 @@ object BackupCodec {
         val timers = mutableListOf<BackupTimer>()
         for ((index, dto) in this.timers.withIndex()) {
             if (dto.durationMillis < 0) {
-                return BackupResult.Failure(BackupProblem.INVALID_DATA, "timers[$index]: negative duration")
+                invalidBackup("timers[$index]: negative duration")
             }
             if (dto.label.length > MAX_LABEL_CHARS || (dto.ringtoneUri?.length ?: 0) > MAX_URI_CHARS) {
-                return BackupResult.Failure(
-                    BackupProblem.TOO_LARGE,
-                    "timers[$index]: label or ringtone URI is too long",
-                )
+                tooLarge("timers[$index]: label or ringtone URI is too long")
             }
             timers += BackupTimer(
                 label = dto.label,
@@ -270,13 +254,10 @@ object BackupCodec {
         val worldClocks = mutableListOf<BackupWorldClock>()
         for ((index, dto) in this.worldClocks.withIndex()) {
             if (!Zones.isValid(dto.zoneId)) {
-                return BackupResult.Failure(
-                    BackupProblem.INVALID_DATA,
-                    "worldClocks[$index]: not an IANA zone id: '${dto.zoneId}'",
-                )
+                invalidBackup("worldClocks[$index]: not an IANA zone id: '${dto.zoneId}'")
             }
             if ((dto.label?.length ?: 0) > MAX_LABEL_CHARS) {
-                return BackupResult.Failure(BackupProblem.TOO_LARGE, "worldClocks[$index]: label is too long")
+                tooLarge("worldClocks[$index]: label is too long")
             }
             worldClocks += BackupWorldClock(
                 zoneId = dto.zoneId,
@@ -290,7 +271,7 @@ object BackupCodec {
             (settingsDto.timerRingtoneUri?.length ?: 0) > MAX_URI_CHARS ||
             (settingsDto.timerPresets?.size ?: 0) > 1_000
         ) {
-            return BackupResult.Failure(BackupProblem.TOO_LARGE, "settings contain oversized values")
+            tooLarge("settings contain oversized values")
         }
         val settingsContent = BackupSettings(
             themeMode = settingsDto.themeMode.toEnum(ThemeMode.SYSTEM),
@@ -324,14 +305,12 @@ object BackupCodec {
             bedtime = settingsDto.bedtime?.toBedtime(),
         )
 
-        return BackupResult.Success(
-            BackupContent(
-                exportedAt = Instant.fromEpochMilliseconds(exportedAtMillis),
-                alarms = alarms,
-                timers = timers,
-                worldClocks = worldClocks,
-                settings = settingsContent,
-            ),
+        return BackupContent(
+            exportedAt = Instant.fromEpochMilliseconds(exportedAtMillis),
+            alarms = alarms,
+            timers = timers,
+            worldClocks = worldClocks,
+            settings = settingsContent,
         )
     }
 

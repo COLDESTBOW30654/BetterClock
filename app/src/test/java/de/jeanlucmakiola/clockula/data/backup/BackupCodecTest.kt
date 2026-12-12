@@ -21,6 +21,8 @@ import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.clockula.domain.widget.QuickTimerWidgetSettings
 import de.jeanlucmakiola.floret.prefs.ThemeMode
+import de.jeanlucmakiola.floret.backup.BackupProblem
+import de.jeanlucmakiola.floret.backup.BackupResult
 import org.junit.jupiter.api.Test
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -168,7 +170,7 @@ class BackupCodecTest {
         val decoded = BackupCodec.decode(json)
 
         assertThat(decoded).isInstanceOf(BackupResult.Success::class.java)
-        val defaults = (decoded as BackupResult.Success).content.settings.defaults
+        val defaults = (decoded as BackupResult.Success).value.settings.defaults
         // Timers vibrated by the alarm default then, which defaults to on.
         assertThat(defaults).isEqualTo(ClockDefaults(snoozeMinutes = 7, timerVibrate = true))
     }
@@ -202,27 +204,27 @@ class BackupCodecTest {
     fun `a file from before the week start setting follows the locale`() {
         val decoded = BackupCodec.decode(settingsOnly(""""default_vibrate": true"""))
 
-        assertThat((decoded as BackupResult.Success).content.settings.weekStart).isEqualTo(WeekStartPref.Auto)
+        assertThat((decoded as BackupResult.Success).value.settings.weekStart).isEqualTo(WeekStartPref.Auto)
     }
 
     @Test
     fun `an unknown week start follows the locale rather than rejecting the file`() {
         val decoded = BackupCodec.decode(settingsOnly(""""week_start": "FUNDAY""""))
 
-        assertThat((decoded as BackupResult.Success).content.settings.weekStart).isEqualTo(WeekStartPref.Auto)
+        assertThat((decoded as BackupResult.Success).value.settings.weekStart).isEqualTo(WeekStartPref.Auto)
     }
 
     @Test
     fun `a null week start follows the locale rather than rejecting the file`() {
         val decoded = BackupCodec.decode(settingsOnly(""""week_start": null"""))
 
-        assertThat((decoded as BackupResult.Success).content.settings.weekStart).isEqualTo(WeekStartPref.Auto)
+        assertThat((decoded as BackupResult.Success).value.settings.weekStart).isEqualTo(WeekStartPref.Auto)
     }
 
     private fun settingsOnly(settings: String): String =
         """{ "format": "clockula-backup", "version": 1, "exportedAt": 0, "settings": { $settings } }"""
 
-    private fun BackupResult.defaults(): ClockDefaults = (this as BackupResult.Success).content.settings.defaults
+    private fun BackupResult<BackupContent>.defaults(): ClockDefaults = (this as BackupResult.Success).value.settings.defaults
 
     @Test
     fun `the retired default timer duration is no longer written`() {
@@ -232,7 +234,19 @@ class BackupCodecTest {
     @Test
     fun `wrong format rejects the whole file`() {
         val decoded = BackupCodec.decode(minimalDocument(format = "something-else"))
-        assertThat(decoded).isInstanceOf(BackupResult.Failure::class.java)
+        assertThat((decoded as BackupResult.Failure).problem).isEqualTo(BackupProblem.NOT_A_BACKUP)
+    }
+
+    @Test
+    fun `a quoted version and a foreign appVersion still import, as before the floret envelope`() {
+        val json = minimalDocument(extraTopLevel = "\"appVersion\": 3,").replace("\"version\": 1", "\"version\": \"1\"")
+        assertThat(BackupCodec.decode(json)).isInstanceOf(BackupResult.Success::class.java)
+    }
+
+    @Test
+    fun `a file without an export time is not a backup`() {
+        val json = minimalDocument().replace("\"exportedAt\": 0,", "")
+        assertThat((BackupCodec.decode(json) as BackupResult.Failure).problem).isEqualTo(BackupProblem.NOT_A_BACKUP)
     }
 
     @Test
@@ -256,7 +270,7 @@ class BackupCodecTest {
             "\"alarms\": [{\"hour\":7,\"minute\":0,\"repeat_days\":31}]",
         )
         val decoded = BackupCodec.decode(json) as BackupResult.Success
-        val alarm = decoded.content.alarms.single()
+        val alarm = decoded.value.alarms.single()
         assertThat(alarm.scheduledDate).isNull()
         assertThat(alarm.pause).isNull()
     }
@@ -314,8 +328,8 @@ class BackupCodecTest {
             alarmDocument("\"pause_start\":\"2026-10-26\",\"pause_end\":\"2026-10-28\""),
         ) as BackupResult.Success
 
-        assertThat(datedRepeating.content.alarms.single().scheduledDate).isNull()
-        assertThat(pausedOneShot.content.alarms.single().pause).isNull()
+        assertThat(datedRepeating.value.alarms.single().scheduledDate).isNull()
+        assertThat(pausedOneShot.value.alarms.single().pause).isNull()
     }
 
     @Test
@@ -345,7 +359,7 @@ class BackupCodecTest {
               "settings": {}
             }
         """.trimIndent()
-        assertThat(BackupCodec.decode(json)).isInstanceOf(BackupResult.Failure::class.java)
+        assertThat((BackupCodec.decode(json) as BackupResult.Failure).problem).isEqualTo(BackupProblem.INVALID_DATA)
     }
 
     @Test
@@ -411,14 +425,14 @@ class BackupCodecTest {
         """.trimIndent()
         val result = BackupCodec.decode(json)
         assertThat(result).isInstanceOf(BackupResult.Success::class.java)
-        val content = (result as BackupResult.Success).content
+        val content = (result as BackupResult.Success).value
         assertThat(content.alarms.single().dismissChallenge).isEqualTo(DismissChallenge.NONE)
     }
 
     @Test
     fun `a file without the volume-button setting keeps the volume keys as they were`() {
         val result = BackupCodec.decode(minimalDocument())
-        val defaults = (result as BackupResult.Success).content.settings.defaults
+        val defaults = (result as BackupResult.Success).value.settings.defaults
         assertThat(defaults.volumeButtons).isEqualTo(VolumeButtonAction.CONTROL_VOLUME)
     }
 
@@ -429,7 +443,7 @@ class BackupCodecTest {
             "\"settings\": {\"volume_buttons_while_ringing\": \"SOME_FUTURE_ACTION\"}",
         )
         val result = BackupCodec.decode(json)
-        val defaults = (result as BackupResult.Success).content.settings.defaults
+        val defaults = (result as BackupResult.Success).value.settings.defaults
         assertThat(defaults.volumeButtons).isEqualTo(VolumeButtonAction.CONTROL_VOLUME)
     }
 
@@ -440,7 +454,7 @@ class BackupCodecTest {
             "\"alarms\": [{\"hour\":7,\"minute\":0,\"snooze_minutes\":0," +
                 "\"snooze_limit\":-5,\"volume_ramp_seconds\":100000}]",
         )
-        val alarm = (BackupCodec.decode(json) as BackupResult.Success).content.alarms.single()
+        val alarm = (BackupCodec.decode(json) as BackupResult.Success).value.alarms.single()
         assertThat(alarm.snoozeMinutes).isEqualTo(1)
         assertThat(alarm.snoozeLimit).isEqualTo(0)
         assertThat(alarm.volumeRampSeconds).isEqualTo(60)
@@ -452,19 +466,19 @@ class BackupCodecTest {
             "\"timers\": []",
             "\"timers\": [{\"duration_millis\":0},{\"duration_millis\":${Long.MAX_VALUE}}]",
         )
-        val timers = (BackupCodec.decode(json) as BackupResult.Success).content.timers
+        val timers = (BackupCodec.decode(json) as BackupResult.Success).value.timers
         assertThat(timers.map { it.duration }).containsExactly(TimerPresets.MIN, TimerPresets.MAX).inOrder()
     }
 
     @Test
     fun `a file without timer presets keeps the built-in ones`() {
-        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).value.settings
         assertThat(settings.timerPresets).isEqualTo(TimerPresets.BUILT_IN)
     }
 
     @Test
     fun `a file from before bedtime existed carries no bedtime, so restoring it keeps the current one`() {
-        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).value.settings
         assertThat(settings.bedtime).isNull()
     }
 
@@ -475,7 +489,7 @@ class BackupCodecTest {
             "\"settings\": {\"bedtime\": {\"enabled\": true, \"bedtime_minutes\": 99999, " +
                 "\"wake_minutes\": -5, \"days\": 255, \"reminder_minutes\": 999}}",
         )
-        val bedtime = (BackupCodec.decode(json) as BackupResult.Success).content.settings.bedtime!!
+        val bedtime = (BackupCodec.decode(json) as BackupResult.Success).value.settings.bedtime!!
         assertThat(bedtime.enabled).isTrue()
         assertThat(bedtime.bedtime).isEqualTo(TimeOfDay(23, 59))
         assertThat(bedtime.wakeTime).isEqualTo(TimeOfDay(0, 0))
@@ -485,7 +499,7 @@ class BackupCodecTest {
 
     @Test
     fun `a file from before silence after keeps the ten minutes it was made with`() {
-        val defaults = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings.defaults
+        val defaults = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).value.settings.defaults
         assertThat(defaults.alarmSilenceAfterMinutes).isEqualTo(10)
         assertThat(defaults.timerSilenceAfterMinutes).isEqualTo(10)
     }
@@ -499,7 +513,7 @@ class BackupCodecTest {
 
     @Test
     fun `a file from before show-seconds existed keeps it off`() {
-        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).value.settings
         assertThat(settings.worldClockSeconds).isFalse()
     }
 
@@ -510,7 +524,7 @@ class BackupCodecTest {
 
     @Test
     fun `a file from before the compact home clock keeps it off`() {
-        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).value.settings
         assertThat(settings.compactHomeClock).isFalse()
     }
 
@@ -521,7 +535,7 @@ class BackupCodecTest {
 
     @Test
     fun `a file from before the automatic local clock keeps it on`() {
-        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).value.settings
         assertThat(settings.defaults.automaticLocalClock).isTrue()
     }
 
@@ -532,7 +546,7 @@ class BackupCodecTest {
 
     @Test
     fun `a file from before the screen saver restores its defaults`() {
-        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).value.settings
         assertThat(settings.screenSaver).isEqualTo(ScreenSaverSettings())
     }
 
@@ -542,27 +556,27 @@ class BackupCodecTest {
             "\"settings\": {}",
             "\"settings\": {\"screen_saver_style\": \"HOLOGRAM\", \"screen_saver_night_mode\": true}",
         )
-        val settings = (BackupCodec.decode(json) as BackupResult.Success).content.settings
+        val settings = (BackupCodec.decode(json) as BackupResult.Success).value.settings
         assertThat(settings.screenSaver).isEqualTo(ScreenSaverSettings(ScreenSaverStyle.DIGITAL, nightMode = true))
     }
 
     @Test
     fun `a file without the quick tile's duration keeps its default`() {
-        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).content.settings
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).value.settings
         assertThat(settings.quickTileDuration).isEqualTo(QuickTimerWidgetSettings.DEFAULT)
     }
 
     @Test
     fun `a quick tile duration the tile cannot start falls back to its default`() {
         val json = minimalDocument().replace("\"settings\": {}", "\"settings\": {\"quick_tile_duration_millis\": 7200000}")
-        val settings = (BackupCodec.decode(json) as BackupResult.Success).content.settings
+        val settings = (BackupCodec.decode(json) as BackupResult.Success).value.settings
         assertThat(settings.quickTileDuration).isEqualTo(QuickTimerWidgetSettings.DEFAULT)
     }
 
     @Test
     fun `an empty preset list is honoured as all removed`() {
         val json = minimalDocument().replace("\"settings\": {}", "\"settings\": {\"timer_presets\": []}")
-        val settings = (BackupCodec.decode(json) as BackupResult.Success).content.settings
+        val settings = (BackupCodec.decode(json) as BackupResult.Success).value.settings
         assertThat(settings.timerPresets).isEmpty()
     }
 
@@ -574,7 +588,7 @@ class BackupCodecTest {
     @Test
     fun `oversized document is rejected before parsing`() {
         val result = BackupCodec.decode(" ".repeat(8 * 1024 * 1024 + 1))
-        assertThat(result).isInstanceOf(BackupResult.Failure::class.java)
+        assertThat((result as BackupResult.Failure).problem).isEqualTo(BackupProblem.TOO_LARGE)
     }
 
     @Test
@@ -583,7 +597,7 @@ class BackupCodecTest {
             "\"alarms\": []",
             "\"alarms\": [{\"hour\":7,\"minute\":0,\"label\":\"${"x".repeat(64 * 1024 + 1)}\"}]",
         )
-        assertThat(BackupCodec.decode(json)).isInstanceOf(BackupResult.Failure::class.java)
+        assertThat((BackupCodec.decode(json) as BackupResult.Failure).problem).isEqualTo(BackupProblem.TOO_LARGE)
     }
 
     private fun minimalDocument(

@@ -1,0 +1,96 @@
+{
+    "format": "clockula-backup",
+    "version": 2,
+    "exportedAt": 1700000000000,
+    "alarms": [
+        {
+            "hour": 7,
+            "minute": 30,
+            "label": "Gym",
+            "repeat_days": 31,
+            "skip_next_occurrence": true,
+            "ringtone_uri": "content://media/42",
+            "vibrate": false,
+            "snooze_minutes": 7,
+            "snooze_limit": 2,
+            "volume_ramp_seconds": 30,
+            "dismiss_challenge": "MATH"
+        },
+        {
+            "hour": 6,
+            "minute": 0,
+            "label": "Flight",
+            "scheduled_date": "2026-12-24"
+        },
+        {
+            "hour": 8,
+            "minute": 15,
+            "label": "Weekend",
+            "enabled": false,
+            "repeat_days": 31,
+            "skip_next_occurrence": true,
+            "ringtone_uri": "content://media/42",
+            "vibrate": false,
+            "snooze_minutes": 7,
+            "snooze_limit": 2,
+            "volume_ramp_seconds": 30,
+            "dismiss_challenge": "MATH",
+            "pause_start": "2026-12-20",
+            "pause_end": "2027-01-06"
+        }
+    ],
+    "timers": [
+        {
+            "label": "Pasta",
+            "duration_millis": 300000,
+            "ringtone_uri": "content://media/7",
+            "sort_order": 3
+        }
+    ],
+    "worldClocks": [
+        {
+            "zone_id": "Europe/Berlin",
+            "label": "Home",
+            "sort_order": 2
+        }
+    ],
+    "settings": {
+        "theme_mode": "DARK",
+        "dynamic_color": false,
+        "default_snooze_minutes": 9,
+        "default_snooze_limit": 4,
+        "default_vibrate": false,
+        "default_volume_ramp_seconds": 20,
+        "default_alarm_ringtone_uri": "content://media/1",
+        "default_timer_ringtone_uri": "content://media/2",
+        "default_timer_vibrate": true,
+        "default_timer_volume_ramp_seconds": 10,
+        "default_dismiss_challenge": "HOLD",
+        "home_zone_id": "America/New_York",
+        "volume_buttons_while_ringing": "SNOOZE",
+        "default_alarm_silence_after_minutes": 25,
+        "default_timer_silence_after_minutes": 0,
+        "automatic_local_clock": false,
+        "world_clock_show_seconds": true,
+        "world_clock_compact_home": true,
+        "timer_presets": [
+            60000,
+            120000,
+            600000
+        ],
+        "bedtime": {
+            "enabled": true,
+            "bedtime_minutes": 1395,
+            "wake_minutes": 405,
+            "days": 31,
+            "reminder_minutes": 30,
+            "grayscale": false,
+            "dark_theme": false,
+            "hide_always_on_display": true
+        },
+        "screen_saver_style": "ANALOG",
+        "screen_saver_night_mode": true,
+        "quick_tile_duration_millis": 180000,
+        "week_start": "SATURDAY"
+    }
+}
