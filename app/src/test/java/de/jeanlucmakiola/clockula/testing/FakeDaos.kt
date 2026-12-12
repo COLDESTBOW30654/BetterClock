@@ -128,6 +128,8 @@ open class FakeTimerDao(initial: List<TimerEntity> = emptyList()) : TimerDao() {
 
     override suspend fun running(): List<TimerEntity> = sorted(rows.value).filter { it.state == "RUNNING" }
 
+    override suspend fun expired(): List<TimerEntity> = sorted(rows.value).filter { it.state == "EXPIRED" }
+
     override suspend fun maxSortOrder(): Int? = rows.value.maxOfOrNull { it.sortOrder }
 
     override suspend fun insert(timer: TimerEntity): Long {
