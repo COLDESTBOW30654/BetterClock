@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.ui.timers
 
 import de.jeanlucmakiola.clockula.domain.Timer
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.domain.timer.TimerMode
 import de.jeanlucmakiola.clockula.domain.timer.TimerReadings
 import kotlin.time.Duration
@@ -22,7 +23,12 @@ sealed interface TimersUiState {
     /** Before the first repository emission. Not the empty state. */
     data object Loading : TimersUiState
 
-    data class Loaded(val rows: List<TimerRowState>, val presets: List<Duration>) : TimersUiState
+    data class Loaded(
+        val rows: List<TimerRowState>,
+        val presets: List<Duration>,
+        /** "Set timers with" (#31): the fields bring a FAB and an empty-state card. */
+        val input: TimerInput = TimerInput.KEYPAD,
+    ) : TimersUiState
 }
 
 internal object TimerListRows {

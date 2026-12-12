@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.ui.settings
 
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.WeekStartPref
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.floret.prefs.Appearance
 
 /**
@@ -23,6 +24,8 @@ internal sealed interface SettingsUiState {
         val ringOverOtherApps: Boolean,
         /** "Week starts on" (#30); not a clock default either. */
         val weekStart: WeekStartPref,
+        /** How a timer's length is typed (#31); not a clock default either. */
+        val timerInput: TimerInput = TimerInput.KEYPAD,
     ) : SettingsUiState
 }
 

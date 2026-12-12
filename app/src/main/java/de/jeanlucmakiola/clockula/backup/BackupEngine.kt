@@ -126,6 +126,7 @@ class BackupEngine @Inject constructor(
             density = appearance.density,
             actionStyle = appearance.actionStyle,
             reduceMotion = appearance.reduceMotion,
+            timerInput = settings.timerInput.first(),
         )
     }
 }

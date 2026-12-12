@@ -40,8 +40,8 @@ class TimersViewModel @Inject internal constructor(
 
     /** `WhileSubscribed(5_000)`, seeded [TimersUiState.Loading]. */
     val state: StateFlow<TimersUiState> =
-        combine(source.rows(), settings.timerPresets) { rows, presets ->
-            TimersUiState.Loaded(rows, presets)
+        combine(source.rows(), settings.timerPresets, settings.timerInput) { rows, presets, input ->
+            TimersUiState.Loaded(rows, presets, input)
         }
             // `WhileSubscribed`, not `Eagerly`: the upstream is a one-second
             // ticker over every timer, and eager sharing would keep it running

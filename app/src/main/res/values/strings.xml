@@ -53,6 +53,15 @@
     <string name="timer_restart">Restart</string>
     <string name="timer_stopped">Timer stopped</string>
     <string name="timer_overtime">+%1$s</string>
+    <string name="settings_timer_input">Set timers with</string>
+    <string name="timer_field_hours">Hours</string>
+    <string name="timer_field_minutes">Minutes</string>
+    <string name="timer_field_seconds">Seconds</string>
+    <string name="timers_empty">No timers yet</string>
+    <string name="timers_empty_hint">Tap + to set your first timer</string>
+    <string name="settings_timer_input_keypad">Keypad</string>
+    <string name="settings_timer_input_fields">Text fields</string>
+    <string name="settings_timer_input_hint">Text fields type hours, minutes and seconds on your keyboard, like an alarm\'s time, and the + button opens them.</string>
     <string name="timer_overtime_description">Finished %1$s ago</string>
     <string name="timer_add_minute">+1 min</string>
     <string name="timer_subtract_minute">−1 min</string>

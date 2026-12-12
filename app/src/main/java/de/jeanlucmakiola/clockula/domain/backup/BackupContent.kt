@@ -8,6 +8,7 @@ import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.domain.widget.QuickTimerWidgetSettings
 import de.jeanlucmakiola.floret.prefs.ActionStyle
 import de.jeanlucmakiola.floret.prefs.LayoutDensity
@@ -81,4 +82,6 @@ data class BackupSettings(
     val density: LayoutDensity = LayoutDensity.COMFORTABLE,
     val actionStyle: ActionStyle = ActionStyle.ICONS,
     val reduceMotion: Boolean = false,
+    /** How a timer's length is typed (#31). */
+    val timerInput: TimerInput = TimerInput.KEYPAD,
 )

@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.ui.timers
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,20 +16,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.timer.TimerDurationEntry
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import kotlin.time.Duration
 
 /**
- * "Type a duration" as a dialog: the setup panel's keypad over the same pure
- * state machine (D23), for the timer editor's length and the quick-timer
- * widget's custom duration. Starts empty each time it opens; the typed digits
- * are saveable, so an open dialog keeps them across a rotation.
+ * "Type a duration" as a dialog, in the way Settings › Timers says (#31):
+ * the setup panel's keypad over the same pure state machine (D23), or hours,
+ * minutes and seconds typed on the device keyboard ([TimerFieldsInput]). For
+ * adding a timer with the fields, the timer editor's length, and the
+ * quick-timer widget's custom duration. Starts empty each time it opens; what
+ * is typed is saveable, so an open dialog keeps it across a rotation.
  *
- * OK stays disabled until the entry is in [accepts]'s range, and [rangeHint]
- * says why once something has been typed — as the setup screen's readout does.
+ * [confirmLabel]'s button stays disabled until the entry is in [accepts]'s
+ * range, and [rangeHint] says why once something has been typed — as the
+ * setup screen's readout does.
  */
 @Composable
 internal fun TimerDurationDialog(
@@ -37,34 +43,59 @@ internal fun TimerDurationDialog(
     onDismiss: () -> Unit,
     accepts: (Duration) -> Boolean = { it in TimerPresets.MIN..TimerPresets.MAX },
     rangeHint: String = stringResource(R.string.timers_setup_range_hint),
+    confirmLabel: String = stringResource(R.string.action_ok),
+    input: TimerInput? = rememberTimerInput(),
 ) {
+    // Nothing until the setting is read, rather than the wrong input for a frame.
+    if (input == null) return
     var digits by rememberSaveable { mutableStateOf("") }
+    var hours by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    var minutes by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    var seconds by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     val entry = TimerDurationEntry(digits)
-    val valid = accepts(entry.duration)
+    val fields = input == TimerInput.FIELDS
+    val duration = if (fields) fieldsDuration(hours, minutes, seconds) else entry.duration
+    val typed = if (fields) duration > Duration.ZERO else !entry.isEmpty
+    val valid = accepts(duration)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                TimerDurationReadout(entry = entry)
-                if (!entry.isEmpty && !valid) {
+                if (fields) {
+                    TimerFieldsInput(
+                        hours = hours,
+                        minutes = minutes,
+                        seconds = seconds,
+                        onHoursChange = { hours = it },
+                        onMinutesChange = { minutes = it },
+                        onSecondsChange = { seconds = it },
+                        onDone = { if (valid) onConfirm(duration) },
+                    )
+                } else {
+                    TimerDurationReadout(entry = entry)
+                }
+                if (typed && !valid) {
                     Text(
                         text = rangeHint,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
-                Spacer(Modifier.height(16.dp))
-                TimerKeypad(
-                    onDigit = { digits = entry.plusDigit(it).digits },
-                    onDoubleZero = { digits = entry.plusDoubleZero().digits },
-                    onBackspace = { digits = entry.backspace().digits },
-                )
+                if (!fields) {
+                    Spacer(Modifier.height(16.dp))
+                    TimerKeypad(
+                        onDigit = { digits = entry.plusDigit(it).digits },
+                        onDoubleZero = { digits = entry.plusDoubleZero().digits },
+                        onBackspace = { digits = entry.backspace().digits },
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(entry.duration) }, enabled = valid) {
-                Text(stringResource(R.string.action_ok))
+            TextButton(onClick = { onConfirm(duration) }, enabled = valid) {
+                Text(confirmLabel)
             }
         },
         dismissButton = {

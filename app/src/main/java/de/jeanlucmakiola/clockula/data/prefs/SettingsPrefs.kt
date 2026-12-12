@@ -11,6 +11,7 @@ import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.floret.prefs.ActionStyle
 import de.jeanlucmakiola.floret.prefs.Appearance
@@ -142,6 +143,7 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
             prefs[ClockPrefs.worldClockSeconds] = backup.worldClockSeconds
             prefs[ClockPrefs.weekStart] = backup.weekStart
             prefs[ClockPrefs.compactHomeClock] = backup.compactHomeClock
+            prefs[ClockPrefs.timerInput] = backup.timerInput
             prefs[TimerPrefs.presets] = backup.timerPresets
             // Absent from a file written before bedtime existed: keep it.
             backup.bedtime?.let { prefs.putBedtime(it) }
@@ -218,6 +220,13 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
     val compactHomeClock: Flow<Boolean> = store.flow(ClockPrefs.compactHomeClock)
 
     suspend fun setCompactHomeClock(enabled: Boolean) = store.set(ClockPrefs.compactHomeClock, enabled)
+
+    // --- timer input (#31) ---
+
+    /** Its own flow, as [compactHomeClock] is. */
+    val timerInput: Flow<TimerInput> = store.flow(ClockPrefs.timerInput)
+
+    suspend fun setTimerInput(input: TimerInput) = store.set(ClockPrefs.timerInput, input)
 
     // --- ring screen over other apps ---
 

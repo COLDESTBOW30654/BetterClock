@@ -18,6 +18,7 @@ import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.clockula.domain.widget.QuickTimerWidgetSettings
 import de.jeanlucmakiola.floret.prefs.ActionStyle
@@ -93,6 +94,7 @@ class BackupCodecTest {
             density = LayoutDensity.COMPACT,
             actionStyle = ActionStyle.SHAPES,
             reduceMotion = true,
+            timerInput = TimerInput.FIELDS,
             bedtime = BedtimeSettings(
                 enabled = true,
                 bedtime = TimeOfDay(23, 15),
@@ -548,6 +550,17 @@ class BackupCodecTest {
     fun `a file from before the compact home clock keeps it off`() {
         val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).value.settings
         assertThat(settings.compactHomeClock).isFalse()
+    }
+
+    @Test
+    fun `a file from before the timer input setting keeps the keypad`() {
+        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).value.settings
+        assertThat(settings.timerInput).isEqualTo(TimerInput.KEYPAD)
+    }
+
+    @Test
+    fun `the timer input is written under its preference key`() {
+        assertThat(BackupCodec.encode(sampleContent())).contains("\"timer_input\": \"FIELDS\"")
     }
 
     @Test

@@ -19,6 +19,7 @@ import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
+import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.floret.prefs.ActionStyle
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.LayoutDensity
@@ -117,6 +118,7 @@ class SettingsPrefsTest {
                 density = LayoutDensity.COMPACT,
                 actionStyle = ActionStyle.SHAPES,
                 reduceMotion = true,
+                timerInput = TimerInput.FIELDS,
             ),
         )
 
@@ -135,6 +137,7 @@ class SettingsPrefsTest {
         assertThat(prefs.currentDefaults().timerVolumeRampSeconds).isEqualTo(60)
         assertThat(prefs.currentDefaults().automaticLocalClock).isFalse()
         assertThat(prefs.compactHomeClock.first()).isTrue()
+        assertThat(prefs.timerInput.first()).isEqualTo(TimerInput.FIELDS)
         assertThat(prefs.timerPresets.first()).containsExactly(1.minutes, 5.minutes).inOrder()
         assertThat(prefs.quickTileDuration.first()).isEqualTo(2.minutes)
         assertThat(prefs.screenSaver.first()).isEqualTo(ScreenSaverSettings(ScreenSaverStyle.ANALOG, nightMode = true))

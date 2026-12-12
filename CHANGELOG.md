@@ -76,6 +76,11 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   small Stop on the left, Start, Pause, Resume or Restart beside it, and
   −1 min and +1 min together on the right. The notification offers Stop,
   Pause or Resume, and +1 min in the same order.
+- Set timers by typing hours, minutes and seconds on your keyboard, like an
+  alarm's time, instead of on the keypad: choose "Text fields" under
+  Settings › Timers › Set timers with. The + button then opens them, and an
+  empty Timers tab says so instead of showing the keypad. The keypad stays the
+  default, and the setting is included in backups.
 - Timers have their own vibration switch and an optional gradual volume, both
   apart from the alarms'. A kitchen timer can just beep while alarms still
   vibrate; a silent timer still vibrates. Timer vibration starts out matching

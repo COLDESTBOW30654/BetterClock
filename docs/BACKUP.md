@@ -189,7 +189,8 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
   "week_start": "AUTO",
   "layout_density": "COMFORTABLE",
   "action_style": "ICONS",
-  "reduce_motion": false
+  "reduce_motion": false,
+  "timer_input": "KEYPAD"
 }
 ```
 
@@ -236,6 +237,10 @@ value this version does not know or `null`, restores `AUTO`.
 sibling apps (floret core-prefs' keys). A file without them, or with a value
 this version does not know, restores the defaults: comfortable, icons, motion
 on.
+
+`timer_input` is how a timer's length is typed (#31): `KEYPAD` or `FIELDS`
+(hours, minutes and seconds on the device keyboard). A file without it, or
+with a value this version does not know, restores `KEYPAD`.
 
 Every numeric/duration value is clamped on *apply* using the same ranges and encoding
 as the existing preference setters, never on parse.
