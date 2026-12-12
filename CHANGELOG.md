@@ -95,6 +95,11 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   navigation bar included, for AMOLED screens.
 - The launcher can show the app as "Clockula" instead of "Clock", next to the
   choice of a bloom or plain icon.
+- Three more Appearance settings shared with Calendula and Agendula: a
+  Compact density with shorter rows, top-bar buttons drawn as expressive
+  shapes, and Reduce motion, which makes screens fade instead of slide and
+  keeps the ring screen's pulse and the world clock's dial still. All three
+  travel in a backup.
 - Choose how long a ringing alarm or a finished timer keeps going before it
   stops on its own: 1, 5, 10, 15, 20 or 25 minutes, or Never, separately for
   alarms and timers. Ten minutes stays the default, and Never still stops

@@ -27,6 +27,8 @@ import de.jeanlucmakiola.floret.backup.BackupProblem
 import de.jeanlucmakiola.floret.backup.BackupResult
 import de.jeanlucmakiola.floret.backup.invalidBackup
 import de.jeanlucmakiola.floret.backup.readBackup
+import de.jeanlucmakiola.floret.prefs.ActionStyle
+import de.jeanlucmakiola.floret.prefs.LayoutDensity
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import de.jeanlucmakiola.floret.prefs.toEnum
 import kotlinx.serialization.SerializationException
@@ -156,6 +158,9 @@ object BackupCodec {
         screenSaverNightMode = screenSaver.nightMode,
         quickTileDurationMillis = quickTileDuration.inWholeMilliseconds,
         weekStart = weekStart.storageValue,
+        density = density.name,
+        actionStyle = actionStyle.name,
+        reduceMotion = reduceMotion,
     )
 
     private fun BedtimeSettings.toDto() = BedtimeDto(
@@ -303,6 +308,9 @@ object BackupCodec {
             quickTileDuration = parseQuickTimerDuration(settingsDto.quickTileDurationMillis),
             weekStart = WeekStartPref.parse(settingsDto.weekStart),
             bedtime = settingsDto.bedtime?.toBedtime(),
+            density = settingsDto.density.toEnum(LayoutDensity.COMFORTABLE),
+            actionStyle = settingsDto.actionStyle.toEnum(ActionStyle.ICONS),
+            reduceMotion = settingsDto.reduceMotion,
         )
 
         return BackupContent(

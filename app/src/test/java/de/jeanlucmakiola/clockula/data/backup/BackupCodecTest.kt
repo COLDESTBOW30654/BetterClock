@@ -20,6 +20,8 @@ import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
 import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.clockula.domain.widget.QuickTimerWidgetSettings
+import de.jeanlucmakiola.floret.prefs.ActionStyle
+import de.jeanlucmakiola.floret.prefs.LayoutDensity
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import de.jeanlucmakiola.floret.backup.BackupProblem
 import de.jeanlucmakiola.floret.backup.BackupResult
@@ -87,6 +89,10 @@ class BackupCodecTest {
             quickTileDuration = 3.minutes,
             screenSaver = ScreenSaverSettings(style = ScreenSaverStyle.ANALOG, nightMode = true),
             weekStart = WeekStartPref.Day(DayOfWeek.SATURDAY),
+            // Every one off its default, so a codec that dropped one is caught.
+            density = LayoutDensity.COMPACT,
+            actionStyle = ActionStyle.SHAPES,
+            reduceMotion = true,
             bedtime = BedtimeSettings(
                 enabled = true,
                 bedtime = TimeOfDay(23, 15),
@@ -205,6 +211,22 @@ class BackupCodecTest {
         val decoded = BackupCodec.decode(settingsOnly(""""default_vibrate": true"""))
 
         assertThat((decoded as BackupResult.Success).value.settings.weekStart).isEqualTo(WeekStartPref.Auto)
+    }
+
+    @Test
+    fun `a file without the shared appearance choices restores their defaults`() {
+        val settings = (BackupCodec.decode(settingsOnly(""""theme_mode": "DARK"""")) as BackupResult.Success).value.settings
+
+        assertThat(Triple(settings.density, settings.actionStyle, settings.reduceMotion))
+            .isEqualTo(Triple(LayoutDensity.COMFORTABLE, ActionStyle.ICONS, false))
+    }
+
+    @Test
+    fun `an unknown density or button style restores the default rather than rejecting the file`() {
+        val json = settingsOnly(""""layout_density": "COZY", "action_style": "BLOBS"""")
+        val settings = (BackupCodec.decode(json) as BackupResult.Success).value.settings
+
+        assertThat(settings.density to settings.actionStyle).isEqualTo(LayoutDensity.COMFORTABLE to ActionStyle.ICONS)
     }
 
     @Test

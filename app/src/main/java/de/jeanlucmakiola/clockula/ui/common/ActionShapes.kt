@@ -1,7 +1,12 @@
 package de.jeanlucmakiola.clockula.ui.common
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.graphics.shapes.RoundedPolygon
 
 /**
@@ -19,4 +24,12 @@ internal object ActionShapes {
 
     /** The world clock's home zone — a 4-sided cookie. */
     val Home: RoundedPolygon get() = MaterialShapes.Cookie4Sided
+
+    /** Clockula's own top-bar actions, as Appearance → Buttons previews them. */
+    val Preview: List<Pair<ImageVector, RoundedPolygon>>
+        get() = listOf(
+            Icons.Rounded.Home to Home,
+            Icons.Rounded.Delete to Delete,
+            Icons.Rounded.MoreVert to More,
+        )
 }

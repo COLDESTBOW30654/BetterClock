@@ -49,7 +49,12 @@ internal fun ScreenSaverRoot(source: ScreenSaverSource, onNightModeChanged: (Boo
     val nightMode = state?.settings?.nightMode
     LaunchedEffect(nightMode) { nightMode?.let(onNightModeChanged) }
 
-    ScreenSaverTheme(nightMode = nightMode ?: true, dynamicColor = appearance?.dynamicColor ?: false) {
+    ScreenSaverTheme(
+        nightMode = nightMode ?: true,
+        dynamicColor = appearance?.dynamicColor ?: false,
+        // The drift jumps instead of crossfading under Reduce motion.
+        reduceMotion = appearance?.reduceMotion ?: false,
+    ) {
         val ready = state
         if (ready != null && appearance != null) {
             ScreenSaverContent(ready)

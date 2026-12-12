@@ -23,6 +23,7 @@ import de.jeanlucmakiola.clockula.ui.theme.ClockulaReadoutDefaults
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
+import de.jeanlucmakiola.floret.identity.byDensity
 
 /** The three columns the rows below line up under, in the grouped list's own inset. */
 @Composable
@@ -30,7 +31,7 @@ internal fun LapColumnHeader(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = GroupedListInset + 20.dp, vertical = 8.dp),
+            .padding(horizontal = GroupedListInset + 20.dp, vertical = byDensity(8.dp, 4.dp)),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -64,7 +65,7 @@ internal fun LapRow(row: LapRowState, position: Position, modifier: Modifier = M
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp)
+                .padding(horizontal = 20.dp, vertical = byDensity(14.dp, 8.dp))
                 .semantics(mergeDescendants = true) { contentDescription = description },
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,

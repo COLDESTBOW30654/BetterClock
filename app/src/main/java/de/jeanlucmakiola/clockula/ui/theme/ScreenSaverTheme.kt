@@ -25,9 +25,10 @@ import androidx.compose.ui.graphics.lerp
 fun ScreenSaverTheme(
     nightMode: Boolean,
     dynamicColor: Boolean,
+    reduceMotion: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    ClockulaTheme(darkTheme = true, dynamicColor = dynamicColor) {
+    ClockulaTheme(darkTheme = true, dynamicColor = dynamicColor, reduceMotion = reduceMotion) {
         val base = MaterialTheme.colorScheme
         val scheme = remember(base, nightMode) { base.forScreenSaver(nightMode) }
         MaterialExpressiveTheme(

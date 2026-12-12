@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -14,7 +15,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
+import de.jeanlucmakiola.floret.prefs.Appearance
+import de.jeanlucmakiola.floret.prefs.isDark
+import javax.inject.Inject
 
 /**
  * The window an expired timer gets, opened by the timer notification's
@@ -30,6 +35,10 @@ class TimerRingActivity : ComponentActivity() {
 
     private val viewModel: TimerRingViewModel by viewModels()
 
+    /** Device-protected like the rest of storage, so it reads before the first unlock too. */
+    @Inject
+    lateinit var settingsPrefs: SettingsPrefs
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // As AlarmRingActivity: shown over the lock screen, display on, and
@@ -39,7 +48,11 @@ class TimerRingActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         setContent {
-            ClockulaTheme {
+            // The app's own appearance, Black theme included: an alarm in a
+            // dark bedroom should not open on light surfaces. Until the first
+            // read the defaults stand in, so the ring is never held up.
+            val appearance by settingsPrefs.appearance.collectAsStateWithLifecycle(initialValue = Appearance())
+            ClockulaTheme(appearance = appearance, darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())) {
                 BackHandler(enabled = true) { /* A timer is not stopped by leaving. */ }
 
                 val state by viewModel.state.collectAsStateWithLifecycle()
