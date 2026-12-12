@@ -1,22 +1,22 @@
-Clockula is a Material 3 Expressive clock app for Android: alarms, timers, a stopwatch and a world clock, in one app that looks like it belongs on a modern phone.
+Clockula is a clock app for Android built with Material 3 Expressive: alarms, timers, a stopwatch and a world clock in one app.
 
 It is the third app in the Floret family, after Calendula (calendar) and Agendula (tasks).
 
-<b>Alarms that actually ring</b>
+<b>Alarms</b>
 
-Clockula schedules alarms the way Android intends: as real alarm clocks, exempt from battery saving and visible on the lock screen and status bar. When something on your device would stop an alarm from ringing, Clockula tells you which setting it is and takes you there, instead of failing silently at 7am.
+Clockula schedules alarms the way Android intends, as real alarm clocks: exempt from battery saving and shown on the lock screen and in the status bar. When a setting on your device would stop an alarm from ringing, Clockula names that setting and opens it for you.
 
-<b>Everything you expect</b>
+<b>What's in it</b>
 
 • Alarms with repeat schedules, snooze, your own ringtones and per-alarm settings
-• Several timers at once, with controls from the notification shade
+• Several timers at once, with controls in the notification shade
 • A stopwatch with laps
-• World clocks over the standard IANA time-zone database
+• World clocks from the standard IANA time-zone database
 
-A running timer or stopwatch stays reachable from every tab, so you never lose track of one.
+A running timer or stopwatch stays in view on every tab.
 
-<b>Open, and yours</b>
+<b>Works with other apps</b>
 
-Clockula speaks Android's standard alarm intents, so your assistant and your automation apps can set alarms and timers in it like any other clock app. Your alarms, timers and clocks export to a documented JSON file whenever you want them.
+Clockula handles Android's standard alarm intents, so your assistant and automation apps can set alarms and timers in it as they would in any clock app. You can export your alarms, timers and clocks to a documented JSON file at any time.
 
-No account, no tracking, no ads. Free software under the MIT licence.
+There is no account, no tracking and no ads. Clockula is free software under the MIT licence.

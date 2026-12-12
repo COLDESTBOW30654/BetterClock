@@ -20,9 +20,9 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   notification permission is denied, an alarm still rings, and when no sound
   can play it vibrates.
 - Alarms ring after a reboot even before the phone has been unlocked once.
-  Clockula's data now lives in device-protected storage, as every clock that
-  rings before the first unlock keeps it; it moves there by itself on the
-  first launch after the update.
+  Clockula keeps its data in device-protected storage, which a clock that
+  rings before the first unlock needs. Data from a beta moves there by itself
+  on first launch.
 - An alarm list that shows when each alarm will ring and marks the next one.
   Changes apply as you make them, with no Save button.
 - Changing a switched-off alarm's time switches it back on, as picking a date
@@ -35,7 +35,7 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   Undo brings it back with all its settings, and a snoozed alarm comes back
   snoozed.
 - Repeat days that start on your locale's first day of the week, or on any
-  day you pick under "Week starts on" in Settings > Clock, and a "skip next
+  day you pick under "Week starts on" in Settings › Clock, and a "skip next
   alarm" switch so you can sleep in once without turning the alarm off.
 - An "Upcoming alarm" notification two hours before an alarm rings, with a
   Dismiss button, so you can turn off today's alarm when you're already awake.
@@ -61,10 +61,9 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   on it opens over any app instead of a notification.
 - The ring screens have large stacked buttons that are easy to hit half
   awake: Dismiss over Snooze for an alarm, Stop over +1 min for a timer. A
-  finished timer counts up how long ago it ended, such as "+0:42", instead of
-  just saying "Finished".
-- Choose what the volume buttons do while an alarm rings: change the volume
-  (as before), snooze, dismiss or nothing. Dismiss still respects the dismiss
+  finished timer counts up how long ago it ended, such as "+0:42".
+- Choose what the volume buttons do while an alarm rings: change the volume,
+  snooze, dismiss or nothing. Dismiss still respects the dismiss
   challenge by snoozing instead, and a snooze press with no snoozes left
   changes the volume rather than ending the alarm. It works while the ring
   screen is showing.
@@ -79,22 +78,22 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   −1 min and +1 min together on the right. Stop has an Undo, so a stray tap
   doesn't cost a countdown. The notification offers Pause or Resume and
   +1 min, and Stop once the timer is paused.
-- Set timers by typing hours, minutes and seconds on your keyboard, like an
-  alarm's time, instead of on the keypad: choose "Text fields" under
-  Settings › Timers › Set timers with. The + button then opens them, and an
-  empty Timers tab says so instead of showing the keypad. The keypad stays the
-  default, and the setting is included in backups.
-- Timers have their own vibration switch and an optional gradual volume, both
-  apart from the alarms'. A kitchen timer can just beep while alarms still
-  vibrate; a silent timer still vibrates. Timer vibration starts out matching
-  the alarm vibration setting, so nothing changes until you change it.
+- Type a timer's hours, minutes and seconds on your keyboard, like an alarm's
+  time: choose "Text fields" under Settings › Timers › Set timers with. The +
+  button then opens them, and an empty Timers tab shows a short message where
+  the keypad would be. The keypad is the default, and the setting is included
+  in backups.
+- Timers have their own vibration switch and optional gradual volume, set
+  separately from the alarms'. A kitchen timer can just beep while alarms
+  still vibrate, and a silent timer still vibrates. Timer vibration starts out
+  matching the alarm setting.
 - **Stopwatch** with laps, the fastest and slowest marked, and Lap and Pause
   in the notification. It keeps counting while the app is closed.
 - **World clock.** An analog face for your own time, plus cities from the
   device's time-zone database, searchable in your language. Each city shows
   the offset from your time and whether it's a different day there. Reorder
   them by dragging or with a screen reader, and set a home time zone or follow
-  the device. "Display time with seconds" in Settings > Clock adds seconds to
+  the device. "Display time with seconds" in Settings › Clock adds seconds to
   every time on the tab and a second hand to the face, and "Compact home
   clock" swaps the face for a row like the other cities'.
 - An automatic local clock while travelling. When you've set a home time zone
@@ -147,7 +146,7 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   very dim for a dark bedroom, and the clock moves a little every minute so
   nothing burns into the screen. Pick it in Android's screen saver settings,
   or open it any time from the menu on each tab. Its settings are in Settings
-  → Clock and are included in backups.
+  › Clock and are included in backups.
 - Quick Settings tiles: "Next alarm" shows the day and time of your next alarm
   and opens the Alarms tab, and "Quick timer" starts a timer with one tap,
   shows when it ends, and resets it on a second tap. Long-press the quick
