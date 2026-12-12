@@ -145,6 +145,11 @@ class AlarmEditorViewModel @Inject internal constructor(
      * already gone by on — today, with an earlier time — is dropped rather
      * than left to quietly become tomorrow's: the row then says "Once", which
      * is what the alarm now is.
+     *
+     * Picking a new time switches the alarm on, as picking a date does: a new
+     * time is a request for it to ring then, and a switched-off alarm would
+     * keep the time and stay silent (#40). Confirming the time it already has
+     * changes nothing — opening the picker to look is not a request.
      */
     fun onTimePicked(hour: Int, minute: Int) {
         val time = TimeOfDay.clamped(hour, minute)
@@ -154,6 +159,7 @@ class AlarmEditorViewModel @Inject internal constructor(
             alarm.copy(
                 time = time,
                 scheduledDate = alarm.scheduledDate?.takeIf { AlarmSchedule.isAhead(it, time, now, zone) },
+                enabled = alarm.enabled || time != alarm.time,
             )
         }
     }

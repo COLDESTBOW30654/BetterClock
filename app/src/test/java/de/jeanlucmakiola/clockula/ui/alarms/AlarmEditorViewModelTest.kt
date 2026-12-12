@@ -408,7 +408,7 @@ class AlarmEditorViewModelTest {
         }
 
     @Test
-    fun `a switched-off alarm's new time says nothing`(@TempDir tempDir: Path) =
+    fun `a new time switches a switched-off alarm on and says when it rings`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val harness = alarmEngineHarness(tempDir, now = fiveToday)
             harness.givenAlarm(id = 1L, hour = 7, enabled = false)
@@ -418,7 +418,11 @@ class AlarmEditorViewModelTest {
             viewModel.onTimePicked(6, 45)
             advanceUntilIdle()
 
-            assertThat(viewModel.alarmSetNotice.first()).isNull()
+            val stored = harness.alarmDao.stored.single()
+            assertThat(Triple(stored.enabled, harness.scheduler.next?.fireAt, viewModel.countdown()))
+                .isEqualTo(
+                    Triple(true, offsetInstant("2026-06-10T06:45+02:00"), NextFireLabel.InHoursMinutes(1, 45)),
+                )
         }
 
     @Test
@@ -532,6 +536,21 @@ class AlarmEditorViewModelTest {
 
             val stored = harness.alarmDao.stored.single()
             assertThat(stored.enabled to stored.skipNextOccurrence).isEqualTo(true to false)
+        }
+
+    @Test
+    fun `confirming a switched-off alarm's unchanged time leaves it off`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = alarmEngineHarness(tempDir, now = fiveToday)
+            harness.givenAlarm(id = 1L, hour = 7, enabled = false)
+            val viewModel = editor(harness)
+            advanceUntilIdle()
+
+            viewModel.onTimePicked(7, 0)
+            advanceUntilIdle()
+
+            assertThat(harness.alarmDao.stored.single().enabled).isFalse()
+            assertThat(viewModel.alarmSetNotice.first()).isNull()
         }
 
     @Test
