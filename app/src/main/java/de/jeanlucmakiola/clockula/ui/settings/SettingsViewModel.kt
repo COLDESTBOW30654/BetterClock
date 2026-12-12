@@ -6,8 +6,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.DeviceStateReader
 import de.jeanlucmakiola.clockula.timer.TimerEngine
+import de.jeanlucmakiola.clockula.data.appicon.LauncherEntry
+import de.jeanlucmakiola.clockula.data.appicon.LauncherEntryManager
 import de.jeanlucmakiola.clockula.data.appicon.LauncherIcon
-import de.jeanlucmakiola.clockula.data.appicon.LauncherIconManager
+import de.jeanlucmakiola.clockula.data.appicon.LauncherName
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.ringtones.RingtoneCatalog
 import de.jeanlucmakiola.clockula.data.ringtones.RingtonePreviewer
@@ -28,6 +30,7 @@ import de.jeanlucmakiola.floret.di.IoDispatcher
 import de.jeanlucmakiola.floret.prefs.ThemeMode
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -58,7 +61,7 @@ class SettingsViewModel @Inject internal constructor(
     private val preview: RingtonePreviewer,
     private val worldClocks: WorldClockSource,
     private val deviceState: DeviceStateReader,
-    private val launcherIcons: LauncherIconManager,
+    private val launcher: LauncherEntryManager,
     @param:IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -89,17 +92,21 @@ class SettingsViewModel @Inject internal constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_GRACE_MS), SettingsUiState.Loading)
 
     /**
-     * The launcher icon, backed by the manifest aliases' component-enabled
-     * state rather than a preference. Seeded with the manifest default and
-     * corrected off the main thread — each read is a binder round-trip.
+     * The launcher icon and name, backed by the manifest aliases'
+     * component-enabled state rather than a preference. Seeded with the
+     * manifest default and corrected off the main thread — each read is a
+     * binder round-trip. A pick made before that first read lands wins over
+     * it, so the stale read cannot undo the pick on screen.
      */
-    private val _launcherIcon = MutableStateFlow(LauncherIcon.BLOOM)
-    internal val launcherIcon: StateFlow<LauncherIcon> = _launcherIcon.asStateFlow()
+    private val _launcherEntry = MutableStateFlow(LauncherEntry.DEFAULT)
+    private var launcherPicked = false
+    internal val launcherEntry: StateFlow<LauncherEntry> = _launcherEntry.asStateFlow()
 
     init {
         refreshSelfCheck()
         viewModelScope.launch {
-            _launcherIcon.value = withContext(io) { launcherIcons.current() }
+            val stored = withContext(io) { launcher.current() }
+            if (!launcherPicked) _launcherEntry.value = stored
         }
     }
 
@@ -138,13 +145,23 @@ class SettingsViewModel @Inject internal constructor(
     fun onDynamicColorChanged(enabled: Boolean) = viewModelScope.launch { settings.setDynamicColor(enabled) }
 
     /** The card highlights at once, then settles on what the component state reports. */
-    internal fun onLauncherIconSelected(icon: LauncherIcon) {
-        _launcherIcon.value = icon
+    internal fun onLauncherIconSelected(icon: LauncherIcon) = setLauncherEntry { it.copy(icon = icon) }
+
+    /** As [onLauncherIconSelected]: the icon stays as it is, only the name changes (#33). */
+    internal fun onLauncherNameSelected(name: LauncherName) = setLauncherEntry { it.copy(name = name) }
+
+    /**
+     * The change is applied to the entry in effect, read in the same locked
+     * step as the write — not to what this screen shows, which before the
+     * first read is the manifest default: a name picked then must not reset a
+     * plain icon to the bloom. Non-cancellable, so leaving the screen
+     * mid-switch cannot stop between the enable and the disables.
+     */
+    private fun setLauncherEntry(change: (LauncherEntry) -> LauncherEntry) {
+        launcherPicked = true
+        _launcherEntry.value = change(_launcherEntry.value)
         viewModelScope.launch {
-            _launcherIcon.value = withContext(io) {
-                launcherIcons.set(icon)
-                launcherIcons.current()
-            }
+            _launcherEntry.value = withContext(io + NonCancellable) { launcher.update(change) }
         }
     }
 

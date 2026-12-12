@@ -93,6 +93,8 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   and timer inherits.
 - A Black theme next to Light and Dark: dark with pure black backgrounds,
   navigation bar included, for AMOLED screens.
+- The launcher can show the app as "Clockula" instead of "Clock", next to the
+  choice of a bloom or plain icon.
 - Choose how long a ringing alarm or a finished timer keeps going before it
   stops on its own: 1, 5, 10, 15, 20 or 25 minutes, or Never, separately for
   alarms and timers. Ten minutes stays the default, and Never still stops

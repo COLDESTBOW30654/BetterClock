@@ -31,7 +31,7 @@ class ManifestRulesTest {
     }
 
     @Test
-    fun `exactly the launcher and its two icon aliases, the door, the six widget configurators, the six widget receivers, the screen saver and the tile surfaces are exported`() {
+    fun `exactly the launcher and its four aliases, the door, the six widget configurators, the six widget receivers, the screen saver and the tile surfaces are exported`() {
         val exported = Regex("<(activity|service|receiver|provider)\\b[\\s\\S]*?(?:/>|</\\1>)")
             .findAll(text)
             .map { it.value }
@@ -57,6 +57,8 @@ class ManifestRulesTest {
             ".MainActivity",
             ".BloomIconAlias",
             ".PlainIconAlias",
+            ".BloomBrandAlias",
+            ".PlainBrandAlias",
             ".interop.AlarmClockActivity",
             ".ui.widget.config.ClockWidgetConfigActivity",
             ".ui.widget.config.AnalogClockConfigActivity",
@@ -171,16 +173,18 @@ class ManifestRulesTest {
     }
 
     /**
-     * The launcher entry moved onto one alias per icon (LauncherIconManager).
-     * Exactly one may ship enabled, or a fresh install shows two icons or none.
+     * The launcher entry moved onto one alias per icon and name
+     * (LauncherEntryManager). Exactly one may ship enabled, or a fresh install
+     * shows two icons or none.
      */
     @Test
-    fun `the launcher entry is two icon aliases, only the bloom enabled by default`() {
+    fun `the launcher entry is four aliases, only the bloom named Clock enabled by default`() {
         val aliases = Regex("<activity-alias\\b[\\s\\S]*?</activity-alias>").findAll(text)
             .map { it.value }
             .associateBy { Regex("android:name=\"([^\"]+)\"").find(it)!!.groupValues[1] }
 
-        assertThat(aliases.keys).containsExactly(".BloomIconAlias", ".PlainIconAlias")
+        assertThat(aliases.keys)
+            .containsExactly(".BloomIconAlias", ".PlainIconAlias", ".BloomBrandAlias", ".PlainBrandAlias")
         for (block in aliases.values) {
             assertThat(block).contains("android:targetActivity=\".MainActivity\"")
             assertThat(block).contains("android.intent.category.LAUNCHER")
@@ -188,6 +192,10 @@ class ManifestRulesTest {
         }
         assertThat(aliases.getValue(".BloomIconAlias")).contains("android:enabled=\"true\"")
         assertThat(aliases.getValue(".PlainIconAlias")).contains("android:enabled=\"false\"")
+        for (brand in listOf(".BloomBrandAlias", ".PlainBrandAlias")) {
+            assertThat(aliases.getValue(brand)).contains("android:enabled=\"false\"")
+            assertThat(aliases.getValue(brand)).contains("android:label=\"@string/app_brand_name\"")
+        }
         assertThat(activityBlock(".MainActivity")).doesNotContain("android.intent.category.LAUNCHER")
     }
 
