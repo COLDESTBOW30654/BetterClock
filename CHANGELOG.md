@@ -8,6 +8,8 @@ Tag sections feed the release notes; see [`docs/RELEASING.md`](docs/RELEASING.md
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-12
+
 The first release of Clockula: alarms, timers, a stopwatch and a world clock.
 
 ### Added
@@ -74,8 +76,9 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   to the clock.
 - Each timer's controls stay where they are whatever the timer is doing: a
   small Stop on the left, Start, Pause, Resume or Restart beside it, and
-  −1 min and +1 min together on the right. The notification offers Stop,
-  Pause or Resume, and +1 min in the same order.
+  −1 min and +1 min together on the right. Stop has an Undo, so a stray tap
+  doesn't cost a countdown. The notification offers Pause or Resume and
+  +1 min, and Stop once the timer is paused.
 - Set timers by typing hours, minutes and seconds on your keyboard, like an
   alarm's time, instead of on the keypad: choose "Text fields" under
   Settings › Timers › Set timers with. The + button then opens them, and an
