@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Stop
@@ -27,6 +28,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.WavyProgressIndicatorDefaults
@@ -46,8 +48,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.format.ClockFormat
 import de.jeanlucmakiola.clockula.domain.timer.TimerMode
@@ -281,7 +283,7 @@ private fun TimerControls(
                 contentPadding = ButtonDefaults.SmallContentPadding,
                 modifier = Modifier.weight(1f).pressMotion(interaction),
             ) {
-                Text(stringResource(pillLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FittedLabel(stringResource(pillLabel))
             }
         }
         Row(
@@ -342,9 +344,26 @@ private fun AdjustButton(
         contentPadding = ButtonDefaults.SmallContentPadding,
         modifier = modifier.pressMotion(interaction),
     ) {
-        Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FittedLabel(stringResource(label))
     }
 }
+
+/**
+ * A button label that shrinks rather than truncating: the slots have a fixed
+ * width, and at a large font scale "Resume" or "−1 min" would otherwise end
+ * in an ellipsis that can't be read.
+ */
+@Composable
+private fun FittedLabel(text: String) {
+    val size = LocalTextStyle.current.fontSize
+    Text(
+        text = text,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = MinLabelSize, maxFontSize = size),
+    )
+}
+
+private val MinLabelSize = 9.sp
 
 /** The height of the row's buttons, so Stop is a true circle beside them. */
 private val StopButtonSize = 40.dp

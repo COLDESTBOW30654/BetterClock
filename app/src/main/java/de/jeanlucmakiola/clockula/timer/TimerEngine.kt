@@ -5,6 +5,7 @@ import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.data.timers.TimerRingStateStore
 import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerState
+import de.jeanlucmakiola.clockula.domain.snapshotAt
 import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.timer.TimerDeletion
@@ -153,6 +154,32 @@ class TimerEngine @Inject constructor(
         if (timer.state != TimerState.RUNNING) return@withLock
         timers.pause(timerId)
         resyncLocked()
+    }
+
+    /**
+     * The card's Stop (#36): [reset], returning the row as it was so an Undo
+     * can put it back, or null when there is nothing to undo — an idle timer,
+     * or a finished one, whose Stop is the dismissal of its ring.
+     */
+    suspend fun stop(timerId: Long): Timer? = lock.withLock {
+        val timer = timers.find(timerId) ?: return@withLock null
+        val finished = timer.snapshotAt(elapsed.elapsedRealtime(), wall.now()).hasExpired
+        if (!resetLocked(timerId)) return@withLock null
+        resyncLocked()
+        timer.takeUnless { finished }
+    }
+
+    /**
+     * The Undo after [stop]: the row back exactly as it was. Its anchors are
+     * on the monotonic clock, so a running timer has kept counting meanwhile,
+     * and one whose end has passed rings, as it would have had it never been
+     * stopped. Non-cancellable, like [restore].
+     */
+    suspend fun undoStop(timer: Timer): Unit = lock.withLock {
+        withContext(NonCancellable) {
+            timers.putBack(timer)
+            resyncLocked()
+        }
     }
 
     /** Back to IDLE at the configured duration; closes the ring session. No-op when already IDLE. */

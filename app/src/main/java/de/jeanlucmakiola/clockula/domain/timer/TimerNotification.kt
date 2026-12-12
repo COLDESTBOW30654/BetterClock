@@ -57,16 +57,15 @@ object TimerNotificationPolicy {
     }
 
     /**
-     * The card's own controls in the card's order (#36), as many as a shade
-     * row holds: Stop, then Pause or Resume, then +1 min. A ringing timer has
-     * nothing to pause, so it keeps Stop and +1 min.
+     * The card's own controls in the card's order (#36): Stop, then Pause or
+     * Resume, then +1 min. A running timer leaves Stop out: the shade's
+     * buttons all look alike and sit side by side, it has no Undo for a Stop
+     * that lands on the wrong one, and a measurement lost that way can't be
+     * had back; Pause first, and Stop is there. A ringing timer has nothing
+     * to pause, so it keeps Stop and +1 min.
      */
     private fun actionsFor(mode: TimerMode): List<TimerNotificationAction> = when (mode) {
-        TimerMode.RUNNING -> listOf(
-            TimerNotificationAction.RESET,
-            TimerNotificationAction.PAUSE,
-            TimerNotificationAction.ADD_MINUTE,
-        )
+        TimerMode.RUNNING -> listOf(TimerNotificationAction.PAUSE, TimerNotificationAction.ADD_MINUTE)
         TimerMode.PAUSED -> listOf(
             TimerNotificationAction.RESET,
             TimerNotificationAction.RESUME,

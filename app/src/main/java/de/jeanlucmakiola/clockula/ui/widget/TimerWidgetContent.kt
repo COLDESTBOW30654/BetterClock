@@ -225,7 +225,7 @@ private fun Buttons(context: Context, item: TimerWidgetItem, button: Float) {
         Spacer(GlanceModifier.width(buttonGap.dp))
         ShapedIcon(
             icon = R.drawable.widget_ic_replay,
-            contentDescription = context.getString(R.string.timer_reset),
+            contentDescription = context.getString(R.string.timer_stop),
             width = button.dp,
             height = button.dp,
             container = GlanceTheme.colors.secondaryContainer,

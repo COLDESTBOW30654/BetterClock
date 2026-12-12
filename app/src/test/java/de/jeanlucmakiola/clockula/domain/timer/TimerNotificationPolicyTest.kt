@@ -49,17 +49,13 @@ class TimerNotificationPolicyTest {
 
     /** §5.5 #2 */
     @Test
-    fun `a running subject offers stop, pause and plus one minute, and a chronometer base`() {
+    fun `a running subject offers pause and plus one minute, and a chronometer base`() {
         val subject = running()
 
         val state = TimerNotificationPolicy.stateFor(listOf(subject), alreadyAlerted = false)!!
 
         assertThat(state.actions to state.chronometerBase).isEqualTo(
-            listOf(
-                TimerNotificationAction.RESET,
-                TimerNotificationAction.PAUSE,
-                TimerNotificationAction.ADD_MINUTE,
-            ) to
+            listOf(TimerNotificationAction.PAUSE, TimerNotificationAction.ADD_MINUTE) to
                 subject.timer.endsAtWallClock,
         )
         assertThat(state.duration).isEqualTo(subject.timer.duration)

@@ -180,6 +180,42 @@ class TimersViewModelTest {
         }
 
     @Test
+    fun `stop resets a running timer and its undo puts it back, still counting`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = timerEngineHarness(tempDir, timerDao = dao)
+            val timer = harness.given(runningTimerWith(id = 1L, left = 4.minutes, elapsedNow = uptime, wallNow = T0))
+            harness.engine.resync()
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+            viewModel.onStop(1L)
+            advanceUntilIdle()
+            check(harness.stored(1L)?.state == TimerState.IDLE)
+            check(viewModel.pendingUndo.value?.stopped == true)
+
+            viewModel.onUndoDelete(checkNotNull(viewModel.pendingUndo.value))
+            advanceUntilIdle()
+
+            assertThat(listOf(harness.stored(1L), harness.scheduler.expiryAt, harness.service.active, viewModel.pendingUndo.value))
+                .isEqualTo(listOf(timer, uptime + 4.minutes, true, null))
+        }
+
+    @Test
+    fun `stopping a finished timer is its dismissal and offers no undo`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val harness = timerEngineHarness(tempDir, timerDao = dao)
+            harness.given(expiredTimer(id = 1L))
+            harness.ringState.set(T0 - 30.seconds)
+            val viewModel = viewModel(harness)
+            advanceUntilIdle()
+
+            viewModel.onStop(1L)
+            advanceUntilIdle()
+
+            assertThat(listOf(harness.stored(1L)?.state, viewModel.pendingUndo.value))
+                .isEqualTo(listOf(TimerState.IDLE, null))
+        }
+
+    @Test
     fun `undo brings a finished timer back reset, not ringing`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
             val harness = timerEngineHarness(tempDir, timerDao = dao)

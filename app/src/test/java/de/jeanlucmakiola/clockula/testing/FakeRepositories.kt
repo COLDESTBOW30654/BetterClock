@@ -86,6 +86,11 @@ class FakeTimerRepository(
         return true
     }
 
+    override suspend fun putBack(timer: Timer) {
+        log += "putBack(${timer.id})"
+        rows.update { current -> current.filterNot { it.id == timer.id } + timer }
+    }
+
     override suspend fun start(id: Long) {
         log += "start($id)"
         val now = elapsed.elapsedRealtime()
