@@ -270,8 +270,9 @@ class TimerRepositoryTest {
     }
 
     @Test
-    fun `marking a timer expired zeroes it, clears the countdown anchors and keeps when it ended`() = runTest {
+    fun `marking a timer expired zeroes it and keeps its anchors as when it ended`() = runTest {
         val id = startedTimer()
+        val running = repository.find(id)!!
 
         repository.markExpired(id)
 
@@ -280,7 +281,21 @@ class TimerRepositoryTest {
         assertThat(timer.remaining).isEqualTo(Duration.ZERO)
         assertThat(
             listOf(timer.startedAtElapsedRealtime, timer.endsAtElapsedRealtime, timer.endsAtWallClock),
-        ).containsExactly(null, null, T0 + 5.minutes)
+        ).containsExactly(running.startedAtElapsedRealtime, running.endsAtElapsedRealtime, T0 + 5.minutes)
+    }
+
+    @Test
+    fun `the repair drops a finished timer's last-boot anchors and keeps its wall-clock end`() = runTest {
+        val id = startedTimer()
+        repository.markExpired(id)
+        elapsed.reboot(50.seconds)
+
+        repository.repairAfterReboot()
+
+        val timer = repository.find(id)!!
+        assertThat(
+            listOf(timer.state, timer.startedAtElapsedRealtime, timer.endsAtElapsedRealtime, timer.endsAtWallClock),
+        ).containsExactly(TimerState.EXPIRED, null, null, T0 + 5.minutes)
     }
 
     @Test

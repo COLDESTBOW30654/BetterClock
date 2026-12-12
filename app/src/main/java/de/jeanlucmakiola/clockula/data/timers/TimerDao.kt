@@ -22,6 +22,9 @@ abstract class TimerDao {
     @Query("SELECT * FROM timers WHERE state = 'RUNNING'")
     abstract suspend fun running(): List<TimerEntity>
 
+    @Query("SELECT * FROM timers WHERE state = 'EXPIRED'")
+    abstract suspend fun expired(): List<TimerEntity>
+
     @Query("SELECT MAX(sort_order) FROM timers")
     abstract suspend fun maxSortOrder(): Int?
 

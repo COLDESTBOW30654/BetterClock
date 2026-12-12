@@ -126,7 +126,10 @@ class TimerRepositoryImpl @Inject constructor(
     }
 
     override suspend fun markExpired(id: Long) = edit(id) {
-        it.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO).expired(it.endsAtWallClock)
+        // The anchors stay, as the moment it finished on both clocks: the ring
+        // screen counts up from them (#41). Nothing reads an EXPIRED row's
+        // anchors as a countdown.
+        it.copy(state = TimerState.EXPIRED, remaining = Duration.ZERO)
     }
 
     override suspend fun setDuration(id: Long, duration: Duration) = edit(id) { timer ->
@@ -184,6 +187,15 @@ class TimerRepositoryImpl @Inject constructor(
     override suspend fun repairAfterReboot() {
         val now = elapsedRealtimeClock.elapsedRealtime()
         val wall = wallClock.now()
+        // A finished timer's monotonic end belonged to the last boot, and the
+        // new uptime would one day climb past it and read as this boot's: only
+        // its wall-clock end is kept (#41).
+        for (entity in dao.expired()) {
+            edit(entity.id, wall) { timer ->
+                if (timer.startedAtElapsedRealtime == null && timer.endsAtElapsedRealtime == null) return@edit null
+                timer.expired(timer.endsAtWallClock)
+            }
+        }
         for (entity in dao.running()) {
             edit(entity.id, wall) { timer ->
                 val endsAt = timer.endsAtWallClock
@@ -229,9 +241,9 @@ class TimerRepositoryImpl @Inject constructor(
     )
 
     /**
-     * Cleared, except that the wall-clock end stays as the moment it finished:
-     * the ring screen counts how long ago that was (#41). Nothing reads it as
-     * a countdown, because nothing treats an EXPIRED row as running.
+     * Cleared, except that the wall-clock end stays as the moment it
+     * finished, for a timer whose monotonic anchors belong to an earlier boot:
+     * the ring screen counts how long ago that was (#41).
      */
     private fun Timer.expired(endedAt: Instant?): Timer = cleared().copy(endsAtWallClock = endedAt)
 }

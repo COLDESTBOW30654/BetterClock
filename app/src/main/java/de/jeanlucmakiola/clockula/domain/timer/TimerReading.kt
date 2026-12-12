@@ -71,16 +71,17 @@ object TimerReadings {
 
     /**
      * How long ago [reading] finished, for the ring screen's count-up (#41);
-     * null unless it is EXPIRED and the moment is known. A row that still
-     * says RUNNING ended at its elapsed-realtime anchor, unless a reboot has
-     * made that stale; otherwise the wall-clock end the row kept is the answer.
+     * null unless it is EXPIRED and the moment is known. It ended at its
+     * elapsed-realtime anchor, which a change of the device's clock cannot
+     * move, unless a reboot has made that stale; then the wall-clock end the
+     * row kept is the answer.
      */
     fun overtime(reading: TimerReading, elapsedRealtime: Duration, wallClock: Instant): Duration? {
         if (reading.mode != TimerMode.EXPIRED) return null
         val timer = reading.timer
         val startedAt = timer.startedAtElapsedRealtime
         val endsAt = timer.endsAtElapsedRealtime
-        val ago = if (timer.state == TimerState.RUNNING && startedAt != null && endsAt != null && elapsedRealtime >= startedAt) {
+        val ago = if (startedAt != null && endsAt != null && elapsedRealtime >= startedAt) {
             elapsedRealtime - endsAt
         } else {
             timer.endsAtWallClock?.let { wallClock - it } ?: return null
