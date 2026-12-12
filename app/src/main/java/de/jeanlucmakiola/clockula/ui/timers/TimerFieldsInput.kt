@@ -15,7 +15,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -60,7 +64,10 @@ internal fun TimerFieldsInput(
     val hoursFocus = remember { FocusRequester() }
     val minutesFocus = remember { FocusRequester() }
     val secondsFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { hoursFocus.requestFocus() }
+    // Saveable, so a rotation puts the cursor back in the box it was in
+    // rather than in Hours.
+    var focused by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { listOf(hoursFocus, minutesFocus, secondsFocus)[focused].requestFocus() }
 
     Row(
         modifier = modifier,
@@ -73,6 +80,7 @@ internal fun TimerFieldsInput(
             label = stringResource(R.string.timer_field_hours),
             focus = hoursFocus,
             next = minutesFocus,
+            onFocused = { focused = 0 },
             onDone = onDone,
         )
         Separator()
@@ -82,6 +90,7 @@ internal fun TimerFieldsInput(
             label = stringResource(R.string.timer_field_minutes),
             focus = minutesFocus,
             next = secondsFocus,
+            onFocused = { focused = 1 },
             onDone = onDone,
         )
         Separator()
@@ -91,9 +100,25 @@ internal fun TimerFieldsInput(
             label = stringResource(R.string.timer_field_seconds),
             focus = secondsFocus,
             next = null,
+            onFocused = { focused = 2 },
             onDone = onDone,
         )
     }
+}
+
+/**
+ * A box's text after [typed] replaced [old]: digits only, at most two. A box
+ * that already had two digits takes what was typed into it as a fresh start,
+ * so tapping a full box and typing replaces it rather than refusing the digit.
+ */
+internal fun nextFieldText(old: String, typed: String): String {
+    val digits = typed.filter(Char::isDigit)
+    if (digits.length <= MAX_DIGITS) return digits
+    // What was typed is what lies between the part of the old text kept in
+    // front of the cursor and the part kept behind it.
+    val prefix = digits.commonPrefixWith(old).length
+    val suffix = digits.drop(prefix).commonSuffixWith(old.drop(prefix)).length
+    return digits.substring(prefix, digits.length - suffix).takeLast(MAX_DIGITS)
 }
 
 /** The three boxes' total, or zero for empty boxes. */
@@ -109,15 +134,21 @@ private fun DurationField(
     label: String,
     focus: FocusRequester,
     next: FocusRequester?,
+    onFocused: () -> Unit,
     onDone: () -> Unit,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         BasicTextField(
             value = value,
             onValueChange = { typed ->
-                val digits = typed.text.filter(Char::isDigit).take(MAX_DIGITS)
-                onValueChange(typed.copy(text = digits, selection = TextRange(digits.length)))
-                if (digits.length == MAX_DIGITS && typed.text != value.text) next?.requestFocus()
+                if (typed.text == value.text) {
+                    // Only the cursor or selection moved: keep it where the user put it.
+                    onValueChange(typed)
+                } else {
+                    val digits = nextFieldText(value.text, typed.text)
+                    onValueChange(TextFieldValue(digits, selection = TextRange(digits.length)))
+                    if (digits.length == MAX_DIGITS) next?.requestFocus()
+                }
             },
             textStyle = MaterialTheme.typography.displayMedium.copy(
                 color = MaterialTheme.colorScheme.onSurface,
@@ -126,7 +157,9 @@ private fun DurationField(
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             singleLine = true,
             keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.NumberPassword,
+                // Number, not NumberPassword: a password field's digits are
+                // not read back by a screen reader.
+                keyboardType = KeyboardType.Number,
                 imeAction = if (next != null) ImeAction.Next else ImeAction.Done,
             ),
             keyboardActions = KeyboardActions(
@@ -138,7 +171,10 @@ private fun DurationField(
                 .onFocusChanged { state ->
                     // Select it all on the way in, so a typed digit replaces
                     // the box rather than being refused as a third.
-                    if (state.isFocused) onValueChange(value.copy(selection = TextRange(0, value.text.length)))
+                    if (state.isFocused) {
+                        onFocused()
+                        onValueChange(value.copy(selection = TextRange(0, value.text.length)))
+                    }
                 }
                 .semantics { contentDescription = label },
             decorationBox = { inner ->
