@@ -1028,9 +1028,24 @@ All five receivers are `android:exported="false"`: a protected system broadcast
 is delivered to an unexported receiver anyway (this is how `androidx.work`
 declares its own `RescheduleReceiver`), and a `PendingIntent` the app created is
 delivered regardless, so nothing else can fake a fire.
-`ACTION_LOCKED_BOOT_COMPLETED` is deliberately not handled: it needs
-`directBootAware`, and the database and DataStore live in credential-encrypted
-storage that is unreadable before the first unlock.
+`ACTION_LOCKED_BOOT_COMPLETED` is handled (#37): the alarm path —
+`SystemEventReceiver`, `AlarmFireReceiver`, `AlarmActionReceiver`,
+`AlarmRingService` and `AlarmRingActivity`, and nothing else — is
+`directBootAware`, and the database, the DataStore and the upcoming-notice
+record live in device-protected storage (`DeviceStorage`), so an alarm rings
+between a reboot and the first unlock. Before that unlock only the alarm
+engine runs: the timer and stopwatch services, bedtime and the widgets are not
+direct-boot aware and catch up at `BOOT_COMPLETED` / `ACTION_USER_UNLOCKED`;
+`BOOT_COMPLETED` also replays their part of a clock change that arrived
+while locked. A credential-encrypted copy of a store is only ever the live
+one (an install from before #37, a restore of an older backup, a move that
+failed), so on every unlocked start `DeviceStorage.prepare` moves any such
+copy across, replacing the device-protected one, before anything opens it.
+A store whose move fails stays credential-encrypted for that process and is
+retried next start; until every store has moved, a start before the first
+unlock waits for it. A ringtone on media storage may not be
+readable before the first unlock; the fallback chain (§11) then ends, as
+always, in forced vibration.
 
 **M8 adds no permission and no manifest entry at all.** ICU, `java.time` and
 Compose drawing need none: the world clock schedules nothing, wakes nothing,
@@ -1124,14 +1139,12 @@ wake lock.
 Also absent by design: any seeded default data. There is no starter alarm and no
 home world clock on first run, so the empty states are real empty states.
 
-Four more deliberate gaps the alarm engine leaves open:
+Three more deliberate gaps the alarm engine leaves open:
 
 - **No missed-alarm notification or history.** An auto-silenced alarm is missed
   silently. Not on the roadmap for v1.
 - **No upcoming-alarm notification.** `getNextAlarmClock()` already draws the
   status-bar icon, which is the platform's answer.
-- **No direct-boot awareness**, so an alarm cannot ring in the window between a
-  reboot and the first unlock (see §9).
 - **No bundled fallback ringtone.** The audio chain ends in forced vibration
   (§11). The app ships one sound, "Timer expired", but only as a choice in the
   picker, not as a rung of the fallback chain.

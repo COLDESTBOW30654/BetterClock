@@ -17,6 +17,10 @@ The first release of Clockula: alarms, timers, a stopwatch and a world clock.
   daylight-saving nights neither skip nor double one. If the full-screen or
   notification permission is denied, an alarm still rings, and when no sound
   can play it vibrates.
+- Alarms ring after a reboot even before the phone has been unlocked once.
+  Clockula's data now lives in device-protected storage, as every clock that
+  rings before the first unlock keeps it; it moves there by itself on the
+  first launch after the update.
 - An alarm list that shows when each alarm will ring and marks the next one.
   Changes apply as you make them, with no Save button.
 - Changing a switched-off alarm's time switches it back on, as picking a date
