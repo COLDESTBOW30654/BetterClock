@@ -1,6 +1,6 @@
 ---
 name: Question
-about: Ask how something works or get help using Clockula
+about: Ask how something works or get help using the app
 title: ""
 labels:
   - question
@@ -14,6 +14,6 @@ labels:
 
 
 ### Context
-- Clockula version: <!-- Settings → bottom of the screen -->
+- App version: <!-- Settings → bottom of the screen -->
 - Android version:
 - Device:

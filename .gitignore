@@ -16,9 +16,11 @@ gen/
 out/
 release/
 
-# Gradle files
+# Gradle / Kotlin compiler files
 .gradle/
+.kotlin/
 build/
+/gradle/gradle-daemon-jvm.properties
 
 # Local configuration file (sdk path, etc)
 local.properties
@@ -49,6 +51,7 @@ google-services.json
 # OS files
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # F-Droid local artifacts (the pipeline generates them in CI)
 /fdroid/
@@ -66,10 +69,18 @@ Thumbs.db
 # KSP
 .ksp/
 
-# Editor swap/backup files
+# Editor swap/backup/temp files and JVM heap dumps
 *.swp
 *.swo
 *~
+*.tmp
+*.orig
+*.rej
+*.hprof
+
+# Python cache (from scripts/*.py)
+__pycache__/
+*.py[cod]
 
 # Google Play Developer API service-account key. Reconstructed in CI from the
 # PLAY_SERVICE_ACCOUNT_JSON secret and shredded afterwards — never committed.
@@ -85,3 +96,7 @@ Gemfile.lock
 # Claude Code
 /CLAUDE.md
 /.claude/
+
+# Local agent rules (never committed)
+/AGENTS.md
+/.agents/

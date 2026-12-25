@@ -24,6 +24,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Clockula"
+rootProject.name = "BetterClock"
 include(":app")
 includeBuild("floret-kit")

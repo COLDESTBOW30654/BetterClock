@@ -1,0 +1,256 @@
+name: Release — Android APK & GitHub Release
+
+# Stable releases are cut by pushing a bumped versionName (X.Y.Z) to `main`.
+# Beta pre-releases are cut by pushing X.Y.Z-beta.N to a `release/**` branch.
+# The tag (vX.Y.Z or vX.Y.Z-beta.N) is created by this workflow when it does
+# not already exist. Ordinary pushes without a version bump skip the build.
+#
+# Optional repository secrets for signing:
+#   KEYSTORE_BASE64  - Base64-encoded JKS/keystore file
+#   KEY_ALIAS        - Signing key alias
+#   KEY_PASSWORD     - Signing key password
+#   STORE_PASSWORD   - Keystore password (optional; defaults to KEY_PASSWORD)
+#
+# If signing secrets are not configured, the workflow still builds an unsigned
+# release APK and uploads it as a workflow artifact instead of creating a
+# GitHub Release.
+on:
+  push:
+    branches:
+      - main
+      - 'release/**'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish a GitHub Release if the version tag does not exist yet
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.v.outputs.should_build }}
+      should_publish: ${{ steps.v.outputs.should_publish }}
+      version: ${{ steps.v.outputs.version }}
+      version_code: ${{ steps.v.outputs.version_code }}
+      channel: ${{ steps.v.outputs.channel }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version and release state
+        id: v
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          PUBLISH_INPUT: ${{ inputs.publish_release }}
+        run: |
+          set -euo pipefail
+          INFO=$(bash scripts/version_info.sh)
+          echo "$INFO"
+          echo "$INFO" >> "$GITHUB_OUTPUT"
+
+          VERSION=$(echo "$INFO" | sed -n 's/^version=//p')
+          CHANNEL=$(echo "$INFO" | sed -n 's/^channel=//p')
+
+          set +e
+          git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1
+          TAG_STATUS=$?
+          set -e
+
+          case "$TAG_STATUS" in
+            0) TAG_EXISTS=true ;;
+            2) TAG_EXISTS=false ;;
+            *)
+              echo "Tag lookup for v$VERSION failed with git exit code $TAG_STATUS." >&2
+              exit 1
+              ;;
+          esac
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            if [ "$PUBLISH_INPUT" = "true" ] && [ "$TAG_EXISTS" = "false" ]; then
+              echo "should_publish=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "should_publish=false" >> "$GITHUB_OUTPUT"
+              if [ "$PUBLISH_INPUT" = "true" ] && [ "$TAG_EXISTS" = "true" ]; then
+                echo "Tag v$VERSION already exists — building artifact only."
+              fi
+            fi
+            exit 0
+          fi
+
+          if [ "$REF_NAME" = "main" ] && [ "$CHANNEL" != "stable" ]; then
+            echo "versionName $VERSION on main is a beta. Set a stable version before merging to main." >&2
+            exit 1
+          fi
+
+          if [ "$REF_NAME" != "main" ] && [ "$CHANNEL" != "beta" ]; then
+            echo "Branch $REF_NAME carries non-beta version $VERSION — skipping."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$TAG_EXISTS" = "true" ]; then
+            echo "Tag v$VERSION already exists — nothing to release."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "No tag for v$VERSION yet — cutting release."
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: detect
+    if: needs.detect.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.detect.outputs.version }}
+      VERSION_CODE: ${{ needs.detect.outputs.version_code }}
+      PRERELEASE: ${{ needs.detect.outputs.prerelease }}
+      SHOULD_PUBLISH: ${{ needs.detect.outputs.should_publish }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-37.0" \
+            "build-tools;36.0.0"
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Pin versionCode to versionName
+        run: |
+          set -euo pipefail
+          sed -i "s/versionCode = .*/versionCode = $VERSION_CODE/" app/build.gradle.kts
+          grep -E 'versionName|versionCode' app/build.gradle.kts
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Check signing secrets
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets (KEYSTORE_BASE64, KEY_ALIAS, KEY_PASSWORD) are not fully configured; building unsigned release APK as artifact only."
+          fi
+
+      - name: Configure Android keystore
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p app
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > app/upload-keystore.jks
+          cat > key.properties <<EOF
+          storePassword=${STORE_PASSWORD:-$KEY_PASSWORD}
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Build release APK
+        run: ./gradlew assembleRelease
+
+      - name: Clean up keystore files
+        if: always()
+        run: rm -f app/upload-keystore.jks key.properties
+
+      - name: Prepare release assets
+        id: assets
+        env:
+          SIGNED: ${{ steps.signing.outputs.signed }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          if [ "$SIGNED" = "true" ]; then
+            SRC="app/build/outputs/apk/release/app-release.apk"
+            DEST="dist/BetterClock-v${VERSION}.apk"
+          else
+            SRC="app/build/outputs/apk/release/app-release-unsigned.apk"
+            DEST="dist/BetterClock-v${VERSION}-unsigned.apk"
+          fi
+          cp "$SRC" "$DEST"
+          (cd dist && sha256sum "$(basename "$DEST")" > "$(basename "$DEST").sha256")
+          if [ -f app/build/outputs/mapping/release/mapping.txt ]; then
+            cp app/build/outputs/mapping/release/mapping.txt dist/mapping.txt
+          fi
+          echo "apk=$DEST" >> "$GITHUB_OUTPUT"
+          echo "sha=${DEST}.sha256" >> "$GITHUB_OUTPUT"
+          bash scripts/release_notes.sh "$VERSION" > release-notes.md
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BetterClock-v${{ needs.detect.outputs.version }}
+          path: dist/
+
+      - name: Create GitHub Release
+        if: env.SHOULD_PUBLISH == 'true' && steps.signing.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_PATH: ${{ steps.assets.outputs.apk }}
+          SHA_PATH: ${{ steps.assets.outputs.sha }}
+        run: |
+          set -euo pipefail
+          ARGS=(
+            "v${VERSION}"
+            "$APK_PATH"
+            "$SHA_PATH"
+            --target "$GITHUB_SHA"
+            --title "v${VERSION}"
+            --notes-file release-notes.md
+          )
+          if [ -f dist/mapping.txt ]; then
+            ARGS+=("dist/mapping.txt")
+          fi
+          if [ "$PRERELEASE" = "true" ]; then
+            ARGS+=(--prerelease)
+          fi
+          gh release create "${ARGS[@]}"

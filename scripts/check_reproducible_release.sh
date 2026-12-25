@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproducibility guard for the official F-Droid repo (de.jeanlucmakiola.clockula).
+# Reproducibility guard for release builds (io.github.coldestbow30654.betterclock).
 #
 # F-Droid only republishes OUR signed binary if a from-source build reproduces it
 # byte-for-byte and the binary carries no extra signing blocks. If any invariant

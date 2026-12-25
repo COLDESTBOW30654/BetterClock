@@ -8,9 +8,9 @@ appcompat = "1.8.0"
 lifecycleRuntime = "2.10.0"
 activityCompose = "1.13.0"
 composeBom = "2026.09.00"
-# Material 3 Expressive APIs currently live only in the 1.5 alpha line.
-# Pin explicitly to override the BOM (which ships stable 1.4.0).
-# Re-evaluate when 1.5.0 stable lands.
+# Pinned to lockstep with floret-kit/gradle/libs.versions.toml (1.5.0-alpha29 pulls
+# Compose 1.13.0-alpha01). Keeping app and floret-kit on the exact same Compose
+# minor prevents NoSuchMethodError across shared UI components (e.g. DialogProperties).
 material3 = "1.5.0-alpha29"
 datastore = "1.2.1"
 # SAF directory writing for export/backup (DocumentFile).
@@ -38,6 +38,10 @@ graphicsShapes = "1.0.1"
 kotlinxSerialization = "1.13.0"
 # M10 widgets.
 glance = "1.2.0"
+# Dual design system (Miuix default / MD3) & optional Liquid Glass (API 33+).
+miuix = "0.9.4"
+backdrop = "2.0.1"
+kyantShapes = "1.2.1"
 
 [libraries]
 # AndroidX core
@@ -122,6 +126,13 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 # Glance — home-screen widgets (M10, docs/PLAN.md §9)
 androidx-glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glance" }
 androidx-glance-material3 = { group = "androidx.glance", name = "glance-material3", version.ref = "glance" }
+
+# Miuix (Apache-2.0) & Liquid Glass Backdrop (Apache-2.0, aligned with Compose 1.12.x)
+miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui", version.ref = "miuix" }
+miuix-preference = { group = "top.yukonga.miuix.kmp", name = "miuix-preference", version.ref = "miuix" }
+miuix-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-icons", version.ref = "miuix" }
+backdrop = { group = "io.github.kyant0", name = "backdrop", version.ref = "backdrop" }
+kyant-shapes = { group = "io.github.kyant0", name = "shapes", version.ref = "kyantShapes" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

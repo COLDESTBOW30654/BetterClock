@@ -3,10 +3,10 @@ name: Feature request
 about: Suggest an idea or improvement
 title: ""
 labels:
-  - feat
+  - enhancement
 ---
 
-### What would you like Clockula to do?
+### What would you like the app to do?
 
 
 ### What problem would it solve?

@@ -1,5 +1,15 @@
-import java.util.Properties
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.MapProperty
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 import java.io.FileInputStream
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -21,14 +31,14 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "de.jeanlucmakiola.clockula"
+        applicationId = "io.github.coldestbow30654.betterclock"
         minSdk = 29
         targetSdk = 36
         // These committed values ARE the source of truth for a release: merging
-        // a bumped versionName into main triggers .gitea/workflows/release.yaml,
+        // a bumped versionName into main triggers .github/workflows/release.yml,
         // which builds this version and then creates the matching vX.Y.Z tag +
         // release itself. A versionName of X.Y.Z-beta.N pushed to a release/*
-        // branch instead cuts a Codeberg-only pre-release (beta.yaml).
+        // branch instead cuts a GitHub pre-release.
         // versionCode is derived from versionName by scripts/version_info.sh
         // (1.0.0-beta.1 -> 1000001, 1.0.0 -> 1000099), and CI fails if the
         // committed one doesn't match. See docs/RELEASING.md.
@@ -158,9 +168,63 @@ ksp {
 // `implementation` deps reach only the runtime classpath, so a newer material3
 // there once won at runtime while the app compiled against an older one, and
 // a removed ButtonGroup overload crashed every tab with NoSuchMethodError (#10).
+// Bundle local license, provenance, privacy policy and changelog documents into assets/legal/
+// so in-app legal/changelog pages work 100% offline with zero duplicate checked-in files.
+abstract class SyncLegalAssetsTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sourceFiles: ConfigurableFileCollection
+
+    @get:Input
+    abstract val targetByPath: MapProperty<String, String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun sync() {
+        val legalDir = outputDir.get().asFile.resolve("legal")
+        legalDir.deleteRecursively()
+        legalDir.mkdirs()
+        val mapping = targetByPath.get()
+        sourceFiles.files.forEach { src ->
+            val targetName = mapping[src.canonicalPath]
+                ?: error("Missing target name for legal asset: ${src.canonicalPath}")
+            src.copyTo(legalDir.resolve(targetName), overwrite = true)
+        }
+    }
+}
+
+val syncLegalAssets = tasks.register<SyncLegalAssetsTask>("syncLegalAssets") {
+    val root = rootProject.layout.projectDirectory
+    val entries = linkedMapOf(
+        "LICENSE.txt" to root.file("LICENSE").asFile,
+        "MIT.txt" to root.file("licenses/MIT.txt").asFile,
+        "Apache-2.0.txt" to root.file("licenses/Apache-2.0.txt").asFile,
+        "floret-core-NOTICE.txt" to root.file("floret-kit/floret-core/NOTICE").asFile,
+        "MPL-2.0.txt" to root.file("floret-kit/floret-core/dav/LICENSE").asFile,
+        "privacy-zh.md" to root.file("docs/PRIVACY.md").asFile,
+        "privacy-en.md" to root.file("docs/en/PRIVACY.md").asFile,
+        "provenance-zh.md" to root.file("docs/PROVENANCE.md").asFile,
+        "provenance-en.md" to root.file("docs/en/PROVENANCE.md").asFile,
+        "changelog-zh.md" to root.file("CHANGELOG.md").asFile,
+        "changelog-en.md" to root.file("CHANGELOG.en.md").asFile,
+    )
+    sourceFiles.from(entries.values)
+    targetByPath.set(entries.entries.associate { (name, file) -> file.canonicalPath to name })
+}
+
+// Compile against the library versions the APK actually ships. floret-kit's
+// `implementation` deps reach only the runtime classpath, so a newer material3
+// there once won at runtime while the app compiled against an older one, and
+// a removed ButtonGroup overload crashed every tab with NoSuchMethodError (#10).
 androidComponents {
     onVariants { variant ->
         variant.compileConfiguration.shouldResolveConsistentlyWith(variant.runtimeConfiguration)
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            syncLegalAssets,
+            SyncLegalAssetsTask::outputDir,
+        )
     }
 }
 
@@ -208,6 +272,13 @@ dependencies {
     // M10 home-screen widgets (docs/PLAN.md §9).
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
+
+    // Dual design system (Miuix default / MD3) & optional Liquid Glass (API 33+).
+    implementation(libs.miuix.ui)
+    implementation(libs.miuix.preference)
+    implementation(libs.miuix.icons)
+    implementation(libs.backdrop)
+    implementation(libs.kyant.shapes)
 
     implementation("de.jeanlucmakiola.floret:core-time")
     implementation("de.jeanlucmakiola.floret:core-locale")

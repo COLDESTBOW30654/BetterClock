@@ -1,0 +1,20 @@
+blank_issues_enabled: true
+
+contact_links:
+  - name: Contributing guide
+    url: https://github.com/COLDESTBOW30654/BetterClock/blob/main/CONTRIBUTING.md
+    about: >-
+      Before opening a pull request: how to build (there's a submodule), where
+      code goes, and the architectural rules changes are reviewed against.
+
+  - name: My alarm didn't ring
+    url: https://github.com/COLDESTBOW30654/BetterClock/blob/main/README.md
+    about: >-
+      Open the app's own self-check first (Settings → Why might my alarm not
+      ring?). Include that report so the issue can be acted on.
+
+  - name: Scope and roadmap
+    url: https://github.com/COLDESTBOW30654/BetterClock/blob/main/docs/ROADMAP.md
+    about: >-
+      What's built, what's planned, and what's deliberately out of scope.
+      Check here before requesting a feature.

@@ -16,7 +16,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-PKG="de.jeanlucmakiola.clockula.releasetest"
+PKG="io.github.coldestbow30654.betterclock.releasetest"
 APK="app/build/outputs/apk/releaseTest/app-releaseTest.apk"
 
 echo "==> Building release-candidate APK (releaseTest, R8 minified)…"

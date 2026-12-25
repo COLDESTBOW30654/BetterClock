@@ -18,6 +18,6 @@ labels:
 3.
 
 ### Environment
-- Clockula version: <!-- Settings → bottom of the screen -->
+- App version: <!-- Settings → bottom of the screen -->
 - Android version:
 - Device:
