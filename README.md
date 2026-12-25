@@ -91,7 +91,7 @@ cd BetterClock
 
 ## 分支与发布
 
-当前日常开发在 `dev` 分支进行。仓库内 [`.github/workflows/release.yml`](.github/workflows/release.yml) 目前监听 `main`（稳定版 `X.Y.Z`）与 `release/**`（测试版 `X.Y.Z-beta.N`）并自动构建发布至 GitHub Releases（未配置签名 Secret 时仅上传未签名 APK Artifact）；后续启用 `dev` 分支自动预览版（Pre-release）发布时将同步更新工作流与 `scripts/version_info.sh`。
+日常开发在本地 `dev` 分支进行（无需每次推送远端）。当递增后的正式版 `versionName`（`X.Y.Z`）与严格 `+1` 递增的 `versionCode` 推送到 `main` 分支时，[`.github/workflows/release.yml`](.github/workflows/release.yml) 会自动在 JDK 25 下执行校验、单元测试、R8 构建，签名后自动创建 `vX.Y.Z` 标签与 GitHub Release（附带 `universal` 与 `arm64-v8a` / `armeabi-v7a` / `x86` / `x86_64` 分架构 APK、`.sha256`、`SHA256SUMS.txt`、`release-meta.json` 与 `mapping.txt`，并在正文直接展示完整 SHA-256 哈希表）；如需对外发布测试版（`X.Y.Z-dev.N`），可在 Actions 页面通过 `workflow_dispatch` 手动触发 Pre-release。详见 [发布手册](docs/RELEASING.md)。
 
 ## 文档
 

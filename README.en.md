@@ -91,7 +91,7 @@ cd BetterClock
 
 ## Branches and releases
 
-Active development currently happens on the `dev` branch. [`.github/workflows/release.yml`](.github/workflows/release.yml) currently triggers on `main` (stable `X.Y.Z`) and `release/**` (beta `X.Y.Z-beta.N`) to build and publish GitHub Releases (or upload an unsigned APK artifact if signing secrets are absent); switching the workflow and `scripts/version_info.sh` to automatic `dev` pre-releases will be synced before cutting the next preview build.
+Daily development happens on local `dev` without pushing every change. Pushing a bumped stable `versionName` (`X.Y.Z`) with a strictly `+1`-incremented `versionCode` to `main` triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) on JDK 25 to run checks, unit tests and R8 release builds, then sign and publish the `vX.Y.Z` GitHub Release (attaching `universal`, `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64` APKs, `.sha256`, `SHA256SUMS.txt`, `release-meta.json` and `mapping.txt`, with the full SHA-256 table in the release notes). Optional dev pre-releases (`X.Y.Z-dev.N`) can be cut manually via `workflow_dispatch`. See the [Releasing guide](docs/en/RELEASING.md).
 
 ## Documentation
 
