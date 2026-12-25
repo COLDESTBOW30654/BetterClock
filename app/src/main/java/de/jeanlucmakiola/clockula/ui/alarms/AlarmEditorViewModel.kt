@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.data.alarms.AlarmRepository
+import de.jeanlucmakiola.clockula.data.holidays.HolidayRepository
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.ringtones.RingtoneCatalog
 import de.jeanlucmakiola.clockula.data.ringtones.RingtonePreviewer
@@ -16,6 +17,11 @@ import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.Ringtones
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmSchedule
+import de.jeanlucmakiola.clockula.domain.alarm.RepeatRulePreview
+import de.jeanlucmakiola.clockula.domain.holiday.HolidayDayResolver
+import de.jeanlucmakiola.clockula.domain.holiday.HolidayKind
+import de.jeanlucmakiola.clockula.domain.repeat.RepeatRule
+import de.jeanlucmakiola.clockula.domain.repeat.RepeatRuleEvaluator
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
 import de.jeanlucmakiola.clockula.ui.common.RingtonePicker
@@ -59,6 +65,7 @@ class AlarmEditorViewModel @Inject internal constructor(
     private val wallClock: WallClock,
     private val zones: ZoneProvider,
     private val undo: AlarmUndo,
+    private val holidays: HolidayRepository,
     // `@param:` — the qualifier has no explicit @Target, and K2 resolves a bare
     // annotation on a constructor `val` to the property instead.
     @param:ApplicationScope private val appScope: CoroutineScope,
@@ -122,13 +129,20 @@ class AlarmEditorViewModel @Inject internal constructor(
     init {
         viewModelScope.launch {
             combine(
-                alarms.alarm(alarmId),
-                settings.defaults,
-                labelWrites,
-                accessMayLapse,
-                refreshes,
-            ) { alarm, defaults, typedLabel, mayLapse, _ ->
-                Inputs(alarm, defaults, typedLabel, mayLapse)
+                combine(
+                    alarms.alarm(alarmId),
+                    settings.defaults,
+                    labelWrites,
+                    accessMayLapse,
+                ) { alarm, defaults, typedLabel, mayLapse ->
+                    Inputs(alarm, defaults, typedLabel, mayLapse, HolidayDayResolver.WEEKDAY_FALLBACK)
+                },
+                combine(
+                    holidays.observeResolver(),
+                    refreshes,
+                ) { holidayResolver, _ -> holidayResolver },
+            ) { partial, holidayResolver ->
+                partial.copy(holidays = holidayResolver)
             }.collectLatest { inputs ->
                 _state.value = render(inputs)
             }
@@ -174,19 +188,38 @@ class AlarmEditorViewModel @Inject internal constructor(
     /** Announced once the taps settle: setting Mon–Fri is one chip, not five (#19). */
     fun onDayToggled(day: DayOfWeek) = edit(reschedule = true, announces = true, settle = ANNOUNCE_SETTLE) { alarm ->
         val days = if (day in alarm.repeatDays) alarm.repeatDays - day else alarm.repeatDays + day
+        val rule = RepeatRule.fromLegacy(days)
         alarm.copy(
             repeatDays = days,
+            repeatRule = rule,
             // A mask that stops repeating disarms the skip with it. Left armed,
             // the engine answers a one-shot-with-skip by *disabling* the alarm —
             // and `canSkipNext` has just gone false, so the editor would have
             // hidden the only control that could explain it (D14).
-            skipNextOccurrence = alarm.skipNextOccurrence && days.isRepeating,
+            skipNextOccurrence = alarm.skipNextOccurrence && rule.isRepeating,
             // A date and repeat days are exclusive, as in every clock that has
             // both: picking a day clears the date, and a pause has nothing to
             // pause once the alarm stops repeating.
-            scheduledDate = alarm.scheduledDate.takeUnless { days.isRepeating },
-            pause = alarm.pause.takeIf { days.isRepeating },
+            scheduledDate = alarm.scheduledDate.takeUnless { rule.isRepeating },
+            pause = alarm.pause.takeIf { rule.isRepeating },
         )
+    }
+
+    /** 未来预览页快捷覆盖某一天为临时休息或临时补班。 */
+    fun onQuickHolidayOverride(date: LocalDate, kind: HolidayKind, defaultName: String) {
+        appScope.launch {
+            holidays.setManualOverride(date, kind, defaultName)
+            engine.reschedule()
+            announcer.announce(alarmId)
+        }
+    }
+
+    fun onClearHolidayOverride(date: LocalDate) {
+        appScope.launch {
+            holidays.clearManualOverride(date)
+            engine.reschedule()
+            announcer.announce(alarmId)
+        }
     }
 
     /**
@@ -201,7 +234,7 @@ class AlarmEditorViewModel @Inject internal constructor(
         val zone = zones.current()
         edit(reschedule = true) { alarm ->
             when {
-                alarm.repeatDays.isRepeating -> alarm
+                alarm.isRepeating -> alarm
                 date == null -> alarm.copy(scheduledDate = null)
                 !AlarmSchedule.isAhead(date, alarm.time, now, zone) -> alarm
                 else -> alarm.copy(scheduledDate = date, enabled = true)
@@ -214,7 +247,7 @@ class AlarmEditorViewModel @Inject internal constructor(
         val today = AlarmSchedule.today(wallClock.now(), zones.current())
         edit(reschedule = true) { alarm ->
             when {
-                !alarm.repeatDays.isRepeating -> alarm
+                !alarm.isRepeating -> alarm
                 pause != null && pause.end.isBefore(today) -> alarm
                 else -> alarm.copy(pause = pause)
             }
@@ -271,6 +304,9 @@ class AlarmEditorViewModel @Inject internal constructor(
     fun onVolumeRampChanged(value: Int?) = edit { it.copy(volumeRampSeconds = value) }
 
     fun onDismissChallengeChanged(value: DismissChallenge?) = edit { it.copy(dismissChallenge = value) }
+
+    fun onUseGlobalRulesChanged(enabled: Boolean) =
+        edit(reschedule = true, announces = true) { it.copy(useGlobalRules = enabled) }
 
     fun onOpenRingtonePicker() {
         val editing = _state.value as? AlarmEditorUiState.Editing ?: return
@@ -432,25 +468,50 @@ class AlarmEditorViewModel @Inject internal constructor(
         val alarm = inputs.alarm ?: return AlarmEditorUiState.Gone
         val now = wallClock.now()
         val zone = zones.current()
+        val today = AlarmSchedule.today(now, zone)
+        val pause = AlarmSchedule.currentPause(alarm, now, zone)
+        val scheduledDate = AlarmSchedule.upcomingDate(alarm, now, zone)
+        val preview = RepeatRulePreview.upcoming(
+            time = alarm.time,
+            rule = alarm.repeatRule,
+            after = now,
+            zone = zone,
+            holidays = inputs.holidays,
+            notBefore = scheduledDate,
+            pause = pause,
+            skipFirst = alarm.skipNextOccurrence,
+            count = 3,
+        )
+        val missingYears = if (RepeatRuleEvaluator.usesHolidayData(alarm.repeatRule)) {
+            listOf(today.year, today.year + 1).filterNot(inputs.holidays::isYearCovered).distinct()
+        } else {
+            emptyList()
+        }
         return AlarmEditorUiState.Editing(
             alarmId = alarm.id,
             time = alarm.time,
             label = inputs.typedLabel ?: alarm.label,
             repeatDays = alarm.repeatDays,
+            repeatRule = alarm.repeatRule,
+            upcomingPreview = preview,
+            missingHolidayYears = missingYears,
+            noMatchWarning = alarm.isRepeating && preview.isEmpty(),
             skipNextOccurrence = alarm.skipNextOccurrence,
             // A one-shot's only occurrence cannot be skipped: the resolver
             // answers that by disabling the alarm (D14).
-            canSkipNext = alarm.repeatDays.isRepeating,
-            scheduledDate = AlarmSchedule.upcomingDate(alarm, now, zone),
+            canSkipNext = alarm.isRepeating,
+            scheduledDate = scheduledDate,
             earliestScheduleDate = AlarmSchedule.earliestDate(alarm.time, now, zone),
-            pause = AlarmSchedule.currentPause(alarm, now, zone),
-            today = AlarmSchedule.today(now, zone),
+            pause = pause,
+            today = today,
             ringtone = ringtoneSetting(alarm, inputs.defaults, inputs.accessMayLapse),
             vibrate = AlarmOverrides.of(alarm.vibrate, inputs.defaults.vibrate),
             snoozeMinutes = AlarmOverrides.of(alarm.snoozeMinutes, inputs.defaults.snoozeMinutes),
             snoozeLimit = AlarmOverrides.of(alarm.snoozeLimit, inputs.defaults.snoozeLimit),
             volumeRampSeconds = AlarmOverrides.of(alarm.volumeRampSeconds, inputs.defaults.volumeRampSeconds),
             dismissChallenge = AlarmOverrides.of(alarm.dismissChallenge, inputs.defaults.dismissChallenge),
+            useGlobalRules = alarm.useGlobalRules,
+            disabledByGlobalRule = alarm.disabledByGlobalRule,
             defaults = inputs.defaults,
         )
     }
@@ -501,6 +562,7 @@ class AlarmEditorViewModel @Inject internal constructor(
         val defaults: ClockDefaults,
         val typedLabel: String?,
         val accessMayLapse: Boolean,
+        val holidays: HolidayDayResolver,
     )
 }
 

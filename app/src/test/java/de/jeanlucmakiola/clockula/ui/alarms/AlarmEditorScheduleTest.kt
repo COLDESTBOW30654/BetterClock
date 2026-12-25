@@ -49,6 +49,7 @@ class AlarmEditorScheduleTest {
         undo = AlarmUndo(FakeElapsedRealtimeClock()),
         wallClock = harness.wallClock,
         zones = harness.zones,
+        holidays = harness.holidays,
         appScope = this,
     )
 

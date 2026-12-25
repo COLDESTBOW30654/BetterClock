@@ -5,7 +5,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
-import de.jeanlucmakiola.floret.components.OptionPicker
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveOptionPicker
 
 /** [SilenceAfter.NEVER] is "Never" in words, never "0 minutes". */
 @Composable
@@ -28,7 +28,7 @@ internal fun SilenceAfterPicker(
     onDismiss: () -> Unit,
 ) {
     val finite = (SilenceAfter.CHOICES + selected).filter { it != SilenceAfter.NEVER }.distinct().sorted()
-    OptionPicker(
+    AdaptiveOptionPicker(
         title = stringResource(R.string.settings_silence_after),
         options = finite + SilenceAfter.NEVER,
         selected = selected,

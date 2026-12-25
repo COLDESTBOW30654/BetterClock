@@ -4,15 +4,11 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DoNotDisturbOn
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -31,40 +27,39 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeLimits
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.ui.alarms.AlarmTimePickerDialog
 import de.jeanlucmakiola.clockula.ui.alarms.RepeatDaySelector
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveGroupCard
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveHint
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveIcon
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveOptionPicker
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveRow
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveSectionHeader
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveSubScaffold
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveSwitchRow
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveTextButton
+import de.jeanlucmakiola.clockula.ui.common.AppIcons
 import de.jeanlucmakiola.clockula.ui.common.rememberAlarmTimeFormatter
-import de.jeanlucmakiola.clockula.ui.settings.SettingsHint
-import de.jeanlucmakiola.floret.components.CollapsingScaffold
-import de.jeanlucmakiola.floret.components.GroupedRow
-import de.jeanlucmakiola.floret.components.GroupedSectionHeader
-import de.jeanlucmakiola.floret.components.OptionPicker
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.floret.components.Position
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Which of the screen's dialogs is open. */
 private enum class BedtimePicker { BEDTIME, WAKE_TIME, REMINDER }
 
-/**
- * Bedtime (issue #1): an opt-in Do Not Disturb mode that Clockula turns on at
- * bedtime and off at the wake-up time, with an optional reminder before it
- * starts and, on Android 15 and later, screen effects. Reached from Settings
- * rather than a fifth tab, from the reminder, and from the mode's own page in
- * the system settings.
- */
 @Composable
 fun BedtimeScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: BedtimeViewModel = hiltViewModel(),
 ) {
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val formatTime = rememberAlarmTimeFormatter()
     var picker by rememberSaveable { mutableStateOf<BedtimePicker?>(null) }
 
-    // Access is granted in the system's settings, so it is re-read whenever
-    // the user comes back from there.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
@@ -75,133 +70,151 @@ fun BedtimeScreen(
 
     val loaded = state as? BedtimeUiState.Loaded
 
-    CollapsingScaffold(
+    AdaptiveSubScaffold(
         title = stringResource(R.string.bedtime_title),
         onBack = onBack,
         modifier = modifier,
     ) {
-        if (loaded == null) return@CollapsingScaffold
+        if (loaded == null) return@AdaptiveSubScaffold
         val settings = loaded.settings
 
-        SettingsHint(stringResource(R.string.bedtime_hint))
+        AdaptiveHint(stringResource(R.string.bedtime_hint))
         Spacer(Modifier.height(8.dp))
 
-        GroupedRow(
-            title = stringResource(R.string.bedtime_enabled),
-            summary = when {
-                !settings.enabled -> stringResource(R.string.bedtime_enabled_off)
-                // No window at all (BedtimeSchedule): say so rather than "On".
-                settings.bedtime == settings.wakeTime -> stringResource(R.string.bedtime_enabled_same_time)
-                else -> stringResource(
-                    R.string.bedtime_enabled_on,
-                    formatTime(settings.bedtime),
-                    formatTime(settings.wakeTime),
-                )
-            },
-            position = Position.Alone,
-            trailing = {
-                Switch(checked = settings.enabled, onCheckedChange = viewModel::onEnabledChanged)
-            },
-            onClick = { viewModel.onEnabledChanged(!settings.enabled) },
-        )
-
-        // The onboarding step: access is a special app access the user grants
-        // by hand, so the row says what it is for and opens the right page.
-        if (!loaded.hasAccess) {
-            Spacer(Modifier.height(16.dp))
-            GroupedRow(
-                title = stringResource(R.string.bedtime_access_title),
-                summary = stringResource(R.string.bedtime_access_summary),
-                position = Position.Alone,
-                leading = {
-                    Icon(
-                        Icons.Rounded.DoNotDisturbOn,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary,
+        AdaptiveGroupCard {
+            AdaptiveSwitchRow(
+                title = stringResource(R.string.bedtime_enabled),
+                summary = when {
+                    !settings.enabled -> stringResource(R.string.bedtime_enabled_off)
+                    settings.bedtime == settings.wakeTime -> stringResource(R.string.bedtime_enabled_same_time)
+                    else -> stringResource(
+                        R.string.bedtime_enabled_on,
+                        formatTime(settings.bedtime),
+                        formatTime(settings.wakeTime),
                     )
                 },
-                trailing = {
-                    TextButton(onClick = { openAccessSettings(context) }) {
-                        Text(stringResource(R.string.bedtime_access_allow))
-                    }
-                },
-                onClick = { openAccessSettings(context) },
+                checked = settings.enabled,
+                onCheckedChange = viewModel::onEnabledChanged,
+                position = Position.Alone,
             )
         }
 
-        GroupedSectionHeader(stringResource(R.string.bedtime_section_schedule))
-        GroupedRow(
-            title = stringResource(R.string.bedtime_start),
-            summary = formatTime(settings.bedtime),
-            position = Position.Top,
-            onClick = { picker = BedtimePicker.BEDTIME },
-        )
-        GroupedRow(
-            title = stringResource(R.string.bedtime_wake),
-            summary = formatTime(settings.wakeTime),
-            position = Position.Middle,
-            onClick = { picker = BedtimePicker.WAKE_TIME },
-        )
-        RepeatDaySelector(
-            repeatDays = settings.days,
-            onDayToggled = viewModel::onDayToggled,
-            position = Position.Bottom,
-        )
-        SettingsHint(stringResource(R.string.bedtime_days_hint))
+        if (!loaded.hasAccess) {
+            Spacer(Modifier.height(16.dp))
+            AdaptiveGroupCard {
+                AdaptiveRow(
+                    title = stringResource(R.string.bedtime_access_title),
+                    summary = stringResource(R.string.bedtime_access_summary),
+                    position = Position.Alone,
+                    leading = {
+                        Box(Modifier.padding(end = 12.dp)) {
+                            AdaptiveIcon(
+                                AppIcons.doNotDisturb(),
+                                contentDescription = null,
+                                tint = if (isMiuix) {
+                                    MiuixTheme.colorScheme.onTertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.tertiary
+                                },
+                            )
+                        }
+                    },
+                    trailing = {
+                        AdaptiveTextButton(
+                            text = stringResource(R.string.bedtime_access_allow),
+                            primary = true,
+                            onClick = { openAccessSettings(context) },
+                        )
+                    },
+                    onClick = { openAccessSettings(context) },
+                )
+            }
+        }
 
-        GroupedSectionHeader(stringResource(R.string.bedtime_section_reminder))
-        GroupedRow(
-            title = stringResource(R.string.bedtime_reminder),
-            summary = reminderText(settings.reminderMinutes),
-            position = Position.Alone,
-            onClick = { picker = BedtimePicker.REMINDER },
-        )
-
-        GroupedSectionHeader(stringResource(R.string.bedtime_section_effects))
-        if (loaded.supportsEffects) {
-            EffectRow(
-                title = stringResource(R.string.bedtime_effect_grayscale),
-                checked = settings.effects.grayscale,
+        AdaptiveSectionHeader(stringResource(R.string.bedtime_section_schedule))
+        AdaptiveGroupCard {
+            AdaptiveRow(
+                title = stringResource(R.string.bedtime_start),
+                summary = formatTime(settings.bedtime),
                 position = Position.Top,
-                onChange = viewModel::onGrayscaleChanged,
+                showArrow = true,
+                onClick = { picker = BedtimePicker.BEDTIME },
             )
-            EffectRow(
-                title = stringResource(R.string.bedtime_effect_dim_wallpaper),
-                checked = settings.effects.dimWallpaper,
+            AdaptiveRow(
+                title = stringResource(R.string.bedtime_wake),
+                summary = formatTime(settings.wakeTime),
                 position = Position.Middle,
-                onChange = viewModel::onDimWallpaperChanged,
+                showArrow = true,
+                onClick = { picker = BedtimePicker.WAKE_TIME },
             )
-            EffectRow(
-                title = stringResource(R.string.bedtime_effect_dark_theme),
-                checked = settings.effects.darkTheme,
-                position = Position.Middle,
-                onChange = viewModel::onDarkThemeChanged,
-            )
-            EffectRow(
-                title = stringResource(R.string.bedtime_effect_hide_aod),
-                checked = settings.effects.hideAlwaysOnDisplay,
+            RepeatDaySelector(
+                repeatDays = settings.days,
+                onDayToggled = viewModel::onDayToggled,
                 position = Position.Bottom,
-                onChange = viewModel::onHideAlwaysOnDisplayChanged,
             )
+        }
+        AdaptiveHint(stringResource(R.string.bedtime_days_hint))
+
+        AdaptiveSectionHeader(stringResource(R.string.bedtime_section_reminder))
+        AdaptiveGroupCard {
+            AdaptiveRow(
+                title = stringResource(R.string.bedtime_reminder),
+                summary = reminderText(settings.reminderMinutes),
+                position = Position.Alone,
+                showArrow = true,
+                onClick = { picker = BedtimePicker.REMINDER },
+            )
+        }
+
+        AdaptiveSectionHeader(stringResource(R.string.bedtime_section_effects))
+        if (loaded.supportsEffects) {
+            AdaptiveGroupCard {
+                AdaptiveSwitchRow(
+                    title = stringResource(R.string.bedtime_effect_grayscale),
+                    checked = settings.effects.grayscale,
+                    onCheckedChange = viewModel::onGrayscaleChanged,
+                    position = Position.Top,
+                )
+                AdaptiveSwitchRow(
+                    title = stringResource(R.string.bedtime_effect_dim_wallpaper),
+                    checked = settings.effects.dimWallpaper,
+                    onCheckedChange = viewModel::onDimWallpaperChanged,
+                    position = Position.Middle,
+                )
+                AdaptiveSwitchRow(
+                    title = stringResource(R.string.bedtime_effect_dark_theme),
+                    checked = settings.effects.darkTheme,
+                    onCheckedChange = viewModel::onDarkThemeChanged,
+                    position = Position.Middle,
+                )
+                AdaptiveSwitchRow(
+                    title = stringResource(R.string.bedtime_effect_hide_aod),
+                    checked = settings.effects.hideAlwaysOnDisplay,
+                    onCheckedChange = viewModel::onHideAlwaysOnDisplayChanged,
+                    position = Position.Bottom,
+                )
+            }
             val ruleId = loaded.ruleId
             if (ruleId != null) {
                 Spacer(Modifier.height(16.dp))
-                GroupedRow(
-                    title = stringResource(R.string.bedtime_open_mode),
-                    summary = stringResource(R.string.bedtime_open_mode_summary),
-                    position = Position.Alone,
-                    onClick = { openModeSettings(context, ruleId) },
-                )
+                AdaptiveGroupCard {
+                    AdaptiveRow(
+                        title = stringResource(R.string.bedtime_open_mode),
+                        summary = stringResource(R.string.bedtime_open_mode_summary),
+                        position = Position.Alone,
+                        showArrow = true,
+                        onClick = { openModeSettings(context, ruleId) },
+                    )
+                }
             }
         } else {
-            SettingsHint(stringResource(R.string.bedtime_effects_unavailable))
+            AdaptiveHint(stringResource(R.string.bedtime_effects_unavailable))
         }
 
-        Spacer(Modifier.height(16.dp))
-        SettingsHint(stringResource(R.string.bedtime_alarms_note))
-        Spacer(Modifier.height(8.dp))
-        SettingsHint(stringResource(R.string.bedtime_wellbeing_note))
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        AdaptiveHint(stringResource(R.string.bedtime_alarms_note))
+        Spacer(Modifier.height(4.dp))
+        AdaptiveHint(stringResource(R.string.bedtime_wellbeing_note))
     }
 
     val settings = loaded?.settings ?: return
@@ -223,9 +236,8 @@ fun BedtimeScreen(
             },
             onDismiss = { picker = null },
         )
-        BedtimePicker.REMINDER -> OptionPicker(
+        BedtimePicker.REMINDER -> AdaptiveOptionPicker(
             title = stringResource(R.string.bedtime_reminder),
-            // A restored value the picker does not offer stays choosable.
             options = (BedtimeLimits.REMINDER_CHOICES + settings.reminderMinutes).distinct().sorted(),
             selected = settings.reminderMinutes,
             label = { reminderText(it) },
@@ -239,28 +251,16 @@ fun BedtimeScreen(
 }
 
 @Composable
-private fun EffectRow(title: String, checked: Boolean, position: Position, onChange: (Boolean) -> Unit) {
-    GroupedRow(
-        title = title,
-        position = position,
-        trailing = { Switch(checked = checked, onCheckedChange = onChange) },
-        onClick = { onChange(!checked) },
-    )
-}
-
-@Composable
 private fun reminderText(minutes: Int): String = if (minutes <= 0) {
     stringResource(R.string.bedtime_reminder_off)
 } else {
     pluralStringResource(R.plurals.bedtime_reminder_before, minutes, minutes)
 }
 
-/** Guarded like the self-check's fixes: a settings page a device cannot open must not crash the row. */
 private fun openAccessSettings(context: Context) {
     runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
 }
 
-/** Android 15's page for one mode; the link is only offered there. */
 private fun openModeSettings(context: Context, ruleId: String) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
     runCatching {

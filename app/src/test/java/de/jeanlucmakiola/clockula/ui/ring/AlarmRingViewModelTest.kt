@@ -87,6 +87,7 @@ class AlarmRingViewModelTest {
         rebootRepair = rebootRepair,
         wallClock = wallClock,
         zones = zones,
+        holidays = de.jeanlucmakiola.clockula.testing.FakeHolidayRepository(),
     )
 
     private suspend fun givenRinging(

@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,9 +19,12 @@ import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.widget.WidgetColorTheme
 import de.jeanlucmakiola.clockula.domain.widget.WidgetColors
-import de.jeanlucmakiola.floret.components.FullScreenPicker
-import de.jeanlucmakiola.floret.components.GroupedRow
-import de.jeanlucmakiola.floret.components.OptionPicker
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveFullScreenPicker
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveGroupCard
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveOptionPicker
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveRow
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveSwitchRow
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveTextButton
 import de.jeanlucmakiola.floret.components.Position
 
 /** Android 12+: where wallpaper colours exist at all, and where the plain-`RemoteViews` clock faces can be re-coloured. */
@@ -43,11 +43,15 @@ internal fun WidgetSettingsScreen(
     preview: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    FullScreenPicker(
+    AdaptiveFullScreenPicker(
         title = title,
         onDismiss = onDismiss,
         actions = {
-            TextButton(onClick = onSave) { Text(stringResource(android.R.string.ok)) }
+            AdaptiveTextButton(
+                text = stringResource(android.R.string.ok),
+                onClick = onSave,
+                primary = true,
+            )
         },
     ) {
         if (preview != null) {
@@ -83,30 +87,28 @@ internal fun WidgetColorsSection(
     var showTheme by rememberSaveable { mutableStateOf(false) }
     val dynamic = WidgetDynamicColorAvailable
 
-    GroupedRow(
-        title = stringResource(R.string.settings_theme),
-        summary = widgetThemeLabel(colors.theme),
-        position = if (dynamic) Position.Top else Position.Alone,
-        onClick = { showTheme = true },
-    )
-    // Below Android 12 there are no wallpaper colours to switch off.
-    if (dynamic) {
-        GroupedRow(
-            title = stringResource(R.string.settings_dynamic_color),
-            summary = stringResource(R.string.settings_dynamic_color_hint),
-            position = Position.Bottom,
-            trailing = {
-                Switch(
-                    checked = colors.wallpaperColors,
-                    onCheckedChange = { onColorsChange(colors.copy(wallpaperColors = it)) },
-                )
-            },
-            onClick = { onColorsChange(colors.copy(wallpaperColors = !colors.wallpaperColors)) },
+    AdaptiveGroupCard {
+        AdaptiveRow(
+            title = stringResource(R.string.settings_theme),
+            summary = widgetThemeLabel(colors.theme),
+            position = if (dynamic) Position.Top else Position.Alone,
+            showArrow = true,
+            onClick = { showTheme = true },
         )
+        // Below Android 12 there are no wallpaper colours to switch off.
+        if (dynamic) {
+            AdaptiveSwitchRow(
+                title = stringResource(R.string.settings_dynamic_color),
+                summary = stringResource(R.string.settings_dynamic_color_hint),
+                checked = colors.wallpaperColors,
+                onCheckedChange = { onColorsChange(colors.copy(wallpaperColors = it)) },
+                position = Position.Bottom,
+            )
+        }
     }
 
     if (showTheme) {
-        OptionPicker(
+        AdaptiveOptionPicker(
             title = stringResource(R.string.settings_theme),
             options = WidgetColorTheme.entries.toList(),
             selected = colors.theme,

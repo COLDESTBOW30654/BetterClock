@@ -56,6 +56,7 @@ object ShellNavigation {
      * and Alarms is the default.
      */
     const val ACTION_SHOW_WORLD_CLOCK: String = "de.jeanlucmakiola.clockula.action.SHOW_WORLD_CLOCK"
+    const val ACTION_SHOW_SETTINGS: String = "de.jeanlucmakiola.clockula.action.SHOW_SETTINGS"
 
     /**
      * The one `NavHost` route the four tabs share: a pager holds them, and the
@@ -130,6 +131,7 @@ object ShellNavigation {
         TimerIntents.ACTION_SHOW_TIMERS -> ClockulaDestination.TIMERS
         StopwatchIntents.ACTION_SHOW_STOPWATCH -> ClockulaDestination.STOPWATCH
         ACTION_SHOW_WORLD_CLOCK -> ClockulaDestination.WORLD_CLOCK
+        ACTION_SHOW_SETTINGS -> ClockulaDestination.SETTINGS
         else -> null
     }
 
@@ -142,6 +144,7 @@ object ShellNavigation {
         ClockulaDestination.TIMERS -> TimerIntents.ACTION_SHOW_TIMERS
         ClockulaDestination.STOPWATCH -> StopwatchIntents.ACTION_SHOW_STOPWATCH
         ClockulaDestination.WORLD_CLOCK -> ACTION_SHOW_WORLD_CLOCK
+        ClockulaDestination.SETTINGS -> ACTION_SHOW_SETTINGS
     }
 
     /**

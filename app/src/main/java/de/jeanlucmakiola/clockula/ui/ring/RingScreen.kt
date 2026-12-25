@@ -1,28 +1,37 @@
 package de.jeanlucmakiola.clockula.ui.ring
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveIcon
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveText
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveTextButton
+import de.jeanlucmakiola.clockula.ui.common.AppIcons
 import de.jeanlucmakiola.clockula.ui.common.rememberAlarmTimeFormatter
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.miuixDisplayReadoutStyle
 import de.jeanlucmakiola.floret.identity.collapseExit
 import de.jeanlucmakiola.floret.identity.expandEnter
 import de.jeanlucmakiola.floret.ring.RingBadge
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * The ring screen itself: the time, the label, the dismiss challenge, and
@@ -46,26 +55,47 @@ internal fun RingScreen(
     onEscape: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
     val formatTime = rememberAlarmTimeFormatter()
-    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = if (isMiuix) MiuixTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
+    ) {
         Column(
             modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            RingBadge(icon = Icons.Rounded.Alarm)
-            Text(
+            if (isMiuix) {
+                Box(
+                    modifier = Modifier
+                        .size(88.dp)
+                        .clip(CircleShape)
+                        .background(MiuixTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AdaptiveIcon(
+                        imageVector = AppIcons.alarm(selected = true),
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(44.dp),
+                    )
+                }
+            } else {
+                RingBadge(icon = AppIcons.alarm(selected = true))
+            }
+            AdaptiveText(
                 text = formatTime(state.time),
-                style = MaterialTheme.typography.displayLarge,
+                style = if (isMiuix) miuixDisplayReadoutStyle() else MaterialTheme.typography.displayLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = if (isMiuix) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary,
             )
-            Text(
+            AdaptiveText(
                 // A blank label is not a bug: the fallback belongs to the
                 // screen, so the ViewModel's state stays what storage said.
                 text = state.label.ifBlank { stringResource(R.string.alarm_notification_title) },
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = if (isMiuix) MiuixTheme.textStyles.title3 else MaterialTheme.typography.titleMedium,
+                color = if (isMiuix) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             AnimatedVisibility(
@@ -100,10 +130,10 @@ internal fun RingScreen(
                     // the only question that matters.
                     RingSecondaryAction(stringResource(R.string.alarm_action_snooze), onSnooze)
                 } else {
-                    Text(
+                    AdaptiveText(
                         text = stringResource(R.string.ring_snooze_unavailable),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = if (isMiuix) MiuixTheme.textStyles.body2 else MaterialTheme.typography.bodyMedium,
+                        color = if (isMiuix) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -114,9 +144,10 @@ internal fun RingScreen(
                 enter = expandEnter(),
                 exit = collapseExit(),
             ) {
-                TextButton(onClick = onEscape) {
-                    Text(stringResource(R.string.ring_challenge_escape))
-                }
+                AdaptiveTextButton(
+                    text = stringResource(R.string.ring_challenge_escape),
+                    onClick = onEscape,
+                )
             }
         }
     }

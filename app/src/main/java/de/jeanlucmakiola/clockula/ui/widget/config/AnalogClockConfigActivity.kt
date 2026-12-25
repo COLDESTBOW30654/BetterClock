@@ -25,13 +25,14 @@ import de.jeanlucmakiola.clockula.domain.widget.ClockWidgetTapTarget
 import de.jeanlucmakiola.clockula.domain.widget.WidgetColors
 import de.jeanlucmakiola.clockula.domain.widget.parseAnalogClockStyle
 import de.jeanlucmakiola.clockula.domain.widget.parseClockWidgetTapTarget
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveGroupCard
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveRow
 import de.jeanlucmakiola.clockula.ui.widget.analogClockViews
 import de.jeanlucmakiola.clockula.widget.AnalogClockWidget
 import de.jeanlucmakiola.clockula.widget.WIDGET_ANALOG_STYLE_KEY
 import de.jeanlucmakiola.clockula.widget.WIDGET_TAP_TARGET_KEY
 import de.jeanlucmakiola.clockula.widget.setWidgetColors
 import de.jeanlucmakiola.clockula.widget.widgetColors
-import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 
 /**
@@ -101,14 +102,19 @@ private fun AnalogClockConfigScreen(
         onDismiss = onDismiss,
         preview = { AnalogStylePreview(style, colors) },
     ) {
-        GroupedRow(
-            title = stringResource(R.string.widget_config_style),
-            summary = stringResource(analogStyleLabel(style)),
-            position = Position.Alone,
-            onClick = { showStylePicker = true },
-        )
-        Spacer(Modifier.height(8.dp))
-        TapTargetRow(target = tapTarget, position = Position.Alone, onTargetChange = onTapTargetChange)
+        AdaptiveGroupCard {
+            AdaptiveRow(
+                title = stringResource(R.string.widget_config_style),
+                summary = stringResource(analogStyleLabel(style)),
+                position = Position.Alone,
+                showArrow = true,
+                onClick = { showStylePicker = true },
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        AdaptiveGroupCard {
+            TapTargetRow(target = tapTarget, position = Position.Alone, onTargetChange = onTapTargetChange)
+        }
         WidgetColorsSection(colors = colors, onColorsChange = onColorsChange, available = WidgetDynamicColorAvailable)
     }
 

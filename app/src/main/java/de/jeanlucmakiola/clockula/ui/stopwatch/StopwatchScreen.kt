@@ -21,9 +21,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.StopwatchState
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveTabScaffold
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
-import de.jeanlucmakiola.clockula.ui.shell.ShellOverflowMenu
-import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.positionOf
 import de.jeanlucmakiola.floret.identity.animateItemMotion
 import kotlin.time.Duration
@@ -39,7 +38,6 @@ import kotlin.time.Duration
  */
 @Composable
 fun StopwatchScreen(
-    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: StopwatchViewModel = hiltViewModel(),
 ) {
@@ -55,16 +53,15 @@ fun StopwatchScreen(
         if (laps.isNotEmpty()) lapListState.scrollToItem(0)
     }
 
-    CollapsingScaffold(
+    AdaptiveTabScaffold(
         title = stringResource(R.string.tab_stopwatch),
         modifier = modifier,
         scrollable = false,
-        actions = {
-            ShellOverflowMenu(onOpenSettings = onOpenSettings)
-        },
-    ) {
+    ) { topInset ->
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = topInset),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             StopwatchReadoutPanel(

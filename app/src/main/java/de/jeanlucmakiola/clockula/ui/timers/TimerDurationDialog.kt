@@ -19,10 +19,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerDurationEntry
 import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
+import de.jeanlucmakiola.clockula.ui.common.MiuixDurationWheelDialog
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * "Type a duration" as a dialog, in the way Settings › Timers says (#31):
@@ -48,6 +54,22 @@ internal fun TimerDurationDialog(
 ) {
     // Nothing until the setting is read, rather than the wrong input for a frame.
     if (input == null) return
+    if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+        MiuixDurationWheelDialog(
+            title = title,
+            initialHours = 0,
+            initialMinutes = 5,
+            initialSeconds = 0,
+            confirmLabel = confirmLabel,
+            dismissLabel = stringResource(R.string.action_cancel),
+            onConfirm = { h, m, s ->
+                val picked = h.hours + m.minutes + s.seconds
+                if (accepts(picked)) onConfirm(picked)
+            },
+            onDismiss = onDismiss,
+        )
+        return
+    }
     var digits by rememberSaveable { mutableStateOf("") }
     var hours by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var minutes by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }

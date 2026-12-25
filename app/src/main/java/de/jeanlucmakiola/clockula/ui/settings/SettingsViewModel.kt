@@ -5,12 +5,12 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.alarm.DeviceStateReader
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.timer.TimerEngine
 import de.jeanlucmakiola.clockula.data.appicon.LauncherEntry
 import de.jeanlucmakiola.clockula.data.appicon.LauncherEntryManager
 import de.jeanlucmakiola.clockula.data.appicon.LauncherIcon
-import de.jeanlucmakiola.clockula.data.appicon.LauncherName
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.ringtones.RingtoneCatalog
 import de.jeanlucmakiola.clockula.data.ringtones.RingtonePreviewer
@@ -81,17 +81,28 @@ class SettingsViewModel @Inject internal constructor(
         selfCheckProblemCount,
         // Grouped, since `combine` stops at five typed flows.
         combine(settings.worldClockSeconds, settings.compactHomeClock, settings.weekStart, ::Triple),
-        combine(settings.ringOverOtherApps, settings.timerInput, ::Pair),
-    ) { appearance, defaults, problemCount, (worldClockSeconds, compactHomeClock, weekStart), (ringOverOtherApps, timerInput) ->
+        combine(
+            settings.ringOverOtherApps,
+            settings.timerInput,
+            settings.designStyle,
+            settings.liquidGlass,
+            settings.miuixDynamicColor,
+        ) { ringOverOtherApps, timerInput, designStyle, liquidGlass, miuixDynamicColor ->
+            DisplayPrefs(ringOverOtherApps, timerInput, designStyle, liquidGlass, miuixDynamicColor)
+        },
+    ) { appearance, defaults, problemCount, (worldClockSeconds, compactHomeClock, weekStart), display ->
         SettingsUiState.Loaded(
             appearance = appearance,
             defaults = defaults,
             selfCheckProblemCount = problemCount,
             worldClockSeconds = worldClockSeconds,
             compactHomeClock = compactHomeClock,
-            ringOverOtherApps = ringOverOtherApps,
+            ringOverOtherApps = display.ringOverOtherApps,
             weekStart = weekStart,
-            timerInput = timerInput,
+            timerInput = display.timerInput,
+            designStyle = display.designStyle,
+            liquidGlass = display.liquidGlass,
+            miuixDynamicColor = display.miuixDynamicColor,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_GRACE_MS), SettingsUiState.Loading)
 
@@ -146,7 +157,13 @@ class SettingsViewModel @Inject internal constructor(
 
     fun onThemeModeSelected(mode: ThemeMode) = viewModelScope.launch { settings.setThemeMode(mode) }
 
+    fun onDesignStyleSelected(style: DesignStyle) = viewModelScope.launch { settings.setDesignStyle(style) }
+
+    fun onLiquidGlassChanged(enabled: Boolean) = viewModelScope.launch { settings.setLiquidGlass(enabled) }
+
     fun onDynamicColorChanged(enabled: Boolean) = viewModelScope.launch { settings.setDynamicColor(enabled) }
+
+    fun onMiuixDynamicColorChanged(enabled: Boolean) = viewModelScope.launch { settings.setMiuixDynamicColor(enabled) }
 
     fun onDensitySelected(density: LayoutDensity) = viewModelScope.launch { settings.setDensity(density) }
 
@@ -158,9 +175,6 @@ class SettingsViewModel @Inject internal constructor(
 
     /** The card highlights at once, then settles on what the component state reports. */
     internal fun onLauncherIconSelected(icon: LauncherIcon) = setLauncherEntry { it.copy(icon = icon) }
-
-    /** As [onLauncherIconSelected]: the icon stays as it is, only the name changes (#33). */
-    internal fun onLauncherNameSelected(name: LauncherName) = setLauncherEntry { it.copy(name = name) }
 
     /**
      * The change is applied to the entry in effect, read in the same locked
@@ -332,6 +346,14 @@ class SettingsViewModel @Inject internal constructor(
 
     fun onAutomaticLocalClockChanged(value: Boolean) =
         viewModelScope.launch { settings.setAutomaticLocalClock(value) }
+
+    private data class DisplayPrefs(
+        val ringOverOtherApps: Boolean,
+        val timerInput: TimerInput,
+        val designStyle: DesignStyle,
+        val liquidGlass: Boolean,
+        val miuixDynamicColor: Boolean,
+    )
 
     private companion object {
         const val SUBSCRIPTION_GRACE_MS = 5_000L

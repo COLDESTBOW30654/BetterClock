@@ -4,7 +4,6 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -17,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,17 +30,25 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveFab
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveIcon
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveIconButton
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveSurface
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveTabScaffold
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveText
+import de.jeanlucmakiola.clockula.ui.common.AppIcons
+import de.jeanlucmakiola.clockula.ui.common.MiuixHorizontalInset
 import de.jeanlucmakiola.clockula.ui.common.UndoChipBand
 import de.jeanlucmakiola.clockula.ui.common.rememberAlarmTimeFormatter
 import de.jeanlucmakiola.clockula.ui.ring.AlarmRingActivity
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
-import de.jeanlucmakiola.clockula.ui.shell.ShellOverflowMenu
-import de.jeanlucmakiola.floret.components.CollapsingScaffold
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.floret.components.GroupedListInset
-import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.identity.animateItemMotion
 import kotlinx.coroutines.flow.collectLatest
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * The Alarms tab: a live list of alarms, each saying when it will ring, and a
@@ -57,8 +63,8 @@ import kotlinx.coroutines.flow.collectLatest
 fun AlarmsScreen(
     onEditAlarm: (Long) -> Unit,
     onCreateAlarm: (Long) -> Unit,
-    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onOpenGlobalRules: () -> Unit = {},
     dismissCandidates: LongArray = LongArray(0),
     onDismissCandidatesConsumed: () -> Unit = {},
     viewModel: AlarmsViewModel = hiltViewModel(),
@@ -79,28 +85,36 @@ fun AlarmsScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        CollapsingScaffold(
+        AdaptiveTabScaffold(
             title = stringResource(R.string.tab_alarms),
             scrollable = false,
             actions = {
-                ShellOverflowMenu(onOpenSettings = onOpenSettings)
+                AdaptiveIconButton(
+                    onClick = onOpenGlobalRules,
+                    modifier = Modifier.padding(end = 8.dp),
+                ) {
+                    AdaptiveIcon(
+                        imageVector = AppIcons.ruleBlocks(),
+                        contentDescription = stringResource(R.string.global_rules_title),
+                    )
+                }
             },
             floatingActionButton = {
-                FloatingActionButton(
+                AdaptiveFab(
                     onClick = viewModel::onAddAlarm,
                     // The pill is bottom-centre and the FAB bottom-end, so on a
                     // narrow phone they would otherwise overlap (M5 D6).
                     modifier = Modifier.padding(bottom = pillInset),
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = addAlarm)
+                    AdaptiveIcon(AppIcons.add(), contentDescription = addAlarm)
                 }
             },
-        ) {
+        ) { topInset ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(
-                    top = AlarmsDefaults.ListBottomPadding,
+                    top = topInset + AlarmsDefaults.ListBottomPadding,
                     bottom = AlarmsDefaults.ListBottomPadding + AlarmsDefaults.FabBand + pillInset,
                 ),
             ) {
@@ -188,22 +202,29 @@ fun AlarmsScreen(
 /** A real empty state, not a flash: the list has loaded and there is nothing in it. */
 @Composable
 private fun AlarmsEmptyState(modifier: Modifier = Modifier) {
-    GroupedSurface(
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    val inset = if (isMiuix) MiuixHorizontalInset else GroupedListInset
+    AdaptiveSurface(
         position = Position.Alone,
-        modifier = modifier.padding(horizontal = GroupedListInset),
+        modifier = modifier.padding(horizontal = inset),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
+            AdaptiveText(
                 text = stringResource(R.string.alarms_empty),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = if (isMiuix) MiuixTheme.textStyles.headline1 else MaterialTheme.typography.bodyLarge,
+                color = if (isMiuix) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface,
             )
-            Text(
+            AdaptiveText(
                 text = stringResource(R.string.alarms_empty_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = if (isMiuix) MiuixTheme.textStyles.body2 else MaterialTheme.typography.bodyMedium,
+                color = if (isMiuix) {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
             )
         }
     }

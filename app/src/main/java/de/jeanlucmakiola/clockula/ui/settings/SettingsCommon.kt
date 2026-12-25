@@ -25,10 +25,16 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveHint
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveText
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.floret.components.GroupedListInset
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Pieces shared by the settings hub and its sub-screens, after Agendula's and
@@ -71,12 +77,16 @@ internal fun CategoryIcon(icon: ImageVector, accent: ChipAccent) {
 /** Muted supporting text at the head of a sub-screen. */
 @Composable
 internal fun SettingsHint(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = GroupedListInset, vertical = 4.dp),
-    )
+    if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+        AdaptiveHint(text)
+    } else {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = GroupedListInset, vertical = 4.dp),
+        )
+    }
 }
 
 /**
@@ -85,18 +95,18 @@ internal fun SettingsHint(text: String) {
  * text lines beside it; [MARK_OVERSCAN] holds the crop as it shrinks.
  */
 @Composable
-internal fun AppLogo() {
+internal fun AppLogo(size: Dp = LOGO_SIZE, cornerRadius: Dp = 16.dp) {
     Box(
         modifier = Modifier
-            .size(LOGO_SIZE)
-            .clip(RoundedCornerShape(16.dp))
+            .size(size)
+            .clip(RoundedCornerShape(cornerRadius))
             .background(colorResource(R.color.ic_launcher_background)),
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painter = painterResource(R.drawable.ic_launcher_foreground),
+            painter = painterResource(R.drawable.ic_launcher_foreground_plain),
             contentDescription = stringResource(R.string.settings_about_logo_desc),
-            modifier = Modifier.requiredSize(LOGO_SIZE * MARK_OVERSCAN),
+            modifier = Modifier.requiredSize(size * MARK_OVERSCAN),
         )
     }
 }
@@ -110,18 +120,30 @@ private val LOGO_SIZE = 56.dp
  */
 private const val MARK_OVERSCAN = 1.5f
 
+@Composable
+internal fun rememberAppVersionInfo(): Pair<String, Long> {
+    val context = LocalContext.current
+    return remember {
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            (info.versionName ?: "—") to info.longVersionCode
+        }.getOrDefault("—" to 0L)
+    }
+}
+
 /** Plain centred version mark at the foot of the settings list (no card). */
 @Composable
 internal fun AppVersionText() {
-    val context = LocalContext.current
-    val versionName = remember {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
-            .getOrNull() ?: "—"
-    }
-    Text(
+    val (versionName, _) = rememberAppVersionInfo()
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    AdaptiveText(
         text = stringResource(R.string.settings_about_version, versionName),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = if (isMiuix) MiuixTheme.textStyles.footnote1 else MaterialTheme.typography.bodySmall,
+        color = if (isMiuix) {
+            MiuixTheme.colorScheme.onSurfaceVariantSummary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()

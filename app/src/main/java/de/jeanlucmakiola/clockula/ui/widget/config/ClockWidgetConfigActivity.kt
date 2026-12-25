@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +33,11 @@ import de.jeanlucmakiola.clockula.domain.widget.DigitalClockStyle
 import de.jeanlucmakiola.clockula.domain.widget.parseClockWidgetTapTarget
 import de.jeanlucmakiola.clockula.domain.widget.WidgetColors
 import de.jeanlucmakiola.clockula.domain.widget.showsWorldClocks
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveFullScreenPicker
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveGroupCard
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveRow
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveSwitchRow
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveTextButton
 import de.jeanlucmakiola.clockula.ui.widget.ClockWidgetCity
 import de.jeanlucmakiola.clockula.ui.widget.digitalClockViews
 import de.jeanlucmakiola.clockula.ui.widget.widgetCities
@@ -47,8 +49,6 @@ import de.jeanlucmakiola.clockula.widget.WIDGET_TAP_TARGET_KEY
 import de.jeanlucmakiola.clockula.widget.parseDigitalClockSettings
 import de.jeanlucmakiola.clockula.widget.setWidgetColors
 import de.jeanlucmakiola.clockula.widget.widgetColors
-import de.jeanlucmakiola.floret.components.FullScreenPicker
-import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 import javax.inject.Inject
 
@@ -122,41 +122,50 @@ private fun ClockWidgetConfigScreen(
     var showStylePicker by remember { mutableStateOf(false) }
     val showsWorldClocks = settings.style.showsWorldClocks
 
-    FullScreenPicker(
+    AdaptiveFullScreenPicker(
         title = stringResource(R.string.widget_config_title),
         onDismiss = onDismiss,
         actions = {
-            TextButton(onClick = onSave) { Text(stringResource(android.R.string.ok)) }
+            AdaptiveTextButton(
+                text = stringResource(android.R.string.ok),
+                onClick = onSave,
+                primary = true,
+            )
         },
     ) {
         // The widget as it will look, live, above the settings that change it.
         Box(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
             DigitalStylePreview(settings, cities, colors)
         }
-        GroupedRow(
-            title = stringResource(R.string.widget_config_style),
-            summary = stringResource(digitalStyleLabel(settings.style)),
-            position = Position.Top,
-            onClick = { showStylePicker = true },
-        )
-        GroupedRow(
-            title = stringResource(R.string.widget_config_show_date),
-            position = if (showsWorldClocks) Position.Middle else Position.Bottom,
-            trailing = { Switch(checked = settings.showDate, onCheckedChange = { onSettingsChange(settings.copy(showDate = it)) }) },
-            onClick = { onSettingsChange(settings.copy(showDate = !settings.showDate)) },
-        )
-        // Only the card faces have room for world clocks.
-        if (showsWorldClocks) {
-            GroupedRow(
-                title = stringResource(R.string.widget_config_show_world_clocks),
-                summary = stringResource(R.string.widget_config_show_world_clocks_hint),
-                position = Position.Bottom,
-                trailing = { Switch(checked = settings.showWorldClocks, onCheckedChange = { onSettingsChange(settings.copy(showWorldClocks = it)) }) },
-                onClick = { onSettingsChange(settings.copy(showWorldClocks = !settings.showWorldClocks)) },
+        AdaptiveGroupCard {
+            AdaptiveRow(
+                title = stringResource(R.string.widget_config_style),
+                summary = stringResource(digitalStyleLabel(settings.style)),
+                position = Position.Top,
+                showArrow = true,
+                onClick = { showStylePicker = true },
             )
+            AdaptiveSwitchRow(
+                title = stringResource(R.string.widget_config_show_date),
+                checked = settings.showDate,
+                onCheckedChange = { onSettingsChange(settings.copy(showDate = it)) },
+                position = if (showsWorldClocks) Position.Middle else Position.Bottom,
+            )
+            // Only the card faces have room for world clocks.
+            if (showsWorldClocks) {
+                AdaptiveSwitchRow(
+                    title = stringResource(R.string.widget_config_show_world_clocks),
+                    summary = stringResource(R.string.widget_config_show_world_clocks_hint),
+                    checked = settings.showWorldClocks,
+                    onCheckedChange = { onSettingsChange(settings.copy(showWorldClocks = it)) },
+                    position = Position.Bottom,
+                )
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        TapTargetRow(target = tapTarget, position = Position.Alone, onTargetChange = onTapTargetChange)
+        Spacer(Modifier.height(12.dp))
+        AdaptiveGroupCard {
+            TapTargetRow(target = tapTarget, position = Position.Alone, onTargetChange = onTapTargetChange)
+        }
         WidgetColorsSection(colors = colors, onColorsChange = onColorsChange, available = WidgetDynamicColorAvailable)
         Spacer(Modifier.height(24.dp))
     }

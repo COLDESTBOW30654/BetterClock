@@ -6,42 +6,55 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.Backup
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Gavel
-import androidx.compose.material.icons.filled.HealthAndSafety
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PrivacyTip
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -49,7 +62,16 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.Ringtones
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveButton
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveDialog
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveOptionPicker
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveTextButton
+import de.jeanlucmakiola.clockula.ui.common.AppIcons
 import de.jeanlucmakiola.clockula.ui.common.RingtonePickerScreen
+import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.LocalSettingsHeroColors
 import de.jeanlucmakiola.clockula.ui.worldclock.ZonePickerScreen
 import de.jeanlucmakiola.floret.components.AboutCard
 import de.jeanlucmakiola.floret.components.CollapsingScaffold
@@ -57,6 +79,7 @@ import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.GroupedSectionHeader
 import de.jeanlucmakiola.floret.components.LanguagePickerRow
+import de.jeanlucmakiola.floret.components.OptionPicker
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.crash.CrashReportDialog
 import de.jeanlucmakiola.floret.crash.CrashReporter
@@ -64,6 +87,14 @@ import de.jeanlucmakiola.floret.crash.openIssueTracker
 import de.jeanlucmakiola.floret.crash.submitCrashReport
 import de.jeanlucmakiola.floret.identity.predictiveBackExit
 import de.jeanlucmakiola.floret.identity.rememberReduceMotion
+import de.jeanlucmakiola.floret.locale.AppLanguage
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** The settings sub-screens reached from the hub's category rows. */
 private enum class SettingsSection { Appearance, Alarms, Timers, Clock }
@@ -71,22 +102,24 @@ private enum class SettingsSection { Appearance, Alarms, Timers, Clock }
 private const val AUDIO_MIME = "audio/*"
 
 /**
- * Settings, structured (after Calendula and Agendula) as a category hub with
- * sliding sub-screens, each in its own file. Self-check and Backup are their
- * own navigation destinations, opened through [onOpenSelfCheck] and
- * [onOpenBackup]. Every control writes at once — there is no Save button here
- * either (M5 D22).
- *
- * This file owns the hub, the section enum, and the two ViewModel-driven
- * pickers (ringtone, home zone) that sub-screens open.
+ * 第 5 栏「设置」页面：
+ * - `Miuix` 模式采用 HyperIsland 参考布局（居中渐变光晕头图、图标/应用名/版本、
+ *   开发者卡片、分组圆角卡片、项目链接/本地更新日志/协议/隐私）。
+ * - `MD3` 模式沿用原有 `CollapsingScaffold` / `AboutCard` / `GroupedRow` 布局。
  */
 @Composable
 fun SettingsScreen(
-    onBack: () -> Unit,
     onOpenSelfCheck: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenBedtime: () -> Unit,
+    onOpenHolidays: () -> Unit = {},
+    onOpenGlobalRules: () -> Unit = {},
+    onOpenChangelog: () -> Unit,
+    onOpenLicense: () -> Unit,
+    onOpenPrivacy: () -> Unit,
     modifier: Modifier = Modifier,
+    onSectionOpenChanged: (Boolean) -> Unit = {},
+    onCheckForUpdates: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -94,10 +127,12 @@ fun SettingsScreen(
     val previewPlaying by viewModel.previewPlaying.collectAsStateWithLifecycle()
     val zonePicker by viewModel.zonePicker.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+    var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
 
-    // The hub's problem count, re-read on return from the self-check screen or
-    // from a system settings page it sent the user to.
+    LaunchedEffect(section) { onSectionOpenChanged(section != null) }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshSelfCheck()
@@ -106,47 +141,90 @@ fun SettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Registered unconditionally, for the same reason the alarm editor's is
-    // (M5 D20): the picker's open flag is ViewModel state that does not
-    // survive process death.
     val pickDocument = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> viewModel.onDocumentPicked(uri?.toString()) }
 
     val loaded = state as? SettingsUiState.Loaded
+    val handleCheckUpdates = {
+        if (onCheckForUpdates != null) onCheckForUpdates() else showUpdateDialog = true
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface),
+            .background(if (isMiuix) MiuixTheme.colorScheme.background else MaterialTheme.colorScheme.surface),
     ) {
-        SettingsHub(
-            selfCheckProblemCount = loaded?.selfCheckProblemCount,
-            onBack = onBack,
-            onOpenSection = { section = it },
-            onOpenSelfCheck = onOpenSelfCheck,
-            onOpenBackup = onOpenBackup,
-            onOpenBedtime = onOpenBedtime,
-        )
+        if (isMiuix) {
+            MiuixSettingsHub(
+                selfCheckProblemCount = loaded?.selfCheckProblemCount,
+                onOpenSection = { section = it },
+                onOpenSelfCheck = onOpenSelfCheck,
+                onOpenBackup = onOpenBackup,
+                onOpenBedtime = onOpenBedtime,
+                onCheckUpdates = handleCheckUpdates,
+                onOpenChangelog = onOpenChangelog,
+                onOpenLicense = onOpenLicense,
+                onOpenPrivacy = onOpenPrivacy,
+            )
+        } else {
+            Md3SettingsHub(
+                selfCheckProblemCount = loaded?.selfCheckProblemCount,
+                onOpenSection = { section = it },
+                onOpenSelfCheck = onOpenSelfCheck,
+                onOpenBackup = onOpenBackup,
+                onOpenBedtime = onOpenBedtime,
+                onCheckUpdates = handleCheckUpdates,
+                onOpenChangelog = onOpenChangelog,
+                onOpenLicense = onOpenLicense,
+                onOpenPrivacy = onOpenPrivacy,
+            )
+        }
 
         if (loaded != null) {
             val appearanceOpen = section == SettingsSection.Appearance
             SlideInSection(visible = appearanceOpen) {
-                AppearanceScreen(state = loaded, viewModel = viewModel, onBack = { section = null }, visible = appearanceOpen)
+                AppearanceScreen(
+                    state = loaded,
+                    viewModel = viewModel,
+                    onBack = { section = null },
+                    visible = appearanceOpen,
+                )
             }
             val alarmsOpen = section == SettingsSection.Alarms
             SlideInSection(visible = alarmsOpen) {
-                AlarmDefaultsScreen(state = loaded, viewModel = viewModel, onBack = { section = null }, visible = alarmsOpen)
+                AlarmDefaultsScreen(
+                    state = loaded,
+                    viewModel = viewModel,
+                    onOpenHolidays = onOpenHolidays,
+                    onOpenGlobalRules = onOpenGlobalRules,
+                    onBack = { section = null },
+                    visible = alarmsOpen,
+                )
             }
             val timersOpen = section == SettingsSection.Timers
             SlideInSection(visible = timersOpen) {
-                TimerDefaultsScreen(state = loaded, viewModel = viewModel, onBack = { section = null }, visible = timersOpen)
+                TimerDefaultsScreen(
+                    state = loaded,
+                    viewModel = viewModel,
+                    onBack = { section = null },
+                    visible = timersOpen,
+                )
             }
             val clockOpen = section == SettingsSection.Clock
             SlideInSection(visible = clockOpen) {
-                ClockSettingsScreen(state = loaded, viewModel = viewModel, onBack = { section = null }, visible = clockOpen)
+                ClockSettingsScreen(
+                    state = loaded,
+                    viewModel = viewModel,
+                    onBack = { section = null },
+                    visible = clockOpen,
+                )
             }
         }
+    }
+
+    if (showUpdateDialog) {
+        UpdateReservedDialog(onDismiss = { showUpdateDialog = false })
     }
 
     ringtonePicker?.let { (_, pickerState) ->
@@ -173,17 +251,49 @@ fun SettingsScreen(
     }
 }
 
-/**
- * A sub-screen layered over the hub, with Calendula's overlay motion: it slides
- * in on the motion scheme's spring and leaves from its predictive-back preview.
- * Inside it, back (button or gesture) returns to the hub rather than popping
- * the whole Settings destination; the sub-screen's scaffold takes it.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun UpdateReservedDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val (versionName, versionCode) = rememberAppVersionInfo()
+    val versionDisplay = stringResource(R.string.settings_about_version_code, versionName, versionCode)
+    val releasesUrl = stringResource(R.string.about_releases_url)
+
+    AdaptiveDialog(
+        show = true,
+        title = stringResource(R.string.settings_check_updates_reserved_title),
+        summary = stringResource(R.string.settings_check_updates_reserved_body, versionDisplay),
+        onDismissRequest = onDismiss,
+        dismissButton = {
+            AdaptiveTextButton(
+                text = stringResource(R.string.settings_check_updates_close),
+                onClick = onDismiss,
+            )
+        },
+        confirmButton = {
+            AdaptiveButton(
+                primary = true,
+                onClick = {
+                    openUrl(context, releasesUrl)
+                    onDismiss()
+                },
+            ) {
+                if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+                    MiuixText(
+                        text = stringResource(R.string.settings_check_updates_open_releases),
+                        style = MiuixTheme.textStyles.button,
+                        color = MiuixTheme.colorScheme.onPrimary,
+                    )
+                } else {
+                    Text(stringResource(R.string.settings_check_updates_open_releases))
+                }
+            }
+        },
+    )
+}
+
 @Composable
 private fun SlideInSection(visible: Boolean, content: @Composable () -> Unit) {
     val slideSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-    // Reduced motion fades it in, as predictiveBackExit already fades it out.
     val enter = if (rememberReduceMotion()) fadeIn() else slideInHorizontally(slideSpec) { it } + fadeIn()
     AnimatedVisibility(
         visible = visible,
@@ -193,72 +303,412 @@ private fun SlideInSection(visible: Boolean, content: @Composable () -> Unit) {
 }
 
 // ---------------------------------------------------------------------------
-// Hub
+// Miuix Hub (HyperIsland-inspired layout)
 // ---------------------------------------------------------------------------
 
-/**
- * Five named groups of category rows, after Calendula's hub: look & behaviour,
- * sleep, data, app, and a foot of reference links. Source, licence and privacy sit in that
- * last group rather than as buttons inside the About card — they are reference
- * material, and the card is the app's identity.
- */
 @Composable
-private fun SettingsHub(
+private fun MiuixSettingsHub(
     selfCheckProblemCount: Int?,
-    onBack: () -> Unit,
     onOpenSection: (SettingsSection) -> Unit,
     onOpenSelfCheck: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenBedtime: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onOpenChangelog: () -> Unit,
+    onOpenLicense: () -> Unit,
+    onOpenPrivacy: () -> Unit,
 ) {
-    CollapsingScaffold(title = stringResource(R.string.settings_title), onBack = onBack) {
-        // Card and support row are one grouped block, so the call to action
-        // continues the container instead of sitting inside it as a button.
+    val context = LocalContext.current
+    val hero = LocalSettingsHeroColors.current
+    val (versionName, versionCode) = rememberAppVersionInfo()
+    val authorUrl = stringResource(R.string.about_author_url)
+    val sourceUrl = stringResource(R.string.about_source_url)
+    val bottomInset = LocalLivePillInset.current
+    var pendingCrash by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MiuixTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        // 居中渐变光晕头图（自适应浅/深/纯黑及 Monet 主色，延伸至状态栏下方）。
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        0f to hero.topGlow,
+                        0.55f to hero.midGlow,
+                        1f to hero.bottomFade,
+                    ),
+                )
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = 48.dp, bottom = 36.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                AppLogo(size = 84.dp, cornerRadius = 22.dp)
+                Spacer(Modifier.height(16.dp))
+                MiuixText(
+                    text = stringResource(R.string.app_name),
+                    color = MiuixTheme.colorScheme.onBackground,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(6.dp))
+                MiuixText(
+                    text = stringResource(R.string.settings_about_version_code, versionName, versionCode),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(horizontal = 16.dp),
+        ) {
+            val sectionTitleMargin = PaddingValues(start = 12.dp, top = 4.dp, bottom = 6.dp)
+            // 开发者卡片
+            SmallTitle(
+                text = stringResource(R.string.settings_group_developer),
+                insideMargin = sectionTitleMargin,
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = CardDefaults.CornerRadius,
+                insideMargin = PaddingValues(0.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { openUrl(context, authorUrl) }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(MiuixTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MiuixText(
+                            text = "白",
+                            color = MiuixTheme.colorScheme.onPrimaryContainer,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        MiuixText(
+                            text = stringResource(R.string.settings_developer_name),
+                            color = MiuixTheme.colorScheme.onSurface,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        MiuixText(
+                            text = stringResource(R.string.about_author_handle),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            fontSize = 13.sp,
+                        )
+                    }
+                    MiuixIcon(
+                        imageVector = AppIcons.chevronRight(),
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            SmallTitle(
+                text = stringResource(R.string.settings_group_look),
+                insideMargin = sectionTitleMargin,
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = CardDefaults.CornerRadius,
+                insideMargin = PaddingValues(0.dp),
+            ) {
+                ArrowPreference(
+                    title = stringResource(R.string.settings_section_appearance),
+                    summary = stringResource(R.string.settings_appearance_subtitle),
+                    startAction = { MiuixRowIcon(AppIcons.palette()) },
+                    onClick = { onOpenSection(SettingsSection.Appearance) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.settings_section_alarms),
+                    summary = stringResource(R.string.settings_alarms_subtitle),
+                    startAction = { MiuixRowIcon(AppIcons.alarmSettings()) },
+                    onClick = { onOpenSection(SettingsSection.Alarms) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.settings_section_timers),
+                    summary = stringResource(R.string.settings_timers_subtitle),
+                    startAction = { MiuixRowIcon(AppIcons.timerSettings()) },
+                    onClick = { onOpenSection(SettingsSection.Timers) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.settings_section_clock),
+                    summary = stringResource(R.string.settings_clock_subtitle),
+                    startAction = { MiuixRowIcon(AppIcons.worldClockSettings()) },
+                    onClick = { onOpenSection(SettingsSection.Clock) },
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+            SmallTitle(
+                text = stringResource(R.string.settings_group_app),
+                insideMargin = sectionTitleMargin,
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = CardDefaults.CornerRadius,
+                insideMargin = PaddingValues(0.dp),
+            ) {
+                ArrowPreference(
+                    title = stringResource(R.string.bedtime_title),
+                    summary = stringResource(R.string.settings_bedtime_summary),
+                    startAction = { MiuixRowIcon(AppIcons.bedtime()) },
+                    onClick = onOpenBedtime,
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.settings_backup),
+                    summary = stringResource(R.string.settings_backup_summary),
+                    startAction = { MiuixRowIcon(AppIcons.backup()) },
+                    onClick = onOpenBackup,
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.settings_self_check),
+                    summary = selfCheckSummary(selfCheckProblemCount),
+                    startAction = { MiuixRowIcon(AppIcons.healthSafety()) },
+                    onClick = onOpenSelfCheck,
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.settings_check_updates),
+                    startAction = { MiuixRowIcon(AppIcons.systemUpdate()) },
+                    onClick = onCheckUpdates,
+                )
+                MiuixLanguagePreference(
+                    title = stringResource(R.string.settings_language),
+                    autoLabel = stringResource(R.string.settings_language_auto),
+                    localesConfig = R.xml.locales_config,
+                    startAction = { MiuixRowIcon(AppIcons.language()) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.settings_report_problem),
+                    summary = stringResource(R.string.settings_report_problem_hint),
+                    startAction = { MiuixRowIcon(AppIcons.bugReport()) },
+                    onClick = {
+                        val pending = CrashReporter.pendingReport(context)
+                        if (pending != null) pendingCrash = pending else openIssueTracker(context)
+                    },
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+            SmallTitle(
+                text = stringResource(R.string.settings_group_project),
+                insideMargin = sectionTitleMargin,
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = CardDefaults.CornerRadius,
+                insideMargin = PaddingValues(0.dp),
+            ) {
+                MiuixExternalLinkRow(
+                    title = stringResource(R.string.settings_about_github),
+                    summary = stringResource(R.string.about_source_repo),
+                    icon = ImageVector.vectorResource(R.drawable.ic_github),
+                    onClick = { openUrl(context, sourceUrl) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.settings_changelog),
+                    startAction = { MiuixRowIcon(AppIcons.history()) },
+                    onClick = onOpenChangelog,
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.settings_license),
+                    startAction = { MiuixRowIcon(AppIcons.gavel()) },
+                    onClick = onOpenLicense,
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.settings_privacy),
+                    startAction = { MiuixRowIcon(AppIcons.privacyTip()) },
+                    onClick = onOpenPrivacy,
+                )
+            }
+
+            Spacer(Modifier.height(bottomInset + 28.dp))
+        }
+    }
+
+    pendingCrash?.let { pending ->
+        CrashReportDialog(
+            report = pending,
+            onSend = {
+                submitCrashReport(context, pending)
+                CrashReporter.clearReport(context)
+                pendingCrash = null
+            },
+            onDismiss = { pendingCrash = null },
+        )
+    }
+}
+
+@Composable
+private fun MiuixRowIcon(icon: ImageVector) {
+    MiuixIcon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = MiuixTheme.colorScheme.onSurface,
+        modifier = Modifier
+            .padding(end = 12.dp)
+            .size(22.dp),
+    )
+}
+
+@Composable
+private fun MiuixLanguagePreference(
+    title: String,
+    autoLabel: String,
+    localesConfig: Int,
+    startAction: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val supported = remember { AppLanguage.supportedTags(context, localesConfig) }
+    var current by remember { mutableStateOf(AppLanguage.currentTag(context, supported)) }
+    var showDialog by remember { mutableStateOf(false) }
+    val options = remember(supported) { listOf<String?>(null) + supported }
+    val label: (String?) -> String = { tag -> tag?.let { AppLanguage.displayName(it) } ?: autoLabel }
+
+    ArrowPreference(
+        title = title,
+        summary = label(current),
+        startAction = startAction,
+        onClick = { showDialog = true },
+    )
+
+    if (showDialog) {
+        AdaptiveOptionPicker(
+            title = title,
+            options = options,
+            selected = current,
+            label = { label(it) },
+            onSelect = {
+                current = it
+                AppLanguage.apply(context, it)
+            },
+            onDismiss = { showDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun MiuixExternalLinkRow(
+    title: String,
+    summary: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MiuixRowIcon(icon)
+        Column(modifier = Modifier.weight(1f)) {
+            MiuixText(
+                text = title,
+                color = MiuixTheme.colorScheme.onSurface,
+                style = MiuixTheme.textStyles.headline1,
+            )
+            MiuixText(
+                text = summary,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = MiuixTheme.textStyles.body2,
+            )
+        }
+        MiuixIcon(
+            imageVector = AppIcons.link(),
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// MD3 Hub (preserved for MD3 design style)
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun Md3SettingsHub(
+    selfCheckProblemCount: Int?,
+    onOpenSection: (SettingsSection) -> Unit,
+    onOpenSelfCheck: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenBedtime: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onOpenChangelog: () -> Unit,
+    onOpenLicense: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+) {
+    val context = LocalContext.current
+    val pillInset = LocalLivePillInset.current
+    val sourceUrl = stringResource(R.string.about_source_url)
+
+    CollapsingScaffold(title = stringResource(R.string.settings_title)) {
         Box(Modifier.padding(horizontal = GroupedListInset)) { AboutCard() }
-        SupportRow()
         Spacer(Modifier.height(16.dp))
 
-        // Each group cycles its chip accents so no two rows in it look alike
-        // (see [ChipAccent]).
         GroupedSectionHeader(stringResource(R.string.settings_group_look))
         GroupedRow(
             title = stringResource(R.string.settings_section_appearance),
             summary = stringResource(R.string.settings_appearance_subtitle),
             position = Position.Top,
-            leading = { CategoryIcon(Icons.Default.Palette, ChipAccent.Secondary) },
+            leading = { CategoryIcon(AppIcons.palette(), ChipAccent.Secondary) },
             onClick = { onOpenSection(SettingsSection.Appearance) },
         )
         GroupedRow(
             title = stringResource(R.string.settings_section_alarms),
             summary = stringResource(R.string.settings_alarms_subtitle),
             position = Position.Middle,
-            leading = { CategoryIcon(Icons.Default.Alarm, ChipAccent.Primary) },
+            leading = { CategoryIcon(AppIcons.alarmSettings(), ChipAccent.Primary) },
             onClick = { onOpenSection(SettingsSection.Alarms) },
         )
         GroupedRow(
             title = stringResource(R.string.settings_section_timers),
             summary = stringResource(R.string.settings_timers_subtitle),
             position = Position.Middle,
-            leading = { CategoryIcon(Icons.Default.Timer, ChipAccent.Tertiary) },
+            leading = { CategoryIcon(AppIcons.timerSettings(), ChipAccent.Tertiary) },
             onClick = { onOpenSection(SettingsSection.Timers) },
         )
         GroupedRow(
             title = stringResource(R.string.settings_section_clock),
             summary = stringResource(R.string.settings_clock_subtitle),
             position = Position.Bottom,
-            leading = { CategoryIcon(Icons.Default.Public, ChipAccent.Neutral) },
+            leading = { CategoryIcon(AppIcons.worldClockSettings(), ChipAccent.Neutral) },
             onClick = { onOpenSection(SettingsSection.Clock) },
         )
 
-        // Opt-in and its own destination (issue #1): a Do Not Disturb mode,
-        // not a default every alarm inherits, so not one of the rows above.
         Spacer(Modifier.height(8.dp))
         GroupedSectionHeader(stringResource(R.string.settings_group_sleep))
         GroupedRow(
             title = stringResource(R.string.bedtime_title),
             summary = stringResource(R.string.settings_bedtime_summary),
             position = Position.Alone,
-            leading = { CategoryIcon(Icons.Default.Bedtime, ChipAccent.Tertiary) },
+            leading = { CategoryIcon(AppIcons.bedtime(), ChipAccent.Tertiary) },
             onClick = onOpenBedtime,
         )
 
@@ -268,7 +718,7 @@ private fun SettingsHub(
             title = stringResource(R.string.settings_backup),
             summary = stringResource(R.string.settings_backup_summary),
             position = Position.Alone,
-            leading = { CategoryIcon(Icons.Default.Backup, ChipAccent.Secondary) },
+            leading = { CategoryIcon(AppIcons.backup(), ChipAccent.Secondary) },
             onClick = onOpenBackup,
         )
 
@@ -278,99 +728,68 @@ private fun SettingsHub(
             title = stringResource(R.string.settings_self_check),
             summary = selfCheckSummary(selfCheckProblemCount),
             position = Position.Top,
-            leading = { CategoryIcon(Icons.Default.HealthAndSafety, ChipAccent.Tertiary) },
+            leading = { CategoryIcon(AppIcons.healthSafety(), ChipAccent.Tertiary) },
             onClick = onOpenSelfCheck,
+        )
+        GroupedRow(
+            title = stringResource(R.string.settings_check_updates),
+            position = Position.Middle,
+            leading = { CategoryIcon(AppIcons.systemUpdate(), ChipAccent.Primary) },
+            onClick = onCheckUpdates,
         )
         LanguagePickerRow(
             position = Position.Middle,
             title = stringResource(R.string.settings_language),
             autoLabel = stringResource(R.string.settings_language_auto),
             localesConfig = R.xml.locales_config,
-            leading = { CategoryIcon(Icons.Default.Language, ChipAccent.Secondary) },
+            leading = { CategoryIcon(AppIcons.language(), ChipAccent.Secondary) },
         )
         ReportProblemRow(position = Position.Bottom)
 
-        // Source and licence sit at the bottom as reference material rather
-        // than inside the About card.
         Spacer(Modifier.height(8.dp))
-        GroupedSectionHeader(stringResource(R.string.settings_group_about))
-        AboutLinkRow(
-            label = stringResource(R.string.settings_about_source),
-            url = stringResource(R.string.about_source_url),
-            icon = ImageVector.vectorResource(R.drawable.ic_codeberg),
+        GroupedSectionHeader(stringResource(R.string.settings_group_project))
+        GroupedRow(
+            title = stringResource(R.string.settings_about_github),
+            summary = stringResource(R.string.about_source_repo),
             position = Position.Top,
+            leading = { CategoryIcon(ImageVector.vectorResource(R.drawable.ic_github), ChipAccent.Neutral) },
+            onClick = { openUrl(context, sourceUrl) },
         )
-        AboutLinkRow(
-            label = stringResource(R.string.settings_translate),
-            url = stringResource(R.string.about_translate_url),
-            icon = Icons.Default.Translate,
+        GroupedRow(
+            title = stringResource(R.string.settings_changelog),
             position = Position.Middle,
+            leading = { CategoryIcon(AppIcons.history(), ChipAccent.Neutral) },
+            onClick = onOpenChangelog,
         )
-        AboutLinkRow(
-            label = stringResource(R.string.settings_license),
-            url = stringResource(R.string.about_license_url),
-            icon = Icons.Default.Gavel,
+        GroupedRow(
+            title = stringResource(R.string.settings_license),
             position = Position.Middle,
+            leading = { CategoryIcon(AppIcons.gavel(), ChipAccent.Neutral) },
+            onClick = onOpenLicense,
         )
-        AboutLinkRow(
-            label = stringResource(R.string.settings_privacy),
-            url = stringResource(R.string.about_privacy_url),
-            icon = Icons.Default.PrivacyTip,
+        GroupedRow(
+            title = stringResource(R.string.settings_privacy),
             position = Position.Bottom,
+            leading = { CategoryIcon(AppIcons.privacyTip(), ChipAccent.Neutral) },
+            onClick = onOpenPrivacy,
         )
 
         AppVersionText()
+        Spacer(Modifier.height(pillInset + 16.dp))
     }
 }
 
 @Composable
 private fun AboutCard() {
-    // Layout lives in floret-kit (components.AboutCard); Clockula supplies its
-    // own logo and author. Support is the [SupportRow] joined below.
     AboutCard(
         logo = { AppLogo() },
-        appName = stringResource(R.string.app_brand_name),
+        appName = stringResource(R.string.app_name),
         author = stringResource(R.string.settings_about_author),
         primaryLinks = emptyList(),
-        position = Position.Top,
+        position = Position.Alone,
     )
 }
 
-/** "Support development", as the closing row of the About card's group. */
-@Composable
-private fun SupportRow() {
-    val context = LocalContext.current
-    val url = stringResource(R.string.about_support_url)
-    GroupedRow(
-        title = stringResource(R.string.settings_about_support),
-        position = Position.Bottom,
-        leading = { CategoryIcon(Icons.Default.Favorite, ChipAccent.Primary) },
-        onClick = { openUrl(context, url) },
-    )
-}
-
-/**
- * One reference link at the foot of the hub (source, licence, privacy). The
- * privacy policy has to stay reachable from inside the app, not only from the
- * store listing.
- */
-@Composable
-private fun AboutLinkRow(label: String, url: String, icon: ImageVector, position: Position) {
-    val context = LocalContext.current
-    GroupedRow(
-        title = label,
-        position = position,
-        leading = { CategoryIcon(icon, ChipAccent.Neutral) },
-        onClick = { openUrl(context, url) },
-    )
-}
-
-/**
- * Opens the project's issue tracker to report a problem. If a crash report was
- * captured (and not yet sent), it surfaces that report first via the same
- * dialog the next-launch prompt uses; otherwise it opens the issue template
- * chooser. No data leaves the device until the user submits the issue.
- */
 @Composable
 private fun ReportProblemRow(position: Position) {
     val context = LocalContext.current
@@ -380,7 +799,7 @@ private fun ReportProblemRow(position: Position) {
         title = stringResource(R.string.settings_report_problem),
         summary = stringResource(R.string.settings_report_problem_hint),
         position = position,
-        leading = { CategoryIcon(Icons.Default.BugReport, ChipAccent.Neutral) },
+        leading = { CategoryIcon(AppIcons.bugReport(), ChipAccent.Neutral) },
         onClick = {
             val pending = CrashReporter.pendingReport(context)
             if (pending != null) report = pending else openIssueTracker(context)
@@ -400,7 +819,6 @@ private fun ReportProblemRow(position: Position) {
     }
 }
 
-/** Null while the one-off read is in flight; otherwise the plain-language count. */
 @Composable
 private fun selfCheckSummary(problemCount: Int?): String = when {
     problemCount == null -> stringResource(R.string.settings_self_check_summary)

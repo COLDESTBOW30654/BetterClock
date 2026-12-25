@@ -3,6 +3,7 @@ package de.jeanlucmakiola.clockula.ui.alarms
 import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.repeat.RepeatRule
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmSchedule
 import de.jeanlucmakiola.clockula.domain.alarm.FireSource
 import de.jeanlucmakiola.clockula.domain.alarm.UpcomingAlarm
@@ -21,6 +22,7 @@ data class AlarmRowState(
     val enabled: Boolean,
     /** Carried raw: the summary needs the locale, which belongs to the composable. */
     val repeatDays: RepeatDays,
+    val repeatRule: RepeatRule = RepeatRule.fromLegacy(repeatDays),
     val nextFire: NextFireLabel,
     val snoozed: Boolean,
     val ringing: Boolean,
@@ -38,6 +40,14 @@ data class AlarmRowState(
      * inside the same window as the upcoming notification; null outside it (#16).
      */
     val dismissibleFireAt: Instant? = null,
+    /** 全局规则对该次触发的分钟偏移（-180..+180，0 表示未平移）。 */
+    val globalShiftMinutes: Int = 0,
+    /** 全局规则是否将该次设为静默处理。 */
+    val globalMuted: Boolean = false,
+    /** 命中并生效的全局规则名称列表。 */
+    val matchedGlobalRules: List<String> = emptyList(),
+    /** 非空表示该闹钟曾被指定名称的全局规则停用。 */
+    val disabledByGlobalRule: String? = null,
 )
 
 sealed interface AlarmsUiState {
@@ -68,18 +78,23 @@ internal object AlarmListRows {
                     label = alarm.label,
                     enabled = alarm.enabled,
                     repeatDays = alarm.repeatDays,
+                    repeatRule = alarm.repeatRule,
                     nextFire = NextFireFormat.labelFor(entry.nextFire, now),
                     snoozed = entry.source == FireSource.SNOOZE,
                     ringing = ringing,
                     // A one-shot alarm answers a skip by disabling itself, so
                     // only a repeating alarm can be "skipping next" (M5 D14).
-                    skippingNext = alarm.skipNextOccurrence && alarm.repeatDays.isRepeating,
+                    skippingNext = alarm.skipNextOccurrence && alarm.isRepeating,
                     scheduledDate = AlarmSchedule.upcomingDate(alarm, now, zone),
                     pause = pause,
                     pauseBegun = pause != null && !pause.start.isAfter(AlarmSchedule.today(now, zone)),
                     isNext = !ringing && next?.alarm?.id == alarm.id,
                     dismissibleFireAt = entry.nextFire
                         ?.takeIf { UpcomingNotices.isInWindow(it, entry.source, now) },
+                    globalShiftMinutes = entry.shiftMinutes,
+                    globalMuted = entry.mutedByGlobalRule,
+                    matchedGlobalRules = entry.matchedGlobalRules,
+                    disabledByGlobalRule = alarm.disabledByGlobalRule,
                 )
             }
     }

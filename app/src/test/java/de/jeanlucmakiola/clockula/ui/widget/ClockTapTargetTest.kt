@@ -15,10 +15,15 @@ import org.junit.jupiter.api.Test
 class ClockTapTargetTest {
 
     @Test
-    fun `every tap target is the tab of the same name, in the same order`() {
+    fun `every tap target is one of the four clock tabs of the same name, in order`() {
         val destinations = ClockWidgetTapTarget.entries.map { it.destination }
 
-        assertThat(destinations).isEqualTo(ClockulaDestination.entries.toList())
+        assertThat(destinations).containsExactly(
+            ClockulaDestination.ALARMS,
+            ClockulaDestination.TIMERS,
+            ClockulaDestination.STOPWATCH,
+            ClockulaDestination.WORLD_CLOCK,
+        ).inOrder()
         ClockWidgetTapTarget.entries.forEach { assertThat(it.destination.name).isEqualTo(it.name) }
     }
 

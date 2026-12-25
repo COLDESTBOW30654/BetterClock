@@ -21,6 +21,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.bedtime.BedtimeIntents
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.domain.WeekStartPref
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.interop.InteropIntents
 import de.jeanlucmakiola.clockula.ui.common.LocalWeekStart
 import de.jeanlucmakiola.clockula.ui.crash.CrashReportActivity
@@ -28,7 +29,7 @@ import de.jeanlucmakiola.clockula.ui.shell.ClockulaShell
 import de.jeanlucmakiola.clockula.ui.shell.ShellNavigation
 import de.jeanlucmakiola.clockula.ui.shell.ShellRequest
 import de.jeanlucmakiola.clockula.ui.shell.RequestNotificationPermissionOnce
-import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
+import de.jeanlucmakiola.clockula.ui.theme.AppTheme
 import de.jeanlucmakiola.floret.crash.CrashReportDialog
 import de.jeanlucmakiola.floret.crash.CrashReporter
 import de.jeanlucmakiola.floret.crash.submitCrashReport
@@ -109,14 +110,45 @@ class MainActivity : ComponentActivity() {
                 .collectAsStateWithLifecycle(initialValue = WeekStartPref.parse(lastWeekStart))
             LaunchedEffect(weekStart) { lastWeekStart = weekStart.storageValue }
 
+            // 缓存最近一次界面风格与液态玻璃开关，避免旋转或重建时首帧闪烁。
+            var lastDesignStyleName by rememberSaveable { mutableStateOf(DesignStyle.MIUIX.name) }
+            val designStyle by settingsPrefs.designStyle
+                .collectAsStateWithLifecycle(
+                    initialValue = runCatching { DesignStyle.valueOf(lastDesignStyleName) }
+                        .getOrDefault(DesignStyle.MIUIX),
+                )
+            LaunchedEffect(designStyle) { lastDesignStyleName = designStyle.name }
+
+            var lastLiquidGlass by rememberSaveable { mutableStateOf(false) }
+            val liquidGlass by settingsPrefs.liquidGlass
+                .collectAsStateWithLifecycle(initialValue = lastLiquidGlass)
+            LaunchedEffect(liquidGlass) { lastLiquidGlass = liquidGlass }
+
+            var lastMiuixDynamicColor by rememberSaveable { mutableStateOf(false) }
+            val miuixDynamicColor by settingsPrefs.miuixDynamicColor
+                .collectAsStateWithLifecycle(initialValue = lastMiuixDynamicColor)
+            LaunchedEffect(miuixDynamicColor) { lastMiuixDynamicColor = miuixDynamicColor }
+
             // The system bars follow the *resolved* theme, not the device night
             // flag: with the device dark and ThemeMode.LIGHT stored, deriving the
             // icon colours from the system would paint white icons onto a light
             // background. Re-applied whenever the stored preference changes.
             val pureBlack = darkTheme && appearance.themeMode.isPureBlack
-            LaunchedEffect(darkTheme, pureBlack) { applyEdgeToEdge(darkTheme, pureBlack) }
+            LaunchedEffect(darkTheme, pureBlack, designStyle) { applyEdgeToEdge(darkTheme, pureBlack) }
 
-            ClockulaTheme(appearance = appearance, darkTheme = darkTheme, pureBlack = pureBlack) {
+            val effectiveDynamicColor = if (designStyle == DesignStyle.MIUIX) {
+                miuixDynamicColor
+            } else {
+                appearance.dynamicColor
+            }
+            AppTheme(
+                appearance = appearance,
+                darkTheme = darkTheme,
+                designStyle = designStyle,
+                liquidGlass = liquidGlass,
+                dynamicColor = effectiveDynamicColor,
+                pureBlack = pureBlack,
+            ) {
                 CompositionLocalProvider(LocalWeekStart provides weekStart) {
                     ClockulaShell(
                         modifier = Modifier.fillMaxSize(),

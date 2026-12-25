@@ -23,8 +23,11 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.worldclock.AnalogFace
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.floret.identity.rememberReduceMotion
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.LocalTime
 
 /**
@@ -57,6 +60,24 @@ internal fun WorldClockFace(
     showSecondHand: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+        val dialBg = MiuixTheme.colorScheme.surfaceContainer
+        val ringColor = MiuixTheme.colorScheme.outline.copy(alpha = 0.24f)
+        val markColor = MiuixTheme.colorScheme.onSurface
+        val accentColor = MiuixTheme.colorScheme.primary
+        Canvas(
+            modifier = modifier
+                .size(WorldClockDefaults.HeroFaceSize)
+                .clearAndSetSemantics {},
+        ) {
+            val radius = size.minDimension / 2f
+            drawCircle(color = dialBg, radius = radius, center = center)
+            drawCircle(color = ringColor, radius = radius - 1.dp.toPx(), center = center, style = Stroke(width = 1.5.dp.toPx()))
+            drawTicks(markColor)
+            drawHands(time, showSecondHand, markColor, accentColor)
+        }
+        return
+    }
     val dialColor = MaterialTheme.colorScheme.secondaryContainer
     val markColor = MaterialTheme.colorScheme.onSecondaryContainer
     val accentColor = MaterialTheme.colorScheme.primary

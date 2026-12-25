@@ -1,11 +1,18 @@
 package de.jeanlucmakiola.clockula.ui.alarms
 
 import android.content.res.Resources
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,23 +23,30 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.kyant.shapes.Capsule
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.alarm.AlarmEngine
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmSetCountdown
 import de.jeanlucmakiola.clockula.domain.format.NextFireLabel
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.time.ElapsedRealtimeClock
 import de.jeanlucmakiola.clockula.domain.time.WallClock
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.floret.components.SnackChip
 import de.jeanlucmakiola.floret.components.SnackChipHeight
 import de.jeanlucmakiola.floret.components.SnackChipMargin
 import de.jeanlucmakiola.floret.di.ApplicationScope
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -245,6 +259,7 @@ internal fun AlarmSetChipBand(
             }
         }
     }
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -253,16 +268,44 @@ internal fun AlarmSetChipBand(
         contentAlignment = Alignment.CenterStart,
     ) {
         message?.let { text ->
-            // The band's full height, as a chip with an Undo stands in the
-            // other apps; on the secondary container, so it reads apart from
-            // the alarm cards behind it.
-            SnackChip(
-                visible = visible,
-                message = text,
-                modifier = Modifier.fillMaxHeight(),
-                maxWidth = maxWidth - endClearance,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-            )
+            if (isMiuix) {
+                val shape = Capsule()
+                AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .widthIn(max = (maxWidth - endClearance).coerceAtLeast(0.dp))
+                            .clip(shape)
+                            .background(MiuixTheme.colorScheme.surfaceContainerHighest, shape)
+                            .border(
+                                width = 0.75.dp,
+                                color = MiuixTheme.colorScheme.outline.copy(alpha = 0.14f),
+                                shape = shape,
+                            )
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        MiuixText(
+                            text = text,
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            } else {
+                // The band's full height, as a chip with an Undo stands in the
+                // other apps; on the secondary container, so it reads apart from
+                // the alarm cards behind it.
+                SnackChip(
+                    visible = visible,
+                    message = text,
+                    modifier = Modifier.fillMaxHeight(),
+                    maxWidth = maxWidth - endClearance,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                )
+            }
         }
     }
 }

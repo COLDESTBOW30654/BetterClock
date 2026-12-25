@@ -1,19 +1,22 @@
 package de.jeanlucmakiola.clockula.ui.stopwatch
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -33,12 +38,24 @@ import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.StopwatchState
 import de.jeanlucmakiola.clockula.domain.format.StopwatchFormat
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.MiuixHorizontalInset
 import de.jeanlucmakiola.clockula.ui.common.pressMotion
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaReadoutDefaults
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.miuixDisplayReadoutStyle
+import de.jeanlucmakiola.clockula.ui.theme.miuixStopwatchReadoutStyle
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.identity.animateContentSizeMotion
+import de.jeanlucmakiola.floret.identity.rememberReduceMotion
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration
 
 /**
@@ -52,7 +69,6 @@ import kotlin.time.Duration
  * colour, space and motion, never from enlarging text" applied to the one
  * surface §8 says the design lives on.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun StopwatchReadoutPanel(
     mode: StopwatchState,
@@ -65,10 +81,73 @@ internal fun StopwatchReadoutPanel(
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
     val readout = StopwatchFormat.readout(elapsed)
-    // The whole figure in one phrase: two Texts would otherwise be announced as
-    // two unrelated numbers.
     val description = stringResource(R.string.stopwatch_readout, readout.text)
+
+    if (isMiuix) {
+        MiuixCard(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = MiuixHorizontalInset),
+            cornerRadius = MiuixCardDefaults.CornerRadius,
+            colors = MiuixCardDefaults.defaultColors(
+                color = if (mode == StopwatchState.RUNNING) {
+                    MiuixTheme.colorScheme.surfaceContainer
+                } else {
+                    MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f)
+                },
+            ),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val dialSize = minOf(maxWidth, if (hasLaps) 232.dp else 272.dp)
+                    val compactReadout = dialSize < 260.dp || readout.major.length > 5
+                    Box(Modifier.size(dialSize), contentAlignment = Alignment.Center) {
+                        MiuixMinuteRing(elapsed = elapsed, mode = mode)
+                        Row(
+                            modifier = Modifier
+                                .animateContentSizeMotion()
+                                .semantics(mergeDescendants = true) { contentDescription = description },
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            MiuixText(
+                                text = readout.major,
+                                style = if (compactReadout) {
+                                    miuixDisplayReadoutStyle()
+                                } else {
+                                    miuixStopwatchReadoutStyle()
+                                },
+                                color = MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                            MiuixText(
+                                text = readout.hundredths,
+                                style = MiuixTheme.textStyles.headline2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(bottom = 6.dp),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+                MiuixStopwatchControls(
+                    mode = mode,
+                    canLap = canLap,
+                    onStart = onStart,
+                    onPause = onPause,
+                    onLap = onLap,
+                    onReset = onReset,
+                )
+            }
+        }
+        return
+    }
 
     GroupedSurface(
         position = Position.Alone,
@@ -135,6 +214,97 @@ internal fun StopwatchReadoutPanel(
     }
 }
 
+@Composable
+private fun MiuixMinuteRing(elapsed: Duration, mode: StopwatchState) {
+    val track = MiuixTheme.colorScheme.dividerLine
+    val accent = if (mode == StopwatchState.PAUSED) {
+        MiuixTheme.colorScheme.onSurfaceVariantSummary
+    } else {
+        MiuixTheme.colorScheme.primary
+    }
+    val progress = if (mode == StopwatchState.IDLE) {
+        0f
+    } else {
+        (elapsed.inWholeMilliseconds % 60_000L).toFloat() / 60_000f
+    }
+    Canvas(modifier = Modifier.fillMaxSize().clearAndSetSemantics { }) {
+        val stroke = 4.dp.toPx()
+        drawCircle(color = track, style = Stroke(width = stroke))
+        if (progress > 0f) {
+            drawArc(
+                color = accent,
+                startAngle = -90f,
+                sweepAngle = progress * 360f,
+                useCenter = false,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiuixStopwatchControls(
+    mode: StopwatchState,
+    canLap: Boolean,
+    onStart: () -> Unit,
+    onPause: () -> Unit,
+    onLap: () -> Unit,
+    onReset: () -> Unit,
+) {
+    val lapLimit = stringResource(R.string.stopwatch_lap_limit)
+    val primary = when (mode) {
+        StopwatchState.RUNNING -> R.string.stopwatch_pause to onPause
+        StopwatchState.PAUSED -> R.string.stopwatch_resume to onStart
+        StopwatchState.IDLE -> R.string.stopwatch_start to onStart
+    }
+    val lapping = mode == StopwatchState.RUNNING
+    val secondaryLabel = stringResource(
+        if (lapping) R.string.stopwatch_lap else R.string.stopwatch_reset,
+    )
+    val secondaryAction = if (lapping) onLap else onReset
+    val secondaryEnabled = !lapping || canLap
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (mode != StopwatchState.IDLE) {
+            MiuixButton(
+                onClick = secondaryAction,
+                enabled = secondaryEnabled,
+                colors = MiuixButtonDefaults.buttonColors(),
+                minHeight = 48.dp,
+                insideMargin = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { if (lapping && !canLap) contentDescription = lapLimit },
+            ) {
+                MiuixText(
+                    text = secondaryLabel,
+                    style = MiuixTheme.textStyles.button,
+                    color = MiuixTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 1,
+                )
+            }
+        }
+        MiuixButton(
+            onClick = primary.second,
+            colors = MiuixButtonDefaults.buttonColorsPrimary(),
+            minHeight = 48.dp,
+            insideMargin = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            MiuixText(
+                text = stringResource(primary.first),
+                style = MiuixTheme.textStyles.button,
+                color = MiuixTheme.colorScheme.onPrimary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 /** One full circle per minute, with the elapsed time remaining the accessible readout. */
 @Composable
 private fun MinuteRing(elapsed: Duration, mode: StopwatchState) {
@@ -167,7 +337,6 @@ private fun MinuteRing(elapsed: Duration, mode: StopwatchState) {
  * running; the user pauses first, which is Google Clock's arrangement and the
  * reference `PLAN.md` §11 names.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StopwatchControls(
     mode: StopwatchState,
@@ -179,41 +348,80 @@ private fun StopwatchControls(
     modifier: Modifier = Modifier,
 ) {
     val lapLimit = stringResource(R.string.stopwatch_lap_limit)
+    val reduceMotion = rememberReduceMotion()
+    val primary = when (mode) {
+        StopwatchState.RUNNING -> R.string.stopwatch_pause to onPause
+        StopwatchState.PAUSED -> R.string.stopwatch_resume to onStart
+        StopwatchState.IDLE -> R.string.stopwatch_start to onStart
+    }
+    val primaryLabel = stringResource(primary.first)
+    val primaryInteraction = remember { MutableInteractionSource() }
+    val secondaryInteraction = remember { MutableInteractionSource() }
+    val lapping = mode == StopwatchState.RUNNING
+    val secondaryLabel = stringResource(
+        if (lapping) R.string.stopwatch_lap else R.string.stopwatch_reset,
+    )
+    val secondaryAction = if (lapping) onLap else onReset
+    val secondaryEnabled = !lapping || canLap
 
-    Row(modifier = modifier, horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
-        val primaryInteraction = remember { MutableInteractionSource() }
-        val primary = when (mode) {
-            StopwatchState.RUNNING -> R.string.stopwatch_pause to onPause
-            StopwatchState.PAUSED -> R.string.stopwatch_resume to onStart
-            StopwatchState.IDLE -> R.string.stopwatch_start to onStart
-        }
-        Button(
-            onClick = primary.second,
-            interactionSource = primaryInteraction,
-            modifier = Modifier.pressMotion(primaryInteraction),
-        ) {
-            Text(stringResource(primary.first), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+    // 官方 M3 Expressive ButtonGroup：支持按压宽度弹性联动（减弱动态效果下关闭扩展比例）。
+    ButtonGroup(
+        overflowIndicator = { menuState ->
+            ButtonGroupDefaults.OverflowIndicator(menuState = menuState)
+        },
+        expandedRatio = if (reduceMotion) 0f else ButtonGroupDefaults.ExpandedRatio,
+        horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement,
+        modifier = modifier,
+    ) {
+        customItem(
+            buttonGroupContent = {
+                Button(
+                    onClick = primary.second,
+                    interactionSource = primaryInteraction,
+                    modifier = Modifier
+                        .animateWidth(primaryInteraction)
+                        .pressMotion(primaryInteraction),
+                ) {
+                    Text(primaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            },
+            menuContent = { state ->
+                DropdownMenuItem(
+                    text = { Text(primaryLabel) },
+                    onClick = {
+                        primary.second()
+                        state.dismiss()
+                    },
+                )
+            },
+        )
 
         if (mode != StopwatchState.IDLE) {
-            val secondaryInteraction = remember { MutableInteractionSource() }
-            val lapping = mode == StopwatchState.RUNNING
-            FilledTonalButton(
-                onClick = if (lapping) onLap else onReset,
-                enabled = !lapping || canLap,
-                interactionSource = secondaryInteraction,
-                modifier = Modifier
-                    .pressMotion(secondaryInteraction)
-                    // A disabled button says nothing about why: the cap is the
-                    // reason, so the button carries it (D14).
-                    .semantics { if (lapping && !canLap) contentDescription = lapLimit },
-            ) {
-                Text(
-                    stringResource(if (lapping) R.string.stopwatch_lap else R.string.stopwatch_reset),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            customItem(
+                buttonGroupContent = {
+                    FilledTonalButton(
+                        onClick = secondaryAction,
+                        enabled = secondaryEnabled,
+                        interactionSource = secondaryInteraction,
+                        modifier = Modifier
+                            .animateWidth(secondaryInteraction)
+                            .pressMotion(secondaryInteraction)
+                            .semantics { if (lapping && !canLap) contentDescription = lapLimit },
+                    ) {
+                        Text(secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
+                menuContent = { state ->
+                    DropdownMenuItem(
+                        text = { Text(secondaryLabel) },
+                        enabled = secondaryEnabled,
+                        onClick = {
+                            secondaryAction()
+                            state.dismiss()
+                        },
+                    )
+                },
+            )
         }
     }
 }

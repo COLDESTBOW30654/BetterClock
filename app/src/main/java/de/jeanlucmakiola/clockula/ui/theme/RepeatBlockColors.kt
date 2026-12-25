@@ -1,0 +1,122 @@
+package de.jeanlucmakiola.clockula.ui.theme
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+
+/**
+ * Scratch 3.0 经典饱和分类色板（集中定义于 `ui/theme/`，符合 `ArchitectureRulesTest`）。
+ * 浅色模式还原经典高饱和色彩，深色模式适度压低明度防刺眼；所有积木块上文字统一使用高对比纯白 [onBlockText]。
+ */
+@Immutable
+data class RepeatBlockColors(
+    // 兼容既有属性
+    val logicContainer: Color,
+    val logicBorder: Color,
+    val logicOn: Color,
+    val weekdayContainer: Color,
+    val weekdayBorder: Color,
+    val weekdayOn: Color,
+    val holidayContainer: Color,
+    val holidayBorder: Color,
+    val holidayOn: Color,
+    val calendarContainer: Color,
+    val calendarBorder: Color,
+    val calendarOn: Color,
+    val lunarContainer: Color,
+    val lunarBorder: Color,
+    val lunarOn: Color,
+    val previewWarningContainer: Color,
+    val previewWarningOn: Color,
+    // Scratch 3.0 扩展分类色板
+    val eventsFill: Color,
+    val eventsBorder: Color,
+    val operatorsFill: Color,
+    val operatorsBorder: Color,
+    val actionsFill: Color,
+    val actionsBorder: Color,
+    val variablesFill: Color,
+    val variablesBorder: Color,
+    val onBlockText: Color,
+    val slotFill: Color,
+    val slotStroke: Color,
+    val canvasBackground: Color,
+    val canvasGridDot: Color,
+    val snapHighlight: Color,
+    val tracePassBg: Color,
+    val traceFailBg: Color,
+)
+
+internal val LightRepeatBlockColors = RepeatBlockColors(
+    logicContainer = Color(0xFFFFAB19),
+    logicBorder = Color(0xFFCF8B17),
+    logicOn = Color(0xFFFFFFFF),
+    weekdayContainer = Color(0xFF4C97FF),
+    weekdayBorder = Color(0xFF3373CC),
+    weekdayOn = Color(0xFFFFFFFF),
+    holidayContainer = Color(0xFF0FBD8C),
+    holidayBorder = Color(0xFF0B8E69),
+    holidayOn = Color(0xFFFFFFFF),
+    calendarContainer = Color(0xFF5CB1D6),
+    calendarBorder = Color(0xFF2E8EB8),
+    calendarOn = Color(0xFFFFFFFF),
+    lunarContainer = Color(0xFFFF6680),
+    lunarBorder = Color(0xFFD64560),
+    lunarOn = Color(0xFFFFFFFF),
+    previewWarningContainer = Color(0xFFFFE4DE),
+    previewWarningOn = Color(0xFF6B1A0D),
+    eventsFill = Color(0xFFFFBF00),
+    eventsBorder = Color(0xFFCC9900),
+    operatorsFill = Color(0xFF59C059),
+    operatorsBorder = Color(0xFF389438),
+    actionsFill = Color(0xFF9966FF),
+    actionsBorder = Color(0xFF774DCB),
+    variablesFill = Color(0xFFFF8C1A),
+    variablesBorder = Color(0xFFDB6E00),
+    onBlockText = Color(0xFFFFFFFF),
+    slotFill = Color(0x33FFFFFF),
+    slotStroke = Color(0x88FFFFFF),
+    canvasBackground = Color(0xFFF5F6FA),
+    canvasGridDot = Color(0xFFD4D8E2),
+    snapHighlight = Color(0xFFFFD84D),
+    tracePassBg = Color(0xFF1F9D55),
+    traceFailBg = Color(0xFF64748B),
+)
+
+internal val DarkRepeatBlockColors = RepeatBlockColors(
+    logicContainer = Color(0xFFBF7E10),
+    logicBorder = Color(0xFFFFBF4D),
+    logicOn = Color(0xFFFFFFFF),
+    weekdayContainer = Color(0xFF2F6ECB),
+    weekdayBorder = Color(0xFF78B0FF),
+    weekdayOn = Color(0xFFFFFFFF),
+    holidayContainer = Color(0xFF0C8B67),
+    holidayBorder = Color(0xFF4CE0B3),
+    holidayOn = Color(0xFFFFFFFF),
+    calendarContainer = Color(0xFF2B7FA3),
+    calendarBorder = Color(0xFF7CCAE8),
+    calendarOn = Color(0xFFFFFFFF),
+    lunarContainer = Color(0xFFBA3E58),
+    lunarBorder = Color(0xFFFF94A8),
+    lunarOn = Color(0xFFFFFFFF),
+    previewWarningContainer = Color(0xFF3D1C17),
+    previewWarningOn = Color(0xFFFFCEC4),
+    eventsFill = Color(0xFFC79300),
+    eventsBorder = Color(0xFFFFCF40),
+    operatorsFill = Color(0xFF398D39),
+    operatorsBorder = Color(0xFF7EDB7E),
+    actionsFill = Color(0xFF6F44C7),
+    actionsBorder = Color(0xFFB894FF),
+    variablesFill = Color(0xFFC2650A),
+    variablesBorder = Color(0xFFFFAD5C),
+    onBlockText = Color(0xFFFFFFFF),
+    slotFill = Color(0x2E000000),
+    slotStroke = Color(0x66FFFFFF),
+    canvasBackground = Color(0xFF12141A),
+    canvasGridDot = Color(0xFF2D3340),
+    snapHighlight = Color(0xFFFFD84D),
+    tracePassBg = Color(0xFF22A06B),
+    traceFailBg = Color(0xFF4B5563),
+)
+
+val LocalRepeatBlockColors = staticCompositionLocalOf { LightRepeatBlockColors }

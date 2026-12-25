@@ -4,20 +4,16 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -25,23 +21,22 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.alarm.ring.RingNotifications
-import de.jeanlucmakiola.clockula.domain.selfcheck.CheckResult
 import de.jeanlucmakiola.clockula.domain.selfcheck.CheckStatus
 import de.jeanlucmakiola.clockula.domain.selfcheck.SelfCheckFix
 import de.jeanlucmakiola.clockula.domain.selfcheck.SelfCheckId
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveGroupCard
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveIcon
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveRow
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveSubScaffold
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveTextButton
+import de.jeanlucmakiola.clockula.ui.common.AppIcons
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.floret.android.openNotificationSettings
-import de.jeanlucmakiola.floret.components.CollapsingScaffold
-import de.jeanlucmakiola.floret.components.GroupedRow
-import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.components.positionOf
 import de.jeanlucmakiola.floret.ring.openFullScreenIntentSettings
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/**
- * The "why might my alarm not ring?" screen (`docs/PLAN.md` §4): one row per
- * [CheckResult], re-read on every `ON_RESUME` — the facts it reports
- * (permissions, DND, volume) can all change while this screen is in the
- * background, most commonly because the user just came back from fixing one.
- */
 @Composable
 fun SelfCheckScreen(
     onBack: () -> Unit,
@@ -60,38 +55,62 @@ fun SelfCheckScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    CollapsingScaffold(
+    AdaptiveSubScaffold(
         title = stringResource(R.string.settings_self_check_title),
         onBack = onBack,
         modifier = modifier,
     ) {
         val results = (state as? SelfCheckUiState.Loaded)?.results.orEmpty()
-        results.forEachIndexed { index, result ->
-            GroupedRow(
-                title = selfCheckTitle(result.id),
-                summary = selfCheckReason(result.id, result.status),
-                position = positionOf(index, results.size),
-                leading = { StatusIcon(result.status) },
-                trailing = result.fix?.let { fix ->
-                    {
-                        TextButton(onClick = { launchFix(context, fix) }) {
-                            Text(stringResource(R.string.selfcheck_fix))
-                        }
-                    }
-                },
-            )
+        if (results.isNotEmpty()) {
+            AdaptiveGroupCard {
+                results.forEachIndexed { index, result ->
+                    AdaptiveRow(
+                        title = selfCheckTitle(result.id),
+                        summary = selfCheckReason(result.id, result.status),
+                        position = positionOf(index, results.size),
+                        leading = {
+                            Box(Modifier.padding(end = 12.dp)) {
+                                StatusIcon(result.status)
+                            }
+                        },
+                        trailing = result.fix?.let { fix ->
+                            {
+                                AdaptiveTextButton(
+                                    text = stringResource(R.string.selfcheck_fix),
+                                    primary = true,
+                                    onClick = { launchFix(context, fix) },
+                                )
+                            }
+                        },
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun StatusIcon(status: CheckStatus) {
-    val (icon, tint) = when (status) {
-        CheckStatus.OK -> Icons.Rounded.CheckCircle to MaterialTheme.colorScheme.primary
-        CheckStatus.WARN -> Icons.Rounded.Warning to MaterialTheme.colorScheme.tertiary
-        CheckStatus.PROBLEM -> Icons.Rounded.Error to MaterialTheme.colorScheme.error
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    val icon = when (status) {
+        CheckStatus.OK -> AppIcons.checkCircle()
+        CheckStatus.WARN -> AppIcons.warning()
+        CheckStatus.PROBLEM -> AppIcons.error()
     }
-    Icon(icon, contentDescription = null, tint = tint)
+    val tint = if (isMiuix) {
+        when (status) {
+            CheckStatus.OK -> MiuixTheme.colorScheme.primary
+            CheckStatus.WARN -> MiuixTheme.colorScheme.onTertiaryContainer
+            CheckStatus.PROBLEM -> MiuixTheme.colorScheme.error
+        }
+    } else {
+        when (status) {
+            CheckStatus.OK -> MaterialTheme.colorScheme.primary
+            CheckStatus.WARN -> MaterialTheme.colorScheme.tertiary
+            CheckStatus.PROBLEM -> MaterialTheme.colorScheme.error
+        }
+    }
+    AdaptiveIcon(icon, contentDescription = null, tint = tint)
 }
 
 @Composable
@@ -130,18 +149,10 @@ private fun selfCheckReason(id: SelfCheckId, status: CheckStatus): String {
     )
 }
 
-/**
- * [SelfCheckFix] names a destination; building the actual [Intent] — the one
- * thing `domain/selfcheck` is not allowed to know exists — happens only here.
- * Every launch is guarded: a device that advertises a settings action but
- * cannot resolve it must not crash the row that offered it.
- */
 private fun launchFix(context: Context, fix: SelfCheckFix) {
     val intent = when (fix) {
         SelfCheckFix.OpenExactAlarmSettings ->
             Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
-        // floret's, which step back to the app's notification list and then
-        // its app-info page where a skin refuses the narrower screen.
         SelfCheckFix.OpenAppNotificationSettings -> {
             context.openNotificationSettings()
             return
@@ -158,9 +169,6 @@ private fun launchFix(context: Context, fix: SelfCheckFix) {
             Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         SelfCheckFix.OpenAppDetailsSettings ->
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-        // Settings.ACTION_ZEN_MODE_SETTINGS is @hide — not in the public SDK —
-        // but the action string itself is stable AOSP-wide and safely guarded
-        // by the startActivity below like every other fix here.
         SelfCheckFix.OpenZenSettings -> Intent("android.settings.ZEN_MODE_SETTINGS")
         SelfCheckFix.OpenSoundSettings -> Intent(Settings.ACTION_SOUND_SETTINGS)
         is SelfCheckFix.OpenOemKillerPage ->

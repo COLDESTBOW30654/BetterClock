@@ -34,6 +34,15 @@ val ClockulaTypography: Typography = Typography().run {
         titleLarge = titleLarge.tabular(),
         titleMedium = titleMedium.tabular(),
         titleSmall = titleSmall.tabular(),
+        displayLargeEmphasized = displayLargeEmphasized.tabular(),
+        displayMediumEmphasized = displayMediumEmphasized.tabular(),
+        displaySmallEmphasized = displaySmallEmphasized.tabular(),
+        headlineLargeEmphasized = headlineLargeEmphasized.tabular(),
+        headlineMediumEmphasized = headlineMediumEmphasized.tabular(),
+        headlineSmallEmphasized = headlineSmallEmphasized.tabular(),
+        titleLargeEmphasized = titleLargeEmphasized.tabular(),
+        titleMediumEmphasized = titleMediumEmphasized.tabular(),
+        titleSmallEmphasized = titleSmallEmphasized.tabular(),
     )
 }
 

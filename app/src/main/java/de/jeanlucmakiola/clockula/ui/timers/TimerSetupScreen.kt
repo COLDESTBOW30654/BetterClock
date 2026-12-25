@@ -41,8 +41,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerDurationEntry
-import de.jeanlucmakiola.floret.components.CollapsingScaffold
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveIcon
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveSubScaffold
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveText
+import de.jeanlucmakiola.clockula.ui.common.AppIcons
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Adding a timer, full screen — Google Clock's own calculator keypad rather
@@ -72,16 +79,11 @@ fun TimerSetupScreen(
         onBack()
     }
 
-    CollapsingScaffold(
+    AdaptiveSubScaffold(
         title = stringResource(R.string.timers_set_title),
         onBack = onBack,
         modifier = modifier,
-        largeTopBar = false,
         predictiveBack = true,
-        // The content owns its own layout below: a keypad sized to the
-        // height that is left needs a bounded height to measure, which a
-        // `verticalScroll` column — the scaffold's default — never gives
-        // (M5's lesson, applied here).
         scrollable = false,
     ) {
         TimerInputPanel(
@@ -210,10 +212,11 @@ internal fun Readout(entry: TimerDurationEntry, modifier: Modifier = Modifier) {
     ) {
         TimerDurationReadout(entry = entry)
         if (!entry.isEmpty && !entry.canStart) {
-            Text(
+            val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+            AdaptiveText(
                 text = stringResource(R.string.timers_setup_range_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = if (isMiuix) MiuixTheme.textStyles.footnote1 else MaterialTheme.typography.bodySmall,
+                color = if (isMiuix) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -236,6 +239,7 @@ internal fun StartRow(
     onStart: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
     val start = stringResource(R.string.timers_setup_start)
     Box(
         modifier = modifier
@@ -249,29 +253,71 @@ internal fun StartRow(
             exit = fadeOut() + scaleOut(),
             modifier = Modifier.offset(x = -(StartButtonSize / 2 + ClearButtonGap + ClearButtonSize / 2)),
         ) {
-            FilledTonalIconButton(
-                onClick = onClear,
-                modifier = Modifier.size(ClearButtonSize),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = stringResource(R.string.timers_setup_clear),
-                )
+            if (isMiuix) {
+                MiuixIconButton(
+                    onClick = onClear,
+                    backgroundColor = MiuixTheme.colorScheme.surfaceContainerHigh,
+                    minWidth = ClearButtonSize,
+                    minHeight = ClearButtonSize,
+                    cornerRadius = ClearButtonSize / 2,
+                ) {
+                    AdaptiveIcon(
+                        imageVector = AppIcons.deleteOutline(),
+                        contentDescription = stringResource(R.string.timers_setup_clear),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+            } else {
+                FilledTonalIconButton(
+                    onClick = onClear,
+                    modifier = Modifier.size(ClearButtonSize),
+                ) {
+                    Icon(
+                        imageVector = AppIcons.deleteOutline(),
+                        contentDescription = stringResource(R.string.timers_setup_clear),
+                    )
+                }
             }
         }
-        FilledIconButton(
-            onClick = onStart,
-            // Nothing outside 1 s…24 h (`TimerPresets.MIN..MAX`) is startable.
-            enabled = entry.canStart,
-            modifier = Modifier
-                .size(StartButtonSize)
-                .semantics { contentDescription = start },
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.PlayArrow,
-                contentDescription = null,
-                modifier = Modifier.size(StartButtonSize * 0.45f),
-            )
+        if (isMiuix) {
+            MiuixIconButton(
+                onClick = onStart,
+                enabled = entry.canStart,
+                backgroundColor = if (entry.canStart) {
+                    MiuixTheme.colorScheme.primary
+                } else {
+                    MiuixTheme.colorScheme.surfaceContainerHigh
+                },
+                minWidth = StartButtonSize,
+                minHeight = StartButtonSize,
+                cornerRadius = StartButtonSize / 2,
+                modifier = Modifier.semantics { contentDescription = start },
+            ) {
+                AdaptiveIcon(
+                    imageVector = AppIcons.play(),
+                    contentDescription = null,
+                    tint = if (entry.canStart) {
+                        MiuixTheme.colorScheme.onPrimary
+                    } else {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    },
+                    modifier = Modifier.size(StartButtonSize * 0.42f),
+                )
+            }
+        } else {
+            FilledIconButton(
+                onClick = onStart,
+                enabled = entry.canStart,
+                modifier = Modifier
+                    .size(StartButtonSize)
+                    .semantics { contentDescription = start },
+            ) {
+                Icon(
+                    imageVector = AppIcons.play(),
+                    contentDescription = null,
+                    modifier = Modifier.size(StartButtonSize * 0.45f),
+                )
+            }
         }
     }
 }

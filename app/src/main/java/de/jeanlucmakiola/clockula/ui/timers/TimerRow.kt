@@ -22,7 +22,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -32,6 +31,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.WavyProgressIndicatorDefaults
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,14 +52,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.format.ClockFormat
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerMode
+import de.jeanlucmakiola.clockula.ui.common.AppIcons
+import de.jeanlucmakiola.clockula.ui.common.MiuixHorizontalInset
 import de.jeanlucmakiola.clockula.ui.common.pressMotion
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.miuixTimerReadoutStyle
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.identity.animateContentSizeMotion
 import de.jeanlucmakiola.floret.identity.byDensity
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator as MiuixLinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults as MiuixProgressDefaults
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -78,7 +93,6 @@ import kotlin.time.Duration.Companion.minutes
  * an Undo that puts the timer back still counting, which covers the slip a
  * dialog would without slowing every delete the user meant.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TimerRow(
     row: TimerRowState,
@@ -118,7 +132,118 @@ internal fun TimerRow(
         TimerMode.EXPIRED -> readout
         else -> stringResource(R.string.timer_row_progress, readout)
     }
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
     val deleteDescription = stringResource(R.string.timer_editor_delete)
+    if (isMiuix) {
+        val cardColor = when (row.mode) {
+            TimerMode.EXPIRED -> MiuixTheme.colorScheme.tertiaryContainer
+            TimerMode.PAUSED, TimerMode.IDLE -> MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f)
+            TimerMode.RUNNING -> MiuixTheme.colorScheme.surfaceContainer
+        }
+        val textTint = if (row.mode == TimerMode.EXPIRED) {
+            MiuixTheme.colorScheme.onTertiaryContainer
+        } else {
+            MiuixTheme.colorScheme.onSurface
+        }
+        MiuixCard(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = MiuixHorizontalInset)
+                .semantics { onClick(label = openDescription, action = null) },
+            cornerRadius = MiuixCardDefaults.CornerRadius,
+            colors = MiuixCardDefaults.defaultColors(color = cardColor),
+            onClick = onOpen,
+        ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = byDensity(16.dp, 10.dp)),
+                    verticalArrangement = Arrangement.spacedBy(byDensity(12.dp, 8.dp)),
+                ) {
+                    if (row.label.isNotBlank()) {
+                        MiuixText(
+                            text = row.label,
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(end = DeleteButtonSize + 12.dp),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().animateContentSizeMotion(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MiuixText(
+                            text = readout,
+                            style = miuixTimerReadoutStyle(),
+                            color = textTint,
+                            modifier = Modifier.semantics { contentDescription = readoutDescription },
+                        )
+                        AnimatedContent(
+                            targetState = adjustmentMinutes,
+                            transitionSpec = {
+                                (fadeIn(tween(180)) + scaleIn(initialScale = 0.8f)) togetherWith
+                                    fadeOut(tween(120))
+                            },
+                            label = "timer minute adjustment",
+                        ) { feedback ->
+                            if (feedback != 0) {
+                                MiuixText(
+                                    text = stringResource(
+                                        if (feedback > 0) R.string.timer_adjustment_added
+                                        else R.string.timer_adjustment_removed,
+                                        kotlin.math.abs(feedback),
+                                    ),
+                                    style = MiuixTheme.textStyles.subtitle,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                    MiuixLinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        progress = animatedProgress,
+                        colors = MiuixProgressDefaults.progressIndicatorColors(
+                            foregroundColor = if (row.mode == TimerMode.EXPIRED) {
+                                MiuixTheme.colorScheme.onTertiaryContainer
+                            } else {
+                                MiuixTheme.colorScheme.primary
+                            },
+                        ),
+                        height = 6.dp,
+                    )
+                    MiuixTimerControls(
+                        mode = row.mode,
+                        canSubtract = row.remaining > 1.minutes,
+                        onStart = onStart,
+                        onPause = onPause,
+                        onReset = onReset,
+                        onAddMinute = { adjust(1, onAddMinute) },
+                        onSubtractMinute = { adjust(-1, onSubtractMinute) },
+                    )
+                }
+                MiuixIconButton(
+                    onClick = onDelete,
+                    backgroundColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    minWidth = DeleteButtonSize,
+                    minHeight = DeleteButtonSize,
+                    cornerRadius = DeleteButtonSize / 2,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 12.dp, end = 12.dp),
+                ) {
+                    MiuixIcon(
+                        imageVector = AppIcons.close(),
+                        contentDescription = deleteDescription,
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.size(DeleteIconSize),
+                    )
+                }
+            }
+        }
+        return
+    }
     GroupedSurface(
         position = Position.Alone,
         modifier = modifier
@@ -216,7 +341,7 @@ internal fun TimerRow(
                     .size(DeleteButtonSize),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = AppIcons.close(),
                     contentDescription = deleteDescription,
                     modifier = Modifier.size(DeleteIconSize),
                 )
@@ -241,7 +366,6 @@ private val DeleteIconSize = 18.dp
  * restarts it from its set length, and its Stop is filled so the one thing a
  * ringing card needs stands out.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TimerControls(
     mode: TimerMode,
@@ -317,11 +441,109 @@ private fun StopButton(emphasized: Boolean, enabled: Boolean, onClick: () -> Uni
     val buttonModifier = Modifier.size(StopButtonSize).pressMotion(interaction)
     if (emphasized) {
         FilledIconButton(onClick = onClick, enabled = enabled, interactionSource = interaction, modifier = buttonModifier) {
-            Icon(Icons.Rounded.Stop, contentDescription = description)
+            Icon(AppIcons.stop(), contentDescription = description)
         }
     } else {
         FilledTonalIconButton(onClick = onClick, enabled = enabled, interactionSource = interaction, modifier = buttonModifier) {
-            Icon(Icons.Rounded.Stop, contentDescription = description)
+            Icon(AppIcons.stop(), contentDescription = description)
+        }
+    }
+}
+
+@Composable
+private fun MiuixTimerControls(
+    mode: TimerMode,
+    canSubtract: Boolean,
+    onStart: () -> Unit,
+    onPause: () -> Unit,
+    onReset: () -> Unit,
+    onAddMinute: () -> Unit,
+    onSubtractMinute: () -> Unit,
+) {
+    val (pillLabel, pillAction) = when (mode) {
+        TimerMode.RUNNING -> R.string.timer_pause to onPause
+        TimerMode.PAUSED -> R.string.timer_resume to onStart
+        TimerMode.EXPIRED -> R.string.timer_restart to onStart
+        TimerMode.IDLE -> R.string.timer_start to onStart
+    }
+    val counting = mode == TimerMode.RUNNING || mode == TimerMode.PAUSED
+    val primary = mode == TimerMode.EXPIRED || mode == TimerMode.IDLE || mode == TimerMode.PAUSED
+    val stopBg = if (mode == TimerMode.EXPIRED) {
+        MiuixTheme.colorScheme.primary
+    } else {
+        MiuixTheme.colorScheme.secondaryContainer
+    }
+    val stopTint = if (mode == TimerMode.EXPIRED) {
+        MiuixTheme.colorScheme.onPrimary
+    } else {
+        MiuixTheme.colorScheme.onSecondaryContainer
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MiuixIconButton(
+            onClick = onReset,
+            enabled = mode != TimerMode.IDLE,
+            backgroundColor = stopBg,
+            minWidth = StopButtonSize,
+            minHeight = StopButtonSize,
+            cornerRadius = StopButtonSize / 2,
+        ) {
+            MiuixIcon(
+                imageVector = AppIcons.stop(),
+                contentDescription = stringResource(R.string.timer_stop),
+                tint = stopTint,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        MiuixButton(
+            onClick = pillAction,
+            colors = if (primary) MiuixButtonDefaults.buttonColorsPrimary() else MiuixButtonDefaults.buttonColors(),
+            minHeight = StopButtonSize,
+            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.weight(1.2f),
+        ) {
+            MiuixText(
+                text = stringResource(pillLabel),
+                style = MiuixTheme.textStyles.button,
+                color = if (primary) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer,
+                maxLines = 1,
+            )
+        }
+        MiuixButton(
+            onClick = onSubtractMinute,
+            enabled = counting && canSubtract,
+            colors = MiuixButtonDefaults.buttonColors(),
+            minHeight = StopButtonSize,
+            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.weight(0.9f),
+        ) {
+            MiuixText(
+                text = stringResource(R.string.timer_subtract_minute),
+                style = MiuixTheme.textStyles.footnote1,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSecondaryContainer,
+                maxLines = 1,
+            )
+        }
+        MiuixButton(
+            onClick = onAddMinute,
+            enabled = mode != TimerMode.IDLE,
+            colors = MiuixButtonDefaults.buttonColors(),
+            minHeight = StopButtonSize,
+            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.weight(0.9f),
+        ) {
+            MiuixText(
+                text = stringResource(R.string.timer_add_minute),
+                style = MiuixTheme.textStyles.footnote1,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSecondaryContainer,
+                maxLines = 1,
+            )
         }
     }
 }

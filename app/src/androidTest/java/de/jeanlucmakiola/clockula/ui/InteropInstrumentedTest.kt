@@ -123,7 +123,7 @@ class InteropInstrumentedTest {
     fun aDeeplinkedDismissResolvesToTheDoor() {
         val intent = Intent(AlarmClockContract.ACTION_DISMISS_ALARM)
             .setPackage(context.packageName)
-            .setData(Uri.parse("clockula://alarm/1"))
+            .setData(Uri.parse("betterclock://alarm/1"))
 
         val resolved = context.packageManager.queryIntentActivities(intent, 0)
 

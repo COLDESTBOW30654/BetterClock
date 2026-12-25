@@ -10,10 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,12 +36,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.worldclock.DayLabel
 import de.jeanlucmakiola.clockula.domain.worldclock.OffsetLabel
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveIcon
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveText
+import de.jeanlucmakiola.clockula.ui.common.AppIcons
+import de.jeanlucmakiola.clockula.ui.common.MiuixHorizontalInset
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.miuixTabularSubtitleStyle
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.identity.byDensity
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.LocalTime
 
 /**
@@ -113,10 +119,52 @@ internal fun WorldClockRow(
         )
     }
 
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    val inset = if (isMiuix) MiuixHorizontalInset else GroupedListInset
+    if (isMiuix) {
+        MiuixCard(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = inset, vertical = 2.dp),
+            cornerRadius = MiuixCardDefaults.CornerRadius,
+            colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
+            onLongPress = onRemove,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .padding(start = 12.dp, end = 20.dp)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = description
+                        customActions = actions
+                    },
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AdaptiveIcon(
+                    imageVector = AppIcons.dragHandle(),
+                    contentDescription = stringResource(R.string.world_clock_row_drag, row.name),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = dragHandle.size(24.dp),
+                )
+                RowText(
+                    name = row.name,
+                    summary = summary,
+                    time = time,
+                    timeStyle = timeStyle,
+                    timeColor = if (isDragging) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        MiuixTheme.colorScheme.onSurface
+                    },
+                )
+            }
+        }
+        return
+    }
     GroupedSurface(
         position = position,
-        // The column owns the pitch: a gap here would put every row half a
-        // pixel out of step with the drag maths.
         gapBelow = false,
         onLongClick = onRemove,
         modifier = modifier.padding(horizontal = GroupedListInset),
@@ -127,9 +175,6 @@ internal fun WorldClockRow(
                 .fillMaxHeight()
                 .padding(start = 12.dp, end = 20.dp)
                 .semantics(mergeDescendants = true) {
-                    // Spoken as one sentence rather than as three merged child
-                    // texts in child order — and it is the only place the
-                    // unknown-zone fallback is announced at all.
                     contentDescription = description
                     customActions = actions
                 },
@@ -137,7 +182,7 @@ internal fun WorldClockRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.DragHandle,
+                imageVector = AppIcons.dragHandle(),
                 contentDescription = stringResource(R.string.world_clock_row_drag, row.name),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = dragHandle.size(24.dp),
@@ -190,7 +235,14 @@ private val WidestSamples: List<LocalTime> = listOf(LocalTime.of(10, 58, 58), Lo
  */
 @Composable
 internal fun rememberRowTimeStyle(showSeconds: Boolean, formatTime: (LocalTime) -> String): RowTimeStyle {
-    val base = if (showSeconds) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    val base = if (isMiuix) {
+        miuixTabularSubtitleStyle()
+    } else if (showSeconds) {
+        MaterialTheme.typography.headlineSmall
+    } else {
+        MaterialTheme.typography.headlineMedium
+    }
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
     val windowWidth = LocalConfiguration.current.screenWidthDp.dp
@@ -235,7 +287,7 @@ internal fun LocalClockRow(
     // the pinned row's fallback keeps TalkBack from reading an empty slot if
     // that changes.
     PinnedClockRow(
-        icon = Icons.Rounded.NearMe,
+        icon = AppIcons.location(),
         name = row.name,
         summary = stringResource(R.string.world_clock_summary, stringResource(R.string.world_clock_local), summaryFor(row)),
         time = row.time,
@@ -262,7 +314,7 @@ internal fun HomeClockRow(
 ) {
     val homeLabel = stringResource(R.string.world_clock_home)
     PinnedClockRow(
-        icon = Icons.Rounded.Home,
+        icon = AppIcons.home(),
         name = home.city,
         summary = home.zoneName?.let { stringResource(R.string.world_clock_summary, homeLabel, it) } ?: homeLabel,
         time = home.time,
@@ -297,6 +349,40 @@ private fun PinnedClockRow(
         stringResource(R.string.world_clock_row_description_unknown, name, summary)
     }
 
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    if (isMiuix) {
+        MiuixCard(
+            modifier = modifier.fillMaxWidth().padding(horizontal = MiuixHorizontalInset),
+            cornerRadius = MiuixCardDefaults.CornerRadius,
+            colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = byDensity(80.dp, 64.dp))
+                    .padding(start = 12.dp, end = 20.dp, top = byDensity(8.dp, 4.dp), bottom = byDensity(8.dp, 4.dp))
+                    .semantics(mergeDescendants = true) { contentDescription = description },
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AdaptiveIcon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp),
+                )
+                RowText(
+                    name = name,
+                    summary = summary,
+                    time = time?.let(formatTime),
+                    timeStyle = timeStyle,
+                    timeColor = MiuixTheme.colorScheme.onSurface,
+                    summaryMaxLines = 2,
+                )
+            }
+        }
+        return
+    }
     GroupedSurface(
         position = Position.Alone,
         modifier = modifier.padding(horizontal = GroupedListInset),
@@ -331,35 +417,34 @@ private fun RowScope.RowText(
     timeColor: Color = MaterialTheme.colorScheme.onSurface,
     summaryMaxLines: Int = 1,
 ) {
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
     Column(modifier = Modifier.weight(1f)) {
-        Text(
+        AdaptiveText(
             text = name,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = if (isMiuix) MiuixTheme.textStyles.body1 else MaterialTheme.typography.bodyLarge,
+            color = if (isMiuix) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
+        AdaptiveText(
             text = summary,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = if (isMiuix) MiuixTheme.textStyles.footnote1 else MaterialTheme.typography.bodySmall,
+            color = if (isMiuix) {
+                MiuixTheme.colorScheme.onSurfaceVariantSummary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
             maxLines = summaryMaxLines,
             overflow = TextOverflow.Ellipsis,
         )
     }
     if (time != null) {
-        Text(
+        AdaptiveText(
             text = time,
-            // Tabular, because M7 made the headline role tabular
-            // app-wide: a column of times must not jitter as it ticks.
             style = timeStyle.style,
-            // One line only when capped (seconds on); without seconds
-            // the time wraps at a huge font scale, as it always did.
             maxLines = if (timeStyle.capped) 1 else Int.MAX_VALUE,
             softWrap = !timeStyle.capped,
             overflow = if (timeStyle.capped) TextOverflow.Ellipsis else TextOverflow.Clip,
-            // The row's description already says the time, to the
-            // minute; the ticking text itself stays out of the tree.
             modifier = Modifier
                 .widthIn(max = timeStyle.maxWidth)
                 .clearAndSetSemantics {},

@@ -5,7 +5,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
-import de.jeanlucmakiola.floret.components.OptionPicker
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveOptionPicker
 
 /**
  * The five per-alarm overrides, each edited through a picker whose first option
@@ -178,7 +178,7 @@ private fun <T : Any> OverridePicker(
     onDismiss: () -> Unit,
     includeAppDefault: Boolean = true,
 ) {
-    OptionPicker(
+    AdaptiveOptionPicker(
         title = title,
         options = if (includeAppDefault) options else options.filterNotNull(),
         selected = stored,

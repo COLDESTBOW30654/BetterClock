@@ -7,7 +7,6 @@ import de.jeanlucmakiola.clockula.data.alarms.AlarmRepositoryImpl
 import de.jeanlucmakiola.clockula.data.alarms.AlarmStateRepositoryImpl
 import de.jeanlucmakiola.clockula.data.appicon.LauncherEntry
 import de.jeanlucmakiola.clockula.data.appicon.LauncherIcon
-import de.jeanlucmakiola.clockula.data.appicon.LauncherName
 import de.jeanlucmakiola.clockula.data.prefs.BootStateStore
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.data.timers.TimerRepositoryImpl
@@ -16,6 +15,7 @@ import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.testing.BERLIN
 import de.jeanlucmakiola.clockula.testing.FakeAlarmDao
@@ -120,6 +120,7 @@ class SettingsViewModelTest {
             rebootRepair = RecordingRebootRepair(),
             wallClock = wallClock,
             zones = FakeZoneProvider(BERLIN),
+            holidays = de.jeanlucmakiola.clockula.testing.FakeHolidayRepository(),
         )
         return SettingsViewModel(
             settings = harness.settings,
@@ -157,44 +158,16 @@ class SettingsViewModelTest {
     @Test
     fun `the launcher icon reads the component state and writes through`(@TempDir tempDir: Path) =
         runTest(main.dispatcher) {
-            val launcher = FakeLauncherEntryManager(LauncherEntry(LauncherIcon.PLAIN, LauncherName.CLOCK))
+            val launcher = FakeLauncherEntryManager(LauncherEntry(LauncherIcon.BLOOM))
             val viewModel = newViewModel(tempDir, launcher)
             advanceUntilIdle()
-            assertThat(viewModel.launcherEntry.value.icon).isEqualTo(LauncherIcon.PLAIN)
+            assertThat(viewModel.launcherEntry.value.icon).isEqualTo(LauncherIcon.BLOOM)
 
-            viewModel.onLauncherIconSelected(LauncherIcon.BLOOM)
+            viewModel.onLauncherIconSelected(LauncherIcon.PLAIN)
             advanceUntilIdle()
 
             assertThat(launcher.entry).isEqualTo(LauncherEntry.DEFAULT)
             assertThat(viewModel.launcherEntry.value).isEqualTo(LauncherEntry.DEFAULT)
-        }
-
-    @Test
-    fun `a name picked before the first read keeps the stored icon`(@TempDir tempDir: Path) =
-        runTest(main.dispatcher) {
-            val launcher = FakeLauncherEntryManager(LauncherEntry(LauncherIcon.PLAIN, LauncherName.CLOCK))
-            val viewModel = newViewModel(tempDir, launcher)
-
-            // No advance: the screen still shows the seeded default.
-            viewModel.onLauncherNameSelected(LauncherName.CLOCKULA)
-            advanceUntilIdle()
-
-            val expected = LauncherEntry(LauncherIcon.PLAIN, LauncherName.CLOCKULA)
-            assertThat(launcher.entry to viewModel.launcherEntry.value).isEqualTo(expected to expected)
-        }
-
-    @Test
-    fun `the launcher name changes and the icon stays`(@TempDir tempDir: Path) =
-        runTest(main.dispatcher) {
-            val launcher = FakeLauncherEntryManager(LauncherEntry(LauncherIcon.PLAIN, LauncherName.CLOCK))
-            val viewModel = newViewModel(tempDir, launcher)
-            advanceUntilIdle()
-
-            viewModel.onLauncherNameSelected(LauncherName.CLOCKULA)
-            advanceUntilIdle()
-
-            val expected = LauncherEntry(LauncherIcon.PLAIN, LauncherName.CLOCKULA)
-            assertThat(launcher.entry to viewModel.launcherEntry.value).isEqualTo(expected to expected)
         }
 
     @Test
@@ -388,4 +361,23 @@ class SettingsViewModelTest {
 
         assertThat((viewModel.state.value as SettingsUiState.Loaded).defaults.homeZoneId).isNull()
     }
+
+    @Test
+    fun `design style and liquid glass changes persist through settings`(@TempDir tempDir: Path) =
+        runTest(main.dispatcher) {
+            val viewModel = collecting(newViewModel(tempDir))
+            advanceUntilIdle()
+
+            val initial = viewModel.state.value as SettingsUiState.Loaded
+            assertThat(initial.designStyle).isEqualTo(DesignStyle.MIUIX)
+            assertThat(initial.liquidGlass).isFalse()
+
+            viewModel.onDesignStyleSelected(DesignStyle.MD3)
+            viewModel.onLiquidGlassChanged(true)
+            advanceUntilIdle()
+
+            val updated = viewModel.state.value as SettingsUiState.Loaded
+            assertThat(updated.designStyle).isEqualTo(DesignStyle.MD3)
+            assertThat(updated.liquidGlass).isTrue()
+        }
 }

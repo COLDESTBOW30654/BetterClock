@@ -1,11 +1,20 @@
 package de.jeanlucmakiola.clockula.ui.common
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,17 +25,25 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kyant.shapes.Capsule
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.floret.components.SnackChip
 import de.jeanlucmakiola.floret.components.SnackChipHeight
 import de.jeanlucmakiola.floret.components.SnackChipMargin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Shows [pending]'s "deleted · Undo" as the family's [SnackChip], in a
@@ -93,6 +110,8 @@ internal fun <T : Any> UndoChipBand(
         }
         if (undone) currentOnUndo(deleted) else currentOnExpired(deleted)
     }
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    val undoLabel = stringResource(R.string.action_undo)
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -100,15 +119,55 @@ internal fun <T : Any> UndoChipBand(
             .height(SnackChipHeight),
         contentAlignment = Alignment.CenterStart,
     ) {
-        SnackChip(
-            visible = offer != null,
-            message = shownMessage,
-            modifier = Modifier.fillMaxHeight(),
-            actionLabel = stringResource(R.string.action_undo),
-            onAction = { offer?.complete(Unit) },
-            maxWidth = maxWidth - endClearance,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-        )
+        if (isMiuix) {
+            val shape = Capsule()
+            AnimatedVisibility(visible = offer != null, enter = fadeIn(), exit = fadeOut()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .widthIn(max = (maxWidth - endClearance).coerceAtLeast(0.dp))
+                        .clip(shape)
+                        .background(MiuixTheme.colorScheme.surfaceContainerHighest, shape)
+                        .border(
+                            width = 0.75.dp,
+                            color = MiuixTheme.colorScheme.outline.copy(alpha = 0.14f),
+                            shape = shape,
+                        )
+                        .padding(start = 20.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    MiuixText(
+                        text = shownMessage,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    MiuixText(
+                        text = undoLabel,
+                        style = MiuixTheme.textStyles.body2,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(shape)
+                            .clickable { offer?.complete(Unit) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        } else {
+            SnackChip(
+                visible = offer != null,
+                message = shownMessage,
+                modifier = Modifier.fillMaxHeight(),
+                actionLabel = undoLabel,
+                onAction = { offer?.complete(Unit) },
+                maxWidth = maxWidth - endClearance,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            )
+        }
     }
 }
 

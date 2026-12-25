@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.ui.common
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -8,10 +9,6 @@ import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellati
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,8 +35,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -56,7 +56,6 @@ import kotlin.time.Duration.Companion.seconds
  * The gesture is never the only way: the caller still owes a screen reader a
  * "Delete" custom action on the card itself.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SwipeToDelete(
     onDelete: () -> Unit,
@@ -69,7 +68,12 @@ internal fun SwipeToDelete(
     val currentEnabled by rememberUpdatedState(enabled)
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val settleSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    val settleSpec = if (isMiuix) {
+        spring(dampingRatio = 0.85f, stiffness = 380f)
+    } else {
+        MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    }
     // +1 when "towards the end" is rightwards, -1 when it is leftwards.
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
     val flingVelocity = with(LocalDensity.current) { FlingVelocity.toPx() }
@@ -166,14 +170,16 @@ internal fun SwipeToDelete(
                 modifier = Modifier
                     .matchParentSize()
                     .clip(shape)
-                    .background(MaterialTheme.colorScheme.errorContainer),
+                    .background(
+                        if (isMiuix) MiuixTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.errorContainer,
+                    ),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Delete,
+                AdaptiveIcon(
+                    imageVector = AppIcons.delete(),
                     // The card's own custom action is what a screen reader
                     // hears; this glyph only names what the swipe is doing.
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    tint = if (isMiuix) MiuixTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.padding(start = 24.dp),
                 )
             }

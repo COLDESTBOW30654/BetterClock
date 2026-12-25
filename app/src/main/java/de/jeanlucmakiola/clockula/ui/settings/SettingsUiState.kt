@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.ui.settings
 
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.WeekStartPref
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.floret.prefs.Appearance
 
@@ -26,6 +27,12 @@ internal sealed interface SettingsUiState {
         val weekStart: WeekStartPref,
         /** How a timer's length is typed (#31); not a clock default either. */
         val timerInput: TimerInput = TimerInput.KEYPAD,
+        /** Dual design system choice (`MIUIX` default / `MD3`). */
+        val designStyle: DesignStyle = DesignStyle.MIUIX,
+        /** User preference for Liquid Glass (effective only when `MIUIX` and API 33+). */
+        val liquidGlass: Boolean = false,
+        /** Miuix 模式独立的动态取色开关（默认关闭，不与 MD3 相互覆盖）。 */
+        val miuixDynamicColor: Boolean = false,
     ) : SettingsUiState
 }
 

@@ -2,7 +2,10 @@ package de.jeanlucmakiola.clockula.ui.alarms
 
 import android.content.Context
 import android.text.format.DateUtils
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
@@ -15,7 +18,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -24,6 +32,15 @@ import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.AlarmDates
 import de.jeanlucmakiola.clockula.domain.PauseRange
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveTextButton
+import de.jeanlucmakiola.clockula.ui.common.daysInYearMonth
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.miuixTabularSubtitleStyle
+import top.yukonga.miuix.kmp.basic.NumberPicker
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 import java.time.LocalDate
 import java.util.Formatter
 import java.util.Locale
@@ -74,12 +91,48 @@ internal fun ScheduleDatePickerDialog(
     onRemove: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    val selectable = remember(earliest) { PickerDates.from(earliest) }
     val start = initial?.takeUnless { it.isBefore(earliest) }
+    val yearRange = PickerDates.yearRange(earliest, start)
+    if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+        val initDate = start ?: earliest
+        var picked by remember { mutableStateOf(initDate) }
+        val confirmable = !picked.isBefore(earliest) && AlarmDates.isValid(picked)
+        WindowDialog(
+            show = true,
+            title = stringResource(R.string.editor_schedule),
+            onDismissRequest = onDismiss,
+            backgroundColor = MiuixTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                MiuixDateWheelRow(
+                    date = picked,
+                    yearRange = yearRange,
+                    onDateChange = { picked = it },
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    if (onRemove != null) {
+                        AdaptiveTextButton(text = stringResource(R.string.action_remove), onClick = onRemove)
+                    }
+                    AdaptiveTextButton(text = stringResource(R.string.action_cancel), onClick = onDismiss)
+                    AdaptiveTextButton(
+                        text = stringResource(R.string.action_ok),
+                        primary = true,
+                        enabled = confirmable,
+                        onClick = { onConfirm(picked) },
+                    )
+                }
+            }
+        }
+        return
+    }
+    val selectable = remember(earliest) { PickerDates.from(earliest) }
     val state = rememberDatePickerState(
         initialSelectedDateMillis = start?.let(PickerDates::toMillis),
         initialDisplayedMonthMillis = PickerDates.toMillis(start ?: earliest),
-        yearRange = PickerDates.yearRange(earliest, start),
+        yearRange = yearRange,
         selectableDates = selectable,
     )
     val picked = state.selectedDateMillis
@@ -123,12 +176,61 @@ internal fun PauseRangePickerDialog(
     val start = initial?.start
     val end = initial?.end
     val earliest = start?.let { minOf(it, today) } ?: today
+    val yearRange = PickerDates.yearRange(earliest, end)
+    if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+        var editingEnd by remember { mutableIntStateOf(0) }
+        var rangeStart by remember { mutableStateOf(start ?: today) }
+        var rangeEnd by remember { mutableStateOf(end ?: start ?: today) }
+        val ordered = PauseRange.ordered(rangeStart, rangeEnd)
+        val confirmable = !ordered.end.isBefore(today) && AlarmDates.isValid(ordered.end)
+        WindowDialog(
+            show = true,
+            title = stringResource(R.string.editor_pause),
+            onDismissRequest = onDismiss,
+            backgroundColor = MiuixTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TabRowWithContour(
+                    tabs = listOf(
+                        scheduledDateText(rangeStart),
+                        scheduledDateText(rangeEnd),
+                    ),
+                    selectedTabIndex = editingEnd,
+                    onTabSelected = { editingEnd = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                MiuixDateWheelRow(
+                    date = if (editingEnd == 0) rangeStart else rangeEnd,
+                    yearRange = yearRange,
+                    onDateChange = {
+                        if (editingEnd == 0) rangeStart = it else rangeEnd = it
+                    },
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    if (onRemove != null) {
+                        AdaptiveTextButton(text = stringResource(R.string.action_remove), onClick = onRemove)
+                    }
+                    AdaptiveTextButton(text = stringResource(R.string.action_cancel), onClick = onDismiss)
+                    AdaptiveTextButton(
+                        text = stringResource(R.string.action_ok),
+                        primary = true,
+                        enabled = confirmable,
+                        onClick = { onConfirm(ordered) },
+                    )
+                }
+            }
+        }
+        return
+    }
     val selectable = remember(earliest) { PickerDates.from(earliest) }
     val state = rememberDateRangePickerState(
         initialSelectedStartDateMillis = start?.let(PickerDates::toMillis),
         initialSelectedEndDateMillis = end?.let(PickerDates::toMillis),
         initialDisplayedMonthMillis = PickerDates.toMillis(maxOf(start ?: today, today)),
-        yearRange = PickerDates.yearRange(earliest, end),
+        yearRange = yearRange,
         selectableDates = selectable,
     )
     val pickedStart = state.selectedStartDateMillis
@@ -159,6 +261,58 @@ internal fun PauseRangePickerDialog(
                     modifier = Modifier.padding(start = 64.dp, end = 12.dp, top = 16.dp),
                 )
             },
+        )
+    }
+}
+
+@Composable
+private fun MiuixDateWheelRow(
+    date: LocalDate,
+    yearRange: IntRange,
+    onDateChange: (LocalDate) -> Unit,
+) {
+    val maxDay = daysInYearMonth(date.year, date.monthValue)
+    val style = miuixTabularSubtitleStyle()
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NumberPicker(
+            value = date.year.coerceIn(yearRange),
+            onValueChange = { y ->
+                onDateChange(LocalDate.of(y, date.monthValue, date.dayOfMonth.coerceIn(1, daysInYearMonth(y, date.monthValue))))
+            },
+            range = yearRange,
+            label = { it.toString() },
+            visibleItemCount = 5,
+            wrapAround = false,
+            textStyle = style,
+            modifier = Modifier.weight(1.25f),
+        )
+        NumberPicker(
+            value = date.monthValue,
+            onValueChange = { m ->
+                onDateChange(LocalDate.of(date.year, m, date.dayOfMonth.coerceIn(1, daysInYearMonth(date.year, m))))
+            },
+            range = 1..12,
+            label = { it.toString().padStart(2, '0') },
+            visibleItemCount = 5,
+            wrapAround = true,
+            textStyle = style,
+            modifier = Modifier.weight(1f),
+        )
+        NumberPicker(
+            value = date.dayOfMonth.coerceIn(1, maxDay),
+            onValueChange = { d ->
+                onDateChange(LocalDate.of(date.year, date.monthValue, d.coerceIn(1, maxDay)))
+            },
+            range = 1..maxDay,
+            label = { it.toString().padStart(2, '0') },
+            visibleItemCount = 5,
+            wrapAround = true,
+            textStyle = style,
+            modifier = Modifier.weight(1f),
         )
     }
 }

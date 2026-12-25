@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.ui.widget.config
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -9,15 +10,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import de.jeanlucmakiola.floret.components.FullScreenPicker
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveFullScreenPicker
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveText
+import de.jeanlucmakiola.clockula.ui.common.MiuixHorizontalInset
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.floret.components.GroupedListInset
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * A full-bleed style picker: one large, live preview per option with its name
@@ -36,15 +41,25 @@ fun <T> WidgetStylePicker(
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    FullScreenPicker(title = title, onDismiss = onDismiss) {
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    AdaptiveFullScreenPicker(title = title, onDismiss = onDismiss) {
         options.forEach { option ->
             val isSelected = option == selected
+            val shape = RoundedCornerShape(if (isMiuix) 20.dp else 28.dp)
+            val bgModifier = when {
+                isMiuix && isSelected -> Modifier
+                    .background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                    .border(1.5.dp, MiuixTheme.colorScheme.primary, shape)
+                isMiuix -> Modifier.background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                isSelected -> Modifier.background(MaterialTheme.colorScheme.secondaryContainer, shape)
+                else -> Modifier
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = GroupedListInset, vertical = 10.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .let { if (isSelected) it.background(MaterialTheme.colorScheme.secondaryContainer) else it }
+                    .padding(horizontal = if (isMiuix) MiuixHorizontalInset else GroupedListInset, vertical = 8.dp)
+                    .clip(shape)
+                    .then(bgModifier)
                     .clickable {
                         onSelect(option)
                         onDismiss()
@@ -54,11 +69,16 @@ fun <T> WidgetStylePicker(
             ) {
                 preview(option)
                 Spacer(Modifier.height(10.dp))
-                Text(
+                AdaptiveText(
                     text = label(option),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (isMiuix) MiuixTheme.textStyles.body1 else MaterialTheme.typography.titleMedium,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                    color = when {
+                        isMiuix && isSelected -> MiuixTheme.colorScheme.primary
+                        isMiuix -> MiuixTheme.colorScheme.onSurface
+                        isSelected -> MaterialTheme.colorScheme.onSecondaryContainer
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                 )
             }
         }

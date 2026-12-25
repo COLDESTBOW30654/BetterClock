@@ -18,13 +18,16 @@ import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
-import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.AppTheme
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.isDark
 import de.jeanlucmakiola.floret.prefs.isPureBlack
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import javax.inject.Inject
 
 /**
@@ -94,13 +97,23 @@ abstract class WidgetConfigActivity : ComponentActivity() {
     @Composable
     private fun ConfigTheme(content: @Composable () -> Unit) {
         val appearance by settingsPrefs.appearance.collectAsState(initial = Appearance())
+        val designStyle by settingsPrefs.designStyle.collectAsState(initial = DesignStyle.MIUIX)
+        val miuixDynamicColor by settingsPrefs.miuixDynamicColor.collectAsState(initial = false)
         val darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())
-        ClockulaTheme(
+        AppTheme(
             appearance = appearance,
             darkTheme = darkTheme,
-            pureBlack = appearance.themeMode.isPureBlack,
+            designStyle = designStyle,
+            liquidGlass = false,
+            dynamicColor = if (designStyle == DesignStyle.MIUIX) miuixDynamicColor else appearance.dynamicColor,
+            pureBlack = darkTheme && appearance.themeMode.isPureBlack,
         ) {
-            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}
+            val bgColor = if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+                MiuixTheme.colorScheme.background
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
+            Surface(modifier = Modifier.fillMaxSize(), color = bgColor) {}
             content()
         }
     }

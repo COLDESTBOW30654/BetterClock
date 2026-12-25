@@ -5,6 +5,8 @@ import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.alarm.PreviewOccurrence
+import de.jeanlucmakiola.clockula.domain.repeat.RepeatRule
 import java.time.LocalDate
 
 data class OverrideValue<T>(val value: T, val inherited: Boolean)
@@ -41,6 +43,10 @@ sealed interface AlarmEditorUiState {
         val time: TimeOfDay,
         val label: String,
         val repeatDays: RepeatDays,
+        val repeatRule: RepeatRule,
+        val upcomingPreview: List<PreviewOccurrence>,
+        val missingHolidayYears: List<Int>,
+        val noMatchWarning: Boolean,
         val skipNextOccurrence: Boolean,
         /** False for a one-shot alarm: skipping it would mean disabling it (M5 D14). */
         val canSkipNext: Boolean,
@@ -58,6 +64,8 @@ sealed interface AlarmEditorUiState {
         val snoozeLimit: OverrideValue<Int>,
         val volumeRampSeconds: OverrideValue<Int>,
         val dismissChallenge: OverrideValue<DismissChallenge>,
+        val useGlobalRules: Boolean = true,
+        val disabledByGlobalRule: String? = null,
         /** So a picker can label "App default (10 minutes)". */
         val defaults: ClockDefaults,
     ) : AlarmEditorUiState

@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -36,18 +33,30 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.worldclock.WorldClocks
 import de.jeanlucmakiola.clockula.ui.common.ActionShapes
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveDialog
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveFab
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveIcon
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveIconButton
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveSurface
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveTabScaffold
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveText
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveTextButton
+import de.jeanlucmakiola.clockula.ui.common.AppIcons
+import de.jeanlucmakiola.clockula.ui.common.MiuixHorizontalInset
 import de.jeanlucmakiola.clockula.ui.common.rememberLocalTimeFormatter
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
-import de.jeanlucmakiola.clockula.ui.shell.ShellOverflowMenu
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.miuixDisplayReadoutStyle
 import de.jeanlucmakiola.floret.components.ActionButton
-import de.jeanlucmakiola.floret.components.CollapsingScaffold
 import de.jeanlucmakiola.floret.components.GroupedListInset
-import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.components.ReorderableColumn
 import de.jeanlucmakiola.floret.identity.byDensity
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.LocalTime
 
 /**
@@ -72,7 +81,6 @@ import java.time.LocalTime
  */
 @Composable
 fun WorldClockScreen(
-    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: WorldClockViewModel = hiltViewModel(),
 ) {
@@ -98,35 +106,56 @@ fun WorldClockScreen(
     val addLabel = stringResource(R.string.world_clock_add)
     val limitLabel = stringResource(R.string.world_clock_limit, WorldClocks.MAX)
 
-    CollapsingScaffold(
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    AdaptiveTabScaffold(
         title = stringResource(R.string.tab_world_clock),
         modifier = modifier,
         actions = {
-            ActionButton(
-                icon = Icons.Rounded.Home,
-                contentDescription = stringResource(R.string.world_clock_home_action),
-                onClick = viewModel::onOpenHomePicker,
-                shape = ActionShapes.Home,
-            )
-            ShellOverflowMenu(onOpenSettings = onOpenSettings)
+            if (isMiuix) {
+                AdaptiveIconButton(
+                    onClick = viewModel::onOpenHomePicker,
+                    modifier = Modifier.padding(end = 12.dp),
+                ) {
+                    AdaptiveIcon(
+                        imageVector = AppIcons.home(),
+                        contentDescription = stringResource(R.string.world_clock_home_action),
+                        tint = MiuixTheme.colorScheme.onBackground,
+                    )
+                }
+            } else {
+                ActionButton(
+                    icon = AppIcons.home(),
+                    contentDescription = stringResource(R.string.world_clock_home_action),
+                    onClick = viewModel::onOpenHomePicker,
+                    shape = ActionShapes.Home,
+                )
+            }
         },
         floatingActionButton = {
             val canAdd = loaded?.canAdd != false
-            ExtendedFloatingActionButton(
-                onClick = { if (canAdd) viewModel.onOpenAddPicker() },
-                // The pill is bottom-centre and the FAB bottom-end, so on a
-                // narrow phone they would otherwise overlap (M5 D6).
-                modifier = Modifier
-                    .padding(bottom = pillInset)
-                    // Past the cap the FAB says why rather than going missing:
-                    // a control that vanishes is a control nobody can ask about.
-                    .semantics { if (!canAdd) contentDescription = limitLabel },
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null)
-                Text(addLabel, modifier = Modifier.padding(start = 8.dp))
+            if (isMiuix) {
+                AdaptiveFab(
+                    onClick = { if (canAdd) viewModel.onOpenAddPicker() },
+                    modifier = Modifier
+                        .padding(bottom = pillInset)
+                        .semantics { if (!canAdd) contentDescription = limitLabel },
+                ) {
+                    AdaptiveIcon(AppIcons.add(), contentDescription = addLabel)
+                }
+            } else {
+                ExtendedFloatingActionButton(
+                    onClick = { if (canAdd) viewModel.onOpenAddPicker() },
+                    modifier = Modifier
+                        .padding(bottom = pillInset)
+                        .semantics { if (!canAdd) contentDescription = limitLabel },
+                ) {
+                    Icon(AppIcons.add(), contentDescription = null)
+                    Text(addLabel, modifier = Modifier.padding(start = 8.dp))
+                }
             }
         },
-    ) {
+    ) { topInset ->
+        if (topInset > 0.dp) Spacer(Modifier.height(topInset))
         if (loaded != null) {
             if (loaded.compactHome) {
                 HomeClockRow(
@@ -216,24 +245,26 @@ fun WorldClockScreen(
     // trade M5 and M6 made for alarms and timers (D13).
     val removing = pendingRemoval?.let { id -> loaded?.rows?.firstOrNull { it.id == id } }
     if (removing != null) {
-        AlertDialog(
+        AdaptiveDialog(
+            show = true,
+            title = stringResource(R.string.world_clock_remove_title, removing.name),
+            summary = stringResource(R.string.world_clock_remove_message),
             onDismissRequest = { pendingRemoval = null },
-            title = { Text(stringResource(R.string.world_clock_remove_title, removing.name)) },
-            text = { Text(stringResource(R.string.world_clock_remove_message)) },
             confirmButton = {
-                TextButton(
+                AdaptiveTextButton(
+                    text = stringResource(R.string.action_remove),
+                    primary = true,
                     onClick = {
                         viewModel.onRemove(removing.id)
                         pendingRemoval = null
                     },
-                ) {
-                    Text(stringResource(R.string.action_remove))
-                }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { pendingRemoval = null }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
+                AdaptiveTextButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = { pendingRemoval = null },
+                )
             },
         )
     }
@@ -272,46 +303,75 @@ private fun HomeFace(
             // changed every second would be re-announced every second. Set as
             // the text, not a description, so the merge still reads "Home",
             // the city and the zone name after it.
+            val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
             val spokenTime = formatSpokenTime(home.time)
-            Text(
-                text = formatTime(home.time),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                // With seconds, one line that shrinks to fit rather than a
-                // readout that wraps, and moves the list, as the hour widens.
-                maxLines = if (showSeconds) 1 else Int.MAX_VALUE,
-                autoSize = if (showSeconds) {
-                    TextAutoSize.StepBased(maxFontSize = MaterialTheme.typography.displaySmall.fontSize)
-                } else {
-                    null
-                },
-                modifier = Modifier
-                    .padding(bottom = 8.dp)
-                    .clearAndSetSemantics { text = AnnotatedString(spokenTime) },
-            )
-            // The face has no other label saying whose time it is, and a city
-            // here is otherwise indistinguishable from a city in the list below.
-            Text(
-                text = stringResource(R.string.world_clock_home),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = home.city,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-            // The one place the ICU long zone name earns its length.
-            home.zoneName?.let { name ->
+            if (isMiuix) {
+                MiuixText(
+                    text = formatTime(home.time),
+                    style = miuixDisplayReadoutStyle(),
+                    color = MiuixTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                    maxLines = if (showSeconds) 1 else Int.MAX_VALUE,
+                    modifier = Modifier
+                        .padding(bottom = 8.dp)
+                        .clearAndSetSemantics { text = AnnotatedString(spokenTime) },
+                )
+                MiuixText(
+                    text = stringResource(R.string.world_clock_home),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    textAlign = TextAlign.Center,
+                )
+                MiuixText(
+                    text = home.city,
+                    style = MiuixTheme.textStyles.title3,
+                    color = MiuixTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                )
+                home.zoneName?.let { name ->
+                    MiuixText(
+                        text = name,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
                 Text(
-                    text = name,
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = formatTime(home.time),
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = if (showSeconds) 1 else Int.MAX_VALUE,
+                    autoSize = if (showSeconds) {
+                        TextAutoSize.StepBased(maxFontSize = MaterialTheme.typography.displaySmall.fontSize)
+                    } else {
+                        null
+                    },
+                    modifier = Modifier
+                        .padding(bottom = 8.dp)
+                        .clearAndSetSemantics { text = AnnotatedString(spokenTime) },
+                )
+                Text(
+                    text = stringResource(R.string.world_clock_home),
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
+                Text(
+                    text = home.city,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                home.zoneName?.let { name ->
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }
@@ -320,44 +380,49 @@ private fun HomeFace(
 /** A real empty state: nothing is seeded, so a fresh install really has no rows. */
 @Composable
 private fun EmptyWorldClocks() {
-    GroupedSurface(
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    val inset = if (isMiuix) MiuixHorizontalInset else GroupedListInset
+    AdaptiveSurface(
         position = Position.Alone,
-        modifier = Modifier.padding(horizontal = GroupedListInset),
+        modifier = Modifier.padding(horizontal = inset),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
+            AdaptiveText(
                 text = stringResource(R.string.world_clocks_empty),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = if (isMiuix) MiuixTheme.textStyles.headline1 else MaterialTheme.typography.bodyLarge,
+                color = if (isMiuix) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface,
             )
-            Text(
+            AdaptiveText(
                 text = stringResource(R.string.world_clock_empty_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = if (isMiuix) MiuixTheme.textStyles.body2 else MaterialTheme.typography.bodyMedium,
+                color = if (isMiuix) {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
             )
         }
     }
 }
 
-/**
- * The cap, in words a sighted user can read. M3's `ExtendedFloatingActionButton`
- * has no `enabled` parameter to dim the FAB with, so the reason the Add button
- * does nothing is said on the screen as well as in its content description
- * (D12).
- */
 @Composable
 private fun LimitNote(label: String) {
-    Text(
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    AdaptiveText(
         text = label,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = if (isMiuix) MiuixTheme.textStyles.footnote1 else MaterialTheme.typography.bodySmall,
+        color = if (isMiuix) {
+            MiuixTheme.colorScheme.onSurfaceVariantSummary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = GroupedListInset, vertical = 12.dp),
+            .padding(horizontal = if (isMiuix) MiuixHorizontalInset else GroupedListInset, vertical = 12.dp),
     )
 }
 

@@ -14,19 +14,25 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.format.ClockFormat
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.widget.QuickTimerWidgetSettings
 import de.jeanlucmakiola.clockula.domain.widget.WidgetColors
 import de.jeanlucmakiola.clockula.domain.widget.parseQuickTimerDuration
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveFullScreenPicker
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveGroupCard
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveIcon
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveRow
+import de.jeanlucmakiola.clockula.ui.common.AppIcons
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.clockula.ui.timers.TimerDurationDialog
 import de.jeanlucmakiola.clockula.widget.QuickTimerWidget
 import de.jeanlucmakiola.clockula.widget.WIDGET_QUICK_TIMER_DURATION_KEY
 import de.jeanlucmakiola.clockula.widget.setWidgetColors
 import de.jeanlucmakiola.clockula.widget.widgetColors
-import de.jeanlucmakiola.floret.components.FullScreenPicker
-import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.components.SelectedCheck
 import de.jeanlucmakiola.floret.components.positionOf
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration
 
 /**
@@ -65,12 +71,15 @@ class QuickTimerConfigActivity : WidgetConfigActivity() {
             },
             onDismiss = ::dismiss,
         ) {
-            GroupedRow(
-                title = stringResource(R.string.timer_editor_duration),
-                summary = ClockFormat.countdown(currentDuration),
-                position = Position.Alone,
-                onClick = { showDurationPicker = true },
-            )
+            AdaptiveGroupCard {
+                AdaptiveRow(
+                    title = stringResource(R.string.timer_editor_duration),
+                    summary = ClockFormat.countdown(currentDuration),
+                    position = Position.Alone,
+                    showArrow = true,
+                    onClick = { showDurationPicker = true },
+                )
+            }
             WidgetColorsSection(colors = currentColors, onColorsChange = { colors = it })
         }
 
@@ -99,41 +108,62 @@ internal fun QuickTimerPicker(
     onDismiss: () -> Unit,
     title: String = stringResource(R.string.timer_editor_duration),
 ) {
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
     var typing by rememberSaveable { mutableStateOf(false) }
     val options = QuickTimerWidgetSettings.OPTIONS
     val count = options.size + 1
 
-    FullScreenPicker(title = title, onDismiss = onDismiss) {
-        options.forEachIndexed { index, option ->
-            val isSelected = option == selected
-            GroupedRow(
-                title = ClockFormat.countdown(option),
-                position = positionOf(index, count),
-                selected = isSelected,
-                trailing = if (isSelected) {
-                    { SelectedCheck() }
+    AdaptiveFullScreenPicker(title = title, onDismiss = onDismiss) {
+        AdaptiveGroupCard {
+            options.forEachIndexed { index, option ->
+                val isSelected = option == selected
+                AdaptiveRow(
+                    title = ClockFormat.countdown(option),
+                    position = positionOf(index, count),
+                    trailing = if (isSelected) {
+                        {
+                            if (isMiuix) {
+                                AdaptiveIcon(
+                                    imageVector = AppIcons.check(),
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.primary,
+                                )
+                            } else {
+                                SelectedCheck()
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        onSelect(option)
+                        onDismiss()
+                    },
+                )
+            }
+            val custom = QuickTimerWidgetSettings.isCustom(selected)
+            AdaptiveRow(
+                title = stringResource(R.string.widget_quick_timer_custom),
+                summary = if (custom) ClockFormat.countdown(selected) else null,
+                position = positionOf(options.size, count),
+                trailing = if (custom) {
+                    {
+                        if (isMiuix) {
+                            AdaptiveIcon(
+                                imageVector = AppIcons.check(),
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.primary,
+                            )
+                        } else {
+                            SelectedCheck()
+                        }
+                    }
                 } else {
                     null
                 },
-                onClick = {
-                    onSelect(option)
-                    onDismiss()
-                },
+                onClick = { typing = true },
             )
         }
-        val custom = QuickTimerWidgetSettings.isCustom(selected)
-        GroupedRow(
-            title = stringResource(R.string.widget_quick_timer_custom),
-            summary = if (custom) ClockFormat.countdown(selected) else null,
-            position = positionOf(options.size, count),
-            selected = custom,
-            trailing = if (custom) {
-                { SelectedCheck() }
-            } else {
-                null
-            },
-            onClick = { typing = true },
-        )
     }
 
     if (typing) {

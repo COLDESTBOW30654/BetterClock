@@ -31,13 +31,14 @@ import de.jeanlucmakiola.clockula.domain.widget.StopwatchWidgetModel
 import de.jeanlucmakiola.clockula.domain.widget.StopwatchWidgetStyle
 import de.jeanlucmakiola.clockula.domain.widget.WidgetColors
 import de.jeanlucmakiola.clockula.domain.widget.parseStopwatchWidgetStyle
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveGroupCard
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveRow
 import de.jeanlucmakiola.clockula.ui.widget.LocalWidgetColors
 import de.jeanlucmakiola.clockula.ui.widget.StopwatchWidgetContent
 import de.jeanlucmakiola.clockula.widget.StopwatchWidget
 import de.jeanlucmakiola.clockula.widget.WIDGET_STOPWATCH_STYLE_KEY
 import de.jeanlucmakiola.clockula.widget.setWidgetColors
 import de.jeanlucmakiola.clockula.widget.widgetColors
-import de.jeanlucmakiola.floret.components.GroupedRow
 import de.jeanlucmakiola.floret.components.Position
 import kotlin.time.Duration.Companion.seconds
 
@@ -97,12 +98,15 @@ private fun StopwatchConfigScreen(
         onDismiss = onDismiss,
         preview = { StopwatchStylePreview(style, colors) },
     ) {
-        GroupedRow(
-            title = stringResource(R.string.widget_config_style),
-            summary = stringResource(stopwatchStyleLabel(style)),
-            position = Position.Alone,
-            onClick = { showStylePicker = true },
-        )
+        AdaptiveGroupCard {
+            AdaptiveRow(
+                title = stringResource(R.string.widget_config_style),
+                summary = stringResource(stopwatchStyleLabel(style)),
+                position = Position.Alone,
+                showArrow = true,
+                onClick = { showStylePicker = true },
+            )
+        }
         WidgetColorsSection(colors = colors, onColorsChange = onColorsChange)
     }
 

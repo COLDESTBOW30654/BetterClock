@@ -1,6 +1,7 @@
 package de.jeanlucmakiola.clockula.ui.stopwatch
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,19 +20,27 @@ import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.format.StopwatchFormat
 import de.jeanlucmakiola.clockula.domain.stopwatch.LapEmphasis
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.MiuixHorizontalInset
 import de.jeanlucmakiola.clockula.ui.theme.ClockulaReadoutDefaults
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.miuixTabularBodyStyle
 import de.jeanlucmakiola.floret.components.GroupedListInset
 import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.identity.byDensity
+import top.yukonga.miuix.kmp.basic.HorizontalDivider as MiuixHorizontalDivider
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** The three columns the rows below line up under, in the grouped list's own inset. */
 @Composable
 internal fun LapColumnHeader(modifier: Modifier = Modifier) {
+    val inset = if (LocalDesignStyle.current == DesignStyle.MIUIX) MiuixHorizontalInset else GroupedListInset
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = GroupedListInset + 20.dp, vertical = byDensity(8.dp, 4.dp)),
+            .padding(horizontal = inset + 20.dp, vertical = byDensity(8.dp, 4.dp)),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -54,9 +63,37 @@ internal fun LapColumnHeader(modifier: Modifier = Modifier) {
  */
 @Composable
 internal fun LapRow(row: LapRowState, position: Position, modifier: Modifier = Modifier) {
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
     val split = StopwatchFormat.precise(row.split)
     val total = StopwatchFormat.precise(row.cumulative)
     val description = stringResource(descriptionFor(row), row.index, split, total)
+
+    if (isMiuix) {
+        Column(modifier = modifier.fillMaxWidth().padding(horizontal = MiuixHorizontalInset + 8.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = byDensity(14.dp, 9.dp))
+                    .semantics(mergeDescendants = true) { contentDescription = description },
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val color = colorFor(row.emphasis)
+                FigureCell(
+                    text = stringResource(R.string.stopwatch_lap_number, row.index),
+                    weight = INDEX_WEIGHT,
+                    align = TextAlign.Start,
+                    color = color,
+                )
+                FigureCell(text = split, weight = FIGURE_WEIGHT, align = TextAlign.End, color = color)
+                FigureCell(text = total, weight = FIGURE_WEIGHT, align = TextAlign.End, color = color)
+            }
+            if (position != Position.Bottom && position != Position.Alone) {
+                MiuixHorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
+            }
+        }
+        return
+    }
 
     GroupedSurface(
         position = position,
@@ -89,13 +126,23 @@ private fun RowScope.HeaderCell(
     weight: Float,
     align: TextAlign,
 ) {
-    Text(
-        text = stringResource(label),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = align,
-        modifier = Modifier.weight(weight),
-    )
+    if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+        MiuixText(
+            text = stringResource(label),
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            textAlign = align,
+            modifier = Modifier.weight(weight),
+        )
+    } else {
+        Text(
+            text = stringResource(label),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = align,
+            modifier = Modifier.weight(weight),
+        )
+    }
 }
 
 @Composable
@@ -105,21 +152,39 @@ private fun RowScope.FigureCell(
     align: TextAlign,
     color: Color,
 ) {
-    Text(
-        text = text,
-        style = ClockulaReadoutDefaults.Figure,
-        color = color,
-        textAlign = align,
-        modifier = Modifier.weight(weight),
-    )
+    if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+        MiuixText(
+            text = text,
+            style = miuixTabularBodyStyle(),
+            color = color,
+            textAlign = align,
+            modifier = Modifier.weight(weight),
+        )
+    } else {
+        Text(
+            text = text,
+            style = ClockulaReadoutDefaults.Figure,
+            color = color,
+            textAlign = align,
+            modifier = Modifier.weight(weight),
+        )
+    }
 }
 
 /** A slow lap is not a failure, so `error` is not in this list (D7). */
 @Composable
-private fun colorFor(emphasis: LapEmphasis): Color = when (emphasis) {
-    LapEmphasis.BEST -> MaterialTheme.colorScheme.primary
-    LapEmphasis.WORST -> MaterialTheme.colorScheme.tertiary
-    LapEmphasis.NONE -> MaterialTheme.colorScheme.onSurface
+private fun colorFor(emphasis: LapEmphasis): Color = if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+    when (emphasis) {
+        LapEmphasis.BEST -> MiuixTheme.colorScheme.primary
+        LapEmphasis.WORST -> MiuixTheme.colorScheme.error
+        LapEmphasis.NONE -> MiuixTheme.colorScheme.onSurface
+    }
+} else {
+    when (emphasis) {
+        LapEmphasis.BEST -> MaterialTheme.colorScheme.primary
+        LapEmphasis.WORST -> MaterialTheme.colorScheme.tertiary
+        LapEmphasis.NONE -> MaterialTheme.colorScheme.onSurface
+    }
 }
 
 private fun descriptionFor(row: LapRowState): Int = when {

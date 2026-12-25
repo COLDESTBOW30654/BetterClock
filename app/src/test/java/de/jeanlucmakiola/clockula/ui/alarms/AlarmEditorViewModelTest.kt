@@ -81,6 +81,7 @@ class AlarmEditorViewModelTest {
             wallClock = harness.wallClock,
             zones = harness.zones,
             undo = undo,
+            holidays = harness.holidays,
             appScope = this,
         )
 

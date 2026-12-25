@@ -2,7 +2,6 @@ package de.jeanlucmakiola.clockula.ui.alarms
 
 import android.text.format.DateFormat
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimeInput
@@ -20,13 +19,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.MiuixTimeWheelDialog
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 
 /**
  * The canonical M3 time picker, hosted in its own dialog: a keypad to type a
  * time and the dial behind the mode toggle, both over the device's own
  * 12/24-hour setting so the control matches every other clock on the phone.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AlarmTimePickerDialog(
     initial: TimeOfDay,
@@ -34,10 +36,24 @@ internal fun AlarmTimePickerDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val is24Hour = DateFormat.is24HourFormat(context)
+    if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+        MiuixTimeWheelDialog(
+            title = stringResource(R.string.editor_title),
+            initialHour = initial.hour,
+            initialMinute = initial.minute,
+            is24Hour = is24Hour,
+            confirmLabel = stringResource(R.string.action_ok),
+            dismissLabel = stringResource(R.string.action_cancel),
+            onConfirm = onConfirm,
+            onDismiss = onDismiss,
+        )
+        return
+    }
     val state = rememberTimePickerState(
         initialHour = initial.hour,
         initialMinute = initial.minute,
-        is24Hour = DateFormat.is24HourFormat(context),
+        is24Hour = is24Hour,
     )
     // A boolean rather than the value-class mode itself, so it survives process
     // death without a Saver of its own.

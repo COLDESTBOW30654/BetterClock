@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -23,6 +21,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveIcon
+import de.jeanlucmakiola.clockula.ui.common.AppIcons
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Ten digits, a "00" key and a backspace, on a grid whose keys are
@@ -68,45 +75,102 @@ internal fun TimerKeypad(
 @Composable
 private fun DigitKey(digit: Char, onDigit: (Char) -> Unit, size: Dp) {
     val text = digit.toString()
-    // The glyph is the label, so the announcement says what pressing it does
-    // rather than reading a bare numeral out of context.
     val description = stringResource(R.string.timer_keypad_digit, text)
-    FilledTonalButton(
-        onClick = { onDigit(digit) },
-        shape = CircleShape,
-        contentPadding = PaddingValues(0.dp),
-        modifier = Modifier
-            .size(size)
-            .semantics { contentDescription = description },
-    ) {
-        Text(text = text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+    if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+        MiuixButton(
+            onClick = { onDigit(digit) },
+            cornerRadius = size / 2,
+            minWidth = size,
+            minHeight = size,
+            colors = MiuixButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.surfaceContainer),
+            insideMargin = PaddingValues(0.dp),
+            modifier = Modifier
+                .size(size)
+                .semantics { contentDescription = description },
+        ) {
+            MiuixText(
+                text = text,
+                style = MiuixTheme.textStyles.title2,
+                fontWeight = FontWeight.Normal,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+        }
+    } else {
+        FilledTonalButton(
+            onClick = { onDigit(digit) },
+            shape = CircleShape,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier
+                .size(size)
+                .semantics { contentDescription = description },
+        ) {
+            Text(text = text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
 @Composable
 private fun DoubleZeroKey(onDoubleZero: () -> Unit, size: Dp) {
     val description = stringResource(R.string.timer_keypad_double_zero)
-    FilledTonalButton(
-        onClick = onDoubleZero,
-        shape = CircleShape,
-        contentPadding = PaddingValues(0.dp),
-        modifier = Modifier
-            .size(size)
-            .semantics { contentDescription = description },
-    ) {
-        Text(text = "00", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+    if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+        MiuixButton(
+            onClick = onDoubleZero,
+            cornerRadius = size / 2,
+            minWidth = size,
+            minHeight = size,
+            colors = MiuixButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.surfaceContainer),
+            insideMargin = PaddingValues(0.dp),
+            modifier = Modifier
+                .size(size)
+                .semantics { contentDescription = description },
+        ) {
+            MiuixText(
+                text = "00",
+                style = MiuixTheme.textStyles.title2,
+                fontWeight = FontWeight.Normal,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+        }
+    } else {
+        FilledTonalButton(
+            onClick = onDoubleZero,
+            shape = CircleShape,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier
+                .size(size)
+                .semantics { contentDescription = description },
+        ) {
+            Text(text = "00", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
 @Composable
 private fun BackspaceKey(onBackspace: () -> Unit, size: Dp) {
     val description = stringResource(R.string.timer_keypad_backspace)
-    FilledTonalIconButton(
-        onClick = onBackspace,
-        shape = CircleShape,
-        modifier = Modifier.size(size),
-    ) {
-        Icon(Icons.AutoMirrored.Rounded.Backspace, contentDescription = description)
+    if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+        MiuixIconButton(
+            onClick = onBackspace,
+            backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
+            minWidth = size,
+            minHeight = size,
+            cornerRadius = size / 2,
+            modifier = Modifier.size(size),
+        ) {
+            AdaptiveIcon(
+                AppIcons.backspace(),
+                contentDescription = description,
+                tint = MiuixTheme.colorScheme.onSurface,
+            )
+        }
+    } else {
+        FilledTonalIconButton(
+            onClick = onBackspace,
+            shape = CircleShape,
+            modifier = Modifier.size(size),
+        ) {
+            Icon(AppIcons.backspace(), contentDescription = description)
+        }
     }
 }
 

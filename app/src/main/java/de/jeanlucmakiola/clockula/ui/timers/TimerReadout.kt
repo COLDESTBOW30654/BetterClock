@@ -15,8 +15,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerDurationEntry
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.miuixDisplayReadoutStyle
 import de.jeanlucmakiola.floret.identity.animateContentSizeMotion
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * The digits as typed, Google Clock's calculator style: "00h 00m 00s" rather
@@ -32,10 +37,12 @@ import de.jeanlucmakiola.floret.identity.animateContentSizeMotion
  */
 @Composable
 internal fun TimerDurationReadout(entry: TimerDurationEntry, modifier: Modifier = Modifier) {
-    val color = if (entry.isEmpty) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    val color = when {
+        isMiuix && entry.isEmpty -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+        isMiuix -> MiuixTheme.colorScheme.onSurface
+        entry.isEmpty -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurface
     }
     Row(
         modifier = modifier
@@ -52,19 +59,34 @@ internal fun TimerDurationReadout(entry: TimerDurationEntry, modifier: Modifier 
 
 @Composable
 private fun Segment(value: String, unit: String, color: Color) {
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.displayLarge,
-            fontWeight = FontWeight.Bold,
-            color = color,
-        )
-        Text(
-            text = unit,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 10.dp),
-        )
+        if (isMiuix) {
+            MiuixText(
+                text = value,
+                style = miuixDisplayReadoutStyle(),
+                color = color,
+            )
+            MiuixText(
+                text = unit,
+                style = MiuixTheme.textStyles.headline2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        } else {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.displayLarge,
+                fontWeight = FontWeight.Bold,
+                color = color,
+            )
+            Text(
+                text = unit,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 10.dp),
+            )
+        }
     }
 }

@@ -36,6 +36,11 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveText
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.miuixDisplayReadoutStyle
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -137,6 +142,13 @@ private fun DurationField(
     onFocused: () -> Unit,
     onDone: () -> Unit,
 ) {
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    val displayStyle = if (isMiuix) miuixDisplayReadoutStyle() else MaterialTheme.typography.displayMedium
+    val onSurface = if (isMiuix) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+    val onSurfaceVariant = if (isMiuix) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant
+    val primary = if (isMiuix) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
+    val container = if (isMiuix) MiuixTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHighest
+
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         BasicTextField(
             value = value,
@@ -150,11 +162,11 @@ private fun DurationField(
                     if (digits.length == MAX_DIGITS) next?.requestFocus()
                 }
             },
-            textStyle = MaterialTheme.typography.displayMedium.copy(
-                color = MaterialTheme.colorScheme.onSurface,
+            textStyle = displayStyle.copy(
+                color = onSurface,
                 textAlign = TextAlign.Center,
             ),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            cursorBrush = SolidColor(primary),
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 // Number, not NumberPassword: a password field's digits are
@@ -181,24 +193,24 @@ private fun DurationField(
                 Box(
                     modifier = Modifier
                         .size(width = FieldWidth, height = FieldHeight)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(12.dp)),
+                        .background(container, RoundedCornerShape(if (isMiuix) 16.dp else 12.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (value.text.isEmpty()) {
-                        Text(
+                        AdaptiveText(
                             text = "00",
-                            style = MaterialTheme.typography.displayMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            style = displayStyle,
+                            color = onSurfaceVariant.copy(alpha = 0.5f),
                         )
                     }
                     inner()
                 }
             },
         )
-        Text(
+        AdaptiveText(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = if (isMiuix) MiuixTheme.textStyles.footnote1 else MaterialTheme.typography.bodySmall,
+            color = onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp),
         )
     }
@@ -206,8 +218,13 @@ private fun DurationField(
 
 @Composable
 private fun Separator() {
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
     Box(modifier = Modifier.size(width = 20.dp, height = FieldHeight), contentAlignment = Alignment.Center) {
-        Text(":", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.onSurface)
+        AdaptiveText(
+            text = ":",
+            style = if (isMiuix) miuixDisplayReadoutStyle() else MaterialTheme.typography.displayMedium,
+            color = if (isMiuix) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

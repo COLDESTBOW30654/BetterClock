@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,16 +33,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.timer.TimerDurationEntry
 import de.jeanlucmakiola.clockula.domain.timer.TimerInput
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveFab
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveIcon
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveSurface
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveTabScaffold
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveText
+import de.jeanlucmakiola.clockula.ui.common.AppIcons
+import de.jeanlucmakiola.clockula.ui.common.MiuixHorizontalInset
 import de.jeanlucmakiola.clockula.ui.common.UndoChipBand
 import de.jeanlucmakiola.clockula.ui.shell.LocalLivePillInset
-import de.jeanlucmakiola.clockula.ui.shell.ShellOverflowMenu
-import de.jeanlucmakiola.floret.components.CollapsingScaffold
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.floret.components.GroupedListInset
-import de.jeanlucmakiola.floret.components.GroupedSurface
 import de.jeanlucmakiola.floret.components.Position
 import de.jeanlucmakiola.floret.components.SnackChipHeight
 import de.jeanlucmakiola.floret.components.SnackChipMargin
 import de.jeanlucmakiola.floret.identity.animateItemMotion
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * The Timers tab: several timers at once, each with its own controls, and a
@@ -61,7 +67,6 @@ import de.jeanlucmakiola.floret.identity.animateItemMotion
 fun TimersScreen(
     onEditTimer: (Long) -> Unit,
     onAddTimer: () -> Unit,
-    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: TimersViewModel = hiltViewModel(),
 ) {
@@ -89,29 +94,26 @@ fun TimersScreen(
     )
 
     Box(modifier = modifier.fillMaxSize()) {
-        CollapsingScaffold(
+        AdaptiveTabScaffold(
             title = stringResource(R.string.tab_timers),
             scrollable = false,
-            actions = {
-                ShellOverflowMenu(onOpenSettings = onOpenSettings)
-            },
             floatingActionButton = {
                 // Only over a list: on an empty tab the keypad is already on
                 // screen, and a FAB that opens what is in front of you is noise.
                 if (hasFab) {
-                    FloatingActionButton(
+                    AdaptiveFab(
                         onClick = { if (fields) typingNew = true else onAddTimer() },
                         // The pill is bottom-centre and the FAB bottom-end, so on a
                         // narrow phone they would otherwise overlap (M5 D6).
                         modifier = Modifier.padding(bottom = pillInset),
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = addTimer)
+                        AdaptiveIcon(AppIcons.add(), contentDescription = addTimer)
                     }
                 }
             },
-        ) {
+        ) { topInset ->
             if (rows != null && rows.isEmpty() && fields) {
-                TimersEmptyState(modifier = Modifier.padding(top = TimersDefaults.ListBottomPadding))
+                TimersEmptyState(modifier = Modifier.padding(top = topInset + TimersDefaults.ListBottomPadding))
             } else if (rows != null && rows.isEmpty()) {
                 // Outside the list, not an item of it: a lazy item has unbounded
                 // height, and the keypad needs the real height to fit itself into.
@@ -119,7 +121,7 @@ fun TimersScreen(
                     onStartNew = viewModel::onStartNew,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(bottom = pillInset + undoBand),
+                        .padding(top = topInset, bottom = pillInset + undoBand),
                 )
             } else {
                 LazyColumn(
@@ -128,7 +130,7 @@ fun TimersScreen(
                     // timer is its own object, not a row of a table.
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(
-                        top = TimersDefaults.ListBottomPadding,
+                        top = topInset + TimersDefaults.ListBottomPadding,
                         bottom = TimersDefaults.ListBottomPadding + TimersDefaults.FabBand + pillInset,
                     ),
                 ) {
@@ -213,22 +215,29 @@ private fun InlineTimerSetup(onStartNew: (kotlin.time.Duration) -> Unit, modifie
 /** The empty tab when timers are set with text fields: the Alarms tab's card. */
 @Composable
 private fun TimersEmptyState(modifier: Modifier = Modifier) {
-    GroupedSurface(
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
+    val inset = if (isMiuix) MiuixHorizontalInset else GroupedListInset
+    AdaptiveSurface(
         position = Position.Alone,
-        modifier = modifier.padding(horizontal = GroupedListInset),
+        modifier = modifier.padding(horizontal = inset),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
+            AdaptiveText(
                 text = stringResource(R.string.timers_empty),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = if (isMiuix) MiuixTheme.textStyles.headline1 else MaterialTheme.typography.bodyLarge,
+                color = if (isMiuix) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface,
             )
-            Text(
+            AdaptiveText(
                 text = stringResource(R.string.timers_empty_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = if (isMiuix) MiuixTheme.textStyles.body2 else MaterialTheme.typography.bodyMedium,
+                color = if (isMiuix) {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
             )
         }
     }

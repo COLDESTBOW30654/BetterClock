@@ -8,9 +8,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.widget.ClockWidgetTapTarget
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveOptionPicker
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveRow
 import de.jeanlucmakiola.clockula.ui.widget.destination
-import de.jeanlucmakiola.floret.components.GroupedRow
-import de.jeanlucmakiola.floret.components.OptionPicker
 import de.jeanlucmakiola.floret.components.Position
 
 /**
@@ -25,14 +25,15 @@ internal fun TapTargetRow(
     onTargetChange: (ClockWidgetTapTarget) -> Unit,
 ) {
     var showPicker by remember { mutableStateOf(false) }
-    GroupedRow(
+    AdaptiveRow(
         title = stringResource(R.string.widget_config_on_tap),
         summary = stringResource(target.destination.titleRes),
         position = position,
+        showArrow = true,
         onClick = { showPicker = true },
     )
     if (showPicker) {
-        OptionPicker(
+        AdaptiveOptionPicker(
             title = stringResource(R.string.widget_config_on_tap),
             options = ClockWidgetTapTarget.entries,
             selected = target,

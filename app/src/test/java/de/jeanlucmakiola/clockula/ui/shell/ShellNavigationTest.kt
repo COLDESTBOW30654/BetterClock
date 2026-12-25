@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 class ShellNavigationTest {
 
     @Test
-    fun `the four tabs are listed in tab order`() {
+    fun `the five tabs are listed in tab order`() {
         val tabs = ShellNavigation.topLevel
 
         assertThat(tabs).containsExactly(
@@ -26,6 +26,7 @@ class ShellNavigationTest {
             ClockulaDestination.TIMERS,
             ClockulaDestination.STOPWATCH,
             ClockulaDestination.WORLD_CLOCK,
+            ClockulaDestination.SETTINGS,
         ).inOrder()
     }
 
@@ -33,14 +34,14 @@ class ShellNavigationTest {
     fun `every tab has its own non-blank page key`() {
         val keys = ShellNavigation.topLevel.map { it.key }
 
-        assertThat(keys.filter { it.isNotBlank() }.toSet()).hasSize(4)
+        assertThat(keys.filter { it.isNotBlank() }.toSet()).hasSize(5)
     }
 
     @Test
     fun `every tab has its own title resource`() {
         val titles = ShellNavigation.topLevel.map { it.titleRes }
 
-        assertThat(titles.filter { it != 0 }.toSet()).hasSize(4)
+        assertThat(titles.filter { it != 0 }.toSet()).hasSize(5)
     }
 
     @Test
@@ -63,13 +64,13 @@ class ShellNavigationTest {
     fun `pages follow tab order`() {
         val pages = ShellNavigation.topLevel.map(ShellNavigation::pageOf)
 
-        assertThat(pages).containsExactly(0, 1, 2, 3).inOrder()
+        assertThat(pages).containsExactly(0, 1, 2, 3, 4).inOrder()
     }
 
     @Test
     fun `an out-of-range page clamps instead of throwing`() {
         assertThat(ShellNavigation.destinationAt(-1)).isEqualTo(ClockulaDestination.ALARMS)
-        assertThat(ShellNavigation.destinationAt(9)).isEqualTo(ClockulaDestination.WORLD_CLOCK)
+        assertThat(ShellNavigation.destinationAt(9)).isEqualTo(ClockulaDestination.SETTINGS)
     }
 
     @Test
@@ -79,14 +80,17 @@ class ShellNavigationTest {
     }
 
     @Test
-    fun `editors, the timer setup page and settings are nested over the tabs`() {
+    fun `editors, the timer setup page and settings sub-screens are nested over the tabs`() {
         val routes = listOf(
             AlarmRoutes.EDITOR_PATTERN,
             TimerRoutes.EDITOR_PATTERN,
             TimerRoutes.NEW,
-            SettingsRoutes.MAIN,
             SettingsRoutes.SELF_CHECK,
             SettingsRoutes.BACKUP,
+            SettingsRoutes.BEDTIME,
+            SettingsRoutes.CHANGELOG,
+            SettingsRoutes.LICENSE,
+            SettingsRoutes.PRIVACY,
         )
 
         assertThat(routes.map(ShellNavigation::isNested).toSet()).containsExactly(true)
@@ -103,7 +107,7 @@ class ShellNavigationTest {
 
     @Test
     fun `a tap over a nested screen pops back to the tabs and jumps`() {
-        val selection = ShellNavigation.onTabSelected(SettingsRoutes.MAIN, ClockulaDestination.STOPWATCH)
+        val selection = ShellNavigation.onTabSelected(SettingsRoutes.SELF_CHECK, ClockulaDestination.STOPWATCH)
 
         assertThat(selection).isEqualTo(
             TabSelection(ClockulaDestination.STOPWATCH, popToTabs = true, animate = false),
@@ -129,7 +133,7 @@ class ShellNavigationTest {
 
     @Test
     fun `a tab asked for by an intent pops any nested screen, so it lands on the tab itself`() {
-        val selection = ShellNavigation.onTabRequested(SettingsRoutes.MAIN, ClockulaDestination.ALARMS)
+        val selection = ShellNavigation.onTabRequested(SettingsRoutes.SELF_CHECK, ClockulaDestination.ALARMS)
 
         assertThat(selection).isEqualTo(
             TabSelection(ClockulaDestination.ALARMS, popToTabs = true, animate = false),
@@ -174,6 +178,7 @@ class ShellNavigationTest {
             ClockulaDestination.TIMERS,
             ClockulaDestination.STOPWATCH,
             ClockulaDestination.WORLD_CLOCK,
+            ClockulaDestination.SETTINGS,
         ).map { ShellNavigation.onBack(ShellNavigation.TABS_ROUTE, it) }
 
         assertThat(actions.toSet()).containsExactly(ShellBackAction.GoTo(ClockulaDestination.ALARMS))
@@ -186,7 +191,7 @@ class ShellNavigationTest {
 
     @Test
     fun `back from a nested screen is not the shell's to intercept, whatever tab is under it`() {
-        val actions = ClockulaDestination.entries.map { ShellNavigation.onBack(SettingsRoutes.MAIN, it) }
+        val actions = ClockulaDestination.entries.map { ShellNavigation.onBack(SettingsRoutes.SELF_CHECK, it) }
 
         assertThat(actions.toSet()).containsExactly(ShellBackAction.Exit)
     }

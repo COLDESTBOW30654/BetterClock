@@ -17,10 +17,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.domain.alarm.VolumeKeyEffect
-import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.theme.AppTheme
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.floret.prefs.Appearance
 import de.jeanlucmakiola.floret.prefs.isDark
+import de.jeanlucmakiola.floret.prefs.isPureBlack
 import de.jeanlucmakiola.floret.ring.showOverLockScreen
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import javax.inject.Inject
 
 /**
@@ -57,18 +61,34 @@ class AlarmRingActivity : ComponentActivity() {
             // dark bedroom should not open on light surfaces. Until the first
             // read the defaults stand in, so the ring is never held up.
             val appearance by settingsPrefs.appearance.collectAsStateWithLifecycle(initialValue = Appearance())
-            ClockulaTheme(appearance = appearance, darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())) {
+            val designStyle by settingsPrefs.designStyle.collectAsStateWithLifecycle(initialValue = DesignStyle.MIUIX)
+            val miuixDynamicColor by settingsPrefs.miuixDynamicColor.collectAsStateWithLifecycle(initialValue = false)
+            val darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())
+            // 响铃界面严格禁用液态玻璃与实时模糊，保证锁屏唤醒速度与高对比可读性。
+            AppTheme(
+                appearance = appearance,
+                darkTheme = darkTheme,
+                designStyle = designStyle,
+                liquidGlass = false,
+                dynamicColor = if (designStyle == DesignStyle.MIUIX) miuixDynamicColor else appearance.dynamicColor,
+                pureBlack = darkTheme && appearance.themeMode.isPureBlack,
+            ) {
                 // Installed for *every* state below, Loading included, and
                 // deliberately without predictive back: there is nothing behind
                 // this window to preview.
                 BackHandler(enabled = true) { /* An alarm is not dismissed by leaving. */ }
 
                 val state by viewModel.state.collectAsStateWithLifecycle()
+                val bgColor = if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+                    MiuixTheme.colorScheme.background
+                } else {
+                    MaterialTheme.colorScheme.surface
+                }
                 when (val current = state) {
                     // Nothing to draw yet, but the surface is already the right
                     // colour, so the window never flashes through.
                     RingUiState.Loading ->
-                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}
+                        Surface(Modifier.fillMaxSize(), color = bgColor) {}
 
                     is RingUiState.Ringing -> RingScreen(
                         state = current,

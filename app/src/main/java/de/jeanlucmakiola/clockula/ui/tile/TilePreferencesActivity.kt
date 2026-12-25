@@ -21,8 +21,10 @@ import dagger.hilt.android.AndroidEntryPoint
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.alarm.AlarmIntents
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.tile.NextAlarmTileService
-import de.jeanlucmakiola.clockula.ui.theme.ClockulaTheme
+import de.jeanlucmakiola.clockula.ui.theme.AppTheme
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.clockula.ui.widget.config.QuickTimerPicker
 import de.jeanlucmakiola.clockula.ui.widget.openAppIntent
 import de.jeanlucmakiola.floret.prefs.Appearance
@@ -31,6 +33,7 @@ import de.jeanlucmakiola.floret.prefs.isPureBlack
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration
 import javax.inject.Inject
 
@@ -75,17 +78,27 @@ class TilePreferencesActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val appearance by settingsPrefs.appearance.collectAsState(initial = Appearance())
+            val designStyle by settingsPrefs.designStyle.collectAsState(initial = DesignStyle.MIUIX)
+            val miuixDynamicColor by settingsPrefs.miuixDynamicColor.collectAsState(initial = false)
             // `null` until read, so the picker never flashes the default
             // before the stored duration arrives.
             val duration by settingsPrefs.quickTileDuration.collectAsState(initial = null)
             val darkTheme = appearance.themeMode.isDark(isSystemInDarkTheme())
-            ClockulaTheme(
+            AppTheme(
                 appearance = appearance,
                 darkTheme = darkTheme,
-                pureBlack = appearance.themeMode.isPureBlack,
+                designStyle = designStyle,
+                liquidGlass = false,
+                dynamicColor = if (designStyle == DesignStyle.MIUIX) miuixDynamicColor else appearance.dynamicColor,
+                pureBlack = darkTheme && appearance.themeMode.isPureBlack,
             ) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}
-                val current = duration ?: return@ClockulaTheme
+                val bgColor = if (LocalDesignStyle.current == DesignStyle.MIUIX) {
+                    MiuixTheme.colorScheme.background
+                } else {
+                    MaterialTheme.colorScheme.surface
+                }
+                Surface(modifier = Modifier.fillMaxSize(), color = bgColor) {}
+                val current = duration ?: return@AppTheme
                 QuickTimerPicker(
                     selected = current,
                     onSelect = ::save,

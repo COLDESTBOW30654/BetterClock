@@ -5,10 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -17,12 +16,20 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.jeanlucmakiola.clockula.R
 import de.jeanlucmakiola.clockula.domain.alarm.ChallengeGate
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveButton
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveCircularProgress
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveText
+import de.jeanlucmakiola.clockula.ui.common.AdaptiveTextField
+import de.jeanlucmakiola.clockula.ui.theme.LocalDesignStyle
 import de.jeanlucmakiola.floret.components.DialogAmountField
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** The maths answer field. Submitting the right sum *is* the dismissal (D14). */
 @Composable
@@ -32,32 +39,51 @@ internal fun MathChallengeControls(
     onSubmitAnswer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
+        AdaptiveText(
             text = stringResource(R.string.ring_challenge_math_prompt, state.prompt),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = if (isMiuix) MiuixTheme.textStyles.title2 else MaterialTheme.typography.headlineSmall,
+            color = if (isMiuix) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface,
         )
-        DialogAmountField(
-            value = state.typed,
-            onValueChange = onAnswerChanged,
-            placeholder = stringResource(R.string.ring_challenge_math_hint),
-        )
+        if (isMiuix) {
+            AdaptiveTextField(
+                value = state.typed,
+                onValueChange = onAnswerChanged,
+                label = stringResource(R.string.ring_challenge_math_hint),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.widthIn(max = 220.dp),
+            )
+        } else {
+            DialogAmountField(
+                value = state.typed,
+                onValueChange = onAnswerChanged,
+                placeholder = stringResource(R.string.ring_challenge_math_hint),
+            )
+        }
         if (state.showedWrong) {
             // A wrong answer costs nothing but a new problem: no lockout, no
             // penalty timer, no scolding beyond this line.
-            Text(
+            AdaptiveText(
                 text = stringResource(R.string.ring_challenge_wrong),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
+                style = if (isMiuix) MiuixTheme.textStyles.body2 else MaterialTheme.typography.bodyMedium,
+                color = if (isMiuix) MiuixTheme.colorScheme.error else MaterialTheme.colorScheme.error,
             )
         }
-        Button(onClick = onSubmitAnswer, enabled = state.typed.isNotBlank()) {
-            Text(stringResource(R.string.alarm_action_dismiss))
+        AdaptiveButton(
+            onClick = onSubmitAnswer,
+            enabled = state.typed.isNotBlank(),
+            primary = true,
+        ) {
+            AdaptiveText(
+                text = stringResource(R.string.alarm_action_dismiss),
+                color = if (isMiuix) MiuixTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimary,
+            )
         }
     }
 }
@@ -69,6 +95,7 @@ internal fun HoldChallengeControls(
     onHoldProgress: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isMiuix = LocalDesignStyle.current == DesignStyle.MIUIX
     val label = stringResource(R.string.ring_challenge_hold)
     Box(
         contentAlignment = Alignment.Center,
@@ -109,14 +136,15 @@ internal fun HoldChallengeControls(
                 )
             },
     ) {
-        CircularProgressIndicator(
-            progress = { state.progress },
-            modifier = Modifier.size(HOLD_TARGET),
+        AdaptiveCircularProgress(
+            progress = state.progress,
+            size = HOLD_TARGET,
+            strokeWidth = 6.dp,
         )
-        Text(
+        AdaptiveText(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = if (isMiuix) MiuixTheme.textStyles.headline1 else MaterialTheme.typography.titleMedium,
+            color = if (isMiuix) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface,
         )
     }
 }
