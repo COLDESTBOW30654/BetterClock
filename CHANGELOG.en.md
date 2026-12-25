@@ -10,6 +10,25 @@ Tag sections feed the release notes; see [`docs/en/RELEASING.md`](docs/en/RELEAS
 
 ## [Unreleased]
 
+### Added
+- **Dual design system & native Miuix UI**: added default `Miuix` (HyperOS-inspired) theme alongside switchable `MD3` (Material 3 Expressive); adapted all main tabs, settings, editors, standalone activities, native wheel pickers and 21 HyperOS-stroke vector icons. `Miuix` dynamic colour defaults to off, stored independently from `MD3`.
+- **Liquid glass optics (API 33+)**: opt-in `Kyant0/AndroidLiquidGlass` 3-layer refraction on the floating bottom tabs, live pill and FAB in `Miuix` mode; respects Reduce motion and prevents feedback self-sampling (disabled on ringing screens).
+- **Smart holidays, lunar calendar & solar terms**: bundled 2025-2027 Chinese statutory holiday tables (`NateScarlet/holiday-cn`) with four-tier priority (manual override > optional HTTPS sync cache > optional `READ_CALENDAR` snapshot > built-in > Mon-Fri fallback); pure-Kotlin offline 1900-2100 solar/lunar converter (with leap months and festivals) and 24 solar terms.
+- **Scratch 3.0 visual rule block editor**: hat, C, E, hexagonal boolean, pill reporter and stack notch shapes with 9 saturated palettes; three-mode lossless workbench (blocks, 2D zoom/pan canvas with magnetic snap/trash/auto-arrange/fit, and expression tree); raised limits to depth `8`, `120` nodes and `16` variables; added consecutive workday/rest-day streaks, week/month workday ordinals, workday + weekday, `XOR`/`AtLeastN`/`IfThenElse`, date offset, week parity, quarter, leap year, day-of-year range, month days from end, yearly date, lunar special days, solar term offsets and nested math expressions.
+- **Global alarm rules & sandbox**: added hat block `When evaluating an alarm` workbench (time/label/kind/ID filters, 14 actions, `-180..+180` minute monotonic shifts across midnight, fire-time-only disable action, `FORCE_OVERRIDE` / `IF_UNSET` priorities, per-alarm opt-out and row badges), 9 single-alarm and 3 global presets, read-only sandbox tester, and `betterclock-rule` JSON import/export.
+- **Predictive back & offline legal docs**: enabled `enableOnBackInvokedCallback` with edge-aware damped scale/corner transitions (bottom bar stays fixed); bundled license, privacy policy and changelog locally.
+- **Database & backup upgrades**: migrated Room to v6 (v4 -> v5 -> v6 in device-protected storage) and backup format to v4 (`betterclock-backup-v1.json`, backward compatible with v1-v3).
+- **Rebrand, localization & GitHub migration**: migrated workflows to GitHub Actions under GPLv3 (preserving required third-party notices), unified display name to Clock / 时钟, added `values-zh/` mirror, `zh-CN` store listing and bilingual docs.
+
+### Fixed
+- Fixed liquid glass bottom tabs ignoring taps (drag-only) by removing the transparent clickable layer inside `tabsBackdrop`.
+- Fixed `RepeatRuleCodec` and `GlobalAlarmProgramCodec` omitting default fields (`"v":2` and `"format":"betterclock-rule"`), enabling lossless rule export/import round-trips.
+- Fixed `DialogProperties` `NoSuchMethodError` crash by aligning `material3` to `1.5.0-alpha29` to match `floret-kit`.
+
+### Removed
+- Removed screen saver UI, service and preference entry (legacy backup keys are ignored on import).
+- Removed Forgejo / Gitea / Renovate / F-Droid configs and legacy upstream brand switching.
+
 ## [1.0.0] - 2026-12-12
 
 The first release of Clock: alarms, timers, a stopwatch and a world clock.

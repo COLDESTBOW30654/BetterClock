@@ -2,7 +2,7 @@
 
 **语言**：简体中文 | [English](en/README.md)
 
-BetterClock（显示名「时钟」）是一款基于 Material 3 Expressive 的 Android **时钟**应用，集闹钟、计时器、秒表与世界时钟于一体。项目简介见顶层 [`../README.md`](../README.md)。
+BetterClock（显示名「时钟」）是一款支持 **Miuix（默认）** 与 **Material 3 Expressive** 双设计体系、智能节假日与 Scratch 3.0 积木规则引擎的 Android **时钟**应用，集闹钟、计时器、秒表与世界时钟于一体。项目简介见顶层 [`../README.md`](../README.md)。
 
 由于时钟领域缺乏开放的系统 Provider，本应用自行管理存储。[`PLAN.md`](PLAN.md) 第一节解释了这背后的取舍，以及项目如何依然坚持开放标准。
 

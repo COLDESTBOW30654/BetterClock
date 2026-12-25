@@ -9,7 +9,7 @@
 ```json
 {
   "format": "betterclock-backup",
-  "version": 3,
+  "version": 4,
   "exportedAt": 1700000000000,
   "alarms": [ … ],
   "timers": [ … ],
@@ -21,7 +21,7 @@
 ```
 
 - `format`：必须严格等于 `"betterclock-backup"`。旧的 `"clockula-backup"` 备份文件**不受支持**，导入时会被直接拒绝。
-- `version`：导出时为 `3`。导入支持 `1`、`2` 和 `3`；任何其他值都会拒绝整个文件，因为时钟不会去猜测尚未实现的 schema。版本 2 新增了闹钟的 `scheduled_date`、`pause_start` 和 `pause_end`；版本 3 新增了闹钟的 `repeat_rule_json`（智能工作日/休息日与积木自定义规则）、`repeat_templates`（规则模板列表）、`holiday_overrides`（仅含手动节假日/补班覆盖）以及节假日同步设置项（`holiday_sync_url`、`holiday_auto_sync`、`holiday_off_keywords`、`holiday_work_keywords`，不含绑定设备的系统日历 ID）。文件名仍保留为 `betterclock-backup-v1.json`，以便现有的备份文件夹继续正常工作。
+- `version`：导出时为 `4`。导入支持 `1`、`2`、`3` 和 `4`；任何其他值都会拒绝整个文件，因为时钟不会去猜测尚未实现的 schema。版本 2 新增了闹钟的 `scheduled_date`、`pause_start` 和 `pause_end`；版本 3 新增了闹钟的 `repeat_rule_json`（智能工作日/休息日与积木自定义规则）、`repeat_templates`（规则模板列表）、`holiday_overrides`（仅含手动节假日/补班覆盖）以及节假日同步设置项（`holiday_sync_url`、`holiday_auto_sync`、`holiday_off_keywords`、`holiday_work_keywords`，不含绑定设备的系统日历 ID）；版本 4 新增了闹钟的 `use_global_rules` 与 `disabled_by_global_rule`，以及设置项中的 `miuix_dynamic_color` 与 `global_alarm_program_json`（总闹钟高级自定义程序，独立分享格式为 `betterclock-rule` v1）。文件名仍保留为 `betterclock-backup-v1.json`，以便现有的备份文件夹继续正常工作。
 - `exportedAt`：Unix 纪元毫秒时间戳，仅供参考（导入时不会重新写入）。
 - 忽略开头的字节顺序标记（BOM，例如编辑器重新保存文件时可能引入）。
 
@@ -67,6 +67,9 @@
 | `scheduled_date` | String? | v2。一次性闹钟响铃的 ISO-8601 本地日期（`2026-10-28`）。对重复闹钟会被忽略。 |
 | `pause_start` | String? | v2。重复闹钟暂停期的首日（ISO-8601）。对一次性闹钟会被忽略。 |
 | `pause_end` | String? | v2。暂停期的最后一日（含当天）。与 `pause_start` 同时存在或同时缺失。 |
+| `repeat_rule_json` | String? | v3。智能工作日/休息日或积木自定义规则 JSON（`RepeatRuleCodec` v2，兼容读取 v1）。 |
+| `use_global_rules` | Boolean | v4。是否应用总闹钟高级规则，缺少时默认 `true`。 |
+| `disabled_by_global_rule` | String? | v4。若闹钟曾被全局规则停用，记录对应规则名称；手动重新开启后清除。 |
 
 无法解析的日期、超出 2000-01-01..9999-12-31 范围的日期、只有单端日期的暂停期，或结束早于开始的暂停期，都会像超出范围的 `hour` 一样拒绝整个文件。重复闹钟上的日期或一次性闹钟上的暂停期无论是否合法，都会被直接忽略而不予读取，这与编辑器的处理方式一致。
 
@@ -135,13 +138,15 @@
   "reduce_motion": false,
   "timer_input": "KEYPAD",
   "design_style": "MIUIX",
-  "liquid_glass": false
+  "liquid_glass": false,
+  "miuix_dynamic_color": false,
+  "global_alarm_program_json": null
 }
 ```
 
 `bedtime` 是可选启用的就寝时间计划（issue #1）。其时间字段表示距离本地午夜的分钟数，`days` 是与闹钟 `repeat_days` 相同的 7 位掩码（表示就寝计划适用的夜晚，以当晚的星期命名），`reminder_minutes` 为 0 表示不提醒。不包含 `bedtime` 的文件（即该功能出现之前生成的任何文件）会保留设备当前的就寝时间设置不变——这是文件未提及时，恢复操作唯一不会覆盖的设置。与其他设置一样，其字段会被限幅而非拒绝：时间限幅到一天之内，提醒限幅到 0–120 分钟，`days` 为 0（界面本身不允许此值）时收束为每晚。设备创建的勿扰模式规则 ID 不属于备份内容；导入设备会自行创建（`docs/ARCHITECTURE.md` §18）。
 
-字段名镜像自 `ClockPrefs`/`SettingsPrefs` 自身在磁盘上的键名。较旧的备份文件可能包含已移除的 `screen_saver_style`、`screen_saver_night_mode` 或 `default_timer_duration_millis`；导入时会像其他未知字段一样被安全忽略。`design_style` 取值为 `MIUIX` 或 `MD3`（缺少或无法识别时回退为 `MIUIX`），`liquid_glass` 为布尔值（缺少时回退为 `false`）。`volume_buttons_while_ringing` 取值为 `CONTROL_VOLUME`/`SNOOZE`/`DISMISS`/`NOTHING` 之一；缺少该字段的文件（即该设置出现之前生成的任何备份）或包含本版本无法识别的名称时，会恢复为 `CONTROL_VOLUME`，即导出设备当时的行为。
+字段名镜像自 `ClockPrefs`/`SettingsPrefs` 自身在磁盘上的键名。较旧的备份文件可能包含已移除的 `screen_saver_style`、`screen_saver_night_mode` 或 `default_timer_duration_millis`；导入时会像其他未知字段一样被安全忽略。`design_style` 取值为 `MIUIX` 或 `MD3`（缺少或无法识别时回退为 `MIUIX`），`liquid_glass` 为布尔值（缺少时回退为 `false`），`miuix_dynamic_color` 控制 Miuix 模式下是否启用动态取色（缺少时回退为 `false`，与 MD3 的 `dynamic_color` 相互独立），`global_alarm_program_json` 保存总闹钟高级自定义规则程序 JSON（`null` 表示空程序）。`volume_buttons_while_ringing` 取值为 `CONTROL_VOLUME`/`SNOOZE`/`DISMISS`/`NOTHING` 之一；缺少该字段的文件（即该设置出现之前生成的任何备份）或包含本版本无法识别的名称时，会恢复为 `CONTROL_VOLUME`，即导出设备当时的行为。
 
 `default_alarm_silence_after_minutes` 和 `default_timer_silence_after_minutes` 表示响铃中的闹钟或已结束的计时器在自动停止前会持续多久：单位为整分钟，`0` 表示“从不”（不过仍会在一小时后停止）。缺少这两个字段的旧文件导入时设为 `10`，即它们原本所对应的值。60 或更大的值会读作 0“从不”（反正最多也就响那么久）；负数会读作默认值 10。
 

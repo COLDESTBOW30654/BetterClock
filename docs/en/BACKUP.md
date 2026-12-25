@@ -16,7 +16,7 @@ own classes, which also accept a number written as a string.
 ```json
 {
   "format": "betterclock-backup",
-  "version": 3,
+  "version": 4,
   "exportedAt": 1700000000000,
   "alarms": [ … ],
   "timers": [ … ],
@@ -29,7 +29,7 @@ own classes, which also accept a number written as a string.
 
 - `format`: must be exactly `"betterclock-backup"`. Legacy `"clockula-backup"`
   files are **not supported** and are rejected on import.
-- `version`: `3` on export. Import accepts `1`, `2` and `3`; any other value
+- `version`: `4` on export. Import accepts `1`, `2`, `3` and `4`; any other value
   rejects the whole file, since Clock does not guess at a schema it has not
   implemented. Version 2 adds an alarm's `scheduled_date`, `pause_start` and
   `pause_end`. Version 3 adds an alarm's `repeat_rule_json` (Smart Workday /
@@ -37,8 +37,10 @@ own classes, which also accept a number written as a string.
   `holiday_overrides` (manual overrides only) and holiday sync settings
   (`holiday_sync_url`, `holiday_auto_sync`, `holiday_off_keywords`,
   `holiday_work_keywords`; device-bound system calendar IDs are excluded).
-  The file name stays `betterclock-backup-v1.json` so an existing backup
-  folder keeps working.
+  Version 4 adds per-alarm `use_global_rules` and `disabled_by_global_rule`,
+  plus `miuix_dynamic_color` and `global_alarm_program_json` (standalone rule
+  import/export uses `betterclock-rule` v1). The file name stays
+  `betterclock-backup-v1.json` so an existing backup folder keeps working.
 - `exportedAt`: epoch milliseconds, informational only (not re-imported).
 - A leading byte-order mark (an editor re-saving the file) is ignored.
 
@@ -120,6 +122,9 @@ One object per row of `alarms`, config only:
 | `scheduled_date` | String? | v2. ISO-8601 local date (`2026-10-28`) a one-shot alarm rings on. Ignored on a repeating alarm. |
 | `pause_start` | String? | v2. First day of a repeating alarm's pause, ISO-8601. Ignored on a one-shot alarm. |
 | `pause_end` | String? | v2. Last day of the pause, inclusive. Present exactly when `pause_start` is. |
+| `repeat_rule_json` | String? | v3. Smart Workday/Rest Day or custom rule-block JSON (`RepeatRuleCodec` v2, reads v1). |
+| `use_global_rules` | Boolean | v4. Whether global alarm rules apply; defaults to `true`. |
+| `disabled_by_global_rule` | String? | v4. Name of the global rule that disabled this alarm; cleared when re-enabled manually. |
 
 A date that does not parse, lies outside 2000-01-01..9999-12-31, a pause with
 only one end, or a pause ending before it starts rejects the whole file, like
@@ -196,7 +201,9 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
   "reduce_motion": false,
   "timer_input": "KEYPAD",
   "design_style": "MIUIX",
-  "liquid_glass": false
+  "liquid_glass": false,
+  "miuix_dynamic_color": false,
+  "global_alarm_program_json": null
 }
 ```
 
@@ -213,9 +220,11 @@ the importing device creates its own (`docs/ARCHITECTURE.md` §18).
 Field names mirror `ClockPrefs`'/`SettingsPrefs`' own on-disk keys. Older
 files may carry removed fields such as `screen_saver_style`,
 `screen_saver_night_mode` or `default_timer_duration_millis`; they are ignored
-on import like any other unknown field. `design_style` is `MIUIX` or `MD3`
-(missing or unknown values fall back to `MIUIX`), and `liquid_glass` is a
-boolean defaulting to `false`. `volume_buttons_while_ringing` is one of
+on import like any other unknown field. `design_style` is `MIUIX` or `MD3` (missing or unknown values fall back to
+`MIUIX`), `liquid_glass` is a boolean defaulting to `false`,
+`miuix_dynamic_color` toggles dynamic colour for Miuix independently of MD3's
+`dynamic_color` (defaults to `false`), and `global_alarm_program_json` stores
+the serialized global alarm rules program (`null` when empty). `volume_buttons_while_ringing` is one of
 `CONTROL_VOLUME`/`SNOOZE`/`DISMISS`/`NOTHING`; a file without it (any backup made
 before the setting existed) or with a name this version does not know restores
 `CONTROL_VOLUME`, the behaviour that file's device had.

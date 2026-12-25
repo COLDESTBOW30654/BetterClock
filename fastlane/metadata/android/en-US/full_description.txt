@@ -1,20 +1,20 @@
-Clock is a clock app for Android built with Material 3 Expressive: alarms, timers, a stopwatch and a world clock in one app.
+Clock is an Android clock app supporting both Miuix (default, with opt-in liquid glass) and Material 3 Expressive: alarms, timers, a stopwatch, a world clock and a Scratch 3.0 visual rule engine in one app.
 
-<b>Alarms</b>
+<b>Alarms &amp; Smart Rules</b>
 
-Schedules alarms the way Android intends, as real alarm clocks: exempt from battery saving and shown on the lock screen and in the status bar. When a setting on your device would stop an alarm from ringing, Clock names that setting and opens it for you.
+Schedules alarms the way Android intends, as real alarm clocks: exempt from battery saving, Direct Boot aware, and shown on the lock screen and in the status bar. When a setting on your device would stop an alarm from ringing, Clock names that setting and opens it for you.
 
 <b>What's in it</b>
 
-• Alarms with weekdays, weekends, smart workday/rest day schedules (statutory holidays and makeup workdays), Scratch-style custom rule blocks (including lunar dates and solar terms), and reusable templates
-• Several timers at once, with controls in the notification shade
-• A stopwatch with laps
-• World clocks from the standard IANA time-zone database
+• Smart workday/rest-day schedules (bundled statutory holiday and makeup workday tables), offline Chinese lunar calendar, 24 solar terms, and reusable templates
+• Scratch 3.0 rule block editor (blocks, 2D zoom/pan canvas, and expression tree) plus Global Alarm Rules (monotonic cross-midnight shift, mute, dynamic overrides, presets, and a read-only sandbox)
+• Native Miuix theme by default (dynamic color off, opt-in liquid glass on Android 13+) or switchable Material 3 Expressive, with edge-aware predictive back animations
+• Multiple timers with notification controls, stopwatch with laps, IANA world clocks, six widgets and two Quick Settings tiles
 
 A running timer or stopwatch stays in view on every tab.
 
 <b>Works with other apps</b>
 
-Handles Android's standard alarm intents, so your assistant and automation apps can set alarms and timers in it as they would in any clock app. You can export your alarms, timers and clocks to a documented JSON file (betterclock-backup-v1.json) at any time.
+Handles Android's standard alarm intents, so your assistant and automation apps can set alarms and timers in it as they would in any clock app. You can export your alarms, timers, clocks and rules to a documented JSON file (betterclock-backup-v1.json, v4) at any time.
 
 Core features work fully offline on device. Network access is strictly limited to user-initiated static holiday JSON sync and update checks, and calendar permission is optional for snapshotting selected system holiday calendars locally. No account, no tracking and no ads. This project is distributed under GPLv3, with unmodified upstream components retaining their original licenses.
