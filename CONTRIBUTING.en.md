@@ -2,18 +2,18 @@
 
 **Language**: [简体中文](CONTRIBUTING.md) | English
 
-Thanks for your interest in BetterClock (display name: Clock), a Material 3 Expressive clock app for
-alarms, timers, stopwatch and world clock. It owns its
+Thanks for your interest in BetterClock (display name: Clock), a clock app supporting Miuix (default) and Material 3 Expressive with
+alarms, timers, stopwatch, world clock and a visual rule engine. This project is **AI-led and developed by AI agents** (with the maintainer handling product direction and on-device verification); all contributions are expected to pass the same automated architecture, unit-test and translation checks. It owns its
 storage, because there is no open provider behind a clock. Before you start, skim [`docs/en/ARCHITECTURE.md`](docs/en/ARCHITECTURE.md)
-(how it's built), [`docs/en/ROADMAP.md`](docs/en/ROADMAP.md) (what's next), and
-[`docs/en/PLAN.md`](docs/en/PLAN.md) (the design rationale). This file covers the
+(baseline architecture), [`docs/en/ROADMAP.md`](docs/en/ROADMAP.md) (milestone history), and
+[`docs/en/PLAN.md`](docs/en/PLAN.md) (design rationale and upstream licence boundary). This file covers the
 practical how.
 
 ## The one architectural rule
 
 Everything above the data layer talks to a repository and sees only domain types
 and Flows. **Room entities, DAOs and `@Query` strings never leak above the data
-layer.** Clockula owns its storage, which makes this rule more important here
+layer.** BetterClock owns its storage, which makes this rule more important here
 than in the siblings, not less: it is the only thing keeping the schema a
 private implementation detail rather than the app's de-facto domain model. If a
 change would expose a Room type to a ViewModel or the UI, it's in the wrong

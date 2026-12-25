@@ -2,13 +2,10 @@
 
 # BetterClock — implementation plan
 
-> The design decisions and their rationale (the "why"). Locked unless
-> explicitly overturned here. For the moving status view see
-> [`ROADMAP.md`](ROADMAP.md); for the shape of the code as it actually stands,
-> [`ARCHITECTURE.md`](ARCHITECTURE.md) (written from M2 onward).
+> This document records the foundational architecture decisions and rationale inherited from upstream [`makiolaj/clockula`](https://gitea.jeanlucmakiola.de/makiolaj/clockula/) (MIT licence). Additions introduced in BetterClock (default Miuix theme, liquid glass, smart holidays and lunar calendar, Scratch 3.0 rule blocks, global alarm rules, Room v6, Backup v4) are tracked in [`../../README.en.md`](../../README.en.md), [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md) and [`BACKUP.md`](BACKUP.md).
 
-A Material 3 Expressive **clock** app for Android (project name **BetterClock**,
-display name **Clock** / **时钟**): alarms, timers, stopwatch and world clock.
+An Android **clock** app supporting Miuix (default) and Material 3 Expressive (project name **BetterClock**,
+display name **Clock** / **时钟**): alarms, timers, stopwatch, world clock and a visual rule engine.
 Maintained by **白鹿原嚒**
 ([`COLDESTBOW30654`](https://github.com/COLDESTBOW30654)).
 
@@ -317,45 +314,15 @@ scanning both the root project and the `floret-kit` submodule Gradle scripts.
 
 ---
 
-## 11. ClockMaster — how we use it, and the licence line
+## 11. Upstream source and licence boundary
 
-[PranshulGG/ClockMaster](https://github.com/PranshulGG/ClockMaster) is an
-archived, unmaintained **Apache-2.0** Material Expressive clock app. It is a
-useful reference for the parts of an alarm app that are tedious to rediscover.
+BetterClock's actual upstream repository is **[`makiolaj/clockula`](https://gitea.jeanlucmakiola.de/makiolaj/clockula/)** by Jean-Luc Makiola (**MIT** licence, copyright notice preserved in [`../../licenses/MIT.txt`](../../licenses/MIT.txt)), together with the `floret-kit` (MIT) and `floret-kit/floret-core` (Apache-2.0; `dav/` is MPL-2.0) submodules.
 
-BetterClock as a whole is distributed under **GPL-3.0** (with the upstream MIT
-licence text and notice retained in `licenses/MIT.txt`). For Apache-2.0 code:
+> Note: BetterClock is **not** forked from the archived, unmaintained Apache-2.0 project `PranshulGG/ClockMaster`. Modifications made in BetterClock and the combined derivative work as a whole are distributed under **GNU General Public License v3.0** ([`../../LICENSE`](../../LICENSE)), while unmodified upstream and third-party components retain their original licences.
 
-- **Default posture: read it, don't copy it.** Understanding how it schedules and
-  how its services are wired is free; retyping our own implementation from that
-  understanding keeps provenance clean.
-- **Where we genuinely lift code** (realistically only intricate scheduling or
-  service-lifecycle edge cases), that file keeps its Apache-2.0 header and
-  attribution, is listed in [`PROVENANCE.md`](PROVENANCE.md), and the Apache
-  text ships in `licenses/Apache-2.0.txt`.
-- Every such decision is made **consciously and recorded**, never by drifting
-  into a copy-paste.
-
-**Worth studying:** `helpers/alarmHelper.kt` (scheduling), `receiver/alarmReceiver.kt`,
-`services/alarmService.kt` + `TimerAlarmService.kt` (ring/foreground lifecycle),
-`helpers/alarmSoundPicker.kt` (`RingtoneManager` plumbing), the timezone
-DAO/repository, and the Room entity shapes as a sanity check on §5.
-
-**Deliberately not taken:**
-- Its **always-on foreground service** (`AlarmAlwaysForegroundService`). Keeping a
-  permanent service alive to make alarms reliable is a battery-cost workaround;
-  `setAlarmClock` is the supported mechanism and does not need it.
-- Its **Pomodoro** feature, which is out of scope.
-- Its **settings/tile component vocabulary** (`ui/components/tiles/*`,
-  `SettingTile`). `floret-kit`'s `GroupedRow` / `OptionCard` / `OptionPicker` are
-  our equivalents and keep the app's UI consistent.
-- **MaterialKolor + a colour-picker dependency**. `floret-kit`'s `identity`
-  module owns theming.
-- Its **no-Hilt, manual-ViewModel structure** and `minSdk 24`.
-
-For interaction detail (snooze behaviour, the ring screen, timer presentation,
-what the stopwatch does with laps), **Google Clock is the reference**, not
-ClockMaster.
+- **Dependency compatibility**: any new third-party dependency must be GPL-3.0 compatible (Apache-2.0, MIT, BSD, MPL-2.0, etc.) and recorded in [`PROVENANCE.md`](PROVENANCE.md); full texts live under `licenses/` (including `MIT.txt` and `Apache-2.0.txt`).
+- **Engineering posture**: changes to scheduling, Direct Boot or foreground-service lifecycles build on upstream `clockula`'s pure-domain boundaries and test seams, and must continue to pass `ArchitectureRulesTest` and `ManifestRulesTest`.
+- **Historical context**: during initial planning, upstream `clockula` mentioned `ClockMaster` only as a read-only reference (no code, always-on foreground service, Pomodoro feature or UI dependencies were adopted), using Google Clock as the interaction reference. BetterClock continues independently from the `makiolaj/clockula` baseline.
 
 ---
 

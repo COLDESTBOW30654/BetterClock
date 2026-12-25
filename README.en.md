@@ -18,7 +18,9 @@ Alarms, timers, stopwatch, world clock and a visual rule engine. No account, cor
 
 </div>
 
-**BetterClock** (launcher display name: **Clock** / **时钟**) is maintained by **白鹿原嚒** ([`COLDESTBOW30654`](https://github.com/COLDESTBOW30654)). Simplified Chinese is the default language, with full English support included.
+**BetterClock** (launcher display name: **Clock** / **时钟**) is initiated and maintained by **白鹿原嚒** ([`COLDESTBOW30654`](https://github.com/COLDESTBOW30654)). Simplified Chinese is the default language, with full English support included.
+
+> **Development note**: This project is **AI-led and developed by AI agents** (architecture, implementation, tests, documentation and localization are produced primarily by AI agents; the maintainer handles product direction, key decisions and on-device verification).
 
 ## Features
 
@@ -129,4 +131,4 @@ See [`docs/en/PRIVACY.md`](docs/en/PRIVACY.md).
 
 This project (and the derivative work as a whole) is licensed under the [GNU General Public License v3.0 (GPLv3)](LICENSE).
 
-This project is derived from Clockula by Jean-Luc Makiola (originally licensed under the MIT License; full text and copyright notice preserved in [`licenses/MIT.txt`](licenses/MIT.txt)). Third-party assets and submodule licences are documented in [`docs/en/PROVENANCE.md`](docs/en/PROVENANCE.md).
+This project is derived from [`makiolaj/clockula`](https://gitea.jeanlucmakiola.de/makiolaj/clockula/) by Jean-Luc Makiola (originally licensed under the MIT License; full text and copyright notice preserved in [`licenses/MIT.txt`](licenses/MIT.txt)). Third-party assets and submodule licences are documented in [`docs/en/PROVENANCE.md`](docs/en/PROVENANCE.md).

@@ -2,10 +2,10 @@
 
 # Clock (BetterClock) — architecture
 
-How BetterClock is built **today**, after M9. Where something does not exist yet,
-this document says so and names the milestone that builds it, rather than
-describing a plan as though it were code. `PLAN.md` is the "why"; this is the
-"what, right now".
+> Note: the body below documents the baseline M9 architecture and alarm-engine layers inherited from upstream [`makiolaj/clockula`](https://gitea.jeanlucmakiola.de/makiolaj/clockula/). BetterClock currently ships **Room v6** (holiday snapshots, rule templates, `use_global_rules`, `disabled_by_global_rule`), **Backup v4** (see [`BACKUP.md`](BACKUP.md)), screen saver removed, plus default Miuix / liquid glass, `domain/holiday`, `domain/calendar`, `domain/repeat`, `data/holidays`, `data/repeat` and `ui/blocks` layers summarized in [`../../README.en.md`](../../README.en.md) and [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md).
+
+Baseline architecture documentation after M9. Where something did not exist yet at M9,
+this document notes the milestone rather than describing a plan as code. `PLAN.md` is the "why"; this records the core baseline details.
 
 ---
 

@@ -2,7 +2,9 @@
 
 # 时钟（BetterClock）— 架构
 
-本文档描述 BetterClock 在 M9 完成后的**当前**构建方式。对于尚未实现的内容，文档会明确说明并标出负责构建它的里程碑，而不会把计划当成现有代码来描述。`PLAN.md` 解释“为什么”，本文档记录“此刻是什么”。
+> 说明：本文档主体描述继承自上游 [`makiolaj/clockula`](https://gitea.jeanlucmakiola.de/makiolaj/clockula/) 的 M9 核心分层与闹钟引擎基线。当前 BetterClock 数据库已升至 **v6**（新增节假日快照、规则模板、`use_global_rules` 与 `disabled_by_global_rule`）、备份已升至 **v4**（详见 [`BACKUP.md`](BACKUP.md)）、屏保已移除，并新增 Miuix（默认）/ 液态玻璃、`domain/holiday`、`domain/calendar`、`domain/repeat`、`data/holidays`、`data/repeat` 与 `ui/blocks` 等模块，完整功能概述见 [`../README.md`](../README.md) 与 [`../CHANGELOG.md`](../CHANGELOG.md)。
+
+本文档描述 BetterClock 基础层在 M9 完成后的构建方式。对于尚未实现的内容，文档会明确说明并标出负责构建它的里程碑，而不会把计划当成现有代码来描述。`PLAN.md` 解释“为什么”，本文档记录基线架构细节。
 
 ---
 

@@ -2,9 +2,9 @@
 
 # BetterClock — 实现计划
 
-> 本文记录设计决策及其依据（即“为什么这样做”）。除非在此处明确推翻，否则各项决策保持锁定。有关动态进度视图，请参阅 [`ROADMAP.md`](ROADMAP.md)；有关代码当前的实际结构，请参阅 [`ARCHITECTURE.md`](ARCHITECTURE.md)（从 M2 起编写）。
+> 本文记录项目初始架构设计决策及其依据（继承自上游仓库 [`makiolaj/clockula`](https://gitea.jeanlucmakiola.de/makiolaj/clockula/)，MIT 协议）。BetterClock 在此基础上新增的 Miuix（默认）与液态玻璃、智能节假日与农历、Scratch 3.0 积木规则、总闹钟高级自定义、Room v6 与 Backup v4 等现状以 [`../README.md`](../README.md)、[`../CHANGELOG.md`](../CHANGELOG.md) 和 [`BACKUP.md`](BACKUP.md) 为准。
 
-一款面向 Android 的 Material 3 Expressive **时钟**应用（项目名 **BetterClock**，桌面显示名 **时钟** / **Clock**）：包含闹钟、计时器、秒表和世界时钟。由 **白鹿原嚒**（[`COLDESTBOW30654`](https://github.com/COLDESTBOW30654)）维护。
+一款支持 Miuix（默认）与 Material 3 Expressive 的 Android **时钟**应用（项目名 **BetterClock**，桌面显示名 **时钟** / **Clock**）：包含闹钟、计时器、秒表、世界时钟与积木规则引擎。由 **白鹿原嚒**（[`COLDESTBOW30654`](https://github.com/COLDESTBOW30654)）维护。
 
 标识符：`applicationId = io.github.coldestbow30654.betterclock`（内部 Kotlin `namespace` 保持 `de.jeanlucmakiola.clockula`），项目名称 **BetterClock**，应用显示名称 **时钟**（英文环境 **Clock**），许可证 GPL-3.0，`minSdk 29` / `targetSdk 36` / `compileSdk 37`。
 
@@ -189,26 +189,15 @@ BetterClock 完整处理以下 Intent：
 
 ---
 
-## 11. ClockMaster——如何使用以及许可证边界
+## 11. 上游来源与许可证边界
 
-[PranshulGG/ClockMaster](https://github.com/PranshulGG/ClockMaster) 是一款已归档、停止维护的 **Apache-2.0** Material Expressive 时钟应用。对于闹钟应用中那些重新摸索起来十分繁琐的部分，它是很有价值的参考。
+BetterClock 的实际代码上游是 Jean-Luc Makiola 维护的 **[`makiolaj/clockula`](https://gitea.jeanlucmakiola.de/makiolaj/clockula/)**（**MIT** 协议，版权声明保留于 [`../licenses/MIT.txt`](../licenses/MIT.txt)），以及通过 Git 子模块接入的共享库 `floret-kit`（MIT）与 `floret-kit/floret-core`（Apache-2.0；`dav/` 为 MPL-2.0）。
 
-BetterClock 整体依据 **GPL-3.0** 协议分发（原始上游 MIT 许可证与声明保留在 `licenses/MIT.txt` 中）。对于 Apache-2.0 代码：
+> 说明：BetterClock **并非**派生自已归档停止维护的 Apache-2.0 项目 `PranshulGG/ClockMaster`。本项目所有新增修改及整体派生/组合作品依据 **GNU General Public License v3.0**（[`../LICENSE`](../LICENSE)）分发，未修改的上游与第三方组件保留其原有协议。
 
-- **默认立场：只读不抄。** 理解它的调度方式和服务接线是自由的；基于这种理解自己重新编写实现，保持代码实现清晰可控。
-- **在确实需要借鉴代码的地方**（现实中只会是棘手的调度或服务生命周期边界情况），该文件会保留其 Apache-2.0 文件头与署名说明，登记在 [`docs/PROVENANCE.md`](PROVENANCE.md) 中，并将 Apache 许可证全文放在 `licenses/Apache-2.0.txt` 下。
-- 每一项此类决定都必须**有意识地作出并记录在案**，绝不允许不知不觉地滑向复制粘贴。
-
-**值得研究的部分：** `helpers/alarmHelper.kt`（调度）、`receiver/alarmReceiver.kt`、`services/alarmService.kt` + `TimerAlarmService.kt`（响铃/前台生命周期）、`helpers/alarmSoundPicker.kt`（`RingtoneManager` 接入细节）、时区 DAO/仓库，以及用来核对 §5 的 Room 实体结构。
-
-**刻意不采纳的部分：**
-- 它的**常驻前台服务**（`AlarmAlwaysForegroundService`）。为了提高闹钟可靠性而常驻一个服务是以耗电为代价的权宜之计；`setAlarmClock` 才是系统支持的机制，不需要这么做。
-- 它的**番茄钟（Pomodoro）**功能，不在项目范围内。
-- 它的**设置项 / 磁贴组件词汇**（`ui/components/tiles/*`、`SettingTile`）。`floret-kit` 的 `GroupedRow` / `OptionCard` / `OptionPicker` 是我们的等价组件，能保持应用内界面一致性。
-- **MaterialKolor + 取色器依赖**。主题系统由 `floret-kit` 的 `identity` 模块统一负责。
-- 它的**无 Hilt 手动 ViewModel 结构**以及 `minSdk 24`。
-
-在交互细节方面（贪睡行为、响铃界面、计时器呈现方式、秒表对计次记录的处理），**参考对象是 Google Clock**，而不是 ClockMaster。
+- **协议兼容性**：新增第三方依赖必须与 GPL-3.0 兼容（如 Apache-2.0、MIT、BSD、MPL-2.0），并在 [`PROVENANCE.md`](PROVENANCE.md) 中登记来源、路径与许可证；对应全文存放在 `licenses/`（包括 `MIT.txt` 与 `Apache-2.0.txt`）。
+- **引入与修改原则**：涉及闹钟调度、Direct Boot 或前台服务生命周期时优先复用并验证上游 `clockula` 已有的纯领域分层与测试接缝，禁止破坏 `ArchitectureRulesTest` 与 `ManifestRulesTest` 约束。
+- **第三方参考**：历史上 `clockula` 在初始规划阶段仅将 `ClockMaster` 列为只读参考（未采纳其代码、常驻前台服务、番茄钟或 UI 依赖），交互行为主要参考 Google Clock。BetterClock 仅延续了 `makiolaj/clockula` 的工程基线并持续独立演进。
 
 ---
 

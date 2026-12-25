@@ -18,7 +18,9 @@
 
 </div>
 
-**BetterClock**（桌面显示名：**时钟** / **Clock**）由 **白鹿原嚒**（[`COLDESTBOW30654`](https://github.com/COLDESTBOW30654)）维护，默认语言为简体中文，同时提供完整英文支持。
+**BetterClock**（桌面显示名：**时钟** / **Clock**）由 **白鹿原嚒**（[`COLDESTBOW30654`](https://github.com/COLDESTBOW30654)）发起并维护，默认语言为简体中文，同时提供完整英文支持。
+
+> **开发方式说明**：本项目由 **AI Agent 主导开发**（架构设计、代码实现、测试编写、文档与国际化均由 AI 智能体完成；维护者负责需求方向、关键决策与真机验收）。
 
 ## 功能特性
 
@@ -129,4 +131,4 @@ cd BetterClock
 
 本项目（及整体派生作品）依据 [GNU General Public License v3.0 (GPLv3)](LICENSE) 协议分发。
 
-本项目派生自 Jean-Luc Makiola 开发的 Clockula（原项目采用 MIT 协议，完整文本与版权声明保留于 [`licenses/MIT.txt`](licenses/MIT.txt)）。第三方资源与子模块协议详见 [`docs/PROVENANCE.md`](docs/PROVENANCE.md)。
+本项目派生自 Jean-Luc Makiola 开发的 [`makiolaj/clockula`](https://gitea.jeanlucmakiola.de/makiolaj/clockula/)（原项目采用 MIT 协议，完整文本与版权声明保留于 [`licenses/MIT.txt`](licenses/MIT.txt)）。第三方资源与子模块协议详见 [`docs/PROVENANCE.md`](docs/PROVENANCE.md)。

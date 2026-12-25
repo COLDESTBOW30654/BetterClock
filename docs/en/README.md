@@ -13,7 +13,7 @@ is the first section of [`PLAN.md`](PLAN.md).
 
 | Doc | What it covers |
 |---|---|
-| [`PLAN.md`](PLAN.md) | **The spec.** Thesis, locked decisions, the alarm engine, data model, system interop, identity, pipeline, and how ClockMaster is used. The "why". |
+| [`PLAN.md`](PLAN.md) | **The spec.** Thesis, locked decisions, the alarm engine, data model, system interop, identity, pipeline, and upstream source/licence boundaries. The "why". |
 | [`ROADMAP.md`](ROADMAP.md) | **Status and the work queue**: milestones M0–M11 and post-v1. What the build loop works through. |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | How the app is built **today**: layers, the data seam, the alarm engine, DI, build/tooling, manifest. Written from M2 onward. |
 | [`BACKUP.md`](BACKUP.md) | JSON backup export/import schema (`betterclock-backup-v1.json`, v4). |

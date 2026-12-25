@@ -2,7 +2,7 @@
 
 **语言**：简体中文 | [English](CONTRIBUTING.en.md)
 
-感谢你关注 BetterClock（应用显示名「时钟」）——一款基于 Material 3 Expressive 的闹钟、计时器、秒表与世界时钟应用。由于时钟缺乏开放的系统 Provider，本项目自行管理数据存储。开始前建议先浏览 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)（架构实现）、[`docs/ROADMAP.md`](docs/ROADMAP.md)（后续计划）和 [`docs/PLAN.md`](docs/PLAN.md)（设计缘由）。本文介绍具体的开发与提交流程。
+感谢你关注 BetterClock（应用显示名「时钟」）——一款支持 Miuix（默认）与 Material 3 Expressive 双设计体系的闹钟、计时器、秒表、世界时钟与积木规则应用。本项目由 **AI Agent 主导开发**（维护者负责需求方向与真机验收），所有提交同样须通过自动化架构校验、单元测试与翻译检查。由于时钟缺乏开放的系统 Provider，本项目自行管理数据存储。开始前建议先浏览 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)（基础架构）、[`docs/ROADMAP.md`](docs/ROADMAP.md)（里程碑记录）和 [`docs/PLAN.md`](docs/PLAN.md)（设计缘由与上游协议边界）。本文介绍具体的开发与提交流程。
 
 ## 核心架构规则
 
