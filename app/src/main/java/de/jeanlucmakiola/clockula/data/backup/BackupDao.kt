@@ -5,8 +5,11 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import de.jeanlucmakiola.clockula.data.alarms.AlarmEntity
+import de.jeanlucmakiola.clockula.data.holidays.HolidayEntryEntity
+import de.jeanlucmakiola.clockula.data.repeat.RepeatTemplateEntity
 import de.jeanlucmakiola.clockula.data.timers.TimerEntity
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockEntity
+import de.jeanlucmakiola.clockula.domain.holiday.HolidaySource
 
 /**
  * The one bulk operation a backup import needs: replace every alarm, timer
@@ -27,6 +30,12 @@ abstract class BackupDao {
     @Query("DELETE FROM world_clocks")
     abstract suspend fun deleteAllWorldClocks()
 
+    @Query("DELETE FROM repeat_templates")
+    abstract suspend fun deleteAllRepeatTemplates()
+
+    @Query("DELETE FROM holiday_entries WHERE source = :source")
+    abstract suspend fun deleteHolidaysBySource(source: String)
+
     @Insert
     abstract suspend fun insertAlarms(alarms: List<AlarmEntity>)
 
@@ -35,6 +44,12 @@ abstract class BackupDao {
 
     @Insert
     abstract suspend fun insertWorldClocks(worldClocks: List<WorldClockEntity>)
+
+    @Insert
+    abstract suspend fun insertRepeatTemplates(templates: List<RepeatTemplateEntity>)
+
+    @Insert
+    abstract suspend fun insertHolidayEntries(entries: List<HolidayEntryEntity>)
 
     /**
      * Timers and world clocks first, alarms last — order only matters for the
@@ -46,11 +61,17 @@ abstract class BackupDao {
         alarms: List<AlarmEntity>,
         timers: List<TimerEntity>,
         worldClocks: List<WorldClockEntity>,
+        repeatTemplates: List<RepeatTemplateEntity> = emptyList(),
+        manualHolidayOverrides: List<HolidayEntryEntity> = emptyList(),
     ) {
         deleteAllTimers()
         if (timers.isNotEmpty()) insertTimers(timers)
         deleteAllWorldClocks()
         if (worldClocks.isNotEmpty()) insertWorldClocks(worldClocks)
+        deleteAllRepeatTemplates()
+        if (repeatTemplates.isNotEmpty()) insertRepeatTemplates(repeatTemplates)
+        deleteHolidaysBySource(HolidaySource.MANUAL.name)
+        if (manualHolidayOverrides.isNotEmpty()) insertHolidayEntries(manualHolidayOverrides)
         deleteAllAlarms()
         if (alarms.isNotEmpty()) insertAlarms(alarms)
     }

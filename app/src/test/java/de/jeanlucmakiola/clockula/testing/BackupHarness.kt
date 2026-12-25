@@ -73,8 +73,10 @@ class BackupHarness(
     val states: AlarmStateRepositoryImpl = AlarmStateRepositoryImpl(stateDao)
     val timers: TimerRepositoryImpl = TimerRepositoryImpl(timerDao, elapsed, wallClock)
     val worldClocks: WorldClockRepositoryImpl = WorldClockRepositoryImpl(worldClockDao)
+    val repeatTemplates: FakeRepeatTemplateRepository = FakeRepeatTemplateRepository()
+    val holidays: FakeHolidayRepository = FakeHolidayRepository()
     val backupRepository: BackupRepositoryImpl =
-        BackupRepositoryImpl(alarms, timers, worldClocks, backupDao, wallClock)
+        BackupRepositoryImpl(alarms, timers, worldClocks, repeatTemplates, holidays, backupDao, wallClock)
 
     val alarmEngine: AlarmEngine = AlarmEngine(
         alarms = alarms,
@@ -86,6 +88,7 @@ class BackupHarness(
         rebootRepair = rebootRepair,
         wallClock = wallClock,
         zones = zones,
+        holidays = holidays,
     )
 
     val timerEngine: TimerEngine = TimerEngine(

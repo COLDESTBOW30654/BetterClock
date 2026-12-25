@@ -38,6 +38,8 @@ class BackupEngine @Inject constructor(
         timers = repository.timersSnapshot(),
         worldClocks = repository.worldClocksSnapshot(),
         settings = settingsSnapshot(),
+        repeatTemplates = repository.repeatTemplatesSnapshot(),
+        holidayOverrides = repository.holidayOverridesSnapshot(),
     )
 
     /** Replace settings and rows, then reconcile the platform services. */
@@ -58,7 +60,13 @@ class BackupEngine @Inject constructor(
             ringSuspended = true
             timerEngine.suspendForImport()
             withContext(NonCancellable) {
-                repository.replaceAll(content.alarms, content.timers, content.worldClocks)
+                repository.replaceAll(
+                    alarms = content.alarms,
+                    timers = content.timers,
+                    worldClocks = content.worldClocks,
+                    repeatTemplates = content.repeatTemplates,
+                    holidayOverrides = content.holidayOverrides,
+                )
                 rowsReplaced = true
             }
         } catch (caught: Throwable) {
@@ -119,7 +127,6 @@ class BackupEngine @Inject constructor(
             timerPresets = settings.timerPresets.first(),
             worldClockSeconds = settings.worldClockSeconds.first(),
             compactHomeClock = settings.compactHomeClock.first(),
-            screenSaver = settings.screenSaver.first(),
             quickTileDuration = settings.quickTileDuration.first(),
             weekStart = settings.weekStart.first(),
             bedtime = settings.currentBedtime(),
@@ -127,6 +134,14 @@ class BackupEngine @Inject constructor(
             actionStyle = appearance.actionStyle,
             reduceMotion = appearance.reduceMotion,
             timerInput = settings.timerInput.first(),
+            designStyle = settings.designStyle.first(),
+            liquidGlass = settings.liquidGlass.first(),
+            miuixDynamicColor = settings.miuixDynamicColor.first(),
+            globalAlarmProgramJson = settings.globalAlarmProgramJson.first(),
+            holidaySyncUrl = settings.holidaySyncUrl.first(),
+            holidayAutoSync = settings.holidayAutoSync.first(),
+            holidayOffKeywords = settings.holidayOffKeywords.first(),
+            holidayWorkKeywords = settings.holidayWorkKeywords.first(),
         )
     }
 }

@@ -72,6 +72,8 @@ class InteropHarness(
     val states: AlarmStateRepositoryImpl = AlarmStateRepositoryImpl(stateDao)
     val timers: TimerRepositoryImpl = TimerRepositoryImpl(timerDao, elapsed, wallClock)
 
+    val holidays: FakeHolidayRepository = FakeHolidayRepository()
+
     val alarmEngine: AlarmEngine = AlarmEngine(
         alarms = alarms,
         states = states,
@@ -82,6 +84,7 @@ class InteropHarness(
         rebootRepair = rebootRepair,
         wallClock = wallClock,
         zones = zones,
+        holidays = holidays,
     )
 
     val timerEngine: TimerEngine = TimerEngine(

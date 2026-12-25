@@ -29,7 +29,7 @@ object AlarmSchedule {
      * and saying "Scheduled for" a day in the past would be a lie.
      */
     fun upcomingDate(alarm: Alarm, now: Instant, zone: ZoneId): LocalDate? {
-        if (alarm.repeatDays.isRepeating) return null
+        if (alarm.isRepeating) return null
         val date = alarm.scheduledDate ?: return null
         return date.takeIf { isAhead(it, alarm.time, now, zone) }
     }
@@ -40,7 +40,7 @@ object AlarmSchedule {
 
     /** A repeating alarm's pause while any day of it is still to come — today included. */
     fun currentPause(alarm: Alarm, now: Instant, zone: ZoneId): PauseRange? {
-        if (!alarm.repeatDays.isRepeating) return null
+        if (!alarm.isRepeating) return null
         val pause = alarm.pause ?: return null
         return pause.takeUnless { it.end.isBefore(today(now, zone)) }
     }

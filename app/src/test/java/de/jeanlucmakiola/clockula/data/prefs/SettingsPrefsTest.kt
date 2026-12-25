@@ -17,8 +17,7 @@ import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
-import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
-import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.floret.prefs.ActionStyle
 import de.jeanlucmakiola.floret.prefs.Appearance
@@ -113,12 +112,13 @@ class SettingsPrefsTest {
                 worldClockSeconds = false,
                 compactHomeClock = true,
                 quickTileDuration = 2.minutes,
-                screenSaver = ScreenSaverSettings(ScreenSaverStyle.ANALOG, nightMode = true),
                 weekStart = WeekStartPref.Day(DayOfWeek.MONDAY),
                 density = LayoutDensity.COMPACT,
                 actionStyle = ActionStyle.SHAPES,
                 reduceMotion = true,
                 timerInput = TimerInput.FIELDS,
+                designStyle = DesignStyle.MD3,
+                liquidGlass = true,
             ),
         )
 
@@ -140,7 +140,8 @@ class SettingsPrefsTest {
         assertThat(prefs.timerInput.first()).isEqualTo(TimerInput.FIELDS)
         assertThat(prefs.timerPresets.first()).containsExactly(1.minutes, 5.minutes).inOrder()
         assertThat(prefs.quickTileDuration.first()).isEqualTo(2.minutes)
-        assertThat(prefs.screenSaver.first()).isEqualTo(ScreenSaverSettings(ScreenSaverStyle.ANALOG, nightMode = true))
+        assertThat(prefs.designStyle.first()).isEqualTo(DesignStyle.MD3)
+        assertThat(prefs.liquidGlass.first()).isTrue()
         assertThat(prefs.weekStart.first()).isEqualTo(WeekStartPref.Day(DayOfWeek.MONDAY))
     }
 
@@ -187,14 +188,16 @@ class SettingsPrefsTest {
     }
 
     @Test
-    fun `the screen saver starts digital with night mode off, and both choices round-trip`(@TempDir tempDir: Path) = runTest {
+    fun `design style defaults to MIUIX with liquid glass off, and both round-trip`(@TempDir tempDir: Path) = runTest {
         val prefs = SettingsPrefs(PrefStore(newDataStore(tempDir)))
-        assertThat(prefs.screenSaver.first()).isEqualTo(ScreenSaverSettings())
+        assertThat(prefs.designStyle.first()).isEqualTo(DesignStyle.MIUIX)
+        assertThat(prefs.liquidGlass.first()).isFalse()
 
-        prefs.setScreenSaverStyle(ScreenSaverStyle.ANALOG)
-        prefs.setScreenSaverNightMode(true)
+        prefs.setDesignStyle(DesignStyle.MD3)
+        prefs.setLiquidGlass(true)
 
-        assertThat(prefs.screenSaver.first()).isEqualTo(ScreenSaverSettings(ScreenSaverStyle.ANALOG, nightMode = true))
+        assertThat(prefs.designStyle.first()).isEqualTo(DesignStyle.MD3)
+        assertThat(prefs.liquidGlass.first()).isTrue()
     }
 
     @Test

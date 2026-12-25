@@ -2,6 +2,7 @@ package de.jeanlucmakiola.clockula.data.prefs
 
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import de.jeanlucmakiola.clockula.data.repeat.GlobalAlarmProgramCodec
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.WeekStartPref
@@ -9,8 +10,8 @@ import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
-import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
-import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
+import de.jeanlucmakiola.clockula.domain.repeat.GlobalAlarmProgram
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.floret.prefs.ActionStyle
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlin.time.Duration
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -126,6 +128,14 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
             prefs[AppearancePrefs.density] = backup.density
             prefs[AppearancePrefs.actionStyle] = backup.actionStyle
             prefs[AppearancePrefs.reduceMotion] = backup.reduceMotion
+            prefs[ClockPrefs.designStyle] = backup.designStyle
+            prefs[ClockPrefs.liquidGlass] = backup.liquidGlass
+            prefs[ClockPrefs.miuixDynamicColor] = backup.miuixDynamicColor
+            prefs[ClockPrefs.globalAlarmProgramJson] = backup.globalAlarmProgramJson
+            prefs[ClockPrefs.holidaySyncUrl] = backup.holidaySyncUrl
+            prefs[ClockPrefs.holidayAutoSync] = backup.holidayAutoSync
+            prefs[ClockPrefs.holidayOffKeywords] = backup.holidayOffKeywords
+            prefs[ClockPrefs.holidayWorkKeywords] = backup.holidayWorkKeywords
             prefs[ClockPrefs.snoozeMinutes] = backup.defaults.snoozeMinutes
             prefs[ClockPrefs.snoozeLimit] = backup.defaults.snoozeLimit
             prefs[ClockPrefs.vibrate] = backup.defaults.vibrate
@@ -147,8 +157,6 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
             prefs[TimerPrefs.presets] = backup.timerPresets
             // Absent from a file written before bedtime existed: keep it.
             backup.bedtime?.let { prefs.putBedtime(it) }
-            prefs[ScreenSaverPrefs.style] = backup.screenSaver.style
-            prefs[ScreenSaverPrefs.nightMode] = backup.screenSaver.nightMode
             prefs[TimerPrefs.quickTileDuration] = backup.quickTileDuration
         }
     }
@@ -319,18 +327,50 @@ class SettingsPrefs @Inject constructor(private val store: PrefStore) {
         this[BedtimePrefs.hideAlwaysOnDisplay] = settings.effects.hideAlwaysOnDisplay
     }
 
-    // --- screen saver (issue #25) ---
+    // --- design style & liquid glass ---
 
-    /** Built once and composed from its two keys, for the same reasons [defaults] is. */
-    val screenSaver: Flow<ScreenSaverSettings> = combine(
-        store.flow(ScreenSaverPrefs.style),
-        store.flow(ScreenSaverPrefs.nightMode),
-        ::ScreenSaverSettings,
-    ).distinctUntilChanged()
+    val designStyle: Flow<DesignStyle> = store.flow(ClockPrefs.designStyle)
 
-    suspend fun setScreenSaverStyle(style: ScreenSaverStyle) = store.set(ScreenSaverPrefs.style, style)
+    suspend fun setDesignStyle(style: DesignStyle) = store.set(ClockPrefs.designStyle, style)
 
-    suspend fun setScreenSaverNightMode(enabled: Boolean) = store.set(ScreenSaverPrefs.nightMode, enabled)
+    val liquidGlass: Flow<Boolean> = store.flow(ClockPrefs.liquidGlass)
+
+    suspend fun setLiquidGlass(enabled: Boolean) = store.set(ClockPrefs.liquidGlass, enabled)
+
+    val miuixDynamicColor: Flow<Boolean> = store.flow(ClockPrefs.miuixDynamicColor)
+
+    suspend fun setMiuixDynamicColor(enabled: Boolean) = store.set(ClockPrefs.miuixDynamicColor, enabled)
+
+    val globalAlarmProgramJson: Flow<String?> = store.flow(ClockPrefs.globalAlarmProgramJson)
+
+    val globalAlarmProgram: Flow<GlobalAlarmProgram> = globalAlarmProgramJson
+        .map(GlobalAlarmProgramCodec::decodeOrEmpty)
+        .distinctUntilChanged()
+
+    suspend fun setGlobalAlarmProgram(program: GlobalAlarmProgram) =
+        store.set(ClockPrefs.globalAlarmProgramJson, GlobalAlarmProgramCodec.encode(program))
+
+    suspend fun currentGlobalAlarmProgram(): GlobalAlarmProgram = globalAlarmProgram.first()
+
+    // --- holidays & smart workday sync ---
+
+    val holidaySyncUrl: Flow<String?> = store.flow(ClockPrefs.holidaySyncUrl)
+    suspend fun setHolidaySyncUrl(url: String?) = store.set(ClockPrefs.holidaySyncUrl, url)
+
+    val holidayAutoSync: Flow<Boolean> = store.flow(ClockPrefs.holidayAutoSync)
+    suspend fun setHolidayAutoSync(enabled: Boolean) = store.set(ClockPrefs.holidayAutoSync, enabled)
+
+    val holidayLastSyncMillis: Flow<Long> = store.flow(ClockPrefs.holidayLastSyncMillis)
+    suspend fun setHolidayLastSyncMillis(millis: Long) = store.set(ClockPrefs.holidayLastSyncMillis, millis)
+
+    val holidayCalendarIds: Flow<Set<Long>> = store.flow(ClockPrefs.holidayCalendarIds)
+    suspend fun setHolidayCalendarIds(ids: Set<Long>) = store.set(ClockPrefs.holidayCalendarIds, ids)
+
+    val holidayOffKeywords: Flow<String> = store.flow(ClockPrefs.holidayOffKeywords)
+    suspend fun setHolidayOffKeywords(keywords: String) = store.set(ClockPrefs.holidayOffKeywords, keywords)
+
+    val holidayWorkKeywords: Flow<String> = store.flow(ClockPrefs.holidayWorkKeywords)
+    suspend fun setHolidayWorkKeywords(keywords: String) = store.set(ClockPrefs.holidayWorkKeywords, keywords)
 
     // --- quick-timer tile (#26) ---
 

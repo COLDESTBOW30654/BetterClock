@@ -36,7 +36,7 @@ data class MediaSourceRef(val app: MediaApp, val mediaId: String?, val title: St
  * hand Clockula one of these.
  */
 object MediaSources {
-    const val PREFIX: String = "clockula://media?"
+    const val PREFIX: String = "betterclock://media?"
 
     fun isMediaSource(uri: String?): Boolean = uri?.startsWith(PREFIX) == true
 

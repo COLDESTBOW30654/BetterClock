@@ -15,7 +15,7 @@ class InteropDeepLinksTest {
         val uri = InteropDeepLinks.alarm(7L)
 
         assertThat(listOf(uri, InteropDeepLinks.alarmId(uri)))
-            .containsExactly("clockula://alarm/7", 7L).inOrder()
+            .containsExactly("betterclock://alarm/7", 7L).inOrder()
     }
 
     @Test
@@ -31,27 +31,27 @@ class InteropDeepLinksTest {
 
     @Test
     fun `a URI with no id names nothing`() {
-        assertThat(InteropDeepLinks.alarmId("clockula://alarm/")).isNull()
+        assertThat(InteropDeepLinks.alarmId("betterclock://alarm/")).isNull()
     }
 
     @Test
     fun `an id must be positive`() {
         assertThat(
             listOf(
-                InteropDeepLinks.alarmId("clockula://alarm/0"),
-                InteropDeepLinks.alarmId("clockula://alarm/-1"),
+                InteropDeepLinks.alarmId("betterclock://alarm/0"),
+                InteropDeepLinks.alarmId("betterclock://alarm/-1"),
             ),
         ).containsExactly(null, null)
     }
 
     @Test
     fun `an id that overflows a Long names nothing and throws nothing`() {
-        assertThat(InteropDeepLinks.alarmId("clockula://alarm/99999999999999999999")).isNull()
+        assertThat(InteropDeepLinks.alarmId("betterclock://alarm/99999999999999999999")).isNull()
     }
 
     @Test
     fun `a second path segment names nothing`() {
-        assertThat(InteropDeepLinks.alarmId("clockula://alarm/7/extra")).isNull()
+        assertThat(InteropDeepLinks.alarmId("betterclock://alarm/7/extra")).isNull()
     }
 
     @Test
@@ -63,8 +63,8 @@ class InteropDeepLinksTest {
     fun `a query or a fragment names nothing`() {
         assertThat(
             listOf(
-                InteropDeepLinks.alarmId("clockula://alarm/7?x=1"),
-                InteropDeepLinks.alarmId("clockula://alarm/7#frag"),
+                InteropDeepLinks.alarmId("betterclock://alarm/7?x=1"),
+                InteropDeepLinks.alarmId("betterclock://alarm/7#frag"),
             ),
         ).containsExactly(null, null)
     }
@@ -73,19 +73,19 @@ class InteropDeepLinksTest {
     fun `the two hosts never answer for each other`() {
         assertThat(
             listOf(
-                InteropDeepLinks.timerId("clockula://alarm/7"),
-                InteropDeepLinks.alarmId("clockula://timer/7"),
+                InteropDeepLinks.timerId("betterclock://alarm/7"),
+                InteropDeepLinks.alarmId("betterclock://timer/7"),
             ),
         ).containsExactly(null, null)
     }
 
     @Test
     fun `a single slash is not a deeplink`() {
-        assertThat(InteropDeepLinks.alarmId("clockula:/alarm/7")).isNull()
+        assertThat(InteropDeepLinks.alarmId("betterclock:/alarm/7")).isNull()
     }
 
     @Test
     fun `surrounding whitespace is trimmed, because data can arrive from a shell`() {
-        assertThat(InteropDeepLinks.alarmId("  clockula://alarm/7  ")).isEqualTo(7L)
+        assertThat(InteropDeepLinks.alarmId("  betterclock://alarm/7  ")).isEqualTo(7L)
     }
 }

@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.data.alarms
 
+import de.jeanlucmakiola.clockula.data.repeat.RepeatRuleCodec
 import de.jeanlucmakiola.clockula.domain.Alarm
 import de.jeanlucmakiola.clockula.domain.AlarmDates
 import de.jeanlucmakiola.clockula.domain.AlarmDraft
@@ -8,6 +9,7 @@ import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.PauseRange
 import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
+import de.jeanlucmakiola.clockula.domain.repeat.RepeatRule
 import de.jeanlucmakiola.floret.prefs.toEnum
 import java.time.LocalDate
 import kotlin.time.Instant
@@ -16,12 +18,15 @@ import kotlin.time.Instant
 object AlarmMapper {
     fun toDomain(entity: AlarmEntity): Alarm {
         val repeatDays = RepeatDays.fromMask(entity.repeatDays)
+        val repeatRule = RepeatRuleCodec.decodeRule(entity.repeatRuleJson)
+            ?: RepeatRule.fromLegacy(repeatDays)
+        val repeating = repeatRule.isRepeating
         return Alarm(
             id = entity.id,
             time = TimeOfDay.clamped(entity.hour, entity.minute),
             label = entity.label,
             enabled = entity.enabled,
-            repeatDays = repeatDays,
+            repeatDays = RepeatRule.legacyMask(repeatRule),
             skipNextOccurrence = entity.skipNextOccurrence,
             ringtoneUri = entity.ringtoneUri?.takeIf { it.isNotBlank() },
             vibrate = entity.vibrate,
@@ -36,8 +41,11 @@ object AlarmMapper {
             deleteAfterUse = entity.deleteAfterUse,
             // A date belongs to a one-shot alarm and a pause to a repeating one; the
             // other combination is never written, so reading it as absent is safe.
-            scheduledDate = epochDay(entity.scheduledDate).takeUnless { repeatDays.isRepeating },
-            pause = pauseOf(entity.pauseStart, entity.pauseEnd).takeIf { repeatDays.isRepeating },
+            scheduledDate = epochDay(entity.scheduledDate).takeUnless { repeating },
+            pause = pauseOf(entity.pauseStart, entity.pauseEnd).takeIf { repeating },
+            repeatRule = repeatRule,
+            useGlobalRules = entity.useGlobalRules,
+            disabledByGlobalRule = entity.disabledByGlobalRule?.takeIf(String::isNotBlank),
         )
     }
 
@@ -49,7 +57,7 @@ object AlarmMapper {
         minute = alarm.time.minute,
         label = alarm.label,
         enabled = alarm.enabled,
-        repeatDays = alarm.repeatDays.mask,
+        repeatDays = RepeatRule.legacyMask(alarm.repeatRule).mask,
         skipNextOccurrence = alarm.skipNextOccurrence,
         ringtoneUri = alarm.ringtoneUri,
         vibrate = alarm.vibrate,
@@ -63,6 +71,9 @@ object AlarmMapper {
         scheduledDate = alarm.scheduledDate?.toEpochDay(),
         pauseStart = alarm.pause?.start?.toEpochDay(),
         pauseEnd = alarm.pause?.end?.toEpochDay(),
+        repeatRuleJson = RepeatRuleCodec.encodeRule(alarm.repeatRule),
+        useGlobalRules = alarm.useGlobalRules,
+        disabledByGlobalRule = alarm.disabledByGlobalRule?.takeIf(String::isNotBlank),
     )
 
     /** id = 0, createdAt = updatedAt = [now]. */
@@ -72,7 +83,7 @@ object AlarmMapper {
         minute = draft.time.minute,
         label = draft.label,
         enabled = draft.enabled,
-        repeatDays = draft.repeatDays.mask,
+        repeatDays = RepeatRule.legacyMask(draft.repeatRule).mask,
         skipNextOccurrence = false,
         ringtoneUri = draft.ringtoneUri,
         vibrate = draft.vibrate,
@@ -83,6 +94,9 @@ object AlarmMapper {
         createdAt = now.toEpochMilliseconds(),
         updatedAt = now.toEpochMilliseconds(),
         deleteAfterUse = draft.deleteAfterUse,
+        repeatRuleJson = RepeatRuleCodec.encodeRule(draft.repeatRule),
+        useGlobalRules = draft.useGlobalRules,
+        disabledByGlobalRule = null,
     )
 
     /** Out of [AlarmDates]' range is corrupt, and reads as no date at all. */

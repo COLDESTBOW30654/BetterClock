@@ -5,7 +5,7 @@ data class RingtoneOption(val uri: String, val title: String)
 
 object Ringtones {
     /** The reserved "no audio" choice. A private scheme, so no provider URI can collide. */
-    const val SILENT_URI: String = "clockula://silent"
+    const val SILENT_URI: String = "betterclock://silent"
 
     fun isSilent(uri: String?): Boolean = uri == SILENT_URI
 
@@ -15,7 +15,7 @@ object Ringtones {
      * carries the package name and so would break between a debug and a release
      * build, or after a restore into the other one.
      */
-    const val TIMER_EXPIRED_URI: String = "clockula://tone/timer_expired"
+    const val TIMER_EXPIRED_URI: String = "betterclock://tone/timer_expired"
 
     /** True for a sound bundled with the app rather than one the device provides. */
     fun isBundled(uri: String?): Boolean = uri == TIMER_EXPIRED_URI

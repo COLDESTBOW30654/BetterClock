@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.domain
 
+import de.jeanlucmakiola.clockula.domain.repeat.RepeatRule
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.time.Instant
@@ -134,7 +135,16 @@ data class Alarm(
     val scheduledDate: LocalDate? = null,
     /** A repeating alarm's holiday: no occurrence on these dates. Only ever set on a repeating alarm. */
     val pause: PauseRange? = null,
-)
+    /** 统一的重复规则（单次 / 星期 / 智能工作日 / 智能休息日 / 积木自定义）。默认由 [repeatDays] 推导。 */
+    val repeatRule: RepeatRule = RepeatRule.fromLegacy(repeatDays),
+    /** 是否应用「总闹钟高级自定义」全局规则（默认开启）。 */
+    val useGlobalRules: Boolean = true,
+    /** 若非空，表示该闹钟曾被指定名称的全局规则停用（用户手动开启后自动清空）。 */
+    val disabledByGlobalRule: String? = null,
+) {
+    /** 唯一可靠的重复判定入口（覆盖星期、智能模式与自定义积木规则）。 */
+    val isRepeating: Boolean get() = repeatRule.isRepeating
+}
 
 /** Everything needed to create an alarm; the repository supplies id and timestamps. */
 data class AlarmDraft(
@@ -149,6 +159,8 @@ data class AlarmDraft(
     val volumeRampSeconds: Int? = null,
     val dismissChallenge: DismissChallenge? = null,
     val deleteAfterUse: Boolean = false,
+    val repeatRule: RepeatRule = RepeatRule.fromLegacy(repeatDays),
+    val useGlobalRules: Boolean = true,
 )
 
 /** An alarm's overrides resolved against the app defaults — no nullables left. */

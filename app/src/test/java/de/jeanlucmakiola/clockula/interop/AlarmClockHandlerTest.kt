@@ -520,7 +520,7 @@ class AlarmClockHandlerTest {
         val outcome = harness.handler.handle(
             AlarmClockRequests.parse(
                 AlarmClockContract.ACTION_DISMISS_ALARM,
-                dataUri = "clockula://alarm/x",
+                dataUri = "betterclock://alarm/x",
                 extras = IntentExtras.EMPTY,
             ),
         )
@@ -635,7 +635,7 @@ class AlarmClockHandlerTest {
             val outcome = harness.handler.handle(
                 AlarmClockRequests.parse(
                     AlarmClockContract.ACTION_DISMISS_TIMER,
-                    dataUri = "clockula://timer/abc",
+                    dataUri = "betterclock://timer/abc",
                     extras = IntentExtras.EMPTY,
                 ),
             )

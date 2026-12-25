@@ -61,6 +61,16 @@
          Disturb rule of its own, which always lets alarms through. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
+    <!-- Optional user-triggered static holiday JSON sync for Smart Workday /
+         Smart Rest Day alarms (and future update checks). Core alarm firing
+         remains 100% offline using built-in assets and cached snapshots. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Optional runtime permission used only when the user selects system
+         calendar(s) to snapshot holiday / makeup-workday events into local
+         device-protected storage. Never queried during Direct Boot firing. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
     <!-- "Choose from a music app…": package visibility for the apps that share
          a library through Android's standard MediaBrowserService, and for
          nothing else. A visibility declaration, not a permission — and no
@@ -75,11 +85,12 @@
         android:name=".ClockulaApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_launcher_plain"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@mipmap/ic_launcher_plain_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Clockula"
         tools:targetApi="35">
@@ -92,28 +103,13 @@
                  below, so the launcher icon can be switched at runtime. -->
         </activity>
 
-        <!-- The launcher entry, once per icon and name: an alias fixes both, so
-             there are four, and exactly one is enabled at a time, toggled from
-             Settings → Appearance → App icon / App name (LauncherEntryManager).
-             The bloom named "Clock" is the manifest default. The two "Clock"
-             aliases keep their original names, so a switched icon survives
-             the update that added the name option. -->
-        <activity-alias
-            android:name=".BloomIconAlias"
-            android:enabled="true"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
+        <!-- The launcher entry, once per icon: an alias fixes the icon and
+             label, so there are two, and exactly one is enabled at a time,
+             toggled from Settings → Appearance → App icon (LauncherEntryManager).
+             The plain clock icon is the manifest default. -->
         <activity-alias
             android:name=".PlainIconAlias"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_plain"
             android:label="@string/app_name"
@@ -125,25 +121,12 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".BloomBrandAlias"
+            android:name=".BloomIconAlias"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
-            android:label="@string/app_brand_name"
+            android:label="@string/app_name"
             android:roundIcon="@mipmap/ic_launcher_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name=".PlainBrandAlias"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_plain"
-            android:label="@string/app_brand_name"
-            android:roundIcon="@mipmap/ic_launcher_plain_round"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -192,13 +175,13 @@
                 <action android:name="android.intent.action.SNOOZE_ALARM"></action>
                 <category android:name="android.intent.category.DEFAULT"></category>
             </intent-filter>
-            <!-- The deeplink form: clockula://alarm/{id} and clockula://timer/{id},
+            <!-- The deeplink form: betterclock://alarm/{id} and betterclock://timer/{id},
                  which the contract lets a caller carry as the intent's data. -->
             <intent-filter>
                 <action android:name="android.intent.action.DISMISS_ALARM"></action>
                 <action android:name="android.intent.action.DISMISS_TIMER"></action>
                 <category android:name="android.intent.category.DEFAULT"></category>
-                <data android:scheme="clockula"></data>
+                <data android:scheme="betterclock"></data>
             </intent-filter>
         </activity>
 
@@ -327,51 +310,6 @@
         <receiver
             android:name=".bedtime.receiver.BedtimeReceiver"
             android:exported="false" />
-
-        <!-- The screen saver (issue #25). The system binds it on a charger or a
-             dock once the user picks it in Settings → Display → Screen saver.
-             Exported, since the dream manager is another process, and guarded
-             by BIND_DREAM_SERVICE, a signature permission only the system
-             holds, so nothing else can bind it. -->
-        <service
-            android:name=".ui.screensaver.ClockulaDreamService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_DREAM_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.dreams.DreamService" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <meta-data
-                android:name="android.service.dream"
-                android:resource="@xml/screen_saver_info" />
-        </service>
-
-        <!-- The screen saver's settings, opened by the gear beside it in the
-             system's screen saver list. Exported because only an exported
-             activity can be started by the Settings app; it reads no extras
-             and changes nothing a user could not change in-app. A task of its
-             own and out of recents, so opening it from Settings never lands
-             in, or clears, the app's own task. -->
-        <activity
-            android:name=".ui.screensaver.ScreenSaverSettingsActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:label="@string/screen_saver_title"
-            android:taskAffinity=""
-            android:theme="@style/Theme.Clockula" />
-
-        <!-- The same screen saver on demand, from the tabs' overflow menu: an
-             app cannot start the system's dream itself. Not exported; it
-             finishes itself once no longer shown. Rotating it into a stand,
-             docking it, or the dark-theme schedule firing re-lays it out
-             rather than recreating it, which would flash black and reset its
-             brightness. -->
-        <activity
-            android:name=".ui.screensaver.ScreenSaverActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|density|fontScale|locale|layoutDirection"
-            android:exported="false"
-            android:theme="@style/Theme.Clockula.ScreenSaver" />
 
         <!-- Persists the per-app language on API < 33, where the platform
              per-app-languages API is unavailable. On 33+ this is a no-op. -->

@@ -12,6 +12,8 @@ import de.jeanlucmakiola.clockula.data.alarms.AlarmStateDao
 import de.jeanlucmakiola.clockula.data.backup.BackupDao
 import de.jeanlucmakiola.clockula.data.db.ClockulaDatabase
 import de.jeanlucmakiola.clockula.data.db.Migrations
+import de.jeanlucmakiola.clockula.data.holidays.HolidayDao
+import de.jeanlucmakiola.clockula.data.repeat.RepeatTemplateDao
 import de.jeanlucmakiola.clockula.data.stopwatch.LapDao
 import de.jeanlucmakiola.clockula.data.storage.DeviceStorage
 import de.jeanlucmakiola.clockula.data.storage.Store
@@ -60,4 +62,10 @@ object DatabaseModule {
 
     @Provides
     fun provideBackupDao(database: ClockulaDatabase): BackupDao = database.backupDao()
+
+    @Provides
+    fun provideHolidayDao(database: ClockulaDatabase): HolidayDao = database.holidayDao()
+
+    @Provides
+    fun provideRepeatTemplateDao(database: ClockulaDatabase): RepeatTemplateDao = database.repeatTemplateDao()
 }

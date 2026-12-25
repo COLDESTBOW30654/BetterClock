@@ -7,36 +7,27 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** The launcher icon the app shows for itself. */
-enum class LauncherIcon { BLOOM, PLAIN }
+enum class LauncherIcon { PLAIN, BLOOM }
 
 /**
- * The name the launcher shows: the translated, generic "Clock" by default, or
- * the brand, which stays "Clockula" in every language (#33).
+ * What the launcher shows for the app. Each icon is one `<activity-alias>` in
+ * the manifest, and exactly one is enabled at a time. [ALL]'s order is the
+ * order an interrupted switch, with two enabled, is read in.
  */
-enum class LauncherName { CLOCK, CLOCKULA }
-
-/**
- * What the launcher shows for the app. Each combination is one
- * `<activity-alias>` in the manifest, because an alias fixes both its icon
- * and its label; exactly one is enabled at a time. [ALL]'s order is the order
- * an interrupted switch, with two enabled, is read in.
- */
-data class LauncherEntry(val icon: LauncherIcon, val name: LauncherName) {
+data class LauncherEntry(val icon: LauncherIcon) {
     companion object {
         /** The manifest's enabled alias: what a fresh install shows. */
-        val DEFAULT = LauncherEntry(LauncherIcon.BLOOM, LauncherName.CLOCK)
+        val DEFAULT = LauncherEntry(LauncherIcon.PLAIN)
 
         /** Every alias, the manifest default first. */
-        val ALL: List<LauncherEntry> = LauncherName.entries.flatMap { name ->
-            LauncherIcon.entries.map { icon -> LauncherEntry(icon, name) }
-        }
+        val ALL: List<LauncherEntry> = LauncherIcon.entries.map(::LauncherEntry)
     }
 }
 
 /**
- * Switches the launcher icon between the bloom mark and a plain clock, and the
- * launcher name between "Clock" and "Clockula". The seam keeps the settings
- * ViewModel JVM-testable; [SystemLauncherEntryManager] is the real one.
+ * Switches the launcher icon between the plain clock mark and the alternate
+ * flower mark. The seam keeps the settings ViewModel JVM-testable;
+ * [SystemLauncherEntryManager] is the real one.
  */
 interface LauncherEntryManager {
     /** The launcher entry currently in effect. Blocking: binder round-trips. */
@@ -55,7 +46,7 @@ interface LauncherEntryManager {
 }
 
 /**
- * The four `<activity-alias>` launcher entries, switched by floret's
+ * The two `<activity-alias>` launcher entries, switched by floret's
  * [LauncherAliasSwitcher]. The component-enabled state is the single source of
  * truth — there is no persisted preference — so [current] reads it straight
  * from `PackageManager` and the two always agree.
@@ -66,7 +57,7 @@ class SystemLauncherEntryManager @Inject constructor(
 ) : LauncherEntryManager {
     // The app's namespace, not its applicationId: the manifest's
     // ".PlainIconAlias" resolves against the namespace, while the package
-    // carries the .debug / .releasetest suffix.
+    // carries io.github.coldestbow30654.betterclock (plus .debug / .releasetest).
     private val switcher = LauncherAliasSwitcher(
         context = context,
         namespace = "de.jeanlucmakiola.clockula",
@@ -75,7 +66,7 @@ class SystemLauncherEntryManager @Inject constructor(
     )
 
     // One lock for reads and writes: interleaved, two switches could each
-    // disable the alias the other just enabled and leave none (#33 review).
+    // disable the alias the other just enabled and leave none.
     private val lock = Any()
 
     override fun current(): LauncherEntry = synchronized(lock) { switcher.current() }
@@ -88,18 +79,7 @@ class SystemLauncherEntryManager @Inject constructor(
     }
 }
 
-/**
- * The manifest alias for [entry]. The two "Clock" aliases keep the names they
- * shipped with before the name option, so an install that switched to the
- * plain icon stays on it across the update.
- */
-internal fun aliasName(entry: LauncherEntry): String = when (entry.name) {
-    LauncherName.CLOCK -> when (entry.icon) {
-        LauncherIcon.BLOOM -> "BloomIconAlias"
-        LauncherIcon.PLAIN -> "PlainIconAlias"
-    }
-    LauncherName.CLOCKULA -> when (entry.icon) {
-        LauncherIcon.BLOOM -> "BloomBrandAlias"
-        LauncherIcon.PLAIN -> "PlainBrandAlias"
-    }
+internal fun aliasName(entry: LauncherEntry): String = when (entry.icon) {
+    LauncherIcon.PLAIN -> "PlainIconAlias"
+    LauncherIcon.BLOOM -> "BloomIconAlias"
 }

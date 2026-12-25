@@ -34,4 +34,10 @@ data class AlarmEntity(
     /** v4: both ends inclusive epoch days; one without the other reads as no pause. */
     @ColumnInfo(name = "pause_start") val pauseStart: Long? = null,
     @ColumnInfo(name = "pause_end") val pauseEnd: Long? = null,
+    /** v5: JSON-encoded `RepeatRule` for SmartWorkday, SmartRestDay and Scratch custom rules. */
+    @ColumnInfo(name = "repeat_rule_json") val repeatRuleJson: String? = null,
+    /** v6: whether global advanced alarm rules apply to this alarm. */
+    @ColumnInfo(name = "use_global_rules", defaultValue = "1") val useGlobalRules: Boolean = true,
+    /** v6: non-null when disabled by a global rule action until manually re-enabled. */
+    @ColumnInfo(name = "disabled_by_global_rule") val disabledByGlobalRule: String? = null,
 )

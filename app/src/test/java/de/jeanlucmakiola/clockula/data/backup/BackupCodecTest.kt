@@ -16,8 +16,7 @@ import de.jeanlucmakiola.clockula.domain.backup.BackupWorldClock
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
-import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
-import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.clockula.domain.widget.QuickTimerWidgetSettings
@@ -88,13 +87,16 @@ class BackupCodecTest {
             worldClockSeconds = true,
             compactHomeClock = true,
             quickTileDuration = 3.minutes,
-            screenSaver = ScreenSaverSettings(style = ScreenSaverStyle.ANALOG, nightMode = true),
             weekStart = WeekStartPref.Day(DayOfWeek.SATURDAY),
             // Every one off its default, so a codec that dropped one is caught.
             density = LayoutDensity.COMPACT,
             actionStyle = ActionStyle.SHAPES,
             reduceMotion = true,
             timerInput = TimerInput.FIELDS,
+            designStyle = DesignStyle.MD3,
+            liquidGlass = true,
+            miuixDynamicColor = true,
+            globalAlarmProgramJson = """{"v":1,"enabled":true,"variables":[],"statements":[]}""",
             bedtime = BedtimeSettings(
                 enabled = true,
                 bedtime = TimeOfDay(23, 15),
@@ -131,7 +133,6 @@ class BackupCodecTest {
                 defaults = ClockDefaults(),
                 timerPresets = emptyList(),
                 worldClockSeconds = false,
-                screenSaver = ScreenSaverSettings(),
             ),
         )
         val decoded = BackupCodec.decode(BackupCodec.encode(original))
@@ -148,7 +149,7 @@ class BackupCodecTest {
     fun `an unknown nested field is ignored`() {
         val json = """
             {
-              "format": "clockula-backup",
+              "format": "betterclock-backup",
               "version": 1,
               "exportedAt": 0,
               "alarms": [ { "hour": 7, "minute": 0, "somethingElse": true } ],
@@ -165,7 +166,7 @@ class BackupCodecTest {
     fun `an older file with the retired default timer duration still imports`() {
         val json = """
             {
-              "format": "clockula-backup",
+              "format": "betterclock-backup",
               "version": 1,
               "exportedAt": 0,
               "alarms": [],
@@ -246,7 +247,7 @@ class BackupCodecTest {
     }
 
     private fun settingsOnly(settings: String): String =
-        """{ "format": "clockula-backup", "version": 1, "exportedAt": 0, "settings": { $settings } }"""
+        """{ "format": "betterclock-backup", "version": 1, "exportedAt": 0, "settings": { $settings } }"""
 
     private fun BackupResult<BackupContent>.defaults(): ClockDefaults = (this as BackupResult.Success).value.settings.defaults
 
@@ -275,16 +276,16 @@ class BackupCodecTest {
 
     @Test
     fun `a future version rejects the whole file`() {
-        val decoded = BackupCodec.decode(minimalDocument(version = 3))
+        val decoded = BackupCodec.decode(minimalDocument(version = 5))
         assertThat(decoded).isInstanceOf(BackupResult.Failure::class.java)
         assertThat((decoded as BackupResult.Failure).problem).isEqualTo(BackupProblem.NEWER_VERSION)
     }
 
-    // --- v2: an alarm's scheduled date and pause (#21) ---
+    // --- v2/v3/v4: an alarm's scheduled date, pause, repeat rule and global rules ---
 
     @Test
-    fun `a new export is version 2`() {
-        assertThat(BackupCodec.encode(sampleContent())).contains("\"version\": 2")
+    fun `a new export is version 4`() {
+        assertThat(BackupCodec.encode(sampleContent())).contains("\"version\": 4")
     }
 
     @Test
@@ -307,6 +308,7 @@ class BackupCodecTest {
         )
         val oneShot = base.alarms.single().copy(
             repeatDays = RepeatDays.NONE,
+            repeatRule = de.jeanlucmakiola.clockula.domain.repeat.RepeatRule.Once,
             skipNextOccurrence = false,
             scheduledDate = LocalDate.of(2026, 10, 29),
         )
@@ -374,7 +376,7 @@ class BackupCodecTest {
     fun `an out-of-range hour rejects the whole file`() {
         val json = """
             {
-              "format": "clockula-backup",
+              "format": "betterclock-backup",
               "version": 1,
               "exportedAt": 0,
               "alarms": [ { "hour": 25, "minute": 0 } ],
@@ -390,7 +392,7 @@ class BackupCodecTest {
     fun `an out-of-range minute rejects the whole file`() {
         val json = """
             {
-              "format": "clockula-backup",
+              "format": "betterclock-backup",
               "version": 1,
               "exportedAt": 0,
               "alarms": [ { "hour": 7, "minute": 60 } ],
@@ -406,7 +408,7 @@ class BackupCodecTest {
     fun `a non-IANA zone id rejects the whole file`() {
         val json = """
             {
-              "format": "clockula-backup",
+              "format": "betterclock-backup",
               "version": 1,
               "exportedAt": 0,
               "alarms": [],
@@ -422,7 +424,7 @@ class BackupCodecTest {
     fun `a negative timer duration rejects the whole file`() {
         val json = """
             {
-              "format": "clockula-backup",
+              "format": "betterclock-backup",
               "version": 1,
               "exportedAt": 0,
               "alarms": [],
@@ -438,7 +440,7 @@ class BackupCodecTest {
     fun `an unrecognised dismiss challenge degrades rather than rejecting`() {
         val json = """
             {
-              "format": "clockula-backup",
+              "format": "betterclock-backup",
               "version": 1,
               "exportedAt": 0,
               "alarms": [ { "hour": 7, "minute": 0, "dismiss_challenge": "SOME_FUTURE_CHALLENGE" } ],
@@ -580,19 +582,28 @@ class BackupCodecTest {
     }
 
     @Test
-    fun `a file from before the screen saver restores its defaults`() {
-        val settings = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).value.settings
-        assertThat(settings.screenSaver).isEqualTo(ScreenSaverSettings())
+    fun `legacy screen saver fields are ignored rather than rejecting`() {
+        val json = minimalDocument().replace(
+            "\"settings\": {}",
+            "\"settings\": {\"screen_saver_style\": \"ANALOG\", \"screen_saver_night_mode\": true}",
+        )
+        val decoded = BackupCodec.decode(json)
+        assertThat(decoded).isInstanceOf(BackupResult.Success::class.java)
     }
 
     @Test
-    fun `an unrecognised screen saver style degrades rather than rejecting`() {
-        val json = minimalDocument().replace(
+    fun `missing or unknown design style falls back to MIUIX with liquid glass off`() {
+        val defaults = (BackupCodec.decode(minimalDocument()) as BackupResult.Success).value.settings
+        assertThat(defaults.designStyle).isEqualTo(DesignStyle.MIUIX)
+        assertThat(defaults.liquidGlass).isFalse()
+
+        val unknown = minimalDocument().replace(
             "\"settings\": {}",
-            "\"settings\": {\"screen_saver_style\": \"HOLOGRAM\", \"screen_saver_night_mode\": true}",
+            "\"settings\": {\"design_style\": \"RETRO\", \"liquid_glass\": true}",
         )
-        val settings = (BackupCodec.decode(json) as BackupResult.Success).value.settings
-        assertThat(settings.screenSaver).isEqualTo(ScreenSaverSettings(ScreenSaverStyle.DIGITAL, nightMode = true))
+        val settings = (BackupCodec.decode(unknown) as BackupResult.Success).value.settings
+        assertThat(settings.designStyle).isEqualTo(DesignStyle.MIUIX)
+        assertThat(settings.liquidGlass).isTrue()
     }
 
     @Test
@@ -637,7 +648,7 @@ class BackupCodecTest {
 
     private fun minimalDocument(
         extraTopLevel: String = "",
-        format: String = "clockula-backup",
+        format: String = "betterclock-backup",
         version: Int = 1,
     ): String = """
         {

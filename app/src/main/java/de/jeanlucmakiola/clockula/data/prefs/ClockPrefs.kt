@@ -5,13 +5,17 @@ import de.jeanlucmakiola.clockula.domain.DismissChallenge
 import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.Zones
 import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
+import de.jeanlucmakiola.clockula.domain.holiday.HolidayDefaults
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.floret.prefs.Pref
 import de.jeanlucmakiola.floret.prefs.booleanPref
 import de.jeanlucmakiola.floret.prefs.enumPref
 import de.jeanlucmakiola.floret.prefs.intPref
+import de.jeanlucmakiola.floret.prefs.longPref
 import de.jeanlucmakiola.floret.prefs.nullableStringPref
+import de.jeanlucmakiola.floret.prefs.stringPref
 
 /**
  * The clock defaults' on-disk keys. Reads and writes both clamp through
@@ -115,6 +119,29 @@ object ClockPrefs {
      */
     val weekStart: Pref<WeekStartPref> =
         nullableStringPref("week_start").map(decode = WeekStartPref::parse, encode = { it.storageValue })
+
+    /** 应用设计风格：默认 Miuix，可热切换至 MD3。 */
+    val designStyle: Pref<DesignStyle> = enumPref("design_style", DesignStyle.MIUIX)
+
+    /** 液态玻璃开关（仅在 Miuix 且 API 33+ 时实际生效，默认关闭）。 */
+    val liquidGlass: Pref<Boolean> = booleanPref("liquid_glass", false)
+
+    /** Miuix 模式独立动态取色开关（默认关闭，保留 HyperOS 原生蓝配色；MD3 仍沿用 AppearancePrefs.dynamicColor）。 */
+    val miuixDynamicColor: Pref<Boolean> = booleanPref("miuix_dynamic_color", false)
+
+    /** 全局闹钟高级自定义规则树 JSON（存储于设备保护存储，支持 Direct Boot 首次解锁前求值）。 */
+    val globalAlarmProgramJson: Pref<String?> = nullableStringPref("global_alarm_program_json").blankAsAbsent()
+
+    /** 节假日与调休在线同步配置（默认纯离线内置表，关闭自动同步）。 */
+    val holidaySyncUrl: Pref<String?> = nullableStringPref("holiday_sync_url").blankAsAbsent()
+    val holidayAutoSync: Pref<Boolean> = booleanPref("holiday_auto_sync", false)
+    val holidayLastSyncMillis: Pref<Long> = longPref("holiday_last_sync_millis", 0L)
+    val holidayCalendarIds: Pref<Set<Long>> = stringPref("holiday_calendar_ids", "").map(
+        decode = { raw -> raw.split(',').mapNotNull { it.trim().toLongOrNull() }.toSet() },
+        encode = { set -> set.sorted().joinToString(",") },
+    )
+    val holidayOffKeywords: Pref<String> = stringPref("holiday_off_keywords", HolidayDefaults.DEFAULT_OFF_KEYWORDS)
+    val holidayWorkKeywords: Pref<String> = stringPref("holiday_work_keywords", HolidayDefaults.DEFAULT_WORK_KEYWORDS)
 
     private fun Pref<Int>.clampedTo(range: IntRange): Pref<Int> =
         map(decode = { it.coerceIn(range) }, encode = { it.coerceIn(range) })

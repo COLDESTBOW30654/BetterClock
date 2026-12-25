@@ -26,7 +26,7 @@ class BackupFixtureTest {
 
     @Test
     fun `a version 2 backup still restores`() {
-        val content = decode("clockula-backup-v2.json")
+        val content = decode("betterclock-backup-v2.json")
 
         assertThat(content.alarms).hasSize(3)
         assertThat(content.alarms[1].scheduledDate).isEqualTo(LocalDate.of(2026, 12, 24))
@@ -38,15 +38,22 @@ class BackupFixtureTest {
     }
 
     @Test
-    fun `the written format is unchanged`() {
-        val text = fixture("clockula-backup-v2.json")
-
-        assertThat(BackupCodec.encode(decode("clockula-backup-v2.json"))).isEqualTo(text)
+    fun `re-encoding a restored version 2 backup upgrades cleanly to version 4`() {
+        val decoded = decode("betterclock-backup-v2.json")
+        val encoded = BackupCodec.encode(decoded)
+        assertThat(encoded).contains("\"version\": 4")
+        val roundTripped = (BackupCodec.decode(encoded) as BackupResult.Success).value
+        assertThat(roundTripped.alarms).isEqualTo(decoded.alarms)
+        assertThat(roundTripped.timers).isEqualTo(decoded.timers)
+        assertThat(roundTripped.worldClocks).isEqualTo(decoded.worldClocks)
+        assertThat(roundTripped.settings).isEqualTo(decoded.settings)
+        assertThat(roundTripped.repeatTemplates).isEmpty()
+        assertThat(roundTripped.holidayOverrides).isEmpty()
     }
 
     @Test
     fun `a version 1 backup still restores with the defaults it predates`() {
-        val content = decode("clockula-backup-v1.json")
+        val content = decode("betterclock-backup-v1.json")
 
         assertThat(content.alarms.map { it.time }).containsExactly(TimeOfDay(6, 45), TimeOfDay(9, 0)).inOrder()
         assertThat(content.alarms.all { it.scheduledDate == null && it.pause == null }).isTrue()
@@ -63,7 +70,7 @@ class BackupFixtureTest {
     fun `the file still has floret's envelope`() {
         val format = de.jeanlucmakiola.floret.backup.BackupFormat(BACKUP_FORMAT, BACKUP_VERSION, BACKUP_MIN_VERSION)
 
-        val document = format.decode(fixture("clockula-backup-v2.json")) as BackupResult.Success
+        val document = format.decode(fixture("betterclock-backup-v2.json")) as BackupResult.Success
 
         assertThat(document.value.exportedAtMillis).isEqualTo(1_700_000_000_000L)
         assertThat(document.value.body.keys).containsExactly("alarms", "timers", "worldClocks", "settings")
@@ -71,7 +78,7 @@ class BackupFixtureTest {
 
     @Test
     fun `a backup re-saved with a byte-order mark still restores`() {
-        val decoded = BackupCodec.decode("\uFEFF" + fixture("clockula-backup-v1.json"))
+        val decoded = BackupCodec.decode("\uFEFF" + fixture("betterclock-backup-v1.json"))
 
         assertThat(decoded).isInstanceOf(BackupResult.Success::class.java)
     }

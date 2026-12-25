@@ -10,6 +10,10 @@ import de.jeanlucmakiola.clockula.data.alarms.AlarmStateRepository
 import de.jeanlucmakiola.clockula.data.alarms.AlarmStateRepositoryImpl
 import de.jeanlucmakiola.clockula.data.backup.BackupRepository
 import de.jeanlucmakiola.clockula.data.backup.BackupRepositoryImpl
+import de.jeanlucmakiola.clockula.data.holidays.HolidayRepository
+import de.jeanlucmakiola.clockula.data.holidays.HolidayRepositoryImpl
+import de.jeanlucmakiola.clockula.data.repeat.RepeatTemplateRepository
+import de.jeanlucmakiola.clockula.data.repeat.RepeatTemplateRepositoryImpl
 import de.jeanlucmakiola.clockula.data.stopwatch.StopwatchRepository
 import de.jeanlucmakiola.clockula.data.stopwatch.StopwatchRepositoryImpl
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
@@ -46,4 +50,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindBackupRepository(impl: BackupRepositoryImpl): BackupRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHolidayRepository(impl: HolidayRepositoryImpl): HolidayRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindRepeatTemplateRepository(impl: RepeatTemplateRepositoryImpl): RepeatTemplateRepository
 }

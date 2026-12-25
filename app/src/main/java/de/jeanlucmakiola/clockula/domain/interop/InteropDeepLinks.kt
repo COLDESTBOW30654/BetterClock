@@ -1,8 +1,8 @@
 package de.jeanlucmakiola.clockula.domain.interop
 
-/** `clockula://alarm/{id}` and `clockula://timer/{id}`, built and parsed (M9 D20). */
+/** `betterclock://alarm/{id}` and `betterclock://timer/{id}`, built and parsed (M9 D20). */
 object InteropDeepLinks {
-    const val SCHEME: String = "clockula"
+    const val SCHEME: String = "betterclock"
     const val HOST_ALARM: String = "alarm"
     const val HOST_TIMER: String = "timer"
 
@@ -10,7 +10,7 @@ object InteropDeepLinks {
 
     fun timer(timerId: Long): String = "$SCHEME://$HOST_TIMER/$timerId"
 
-    /** A positive id from `clockula://alarm/{id}`, else null. Never throws. */
+    /** A positive id from `betterclock://alarm/{id}`, else null. Never throws. */
     fun alarmId(uri: String?): Long? = idFrom(uri, HOST_ALARM)
 
     fun timerId(uri: String?): Long? = idFrom(uri, HOST_TIMER)

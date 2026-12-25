@@ -85,7 +85,7 @@ class ClockulaApp : Application() {
         CrashReporter.install(
             this,
             CrashConfig(
-                appLabel = getString(R.string.app_brand_name),
+                appLabel = getString(R.string.app_name),
                 newIssueUrl = getString(R.string.report_issue_url),
                 chooseIssueUrl = getString(R.string.report_issue_url),
             ),

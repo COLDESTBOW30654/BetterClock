@@ -2,6 +2,11 @@ package de.jeanlucmakiola.clockula.data.backup
 
 import de.jeanlucmakiola.clockula.data.alarms.AlarmEntity
 import de.jeanlucmakiola.clockula.data.alarms.AlarmRepository
+import de.jeanlucmakiola.clockula.data.holidays.HolidayEntryEntity
+import de.jeanlucmakiola.clockula.data.holidays.HolidayRepository
+import de.jeanlucmakiola.clockula.data.repeat.RepeatRuleCodec
+import de.jeanlucmakiola.clockula.data.repeat.RepeatTemplateEntity
+import de.jeanlucmakiola.clockula.data.repeat.RepeatTemplateRepository
 import de.jeanlucmakiola.clockula.data.timers.TimerEntity
 import de.jeanlucmakiola.clockula.data.timers.TimerRepository
 import de.jeanlucmakiola.clockula.data.worldclocks.WorldClockEntity
@@ -11,8 +16,12 @@ import de.jeanlucmakiola.clockula.domain.Timer
 import de.jeanlucmakiola.clockula.domain.TimerState
 import de.jeanlucmakiola.clockula.domain.WorldClock
 import de.jeanlucmakiola.clockula.domain.backup.BackupAlarm
+import de.jeanlucmakiola.clockula.domain.backup.BackupHolidayOverride
+import de.jeanlucmakiola.clockula.domain.backup.BackupRepeatTemplate
 import de.jeanlucmakiola.clockula.domain.backup.BackupTimer
 import de.jeanlucmakiola.clockula.domain.backup.BackupWorldClock
+import de.jeanlucmakiola.clockula.domain.holiday.HolidaySource
+import de.jeanlucmakiola.clockula.domain.repeat.RepeatRule
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -30,6 +39,8 @@ class BackupRepositoryImpl @Inject constructor(
     private val alarms: AlarmRepository,
     private val timers: TimerRepository,
     private val worldClocks: WorldClockRepository,
+    private val repeatTemplates: RepeatTemplateRepository,
+    private val holidays: HolidayRepository,
     private val backupDao: BackupDao,
     private val wallClock: WallClock,
 ) : BackupRepository {
@@ -43,16 +54,43 @@ class BackupRepositoryImpl @Inject constructor(
     override suspend fun worldClocksSnapshot(): List<BackupWorldClock> =
         worldClocks.worldClocks().first().map { it.toBackup() }
 
+    override suspend fun repeatTemplatesSnapshot(): List<BackupRepeatTemplate> =
+        repeatTemplates.all().map { BackupRepeatTemplate(name = it.name, root = it.root) }
+
+    override suspend fun holidayOverridesSnapshot(): List<BackupHolidayOverride> =
+        holidays.manualOverridesSnapshot().map { BackupHolidayOverride(date = it.date, kind = it.kind, name = it.name) }
+
     override suspend fun replaceAll(
         alarms: List<BackupAlarm>,
         timers: List<BackupTimer>,
         worldClocks: List<BackupWorldClock>,
+        repeatTemplates: List<BackupRepeatTemplate>,
+        holidayOverrides: List<BackupHolidayOverride>,
     ) {
         val now = wallClock.now().toEpochMilliseconds()
         backupDao.replaceAll(
             alarms = alarms.map { it.toEntity(now) },
             timers = timers.map { it.toEntity(now) },
             worldClocks = worldClocks.map { it.toEntity() },
+            repeatTemplates = repeatTemplates.map {
+                RepeatTemplateEntity(
+                    id = 0L,
+                    name = it.name,
+                    ruleJson = RepeatRuleCodec.encodeCondition(it.root),
+                    createdAt = now,
+                    updatedAt = now,
+                )
+            },
+            manualHolidayOverrides = holidayOverrides.map {
+                HolidayEntryEntity(
+                    epochDay = it.date.toEpochDay(),
+                    source = HolidaySource.MANUAL.name,
+                    kind = it.kind.name,
+                    name = it.name,
+                    calendarId = null,
+                    updatedAt = now,
+                )
+            },
         )
     }
 }
@@ -61,7 +99,7 @@ private fun Alarm.toBackup() = BackupAlarm(
     time = time,
     label = label,
     enabled = enabled,
-    repeatDays = repeatDays,
+    repeatDays = RepeatRule.legacyMask(repeatRule),
     skipNextOccurrence = skipNextOccurrence,
     ringtoneUri = ringtoneUri,
     vibrate = vibrate,
@@ -72,6 +110,9 @@ private fun Alarm.toBackup() = BackupAlarm(
     deleteAfterUse = deleteAfterUse,
     scheduledDate = scheduledDate,
     pause = pause,
+    repeatRule = repeatRule,
+    useGlobalRules = useGlobalRules,
+    disabledByGlobalRule = disabledByGlobalRule,
 )
 
 private fun Timer.toBackup() = BackupTimer(
@@ -91,7 +132,7 @@ private fun BackupAlarm.toEntity(nowMillis: Long) = AlarmEntity(
     minute = time.minute,
     label = label,
     enabled = enabled,
-    repeatDays = repeatDays.mask,
+    repeatDays = RepeatRule.legacyMask(repeatRule).mask,
     skipNextOccurrence = skipNextOccurrence,
     ringtoneUri = ringtoneUri,
     vibrate = vibrate,
@@ -105,6 +146,9 @@ private fun BackupAlarm.toEntity(nowMillis: Long) = AlarmEntity(
     scheduledDate = scheduledDate?.toEpochDay(),
     pauseStart = pause?.start?.toEpochDay(),
     pauseEnd = pause?.end?.toEpochDay(),
+    repeatRuleJson = RepeatRuleCodec.encodeRule(repeatRule),
+    useGlobalRules = useGlobalRules,
+    disabledByGlobalRule = disabledByGlobalRule?.takeIf(String::isNotBlank),
 )
 
 /** Imported timers always land IDLE with the full configured duration (`docs/BACKUP.md`). */

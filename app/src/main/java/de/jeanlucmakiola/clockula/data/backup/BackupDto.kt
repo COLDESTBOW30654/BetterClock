@@ -1,13 +1,14 @@
 package de.jeanlucmakiola.clockula.data.backup
 
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
+import de.jeanlucmakiola.clockula.domain.holiday.HolidayDefaults
 import de.jeanlucmakiola.clockula.domain.ring.SilenceAfter
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** `docs/BACKUP.md`'s top-level constants. */
-const val BACKUP_FORMAT: String = "clockula-backup"
-const val BACKUP_VERSION: Int = 2
+const val BACKUP_FORMAT: String = "betterclock-backup"
+const val BACKUP_VERSION: Int = 4
 
 /** The oldest version this build still reads. v1 is v2 without the alarm dates. */
 const val BACKUP_MIN_VERSION: Int = 1
@@ -16,7 +17,7 @@ const val BACKUP_MIN_VERSION: Int = 1
 const val BACKUP_MAX_BYTES: Int = 8 * 1024 * 1024
 
 /**
- * The wire shape of `clockula-backup-v1.json`. `format`, `version` and
+ * The wire shape of `betterclock-backup-v1.json`. `format`, `version` and
  * `exportedAt` are floret core-backup's envelope keys; `format` and
  * `version` are checked by its rules. See `docs/BACKUP.md`.
  */
@@ -29,6 +30,21 @@ data class BackupFile(
     val timers: List<TimerDto> = emptyList(),
     val worldClocks: List<WorldClockDto> = emptyList(),
     val settings: SettingsDto,
+    @SerialName("repeat_templates") val repeatTemplates: List<RepeatTemplateDto> = emptyList(),
+    @SerialName("holiday_overrides") val holidayOverrides: List<HolidayOverrideDto> = emptyList(),
+)
+
+@Serializable
+data class RepeatTemplateDto(
+    val name: String,
+    @SerialName("rule_json") val ruleJson: String,
+)
+
+@Serializable
+data class HolidayOverrideDto(
+    val date: String,
+    val kind: String,
+    val name: String = "",
 )
 
 /** Config only — never the `alarm_states` ring-state table. Field names mirror the `alarms` columns. */
@@ -51,6 +67,11 @@ data class AlarmDto(
     @SerialName("scheduled_date") val scheduledDate: String? = null,
     @SerialName("pause_start") val pauseStart: String? = null,
     @SerialName("pause_end") val pauseEnd: String? = null,
+    /** v3: JSON-encoded `RepeatRule` for SmartWorkday, SmartRestDay and Scratch custom rules. */
+    @SerialName("repeat_rule_json") val repeatRuleJson: String? = null,
+    /** v4: whether global advanced alarm rules apply, and optional rule name that disabled this alarm. */
+    @SerialName("use_global_rules") val useGlobalRules: Boolean = true,
+    @SerialName("disabled_by_global_rule") val disabledByGlobalRule: String? = null,
 )
 
 /** Config only — never state, the running anchors, or `ends_at_wall_clock`. */
@@ -114,9 +135,6 @@ data class SettingsDto(
     @SerialName("timer_presets") val timerPresets: List<Long>? = null,
     /** Absent from files written before issue #1; restoring one keeps the current bedtime settings. */
     val bedtime: BedtimeDto? = null,
-    /** Absent in files from before the screen saver; they restore its defaults. */
-    @SerialName("screen_saver_style") val screenSaverStyle: String = "DIGITAL",
-    @SerialName("screen_saver_night_mode") val screenSaverNightMode: Boolean = false,
     /** Absent (a file from before #26) or out of range keeps the tile's default. */
     @SerialName("quick_tile_duration_millis") val quickTileDurationMillis: Long? = null,
     /** Absent (a file from before #30), null or unrecognised follows the locale, the default. */
@@ -126,6 +144,14 @@ data class SettingsDto(
     @SerialName("action_style") val actionStyle: String = "ICONS",
     @SerialName("timer_input") val timerInput: String = "KEYPAD",
     @SerialName("reduce_motion") val reduceMotion: Boolean = false,
+    @SerialName("design_style") val designStyle: String = "MIUIX",
+    @SerialName("liquid_glass") val liquidGlass: Boolean = false,
+    @SerialName("miuix_dynamic_color") val miuixDynamicColor: Boolean = false,
+    @SerialName("global_alarm_program_json") val globalAlarmProgramJson: String? = null,
+    @SerialName("holiday_sync_url") val holidaySyncUrl: String? = null,
+    @SerialName("holiday_auto_sync") val holidayAutoSync: Boolean = false,
+    @SerialName("holiday_off_keywords") val holidayOffKeywords: String = HolidayDefaults.DEFAULT_OFF_KEYWORDS,
+    @SerialName("holiday_work_keywords") val holidayWorkKeywords: String = HolidayDefaults.DEFAULT_WORK_KEYWORDS,
 )
 
 /**

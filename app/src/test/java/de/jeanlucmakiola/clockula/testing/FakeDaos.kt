@@ -5,6 +5,8 @@ import de.jeanlucmakiola.clockula.data.alarms.AlarmEntity
 import de.jeanlucmakiola.clockula.data.alarms.AlarmStateDao
 import de.jeanlucmakiola.clockula.data.alarms.AlarmStateEntity
 import de.jeanlucmakiola.clockula.data.backup.BackupDao
+import de.jeanlucmakiola.clockula.data.holidays.HolidayEntryEntity
+import de.jeanlucmakiola.clockula.data.repeat.RepeatTemplateEntity
 import de.jeanlucmakiola.clockula.data.stopwatch.LapDao
 import de.jeanlucmakiola.clockula.data.stopwatch.LapEntity
 import de.jeanlucmakiola.clockula.data.timers.TimerDao
@@ -98,7 +100,35 @@ open class FakeAlarmDao(
 
     override suspend fun setEnabled(id: Long, enabled: Boolean, updatedAt: Long) {
         rows.update { rows ->
-            rows.map { if (it.id == id) it.copy(enabled = enabled, updatedAt = updatedAt) else it }
+            rows.map {
+                if (it.id == id) {
+                    it.copy(
+                        enabled = enabled,
+                        disabledByGlobalRule = if (enabled) null else it.disabledByGlobalRule,
+                        updatedAt = updatedAt,
+                    )
+                } else {
+                    it
+                }
+            }
+        }
+    }
+
+    override suspend fun disableByGlobalRule(id: Long, ruleName: String, updatedAt: Long) {
+        rows.update { rows ->
+            rows.map {
+                if (it.id == id) {
+                    it.copy(enabled = false, disabledByGlobalRule = ruleName, updatedAt = updatedAt)
+                } else {
+                    it
+                }
+            }
+        }
+    }
+
+    override suspend fun setUseGlobalRules(id: Long, useGlobalRules: Boolean, updatedAt: Long) {
+        rows.update { rows ->
+            rows.map { if (it.id == id) it.copy(useGlobalRules = useGlobalRules, updatedAt = updatedAt) else it }
         }
     }
 
@@ -285,14 +315,18 @@ class FakeBackupDao(
 ) : BackupDao() {
 
     var failureBeforeReplace: RuntimeException? = null
+    val storedTemplates: MutableList<RepeatTemplateEntity> = mutableListOf()
+    val storedHolidays: MutableList<HolidayEntryEntity> = mutableListOf()
 
     override suspend fun replaceAll(
         alarms: List<AlarmEntity>,
         timers: List<TimerEntity>,
         worldClocks: List<WorldClockEntity>,
+        repeatTemplates: List<RepeatTemplateEntity>,
+        manualHolidayOverrides: List<HolidayEntryEntity>,
     ) {
         failureBeforeReplace?.let { throw it }
-        super.replaceAll(alarms, timers, worldClocks)
+        super.replaceAll(alarms, timers, worldClocks, repeatTemplates, manualHolidayOverrides)
     }
 
     override suspend fun deleteAllAlarms() {
@@ -307,6 +341,14 @@ class FakeBackupDao(
         for (row in worldClockDao.stored) worldClockDao.deleteById(row.id)
     }
 
+    override suspend fun deleteAllRepeatTemplates() {
+        storedTemplates.clear()
+    }
+
+    override suspend fun deleteHolidaysBySource(source: String) {
+        storedHolidays.removeAll { it.source == source }
+    }
+
     override suspend fun insertAlarms(alarms: List<AlarmEntity>) {
         for (alarm in alarms) alarmDao.insert(alarm)
     }
@@ -317,5 +359,13 @@ class FakeBackupDao(
 
     override suspend fun insertWorldClocks(worldClocks: List<WorldClockEntity>) {
         for (clock in worldClocks) worldClockDao.insert(clock)
+    }
+
+    override suspend fun insertRepeatTemplates(templates: List<RepeatTemplateEntity>) {
+        storedTemplates.addAll(templates)
+    }
+
+    override suspend fun insertHolidayEntries(entries: List<HolidayEntryEntity>) {
+        storedHolidays.addAll(entries)
     }
 }

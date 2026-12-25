@@ -159,4 +159,31 @@ class ZoneSearchTest {
         assertThat(filtered.map { it.zoneId })
             .containsExactly("America/New_York", "America/Sao_Paulo").inOrder()
     }
+
+    @Test
+    fun `Chinese queries match city and country substrings`() {
+        val beijing = ZoneEntry(
+            zoneId = "Asia/Shanghai",
+            city = "北京",
+            country = "中国",
+        )
+
+        assertThat(ZoneSearch.matches(beijing, "北京")).isTrue()
+        assertThat(ZoneSearch.matches(beijing, "京")).isTrue()
+        assertThat(ZoneSearch.matches(beijing, "国")).isTrue()
+        assertThat(ZoneSearch.matches(beijing, "中国 北京")).isTrue()
+        assertThat(ZoneSearch.matches(beijing, "东京")).isFalse()
+    }
+
+    @Test
+    fun `mixed Han and Latin queries keep prefix rule for Latin words`() {
+        val shanghai = ZoneEntry(
+            zoneId = "Asia/Shanghai",
+            city = "上海",
+            country = "中国",
+        )
+
+        assertThat(ZoneSearch.matches(shanghai, "海 shang")).isTrue()
+        assertThat(ZoneSearch.matches(shanghai, "海 hang")).isFalse()
+    }
 }

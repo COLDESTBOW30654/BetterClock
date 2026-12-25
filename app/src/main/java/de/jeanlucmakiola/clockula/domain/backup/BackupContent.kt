@@ -7,7 +7,11 @@ import de.jeanlucmakiola.clockula.domain.RepeatDays
 import de.jeanlucmakiola.clockula.domain.TimeOfDay
 import de.jeanlucmakiola.clockula.domain.WeekStartPref
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
-import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
+import de.jeanlucmakiola.clockula.domain.holiday.HolidayDefaults
+import de.jeanlucmakiola.clockula.domain.holiday.HolidayKind
+import de.jeanlucmakiola.clockula.domain.repeat.RepeatCondition
+import de.jeanlucmakiola.clockula.domain.repeat.RepeatRule
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.domain.widget.QuickTimerWidgetSettings
 import de.jeanlucmakiola.floret.prefs.ActionStyle
@@ -29,6 +33,8 @@ data class BackupContent(
     val timers: List<BackupTimer>,
     val worldClocks: List<BackupWorldClock>,
     val settings: BackupSettings,
+    val repeatTemplates: List<BackupRepeatTemplate> = emptyList(),
+    val holidayOverrides: List<BackupHolidayOverride> = emptyList(),
 )
 
 data class BackupAlarm(
@@ -46,6 +52,20 @@ data class BackupAlarm(
     val deleteAfterUse: Boolean,
     val scheduledDate: LocalDate? = null,
     val pause: PauseRange? = null,
+    val repeatRule: RepeatRule = RepeatRule.fromLegacy(repeatDays),
+    val useGlobalRules: Boolean = true,
+    val disabledByGlobalRule: String? = null,
+)
+
+data class BackupRepeatTemplate(
+    val name: String,
+    val root: RepeatCondition,
+)
+
+data class BackupHolidayOverride(
+    val date: LocalDate,
+    val kind: HolidayKind,
+    val name: String,
 )
 
 data class BackupTimer(
@@ -71,7 +91,6 @@ data class BackupSettings(
     val worldClockSeconds: Boolean,
     /** The world clock's "Compact home clock" (#29). */
     val compactHomeClock: Boolean = false,
-    val screenSaver: ScreenSaverSettings,
     /** What the quick-timer Quick Settings tile starts (#26). */
     val quickTileDuration: Duration = QuickTimerWidgetSettings.DEFAULT,
     /** The first day of the week (#30). */
@@ -84,4 +103,16 @@ data class BackupSettings(
     val reduceMotion: Boolean = false,
     /** How a timer's length is typed (#31). */
     val timerInput: TimerInput = TimerInput.KEYPAD,
+    /** Dual design system choice and Liquid Glass toggle. */
+    val designStyle: DesignStyle = DesignStyle.MIUIX,
+    val liquidGlass: Boolean = false,
+    /** Miuix 模式独立动态取色开关（默认关闭）。 */
+    val miuixDynamicColor: Boolean = false,
+    /** 全局闹钟高级自定义规则 JSON（v4 可选）。 */
+    val globalAlarmProgramJson: String? = null,
+    /** Smart workday holiday sync settings (device-bound calendar IDs are intentionally excluded). */
+    val holidaySyncUrl: String? = null,
+    val holidayAutoSync: Boolean = false,
+    val holidayOffKeywords: String = HolidayDefaults.DEFAULT_OFF_KEYWORDS,
+    val holidayWorkKeywords: String = HolidayDefaults.DEFAULT_WORK_KEYWORDS,
 )

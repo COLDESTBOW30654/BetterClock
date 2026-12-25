@@ -23,6 +23,8 @@ interface AlarmRepository {
      */
     suspend fun restore(alarm: Alarm): Boolean
     suspend fun setEnabled(id: Long, enabled: Boolean)
+    suspend fun disableByGlobalRule(id: Long, ruleName: String)
+    suspend fun setUseGlobalRules(id: Long, useGlobalRules: Boolean)
     suspend fun setSkipNextOccurrence(id: Long, skip: Boolean)
 
     /**

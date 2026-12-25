@@ -3,7 +3,7 @@ package de.jeanlucmakiola.clockula.backup
 import de.jeanlucmakiola.clockula.data.backup.BACKUP_MAX_BYTES
 
 /** The fixed filename a backup is written to inside the user-chosen folder (`docs/PLAN.md` §7). */
-const val BACKUP_FILE_NAME: String = "clockula-backup-v1.json"
+const val BACKUP_FILE_NAME: String = "betterclock-backup-v1.json"
 
 /** A backup to read or write is over [BACKUP_MAX_BYTES]. */
 class BackupTooLargeException(cause: Throwable? = null) :

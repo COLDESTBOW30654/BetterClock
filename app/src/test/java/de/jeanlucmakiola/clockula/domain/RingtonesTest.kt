@@ -22,7 +22,7 @@ class RingtonesTest {
 
     @Test
     fun `the sentinel's scheme is the app's own`() {
-        assertThat(Ringtones.SILENT_URI).startsWith("clockula://")
+        assertThat(Ringtones.SILENT_URI).startsWith("betterclock://")
     }
 
     @Test
@@ -53,7 +53,7 @@ class RingtonesTest {
 
     @Test
     fun `the bundled sentinel is the app's own scheme and names no package`() {
-        assertThat(Ringtones.TIMER_EXPIRED_URI).startsWith("clockula://")
+        assertThat(Ringtones.TIMER_EXPIRED_URI).startsWith("betterclock://")
         assertThat(Ringtones.TIMER_EXPIRED_URI).doesNotContain("de.jeanlucmakiola")
     }
 }

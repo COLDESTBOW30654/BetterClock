@@ -50,6 +50,8 @@ class AlarmEngineHarness(
         ),
     )
 
+    val holidays: FakeHolidayRepository = FakeHolidayRepository()
+
     val engine: AlarmEngine = AlarmEngine(
         alarms = alarms,
         states = states,
@@ -60,6 +62,7 @@ class AlarmEngineHarness(
         rebootRepair = rebootRepair,
         wallClock = wallClock,
         zones = zones,
+        holidays = holidays,
     )
 
     init {

@@ -1,6 +1,10 @@
 package de.jeanlucmakiola.clockula.domain.alarm
 
 import de.jeanlucmakiola.clockula.domain.Alarm
+import de.jeanlucmakiola.clockula.domain.holiday.HolidayDayResolver
+import de.jeanlucmakiola.clockula.domain.repeat.GlobalAlarmEffect
+import de.jeanlucmakiola.clockula.domain.repeat.GlobalAlarmProgram
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -22,19 +26,14 @@ data class AlarmResolution(
     val clearScheduledDate: Boolean = false,
     /** The pause has ended: drop it from the row. */
     val clearPause: Boolean = false,
+    /** 全局规则对该次触发产生的合成效果（不会在列表预览时执行停用写库）。 */
+    val globalEffect: GlobalAlarmEffect = GlobalAlarmEffect.NONE,
+    /** 原定触发本地日期（跨午夜偏移时仍按该日期追溯规则）。 */
+    val baseDate: LocalDate? = null,
 )
 
 /**
- * Pure. Never touches a repository, a clock or `ZoneId.systemDefault()`, so the
- * whole of the milestone's behaviour is callable from a plain JUnit test with
- * hand-built inputs.
- *
- * The precedence is fixed and total: disabled, then ringing, then snoozed, then
- * the natural occurrence.
- *
- * `autoSilenceAfter` is the "Silence after" setting's window
- * (`ClockDefaults.alarmSilenceAfter`). It has no default, so no caller can
- * measure a ring against a window the user did not choose.
+ * Pure. Never touches a repository, a clock or `ZoneId.systemDefault()`.
  */
 object AlarmResolver {
     fun resolve(
@@ -44,17 +43,13 @@ object AlarmResolver {
         zone: ZoneId,
         autoSilenceAfter: Duration,
         fireGrace: Duration = AlarmRing.FIRE_GRACE,
+        holidays: HolidayDayResolver = HolidayDayResolver.WEEKDAY_FALLBACK,
+        globalProgram: GlobalAlarmProgram? = null,
     ): AlarmResolution {
-        // A date or a pause that lies wholly before the first date the
-        // candidates are drawn from cannot change one of them, so clearing it
-        // changes nothing but the row — on any branch, a disabled alarm too.
-        // Measured from the same `now - fireGrace` the candidates are, so a
-        // pause ending at midnight cannot let its last day's occurrence ring
-        // late through the grace window.
         val firstDate = AlarmOccurrences.firstDateFor(now - fireGrace, zone)
         val scheduledDate = alarm.scheduledDate
         val pause = alarm.pause
-        return resolveRing(alarm, state, now, zone, autoSilenceAfter, fireGrace).copy(
+        return resolveRing(alarm, state, now, zone, autoSilenceAfter, fireGrace, holidays, globalProgram).copy(
             clearScheduledDate = scheduledDate != null && !scheduledDate.isAfter(firstDate),
             clearPause = pause != null && pause.end.isBefore(firstDate),
         )
@@ -67,9 +62,9 @@ object AlarmResolver {
         zone: ZoneId,
         autoSilenceAfter: Duration,
         fireGrace: Duration,
+        holidays: HolidayDayResolver,
+        globalProgram: GlobalAlarmProgram?,
     ): AlarmResolution {
-        // 1. Disabled: every volatile field goes, except the dismissal watermark
-        // — re-enabling an alarm must not un-suppress an occurrence already rung.
         if (!alarm.enabled) {
             return AlarmResolution(
                 alarmId = alarm.id,
@@ -79,8 +74,6 @@ object AlarmResolver {
             )
         }
 
-        // 2. Ringing. A clock moved backwards under a ringing alarm reads as a
-        // negative age, which is inside the window: it keeps ringing.
         val ringingSince = state.ringingSince
         if (ringingSince != null && now - ringingSince < autoSilenceAfter) {
             return AlarmResolution(
@@ -93,14 +86,9 @@ object AlarmResolver {
         var working = if (ringingSince == null) {
             state
         } else {
-            // Nobody dismissed it: the cycle closes as missed and we fall through.
             state.copy(ringingSince = null, snoozedUntil = null, snoozeCount = 0)
         }
 
-        // 3. Snooze. A snooze promised before a reboot is kept, even if it came
-        // due while the device was off; one older than the ring window is gone.
-        // Never sooner than SNOOZE_GRACE, so a short "Silence after" cannot make
-        // a snooze easier to lose than it was in v1.
         val snoozedUntil = working.snoozedUntil
         val snoozeGrace = AlarmRing.snoozeGrace(autoSilenceAfter)
         val snoozePending = snoozedUntil != null && now - snoozedUntil < snoozeGrace
@@ -109,26 +97,26 @@ object AlarmResolver {
         }
 
         if (snoozedUntil != null && snoozePending) {
-            // Arming a skip is deferred until the snooze cycle ends, so nothing
-            // skip-related is read or written here.
             val snoozing = working
             val armed = snoozing.skippedOccurrence
-            val occurrence = candidates(alarm, snoozing, now, zone, fireGrace)
-                .first { armed == null || it > armed }
-            return if (occurrence < snoozedUntil) {
-                // Defined so the function is total; unreachable for one alarm in practice.
-                AlarmResolution(alarm.id, occurrence, FireSource.OCCURRENCE, working)
+            val occurrence = candidates(alarm, snoozing, now, zone, fireGrace, holidays, globalProgram)
+                .firstOrNull { armed == null || it.instant > armed }
+            return if (occurrence != null && occurrence.instant < snoozedUntil) {
+                AlarmResolution(
+                    alarmId = alarm.id,
+                    nextFire = occurrence.instant,
+                    source = FireSource.OCCURRENCE,
+                    state = working,
+                    globalEffect = occurrence.effect,
+                    baseDate = occurrence.baseDate,
+                )
             } else {
                 AlarmResolution(alarm.id, snoozedUntil, FireSource.SNOOZE, working)
             }
         }
 
-        // A cycle that has just closed as missed (a ring past its window, or a
-        // snooze that never fired) closes a one-shot alarm for good, exactly as
-        // the engine's own close does. Falling through would hand it the same
-        // time tomorrow.
         val closedAsMissed = ringingSince != null || snoozedUntil != null
-        if (closedAsMissed && !alarm.repeatDays.isRepeating) {
+        if (closedAsMissed && !alarm.isRepeating) {
             return AlarmResolution(
                 alarmId = alarm.id,
                 nextFire = null,
@@ -139,19 +127,19 @@ object AlarmResolver {
             )
         }
 
-        // 4. The natural occurrence, with the skip watermark on top.
         if (!alarm.skipNextOccurrence) {
+            val next = candidates(alarm, working, now, zone, fireGrace, holidays, globalProgram).firstOrNull()
             return AlarmResolution(
                 alarmId = alarm.id,
-                nextFire = candidates(alarm, working, now, zone, fireGrace).first(),
-                source = FireSource.OCCURRENCE,
+                nextFire = next?.instant,
+                source = if (next == null) FireSource.NONE else FireSource.OCCURRENCE,
                 state = working.copy(skippedOccurrence = null),
+                globalEffect = next?.effect ?: GlobalAlarmEffect.NONE,
+                baseDate = next?.baseDate,
             )
         }
 
-        // A one-shot alarm has exactly one occurrence, so skipping it is
-        // dismissing it in advance (D5).
-        if (!alarm.repeatDays.isRepeating) {
+        if (!alarm.isRepeating) {
             return AlarmResolution(
                 alarmId = alarm.id,
                 nextFire = null,
@@ -162,17 +150,22 @@ object AlarmResolver {
             )
         }
 
-        val watermark = working.skippedOccurrence ?: candidates(alarm, working, now, zone, fireGrace).first()
+        val watermark = working.skippedOccurrence
+            ?: candidates(alarm, working, now, zone, fireGrace, holidays, globalProgram).firstOrNull()?.instant
+            ?: return AlarmResolution(
+                alarmId = alarm.id,
+                nextFire = null,
+                source = FireSource.NONE,
+                state = working.copy(skippedOccurrence = null),
+                clearSkipFlag = true,
+            )
         val consumed = watermark <= now
+        val afterSkip = candidates(alarm, working, now, zone, fireGrace, holidays, globalProgram)
+            .firstOrNull { it.instant > watermark }
         return AlarmResolution(
             alarmId = alarm.id,
-            // Always the candidate *after* the watermark, so a skipped occurrence
-            // cannot ring on its way out through the grace window.
-            nextFire = candidates(alarm, working, now, zone, fireGrace).first { it > watermark },
-            source = FireSource.OCCURRENCE,
-            // A consumed skip becomes the handled-occurrence watermark: with both
-            // the flag and the skip watermark gone, nothing else would stop the
-            // next resolution inside the fire grace from ringing it after all.
+            nextFire = afterSkip?.instant,
+            source = if (afterSkip == null) FireSource.NONE else FireSource.OCCURRENCE,
             state = if (consumed) {
                 working.copy(
                     skippedOccurrence = null,
@@ -182,31 +175,32 @@ object AlarmResolver {
                 working.copy(skippedOccurrence = watermark)
             },
             clearSkipFlag = consumed,
+            globalEffect = afterSkip?.effect ?: GlobalAlarmEffect.NONE,
+            baseDate = afterSkip?.baseDate,
         )
     }
 
-    /**
-     * The eligible occurrences, in order. The grace window lets a late fire
-     * count; the watermark suppresses an occurrence already handled, but only
-     * while it is still in the past — so a clock moved backwards can never
-     * silence the future.
-     */
     private fun candidates(
         alarm: Alarm,
         state: AlarmRingState,
         now: Instant,
         zone: ZoneId,
         fireGrace: Duration,
-    ): Sequence<Instant> {
+        holidays: HolidayDayResolver,
+        globalProgram: GlobalAlarmProgram?,
+    ): Sequence<ResolvedOccurrence> {
         val handled = state.handledOccurrence
-        return AlarmOccurrences.sequence(
+        return AlarmOccurrences.sequenceWithEffects(
             time = alarm.time,
             repeatDays = alarm.repeatDays,
             after = now - fireGrace,
             zone = zone,
             notBefore = alarm.scheduledDate,
             pause = alarm.pause,
-        )
-            .filterNot { handled != null && it <= handled && it <= now }
+            repeatRule = alarm.repeatRule,
+            holidays = holidays,
+            alarm = alarm,
+            globalProgram = globalProgram,
+        ).filterNot { handled != null && it.instant <= handled && it.instant <= now }
     }
 }

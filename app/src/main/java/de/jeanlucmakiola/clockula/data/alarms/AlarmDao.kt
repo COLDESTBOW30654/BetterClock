@@ -35,8 +35,21 @@ abstract class AlarmDao {
     @Query("DELETE FROM alarms WHERE id = :id")
     abstract suspend fun deleteById(id: Long)
 
-    @Query("UPDATE alarms SET enabled = :enabled, updated_at = :updatedAt WHERE id = :id")
+    @Query(
+        "UPDATE alarms SET enabled = :enabled, " +
+            "disabled_by_global_rule = CASE WHEN :enabled = 1 THEN NULL ELSE disabled_by_global_rule END, " +
+            "updated_at = :updatedAt WHERE id = :id",
+    )
     abstract suspend fun setEnabled(id: Long, enabled: Boolean, updatedAt: Long)
+
+    @Query(
+        "UPDATE alarms SET enabled = 0, disabled_by_global_rule = :ruleName, " +
+            "updated_at = :updatedAt WHERE id = :id",
+    )
+    abstract suspend fun disableByGlobalRule(id: Long, ruleName: String, updatedAt: Long)
+
+    @Query("UPDATE alarms SET use_global_rules = :useGlobalRules, updated_at = :updatedAt WHERE id = :id")
+    abstract suspend fun setUseGlobalRules(id: Long, useGlobalRules: Boolean, updatedAt: Long)
 
     @Query("UPDATE alarms SET skip_next_occurrence = :skip, updated_at = :updatedAt WHERE id = :id")
     abstract suspend fun setSkipNextOccurrence(id: Long, skip: Boolean, updatedAt: Long)

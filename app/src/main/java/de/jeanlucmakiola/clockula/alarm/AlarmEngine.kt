@@ -2,10 +2,12 @@ package de.jeanlucmakiola.clockula.alarm
 
 import de.jeanlucmakiola.clockula.data.alarms.AlarmRepository
 import de.jeanlucmakiola.clockula.data.alarms.AlarmStateRepository
+import de.jeanlucmakiola.clockula.data.holidays.HolidayRepository
 import de.jeanlucmakiola.clockula.data.prefs.SettingsPrefs
 import de.jeanlucmakiola.clockula.domain.Alarm
 import de.jeanlucmakiola.clockula.domain.AlarmSettings
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmDeletion
+import de.jeanlucmakiola.clockula.domain.alarm.AlarmOccurrences
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmResolution
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmResolver
 import de.jeanlucmakiola.clockula.domain.alarm.AlarmRing
@@ -19,7 +21,11 @@ import de.jeanlucmakiola.clockula.domain.alarm.ScheduledFire
 import de.jeanlucmakiola.clockula.domain.alarm.SnoozeOutcome
 import de.jeanlucmakiola.clockula.domain.alarm.UpcomingAlarm
 import de.jeanlucmakiola.clockula.domain.alarm.UpcomingNotices
+import de.jeanlucmakiola.clockula.domain.holiday.DayStreakAnalyzer
 import de.jeanlucmakiola.clockula.domain.interop.InteropLimits
+import de.jeanlucmakiola.clockula.domain.repeat.AlarmEvaluationContext
+import de.jeanlucmakiola.clockula.domain.repeat.GlobalAlarmEffect
+import de.jeanlucmakiola.clockula.domain.repeat.GlobalAlarmEvaluator
 import de.jeanlucmakiola.clockula.domain.resolveSettings
 import de.jeanlucmakiola.clockula.domain.time.WallClock
 import de.jeanlucmakiola.clockula.domain.time.ZoneProvider
@@ -69,6 +75,7 @@ class AlarmEngine @Inject constructor(
     private val rebootRepair: RebootRepair,
     private val wallClock: WallClock,
     private val zones: ZoneProvider,
+    private val holidays: HolidayRepository,
 ) {
     /**
      * A `Mutex` is not reentrant, so exactly one layer takes it: the public
@@ -182,12 +189,15 @@ class AlarmEngine @Inject constructor(
         // persists whatever it should. `fireAt > now` because the resolver keeps
         // a just-passed occurrence through the fire grace: one already due is
         // the fire's, not the notice's.
+        val defaults = settings.currentDefaults()
         val resolution = AlarmResolver.resolve(
             alarm,
             states.state(alarmId),
             now,
             zones.current(),
-            settings.currentDefaults().alarmSilenceAfter,
+            defaults.alarmSilenceAfter,
+            holidays = holidays.currentResolver(),
+            globalProgram = settings.currentGlobalAlarmProgram(),
         )
         if (resolution.nextFire != fireAt || !UpcomingNotices.isInWindow(fireAt, resolution.source, now)) {
             // Whatever posted the stale notice is put right on the way out.
@@ -309,13 +319,17 @@ class AlarmEngine @Inject constructor(
         val alarm = alarms.find(state.alarmId) ?: return@withLock null
 
         val defaults = settings.currentDefaults()
-        val resolved: AlarmSettings = alarm.resolveSettings(defaults)
+        val baseSettings: AlarmSettings = alarm.resolveSettings(defaults)
+        val effect = globalEffectForFire(alarm, state.handledOccurrence)
+        val resolved = effect.applyTo(alarm, baseSettings)
+        val effectiveAlarm = alarm.copy(label = effect.effectiveLabel(alarm))
         RingSession(
-            alarm = alarm,
+            alarm = effectiveAlarm,
             settings = resolved,
             startedAt = since,
             canSnooze = state.snoozeCount < resolved.snoozeLimit,
-            volumeButtons = defaults.volumeButtons,
+            volumeButtons = effect.effectiveVolumeButtons(defaults),
+            silenceAfterOverride = effect.silenceAfterMinutesOverride?.let { effect.effectiveSilenceAfter(defaults) },
         )
     }
 
@@ -337,9 +351,14 @@ class AlarmEngine @Inject constructor(
         combine(
             alarms.alarms(),
             states.states(),
-            settings.defaults.map { it.alarmSilenceAfter }.distinctUntilChanged(),
+            combine(
+                settings.defaults.map { it.alarmSilenceAfter }.distinctUntilChanged(),
+                settings.globalAlarmProgram,
+                ::Pair,
+            ),
+            holidays.observeResolver(),
             refresh,
-        ) { alarms, states, silenceAfter, _ ->
+        ) { alarms, states, (silenceAfter, globalProgram), holidayResolver, _ ->
             val now = wallClock.now()
             val zone = zones.current()
             val byId = states.associateBy { it.alarmId }
@@ -353,8 +372,19 @@ class AlarmEngine @Inject constructor(
                         now,
                         zone,
                         silenceAfter,
+                        holidays = holidayResolver,
+                        globalProgram = globalProgram,
                     )
-                    UpcomingAlarm(alarm, resolution.nextFire, resolution.source)
+                    UpcomingAlarm(
+                        alarm = alarm,
+                        nextFire = resolution.nextFire,
+                        source = resolution.source,
+                        shiftMinutes = resolution.globalEffect.shiftMinutes,
+                        mutedByGlobalRule = resolution.globalEffect.muteOnly,
+                        matchedGlobalRules = resolution.globalEffect.matchedRuleNames,
+                        globalEffect = resolution.globalEffect,
+                        occurrenceDate = resolution.baseDate,
+                    )
                 }
                 .sortedWith(
                     compareBy<UpcomingAlarm, Instant?>(nullsLast()) { it.nextFire }
@@ -362,24 +392,38 @@ class AlarmEngine @Inject constructor(
                 )
         }
 
-    /**
-     * [deferUpcomingTo] collects what the upcoming notices would be synced from
-     * instead of syncing them, for a caller with something more urgent to do
-     * first (the fire path).
-     */
     private suspend fun rescheduleLocked(deferUpcomingTo: MutableList<UpcomingSync>? = null): ScheduledFire? {
         val now = wallClock.now()
         val zone = zones.current()
         val silenceAfter = settings.currentDefaults().alarmSilenceAfter
+        val holidayResolver = holidays.currentResolver()
+        val globalProgram = settings.currentGlobalAlarmProgram()
 
         var earliest: Pair<Alarm, AlarmResolution>? = null
         val resolved = mutableListOf<UpcomingAlarm>()
         val pendingSkips = mutableListOf<Instant>()
         for (alarm in alarms.alarms().first()) {
             val state = states.state(alarm.id)
-            val resolution = AlarmResolver.resolve(alarm, state, now, zone, silenceAfter)
+            val resolution = AlarmResolver.resolve(
+                alarm,
+                state,
+                now,
+                zone,
+                silenceAfter,
+                holidays = holidayResolver,
+                globalProgram = globalProgram,
+            )
             persist(alarm, state, resolution)
-            resolved += UpcomingAlarm(alarm, resolution.nextFire, resolution.source)
+            resolved += UpcomingAlarm(
+                alarm = alarm,
+                nextFire = resolution.nextFire,
+                source = resolution.source,
+                shiftMinutes = resolution.globalEffect.shiftMinutes,
+                mutedByGlobalRule = resolution.globalEffect.muteOnly,
+                matchedGlobalRules = resolution.globalEffect.matchedRuleNames,
+                globalEffect = resolution.globalEffect,
+                occurrenceDate = resolution.baseDate,
+            )
             resolution.state.skippedOccurrence?.let { pendingSkips += it }
 
             val fireAt = resolution.nextFire ?: continue
@@ -428,7 +472,7 @@ class AlarmEngine @Inject constructor(
      * ringing"; dismissing a single occurrence "effectively disables" it.
      */
     private suspend fun dismissComingLocked(alarm: Alarm): DismissOutcome {
-        if (alarm.repeatDays.isRepeating) {
+        if (alarm.isRepeating) {
             // Persist the resolution first: an earlier skip that has gone by but
             // not yet been spent in storage would otherwise absorb this one,
             // and the occurrence just dismissed would ring.
@@ -466,6 +510,21 @@ class AlarmEngine @Inject constructor(
             return FireOutcome.Ignored
         }
 
+        val effect = if (!isSnoozeFire) globalEffectForFire(alarm, scheduledFor) else GlobalAlarmEffect.NONE
+        // 仅在当日真实到达触发评估时刻时才执行「临时关闭闹钟」写库，绝不在预览或沙盒中误关。
+        effect.disableUntilReenabled?.let { ruleName ->
+            alarms.disableByGlobalRule(alarmId, ruleName)
+            states.save(state.copy(handledOccurrence = scheduledFor, skippedOccurrence = null))
+            rescheduleLocked()
+            return FireOutcome.Ignored
+        }
+        // 「仅静音」：记录本次已处理并推进下一次响铃，不发声不振动。
+        if (effect.muteOnly) {
+            states.save(state.copy(handledOccurrence = scheduledFor, skippedOccurrence = null))
+            rescheduleLocked()
+            return FireOutcome.Ignored
+        }
+
         // At most one alarm rings, and the newly-firing one takes over. The one
         // it displaces keeps its handled-occurrence watermark, so it does not
         // come back the moment the slot is re-resolved.
@@ -474,7 +533,7 @@ class AlarmEngine @Inject constructor(
         states.ringing()?.takeIf { it.alarmId != alarmId }?.let { other ->
             ring.stopRinging(other.alarmId)
             states.save(other.copy(ringingSince = null, snoozedUntil = null, snoozeCount = 0))
-            alarms.find(other.alarmId)?.takeIf { !it.repeatDays.isRepeating }?.let { disableOrDeleteLocked(it) }
+            alarms.find(other.alarmId)?.takeIf { !it.isRepeating }?.let { disableOrDeleteLocked(it) }
         }
 
         // `ringingSince` is cleared too: this fire opens the ring afresh, and a
@@ -496,14 +555,42 @@ class AlarmEngine @Inject constructor(
         val upcoming = mutableListOf<UpcomingSync>()
         rescheduleLocked(deferUpcomingTo = upcoming)
 
+        val defaults = settings.currentDefaults()
+        val fireSilenceAfter = effect.effectiveSilenceAfter(defaults)
         try {
             states.save(states.state(alarmId).copy(ringingSince = now))
             ring.startRinging(alarmId)
-            scheduler.scheduleAutoSilence(now + silenceAfter, alarmId)
+            scheduler.scheduleAutoSilence(now + fireSilenceAfter, alarmId)
         } finally {
             upcoming.forEach { syncUpcomingLocked(it, now) }
         }
         return FireOutcome.Ringing(alarmId)
+    }
+
+    private suspend fun globalEffectForFire(alarm: Alarm, occurrenceInstant: Instant?): GlobalAlarmEffect {
+        val program = settings.currentGlobalAlarmProgram()
+        if (!program.enabled || !alarm.useGlobalRules) return GlobalAlarmEffect.NONE
+        val zone = zones.current()
+        val targetInstant = occurrenceInstant ?: wallClock.now()
+        val baseDate = AlarmSchedule.today(targetInstant, zone)
+        val holidayResolver = holidays.currentResolver()
+        val analyzer = DayStreakAnalyzer(holidayResolver)
+        // 若发生跨午夜平移，回溯前一/当天/后一天匹配的触发日以确保拿到原定日 D 的规则效果。
+        val candidateDates = listOf(baseDate, baseDate.minusDays(1), baseDate.plusDays(1))
+        for (date in candidateDates) {
+            val ctx = AlarmEvaluationContext(date = date, alarm = alarm, holidays = holidayResolver, streakAnalyzer = analyzer)
+            val eff = GlobalAlarmEvaluator.evaluate(program, ctx, captureTrace = false)
+            if (!eff.hasAnyEffect) continue
+            val expected = AlarmOccurrences.at(date, alarm.time, zone) + eff.shiftMinutes.minutes
+            if (occurrenceInstant == null || kotlin.math.abs((expected - occurrenceInstant).inWholeMinutes) <= 1L) {
+                return eff
+            }
+        }
+        return GlobalAlarmEvaluator.evaluate(
+            program,
+            AlarmEvaluationContext(date = baseDate, alarm = alarm, holidays = holidayResolver, streakAnalyzer = analyzer),
+            captureTrace = false,
+        )
     }
 
     private suspend fun snoozeLocked(
@@ -515,7 +602,9 @@ class AlarmEngine @Inject constructor(
         if (state.ringingSince == null) return SnoozeOutcome.NotRinging
         val alarm = alarms.find(alarmId) ?: return SnoozeOutcome.NotRinging
 
-        val resolved = alarm.resolveSettings(settings.currentDefaults())
+        val defaults = settings.currentDefaults()
+        val effect = globalEffectForFire(alarm, state.handledOccurrence)
+        val resolved = effect.applyTo(alarm, alarm.resolveSettings(defaults))
         // A limit of 0 means snoozing is off, not unlimited — and a refused
         // snooze dismisses, so the dismiss path can never strand the user.
         // The one exception is a caller that asked to keep ringing (a blind
@@ -574,7 +663,13 @@ class AlarmEngine @Inject constructor(
         } else {
             stored
         }
-        val silenceAfter = settings.currentDefaults().alarmSilenceAfter
+        val defaults = settings.currentDefaults()
+        val alarm = alarms.find(state.alarmId)
+        val silenceAfter = if (alarm != null) {
+            globalEffectForFire(alarm, state.handledOccurrence).effectiveSilenceAfter(defaults)
+        } else {
+            defaults.alarmSilenceAfter
+        }
         if (now - since >= silenceAfter) return false
         scheduler.scheduleAutoSilence(since + silenceAfter, state.alarmId)
         return true
@@ -638,7 +733,7 @@ class AlarmEngine @Inject constructor(
         if (closed != state) states.save(closed)
 
         val alarm = alarms.find(alarmId)
-        if (alarm != null && !alarm.repeatDays.isRepeating) {
+        if (alarm != null && !alarm.isRepeating) {
             val zone = zones.current()
             // A one-shot given a *later* date while it was snoozed still has
             // that date to ring on, so this cycle closing does not switch it

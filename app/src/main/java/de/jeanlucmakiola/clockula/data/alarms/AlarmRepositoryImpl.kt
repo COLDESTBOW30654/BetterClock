@@ -44,6 +44,12 @@ class AlarmRepositoryImpl @Inject constructor(
     override suspend fun setEnabled(id: Long, enabled: Boolean) =
         dao.setEnabled(id, enabled, wallClock.now().toEpochMilliseconds())
 
+    override suspend fun disableByGlobalRule(id: Long, ruleName: String) =
+        dao.disableByGlobalRule(id, ruleName, wallClock.now().toEpochMilliseconds())
+
+    override suspend fun setUseGlobalRules(id: Long, useGlobalRules: Boolean) =
+        dao.setUseGlobalRules(id, useGlobalRules, wallClock.now().toEpochMilliseconds())
+
     override suspend fun setSkipNextOccurrence(id: Long, skip: Boolean) =
         dao.setSkipNextOccurrence(id, skip, wallClock.now().toEpochMilliseconds())
 

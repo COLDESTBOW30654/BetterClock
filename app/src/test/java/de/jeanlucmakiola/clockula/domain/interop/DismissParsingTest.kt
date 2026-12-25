@@ -159,7 +159,7 @@ class DismissParsingTest {
 
     @Test
     fun `a deeplink beats the search mode`() {
-        assertThat(dismiss("clockula://alarm/7", mode to AlarmClockContract.SEARCH_MODE_ALL))
+        assertThat(dismiss("betterclock://alarm/7", mode to AlarmClockContract.SEARCH_MODE_ALL))
             .isEqualTo(AlarmSearch.ById(7L))
     }
 
@@ -172,13 +172,13 @@ class DismissParsingTest {
      */
     @Test
     fun `a malformed deeplink names no alarm rather than falling through to the mode`() {
-        assertThat(dismiss("clockula://alarm/x", mode to AlarmClockContract.SEARCH_MODE_ALL))
+        assertThat(dismiss("betterclock://alarm/x", mode to AlarmClockContract.SEARCH_MODE_ALL))
             .isEqualTo(AlarmSearch.Unusable)
     }
 
     @Test
     fun `a mistyped id names no alarm rather than every enabled one`() {
-        assertThat(dismiss("clockula://alarm/0")).isEqualTo(AlarmSearch.Unusable)
+        assertThat(dismiss("betterclock://alarm/0")).isEqualTo(AlarmSearch.Unusable)
     }
 
     @Test
@@ -188,7 +188,7 @@ class DismissParsingTest {
 
     @Test
     fun `a timer deeplink names no alarm`() {
-        assertThat(dismiss("clockula://timer/7")).isEqualTo(AlarmSearch.Unusable)
+        assertThat(dismiss("betterclock://timer/7")).isEqualTo(AlarmSearch.Unusable)
     }
 
     @Test
@@ -234,7 +234,7 @@ class DismissParsingTest {
 
     @Test
     fun `a timer deeplink names that timer`() {
-        assertThat(dismissTimer("clockula://timer/3")).isEqualTo(TimerSearch.ById(3L))
+        assertThat(dismissTimer("betterclock://timer/3")).isEqualTo(TimerSearch.ById(3L))
     }
 
     /**
@@ -245,12 +245,12 @@ class DismissParsingTest {
      */
     @Test
     fun `an alarm deeplink names no timer, and does not mean all of them`() {
-        assertThat(dismissTimer("clockula://alarm/3")).isEqualTo(TimerSearch.Unusable)
+        assertThat(dismissTimer("betterclock://alarm/3")).isEqualTo(TimerSearch.Unusable)
     }
 
     @Test
     fun `a mistyped timer id names no timer, and does not mean all of them`() {
-        assertThat(dismissTimer("clockula://timer/abc")).isEqualTo(TimerSearch.Unusable)
+        assertThat(dismissTimer("betterclock://timer/abc")).isEqualTo(TimerSearch.Unusable)
     }
 
     @Test

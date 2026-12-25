@@ -1,5 +1,6 @@
 package de.jeanlucmakiola.clockula.data.backup
 
+import de.jeanlucmakiola.clockula.data.repeat.RepeatRuleCodec
 import de.jeanlucmakiola.clockula.domain.AlarmDates
 import de.jeanlucmakiola.clockula.domain.ClockDefaults
 import de.jeanlucmakiola.clockula.domain.ClockLimits
@@ -12,14 +13,17 @@ import de.jeanlucmakiola.clockula.domain.Zones
 import de.jeanlucmakiola.clockula.domain.alarm.VolumeButtonAction
 import de.jeanlucmakiola.clockula.domain.backup.BackupAlarm
 import de.jeanlucmakiola.clockula.domain.backup.BackupContent
+import de.jeanlucmakiola.clockula.domain.backup.BackupHolidayOverride
+import de.jeanlucmakiola.clockula.domain.backup.BackupRepeatTemplate
 import de.jeanlucmakiola.clockula.domain.backup.BackupSettings
 import de.jeanlucmakiola.clockula.domain.backup.BackupTimer
 import de.jeanlucmakiola.clockula.domain.backup.BackupWorldClock
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeEffects
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeLimits
 import de.jeanlucmakiola.clockula.domain.bedtime.BedtimeSettings
-import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverSettings
-import de.jeanlucmakiola.clockula.domain.screensaver.ScreenSaverStyle
+import de.jeanlucmakiola.clockula.domain.holiday.HolidayKind
+import de.jeanlucmakiola.clockula.domain.repeat.RepeatRule
+import de.jeanlucmakiola.clockula.domain.theme.DesignStyle
 import de.jeanlucmakiola.clockula.domain.timer.TimerInput
 import de.jeanlucmakiola.clockula.domain.timer.TimerPresets
 import de.jeanlucmakiola.clockula.domain.widget.parseQuickTimerDuration
@@ -99,6 +103,12 @@ object BackupCodec {
         timers = timers.map { it.toDto() },
         worldClocks = worldClocks.map { it.toDto() },
         settings = settings.toDto(),
+        repeatTemplates = repeatTemplates.map {
+            RepeatTemplateDto(name = it.name, ruleJson = RepeatRuleCodec.encodeCondition(it.root))
+        },
+        holidayOverrides = holidayOverrides.map {
+            HolidayOverrideDto(date = it.date.toString(), kind = it.kind.name, name = it.name)
+        },
     )
 
     private fun BackupAlarm.toDto() = AlarmDto(
@@ -106,7 +116,7 @@ object BackupCodec {
         minute = time.minute,
         label = label,
         enabled = enabled,
-        repeatDays = repeatDays.mask,
+        repeatDays = RepeatRule.legacyMask(repeatRule).mask,
         skipNextOccurrence = skipNextOccurrence,
         ringtoneUri = ringtoneUri,
         vibrate = vibrate,
@@ -118,6 +128,9 @@ object BackupCodec {
         scheduledDate = scheduledDate?.toString(),
         pauseStart = pause?.start?.toString(),
         pauseEnd = pause?.end?.toString(),
+        repeatRuleJson = RepeatRuleCodec.encodeRule(repeatRule),
+        useGlobalRules = useGlobalRules,
+        disabledByGlobalRule = disabledByGlobalRule,
     )
 
     private fun BackupTimer.toDto() = TimerDto(
@@ -155,14 +168,20 @@ object BackupCodec {
         compactHomeClock = compactHomeClock,
         timerPresets = timerPresets.map { it.inWholeMilliseconds },
         bedtime = bedtime?.toDto(),
-        screenSaverStyle = screenSaver.style.name,
-        screenSaverNightMode = screenSaver.nightMode,
         quickTileDurationMillis = quickTileDuration.inWholeMilliseconds,
         weekStart = weekStart.storageValue,
         density = density.name,
         actionStyle = actionStyle.name,
         timerInput = timerInput.name,
         reduceMotion = reduceMotion,
+        designStyle = designStyle.name,
+        liquidGlass = liquidGlass,
+        miuixDynamicColor = miuixDynamicColor,
+        globalAlarmProgramJson = globalAlarmProgramJson,
+        holidaySyncUrl = holidaySyncUrl,
+        holidayAutoSync = holidayAutoSync,
+        holidayOffKeywords = holidayOffKeywords,
+        holidayWorkKeywords = holidayWorkKeywords,
     )
 
     private fun BedtimeSettings.toDto() = BedtimeDto(
@@ -219,13 +238,15 @@ object BackupCodec {
                 tooLarge("alarms[$index]: label or ringtone URI is too long")
             }
             val repeatDays = RepeatDays.fromMask(dto.repeatDays)
-            val dates = dto.dates(repeatDays.isRepeating)
+            val repeatRule = RepeatRuleCodec.decodeRule(dto.repeatRuleJson)
+                ?: RepeatRule.fromLegacy(repeatDays)
+            val dates = dto.dates(repeatRule.isRepeating)
                 ?: invalidBackup("alarms[$index]: scheduled_date or pause is not a valid date range")
             alarms += BackupAlarm(
                 time = TimeOfDay(dto.hour, dto.minute),
                 label = dto.label,
                 enabled = dto.enabled,
-                repeatDays = repeatDays,
+                repeatDays = RepeatRule.legacyMask(repeatRule),
                 skipNextOccurrence = dto.skipNextOccurrence,
                 ringtoneUri = dto.ringtoneUri?.takeIf { it.isNotBlank() },
                 vibrate = dto.vibrate,
@@ -238,6 +259,9 @@ object BackupCodec {
                 deleteAfterUse = dto.deleteAfterUse,
                 scheduledDate = dates.scheduledDate,
                 pause = dates.pause,
+                repeatRule = repeatRule,
+                useGlobalRules = dto.useGlobalRules,
+                disabledByGlobalRule = dto.disabledByGlobalRule?.takeIf(String::isNotBlank),
             )
         }
 
@@ -303,10 +327,6 @@ object BackupCodec {
             timerPresets = settingsDto.timerPresets?.map { it.milliseconds } ?: TimerPresets.BUILT_IN,
             worldClockSeconds = settingsDto.worldClockSeconds,
             compactHomeClock = settingsDto.compactHomeClock,
-            screenSaver = ScreenSaverSettings(
-                style = settingsDto.screenSaverStyle.toEnum(ScreenSaverStyle.DIGITAL),
-                nightMode = settingsDto.screenSaverNightMode,
-            ),
             quickTileDuration = parseQuickTimerDuration(settingsDto.quickTileDurationMillis),
             weekStart = WeekStartPref.parse(settingsDto.weekStart),
             bedtime = settingsDto.bedtime?.toBedtime(),
@@ -314,7 +334,25 @@ object BackupCodec {
             actionStyle = settingsDto.actionStyle.toEnum(ActionStyle.ICONS),
             timerInput = settingsDto.timerInput.toEnum(TimerInput.KEYPAD),
             reduceMotion = settingsDto.reduceMotion,
+            designStyle = settingsDto.designStyle.toEnum(DesignStyle.MIUIX),
+            liquidGlass = settingsDto.liquidGlass,
+            miuixDynamicColor = settingsDto.miuixDynamicColor,
+            globalAlarmProgramJson = settingsDto.globalAlarmProgramJson?.takeIf { it.isNotBlank() },
+            holidaySyncUrl = settingsDto.holidaySyncUrl?.takeIf { it.isNotBlank() },
+            holidayAutoSync = settingsDto.holidayAutoSync,
+            holidayOffKeywords = settingsDto.holidayOffKeywords,
+            holidayWorkKeywords = settingsDto.holidayWorkKeywords,
         )
+
+        val templates = repeatTemplates.mapNotNull { dto ->
+            val root = RepeatRuleCodec.decodeCondition(dto.ruleJson) ?: return@mapNotNull null
+            BackupRepeatTemplate(name = dto.name.trim(), root = root)
+        }
+        val overrides = holidayOverrides.mapNotNull { dto ->
+            val date = parseDate(dto.date) ?: return@mapNotNull null
+            val kind = HolidayKind.entries.firstOrNull { it.name == dto.kind } ?: return@mapNotNull null
+            BackupHolidayOverride(date = date, kind = kind, name = dto.name.trim())
+        }
 
         return BackupContent(
             exportedAt = Instant.fromEpochMilliseconds(exportedAtMillis),
@@ -322,6 +360,8 @@ object BackupCodec {
             timers = timers,
             worldClocks = worldClocks,
             settings = settingsContent,
+            repeatTemplates = templates,
+            holidayOverrides = overrides,
         )
     }
 

@@ -19,19 +19,27 @@ object ZoneSearch {
         fold(text).split(WORD_BREAK).filter(String::isNotEmpty)
 
     /**
-     * True when **every** word of [query] is a prefix of **some** word of
-     * [entry]'s city, country or zone id. A blank query matches everything.
-     *
-     * A prefix on a word rather than a substring sweep: "york" and "new yor"
-     * both find New York, in either order, while "erl" does not find Berlin —
-     * which is what keeps a three-letter query from turning into forty hits.
+     * True when **every** word of [query] matches **some** word of [entry]'s
+     * city, country or zone id. Latin/non-Han words require a word prefix so
+     * "york" and "new yor" find New York while "erl" does not find Berlin;
+     * words containing Han characters match as substrings so "京" finds "北京"
+     * and "国" finds "中国". A blank query matches everything.
      */
     fun matches(entry: ZoneEntry, query: String): Boolean {
         val wanted = words(query)
         if (wanted.isEmpty()) return true
         val haystack = words(entry.city) + words(entry.country.orEmpty()) + words(entry.zoneId)
-        return wanted.all { word -> haystack.any { it.startsWith(word) } }
+        return wanted.all { word ->
+            if (containsHan(word)) {
+                haystack.any { it.contains(word) }
+            } else {
+                haystack.any { it.startsWith(word) }
+            }
+        }
     }
+
+    private fun containsHan(text: String): Boolean =
+        text.codePoints().anyMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.HAN }
 
     /** [entries] filtered by [matches], input order preserved. */
     fun filter(entries: List<ZoneEntry>, query: String): List<ZoneEntry> =

@@ -2,12 +2,20 @@ package de.jeanlucmakiola.clockula.domain.alarm
 
 import de.jeanlucmakiola.clockula.domain.Alarm
 import de.jeanlucmakiola.clockula.domain.AlarmSettings
+import de.jeanlucmakiola.clockula.domain.repeat.GlobalAlarmEffect
+import java.time.LocalDate
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 data class UpcomingAlarm(
     val alarm: Alarm,
     val nextFire: Instant?,
     val source: FireSource,
+    val shiftMinutes: Int = 0,
+    val mutedByGlobalRule: Boolean = false,
+    val matchedGlobalRules: List<String> = emptyList(),
+    val globalEffect: GlobalAlarmEffect = GlobalAlarmEffect.NONE,
+    val occurrenceDate: LocalDate? = null,
 )
 
 data class ScheduledFire(
@@ -25,6 +33,8 @@ data class RingSession(
     val canSnooze: Boolean,
     /** The app-wide volume-button setting, read with the rest of the session. */
     val volumeButtons: VolumeButtonAction = VolumeButtonAction.CONTROL_VOLUME,
+    /** 全局规则覆盖后的自动静音时长（可选）。 */
+    val silenceAfterOverride: Duration? = null,
 )
 
 sealed interface FireOutcome {

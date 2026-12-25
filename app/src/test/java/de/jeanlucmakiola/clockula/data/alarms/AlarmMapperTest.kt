@@ -165,7 +165,11 @@ class AlarmMapperTest {
 
     @Test
     fun `a scheduled date round-trips as an epoch day`() {
-        val alarm = fullAlarm().copy(repeatDays = RepeatDays.NONE, scheduledDate = LocalDate.of(2026, 10, 28))
+        val alarm = fullAlarm().copy(
+            repeatDays = RepeatDays.NONE,
+            repeatRule = de.jeanlucmakiola.clockula.domain.repeat.RepeatRule.Once,
+            scheduledDate = LocalDate.of(2026, 10, 28),
+        )
 
         val entity = AlarmMapper.toEntity(alarm)
 

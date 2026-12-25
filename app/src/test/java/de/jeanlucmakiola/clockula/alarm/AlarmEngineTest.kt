@@ -95,6 +95,7 @@ class AlarmEngineTest {
         rebootRepair = rebootRepair,
         wallClock = wallClock,
         zones = zones,
+        holidays = de.jeanlucmakiola.clockula.testing.FakeHolidayRepository(),
     )
 
     private fun TestScope.engine(tempDir: Path) = engineOver(settings(tempDir))
@@ -1234,6 +1235,7 @@ class AlarmEngineTest {
                 rebootRepair = rebootRepair,
                 wallClock = wallClock,
                 zones = zones,
+                holidays = de.jeanlucmakiola.clockula.testing.FakeHolidayRepository(),
             )
 
             val firing = launch { engine.onFire(alarmId = 1L, scheduledFor = sevenToday) }

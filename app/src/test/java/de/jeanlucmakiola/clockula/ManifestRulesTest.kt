@@ -31,7 +31,7 @@ class ManifestRulesTest {
     }
 
     @Test
-    fun `exactly the launcher and its four aliases, the door, the six widget configurators, the six widget receivers, the screen saver and the tile surfaces are exported`() {
+    fun `exactly the launcher and its two aliases, the door, the six widget configurators, the six widget receivers and the tile surfaces are exported`() {
         val exported = Regex("<(activity|service|receiver|provider)\\b[\\s\\S]*?(?:/>|</\\1>)")
             .findAll(text)
             .map { it.value }
@@ -47,18 +47,13 @@ class ManifestRulesTest {
         // timer widgets' colour screens) are exported for the same reason —
         // only the launcher can start an `APPWIDGET_CONFIGURE` activity
         // cross-package — and guarded to that one action by `the six
-        // widget configurators answer only APPWIDGET_CONFIGURE` below. The
-        // screen saver's dream is bound by the system's dream manager and its
-        // settings screen started by the Settings app, both from another
-        // process; `the screen saver is bound only by the system` guards them.
+        // widget configurators answer only APPWIDGET_CONFIGURE` below.
         // The two Quick Settings tiles and their long-press screen (#26) are
         // exported for System UI, and pinned to that below the same way.
         assertThat(exported).containsExactly(
             ".MainActivity",
-            ".BloomIconAlias",
             ".PlainIconAlias",
-            ".BloomBrandAlias",
-            ".PlainBrandAlias",
+            ".BloomIconAlias",
             ".interop.AlarmClockActivity",
             ".ui.widget.config.ClockWidgetConfigActivity",
             ".ui.widget.config.AnalogClockConfigActivity",
@@ -72,32 +67,10 @@ class ManifestRulesTest {
             ".widget.AnalogClockWidgetReceiver",
             ".widget.StopwatchWidgetReceiver",
             ".widget.QuickTimerWidgetReceiver",
-            ".ui.screensaver.ClockulaDreamService",
-            ".ui.screensaver.ScreenSaverSettingsActivity",
             ".tile.NextAlarmTileService",
             ".tile.QuickTimerTileService",
             ".ui.tile.TilePreferencesActivity",
         )
-    }
-
-    /**
-     * Issue #25: the dream answers only the platform's DreamService action and
-     * demands BIND_DREAM_SERVICE, which only the system holds; its settings
-     * screen answers no intent at all, so it is reachable only by name.
-     */
-    @Test
-    fun `the screen saver is bound only by the system`() {
-        val dream = Regex("<service\\b[\\s\\S]*?</service>").findAll(text)
-            .map { it.value }
-            .first { it.contains("android:name=\".ui.screensaver.ClockulaDreamService\"") }
-        val actions = Regex("<action\\s+android:name=\"([^\"]+)\"").findAll(dream)
-            .map { it.groupValues[1] }
-            .toList()
-
-        assertThat(actions).containsExactly("android.service.dreams.DreamService")
-        assertThat(dream).contains("android:permission=\"android.permission.BIND_DREAM_SERVICE\"")
-        assertThat(activityBlock(".ui.screensaver.ScreenSaverSettingsActivity")).doesNotContain("<intent-filter")
-        assertThat(activityBlock(".ui.screensaver.ScreenSaverActivity")).contains("android:exported=\"false\"")
     }
 
     /**
@@ -178,24 +151,20 @@ class ManifestRulesTest {
      * shows two icons or none.
      */
     @Test
-    fun `the launcher entry is four aliases, only the bloom named Clock enabled by default`() {
+    fun `the launcher entry is two aliases, only the plain clock enabled by default`() {
         val aliases = Regex("<activity-alias\\b[\\s\\S]*?</activity-alias>").findAll(text)
             .map { it.value }
             .associateBy { Regex("android:name=\"([^\"]+)\"").find(it)!!.groupValues[1] }
 
         assertThat(aliases.keys)
-            .containsExactly(".BloomIconAlias", ".PlainIconAlias", ".BloomBrandAlias", ".PlainBrandAlias")
+            .containsExactly(".PlainIconAlias", ".BloomIconAlias")
         for (block in aliases.values) {
             assertThat(block).contains("android:targetActivity=\".MainActivity\"")
             assertThat(block).contains("android.intent.category.LAUNCHER")
             assertThat(block).doesNotContain("android:permission")
         }
-        assertThat(aliases.getValue(".BloomIconAlias")).contains("android:enabled=\"true\"")
-        assertThat(aliases.getValue(".PlainIconAlias")).contains("android:enabled=\"false\"")
-        for (brand in listOf(".BloomBrandAlias", ".PlainBrandAlias")) {
-            assertThat(aliases.getValue(brand)).contains("android:enabled=\"false\"")
-            assertThat(aliases.getValue(brand)).contains("android:label=\"@string/app_brand_name\"")
-        }
+        assertThat(aliases.getValue(".PlainIconAlias")).contains("android:enabled=\"true\"")
+        assertThat(aliases.getValue(".BloomIconAlias")).contains("android:enabled=\"false\"")
         assertThat(activityBlock(".MainActivity")).doesNotContain("android.intent.category.LAUNCHER")
     }
 
@@ -241,7 +210,7 @@ class ManifestRulesTest {
         assertThat(filters).hasSize(2)
         assertThat(filters.filterNot { it.contains("<data") }).hasSize(1)
         val scheme = filters.single { it.contains("<data") }
-        assertThat(scheme).contains("android:scheme=\"clockula\"")
+        assertThat(scheme).contains("android:scheme=\"betterclock\"")
         assertThat(scheme).contains(AlarmClockContract.ACTION_DISMISS_ALARM)
         assertThat(scheme).contains(AlarmClockContract.ACTION_DISMISS_TIMER)
     }
@@ -335,6 +304,12 @@ class ManifestRulesTest {
             // own: it only lists Clockula under Do Not Disturb access, which
             // the user still has to grant by hand.
             "android.permission.ACCESS_NOTIFICATION_POLICY",
+            // Scoped strictly to user-initiated holiday JSON sync (and update
+            // checks); core alarms remain 100% offline with cached snapshots.
+            "android.permission.INTERNET",
+            // Optional runtime permission for snapshotting selected system
+            // calendar holiday events into device-protected storage.
+            "android.permission.READ_CALENDAR",
         )
     }
 }

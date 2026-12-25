@@ -64,10 +64,33 @@ class SchemaExportTest {
     }
 
     @Test
+    fun `the version 5 schema is exported and committed`() {
+        val schema = File(schemasDir, "de.jeanlucmakiola.clockula.data.db.ClockulaDatabase/5.json")
+
+        assertThat(schema.isFile).isTrue()
+        val text = schema.readText()
+        assertThat(text).contains("\"version\": 5")
+        assertThat(text).contains("repeat_rule_json")
+        assertThat(text).contains("\"tableName\": \"holiday_entries\"")
+        assertThat(text).contains("\"tableName\": \"repeat_templates\"")
+    }
+
+    @Test
+    fun `the version 6 schema is exported and committed`() {
+        val schema = File(schemasDir, "de.jeanlucmakiola.clockula.data.db.ClockulaDatabase/6.json")
+
+        assertThat(schema.isFile).isTrue()
+        val text = schema.readText()
+        assertThat(text).contains("\"version\": 6")
+        assertThat(text).contains("use_global_rules")
+        assertThat(text).contains("disabled_by_global_rule")
+    }
+
+    @Test
     fun `the previous version is never regenerated away`() {
         val schemas = File(schemasDir, "de.jeanlucmakiola.clockula.data.db.ClockulaDatabase")
 
-        assertThat(schemas.list()?.toList()).containsAtLeast("1.json", "2.json", "3.json", "4.json")
+        assertThat(schemas.list()?.toList()).containsAtLeast("1.json", "2.json", "3.json", "4.json", "5.json", "6.json")
     }
 
     @Test
@@ -76,12 +99,18 @@ class SchemaExportTest {
             .list()!!.map { it.removeSuffix(".json").toInt() }
         val migrations = Migrations.ALL.toList()
 
-        assertThat(exported.max()).isEqualTo(4)
-        assertThat(migrations).hasSize(3)
+        assertThat(exported.max()).isEqualTo(6)
+        assertThat(migrations).hasSize(5)
         assertThat(migrations.map { it.startVersion to it.endVersion })
-            .containsExactly(1 to 2, 2 to 3, 3 to 4).inOrder()
+            .containsExactly(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6).inOrder()
         assertThat(migrations)
-            .containsExactly(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3, Migrations.MIGRATION_3_4)
+            .containsExactly(
+                Migrations.MIGRATION_1_2,
+                Migrations.MIGRATION_2_3,
+                Migrations.MIGRATION_3_4,
+                Migrations.MIGRATION_4_5,
+                Migrations.MIGRATION_5_6,
+            )
             .inOrder()
     }
 }
