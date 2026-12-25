@@ -1,394 +1,149 @@
-# Clockula — releasing
+**语言**：简体中文 | [English](en/RELEASING.md)
 
-Clockula is distributed through a self-hosted F-Droid repo (on Hetzner), a
-Codeberg release per version carrying the signed APK as a direct download,
-and Google Play. All three are produced automatically by `.gitea/workflows/release.yaml` when a
-**bumped `versionName` reaches `main`**. The pipeline builds and publishes that
-version, then creates the matching `vX.Y.Z` tag and the releases itself. The
-parallel Gitea release is the changelog of record on the build instance and
-carries no APK assets.
+# BetterClock — 发布指南
 
-Codeberg is the canonical forge; Gitea is build infrastructure. See
-[Two forges, one repo](#two-forges-one-repo) for how the two are wired.
+BetterClock（桌面显示名 **时钟** / **Clock**）通过 [GitHub Releases](https://github.com/COLDESTBOW30654/BetterClock/releases) 分发。当**递增后的 `versionName` 推送到 `main`（正式版）或 `release/**`（Beta 预发布）**时，[`.github/workflows/release.yml`](../.github/workflows/release.yml) 会自动完成构建；若已配置签名 Secret，则会签名 APK 并自动创建对应的 `vX.Y.Z`（或 `vX.Y.Z-beta.N`）标签与 GitHub Release。若未配置签名 Secret，工作流仍会构建未签名 APK 并作为 Workflow Artifact 上传，不会创建 Release。
 
-Before a stable release you can ship **betas** (`X.Y.Z-beta.N`) from the
-release branch. They go to **Codeberg only**, flagged as pre-releases; F-Droid
-and Play never see them. See [Cutting a beta](#cutting-a-beta).
+在正式版发布之前，你可以从 `release/**` 分支发布 **Beta 版**（`X.Y.Z-beta.N`），标记为 GitHub 预发布（pre-release）。详见[发布 Beta 版](#发布-beta-版)。
 
-Clockula's first public build is `1.0.0-beta.1`; there was never a `0.x` release.
+当前已提交的版本为 `1.0.0`（`versionCode = 1000099`）。
 
 ---
 
-## The source of truth: the committed version
+## 单一真相源：已提交的版本号
 
-A release is defined by the `versionName`/`versionCode` committed in
-`app/build.gradle.kts`, **not** by a hand-pushed tag:
+一次发布由提交在 `app/build.gradle.kts` 中的 `versionName`/`versionCode` 定义，**而不是**由手动推送的标签定义：
 
-- `versionName` = `MAJOR.MINOR.PATCH` (e.g. `1.0.0`), or
-  `MAJOR.MINOR.PATCH-beta.N` for a beta (e.g. `1.0.0-beta.2`)
-- `versionCode` is derived from it by `scripts/version_info.sh`:
+- `versionName` = `MAJOR.MINOR.PATCH`（例如 `1.0.0`、`1.0.1`），Beta 版为 `MAJOR.MINOR.PATCH-beta.N`（例如 `1.0.1-beta.1`）
+- `versionCode` 由 `scripts/version_info.sh` 根据 `versionName` 推导得出：
 
-| `versionName` | `versionCode` | Example |
+| `versionName` | `versionCode` | 示例 |
 | --- | --- | --- |
-| `X.Y.Z-beta.N` (N = 1–98) | `X*1000000 + Y*10000 + Z*100 + N` | `1.0.0-beta.2` → `1000002` |
+| `X.Y.Z-beta.N`（N = 1–98） | `X*1000000 + Y*10000 + Z*100 + N` | `1.0.0-beta.2` → `1000002` |
 | `X.Y.Z` | `X*1000000 + Y*10000 + Z*100 + 99` | `1.0.0` → `1000099` |
 
-A beta's code sits below its own stable release and above everything before
-it, so a beta install updates in place to the next beta and then to the stable
-version. `MINOR` and `PATCH` each have room for 0–99.
-Run `scripts/version_info.sh` to see what the committed version resolves to;
-CI fails a PR whose committed `versionCode` doesn't match, because the official
-F-Droid repo builds the tag exactly as committed.
+Beta 版的版本号数值位于对应正式版之下、所有此前版本之上，因此安装了 Beta 版的用户可以原地升级到下一个 Beta 版，再升级到正式版。`MINOR` 和 `PATCH` 各有 0–99 的取值空间。
+运行 `scripts/version_info.sh` 可查看当前提交的版本会解析为什么值；运行 `scripts/version_info.sh --check` 可验证已提交的 `versionCode` 是否与推导值一致。
 
-The release pipeline reads `versionName`, pins `versionCode` to the derived
-value, builds, publishes, and, once the APK is live, creates the tag
-`v<versionName>` at that commit. The tag is an **output** of a successful
-release, not its trigger, so a tag always marks a fully-shipped version (and a
-failure before publish leaves no tag, so re-running the workflow safely
-retries).
+发布流水线会读取 `versionName`，将 `versionCode` 固定为推导值，执行单元测试与构建，并在已配置签名且允许发布时于该提交上创建标签 `v<versionName>`。标签是成功发布的**产物**，而非触发器，因此标签始终指向已完整发布的版本（若发布前失败则不会留下标签，重新运行工作流即可安全重试）。
 
 ---
 
-## Cutting a release
+## 发布正式版
 
-1. **Assemble the release branch.** Create `release/vX.Y.Z` and merge the
-   feature/fix branches for this release into it. Everything below happens on
-   that branch, before it reaches `main`. To ship betas first, follow
-   [Cutting a beta](#cutting-a-beta) from here and come back to step 2 when
-   going stable.
-2. **Update `CHANGELOG.md`.** Move the `## [Unreleased]` items under a new
-   `## [X.Y.Z]` heading (Keep a Changelog format). The text between that heading
-   and the next `## [` becomes the Gitea and Codeberg release notes. The
-   heading **must** match the version exactly.
-3. **Bump the committed `versionName`** (and `versionCode`, which
-   `scripts/version_info.sh` prints) in `app/build.gradle.kts`. **This bump is what triggers the release** when the
-   branch merges to `main`.
-   Then write this version's **"What's New"** by hand:
-   `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` (e.g.
-   `1000099.txt` for 1.0.0), one per
-   shipped locale, each a short summary **under 500 characters**. F-Droid and
-   Play both publish these files, and Play rejects a longer one. It is not a
-   copy of the CHANGELOG.md section. `scripts/sync_changelog_to_fastlane.sh`
-   keeps a committed `en-US` file as it is and only generates one from
-   CHANGELOG.md when it is missing; CI fails a PR whose version has no
-   committed `en-US` changelog.
-4. **Verify the release build on a real device.** This is the mandatory gate:
+1. **组装发布分支。** 创建 `release/vX.Y.Z`，并将本版本包含的特性/修复分支合并进去。以下所有操作都在该分支上完成，然后再合入 `main`。如果要先发布 Beta 版，请先从这里转到[发布 Beta 版](#发布-beta-版)，等准备发正式版时再回到第 2 步。
+2. **更新 `CHANGELOG.md`（及 [`CHANGELOG.en.md`](../CHANGELOG.en.md)）。** 将 `## [Unreleased]` 下的条目移动到新建的 `## [X.Y.Z]` 标题下（采用 Keep a Changelog 格式）。`scripts/release_notes.sh` 会提取 `CHANGELOG.md` 中该标题与下一个 `## [` 之间的文本作为 GitHub Release 发布说明。标题**必须**与版本号完全一致。
+3. **递增已提交的 `versionName`**（以及 `scripts/version_info.sh` 输出的 `versionCode`），位置在 `app/build.gradle.kts`。**正是这次版本号递增在合入 `main` 时触发发布。**
+   同时按需编写本版本的**“更新内容”（What's New）**：路径为 `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt`（例如 `en-US`、`zh-CN`，如 `1000099.txt`），每份保持为**不超过 500 个字符**的简短摘要。`scripts/sync_changelog_to_fastlane.sh` 会原样保留已提交的 `en-US` 文件，仅在该文件缺失时才会从 `CHANGELOG.md` 生成。
+4. **在真机上验证发布构建。** 这是强制卡点：
    ```sh
    scripts/verify-release.sh
    ```
-   It builds the `releaseTest` variant (same R8 config as `release`, debug-signed
-   with a `.releasetest` suffix so it installs alongside the real app) and resets
-   it to a first-run state. Then, on the device:
-   - launch from a **clean / permission-not-granted** state: notification
-     permission is asked for, no crash;
-   - set an alarm a minute out and lock the device: it must ring over the lock
-     screen with sound and vibration, and snooze and dismiss must both work;
-   - reboot with that alarm armed: it must survive and still fire;
-   - start a timer and the stopwatch, background the app: both keep time and
-     stay controllable from the notification shade;
-   - exercise this release's headline changes.
+   该脚本会构建 `releaseTest` 变体（与 `release` 使用相同的 R8 配置，以调试密钥签名并带有 `.releasetest` 包名后缀，包名为 `io.github.coldestbow30654.betterclock.releasetest`，因此可与正式应用共存安装），并将其重置为首次启动状态。然后在设备上执行以下检查：
+   - 从**干净 / 未授权状态**启动：会请求通知权限，且无崩溃；
+   - 设置一个一分钟后的闹钟并锁屏：闹钟必须在锁屏上方响起并伴有声音和振动，且贪睡与关闭都能正常工作；
+   - 在该闹钟启用状态下重启设备：闹钟必须存活并照常触发；
+   - 启动一个计时器和秒表并将应用切至后台：两者都能继续走时，且可从通知栏控制；
+   - 完整操作本版本的重点变更。
 
-   The script prints the same list.
+   脚本也会打印同样的检查清单。
 
-   Only proceed once all of that passes on-device.
-5. **Merge `release/vX.Y.Z` into `main`.** There is no manual tagging. The
-   merge triggers `release.yaml`, which detects the new version, builds, signs,
-   publishes to F-Droid, creates the `vX.Y.Z` tag + releases, and uploads the
-   App Bundle to Play.
+   只有在真机上全部通过后才能继续。
+5. **将 `release/vX.Y.Z` 合入 `main` 并推送。** 无需手动打标签。推送动作会触发 `.github/workflows/release.yml`，由它检测新版本、运行单元测试、构建并签名 APK，创建 `vX.Y.Z` 标签与 GitHub Release。
 
-> The `releaseTest` build type exists only for step 4 and is never published.
-> The pipeline always builds and signs the real `release` variant.
+> `releaseTest` 构建类型仅用于第 4 步，绝不会被发布。流水线始终构建并签名真正的 `release` 变体。
 
 ---
 
-## Cutting a beta
+## 发布 Beta 版
 
-A beta is a test build of the next version, published as a **pre-release on
-Codeberg** and nowhere else. It is signed with the real app key, so testers
-install it over their stable install and it updates in place to later betas
-and to the stable release.
+Beta 版是下一版本的测试构建，在 GitHub Releases 上以**预发布（pre-release）**形式发布。当使用正式签名密钥构建时，测试者可以直接覆盖安装在稳定版之上，后续也能原地升级到更新的 Beta 版及最终正式版。
 
-1. **On `release/vX.Y.Z`**, with the features merged in, set
-   `versionName = "X.Y.Z-beta.1"` and the matching `versionCode`
-   (`scripts/version_info.sh` prints it; `1.0.0-beta.1` → `1000001`).
-   No What's New file, since betas don't ship to the stores. Notes come from a
-   `## [X.Y.Z-beta.N]` section of `CHANGELOG.md` if you write one, otherwise
-   from `## [Unreleased]`. So keep the entries under `## [Unreleased]` while
-   betas are going out and only move them to `## [X.Y.Z]` when going stable:
-   once they're moved, a beta's notes come out empty.
-2. **Optionally verify it on a device** with `scripts/verify-release.sh`, as for
-   a stable release.
-3. **Push the branch to Codeberg.** When it reaches Gitea, `beta.yaml` sees a
-   beta version without a tag, runs the unit tests, builds and signs the APK,
-   creates the `vX.Y.Z-beta.1` tag + a Gitea pre-release (with the R8 mapping)
-   and publishes the **Codeberg pre-release** with the APK + `.sha256`.
-4. **Next round:** bump to `-beta.2` (and its `versionCode`) and push again.
-5. **Going stable:** set `versionName = "X.Y.Z"` and its `versionCode`
-   (`1.0.0` → `1000099`), then continue from step 2 of
-   [Cutting a release](#cutting-a-release).
+1. **在 `release/vX.Y.Z` 分支上**合并完所有特性后，将 `versionName` 设为 `"X.Y.Z-beta.1"`，并设置匹配的 `versionCode`（`scripts/version_info.sh` 会打印该值；例如 `1.0.1-beta.1` → `1000101`）。`scripts/release_notes.sh` 会优先读取 `CHANGELOG.md` 的 `## [X.Y.Z-beta.N]` 章节，若不存在则回退到 `## [Unreleased]`。因此在发 Beta 期间请把条目留在 `## [Unreleased]` 下，等到发正式版时再挪到 `## [X.Y.Z]`。
+2. **可选地通过 `scripts/verify-release.sh` 在真机上验证**，流程与正式版相同。
+3. **将 `release/vX.Y.Z` 分支推送到 GitHub。** `.github/workflows/release.yml` 会检测到尚无标签的 Beta 版本，运行单元测试、构建 APK、生成 `.sha256`；若配置了签名 Secret，则创建 `vX.Y.Z-beta.N` 标签并发布附带 `BetterClock-v<version>.apk`、`.sha256` 和 R8 `mapping.txt` 的 GitHub **预发布**。
+4. **下一轮迭代：** 递增到 `-beta.2`（及对应的 `versionCode`）并再次推送。
+5. **转入正式版：** 将 `versionName` 设为 `"X.Y.Z"` 并更新对应的 `versionCode`（例如 `1.0.1` → `1000199`），然后从[发布正式版](#发布正式版)的第 2 步继续。
 
-Who gets a beta:
+谁会收到 Beta 版：
 
-- **Obtainium** users only with *Include prereleases* switched on for the app.
-  That is how a tester opts in; everyone else stays on stable.
-- **F-Droid** (self-hosted and official) never: `beta.yaml` doesn't touch the
-  self-hosted repo, and the official recipe's `UpdateCheckMode: Tags ^v[0-9.]+$`
-  ignores `-beta` tags.
-- **Play** never.
+- **GitHub Releases**：标记为 *Pre-release*。
+- **Obtainium** 等订阅 GitHub Releases 的用户：仅当开启 *Include prereleases* 时才会收到；其余用户停留在稳定版。
 
-Guards: a beta version can't reach `main` (CI fails the PR, and `release.yaml`'s
-`detect` refuses one as a backstop), `beta.yaml` refuses a beta of a version
-that already shipped stable.
+防护机制：`.github/workflows/release.yml` 的 `detect` 任务会拒绝将 Beta 版本直接推送到 `main`，并在 `release/**` 分支上跳过非 Beta 版本。
 
 ---
 
-## What the pipeline does
+## 流水线的工作内容
 
-CI and release are split so a change is built once on its PR and only does
-release work when a merge actually cuts a release:
+仓库使用单一的 GitHub Actions 工作流 [`.github/workflows/release.yml`](../.github/workflows/release.yml)，由 `detect` 和 `release` 两个任务组成：
 
-- **`ci.yaml`** (`.forgejo/workflows/`, on `pull_request`, **Codeberg**): the
-  reproducible-release invariant guard
-  (`scripts/check_reproducible_release.sh`), then lint + unit tests + a debug
-  assemble and a Trivy scan, once per PR. Docs/metadata-only PRs skip the Android
-  build but still report a green `CI` check.
-- **`translations.yaml`** (`.forgejo/workflows/`, on `pull_request`, **Codeberg**):
-  an SDK-free parity check (`scripts/check_translations.py`) over
-  `values-*/strings.xml`, so Weblate PRs get fast feedback. Runs on every PR
-  without a path filter, so the required `Translations / check` status is always
-  reported.
-- **`renovate.yml`** (`.gitea/workflows/`, Mondays 05:00 UTC, on push to
-  `main`, plus `workflow_dispatch`, **Gitea**): the dependency sweep. Runs the
-  pinned Renovate image as its job container and targets Codeberg's API. New
-  PRs only open in the Monday `schedule` window in `renovate.json5` (keep it
-  bracketing the cron); the on-merge runs fall outside it and only rebase
-  existing PRs that the merge left conflicted.
-- **`release.yaml`** (`.gitea/workflows/`, on push to `main` plus
-  `workflow_dispatch`, **Gitea**): a cheap `detect` job reads `versionName` and
-  checks **Codeberg** for a tag for it. Only when there isn't one does the
-  `release` job run: unit tests on the merged commit, pin `versionCode`, build &
-  sign the release APK with the **app key**, copy it into the F-Droid repo,
-  generate the per-version changelog from the fastlane tree, re-sign the index
-  with the **repo key**, upload `repo/` + `metadata/`, then create the `vX.Y.Z`
-  tag + Gitea release (CHANGELOG section as notes, flagged pre-release while
-  `MAJOR` is 0), attach the R8 `mapping.txt`, and publish the release on
-  **Codeberg** with the signed APK + a SHA-256 checksum, and finally builds the
-  App Bundle. Ordinary merges with no version bump fall through `detect` and do
-  nothing.
-- **`beta.yaml`** (`.gitea/workflows/`, on push to `release/**`, **Gitea**):
-  the same `detect` idea for betas. Only when the committed `versionName` is
-  `X.Y.Z-beta.N` and Codeberg has no tag for it does the `beta` job run: unit
-  tests, pin `versionCode`, build & sign the release APK with the **app key**,
-  create the tag + a Gitea pre-release with the R8 mapping, and publish the
-  **Codeberg pre-release** with the APK + SHA-256. No F-Droid, no Play.
-- **`play` job** (same workflow, after `release`): uploads the App Bundle and
-  every locale's "What's New" to Google Play. Runs last and separately so a Play
-  rejection can't endanger a release that already shipped; skips cleanly until
-  Play is configured.
+- **`detect` 任务**（响应 `main` / `release/**` 推送及 `workflow_dispatch`）：调用 `scripts/version_info.sh` 解析版本与通道，并用 `git ls-remote --exit-code --tags origin` 检查 `refs/tags/v<version>` 是否已存在。
+  - 推送到 `main`：仅允许 `stable` 通道；若对应标签不存在则构建并发布。
+  - 推送到 `release/**`：仅允许 `beta` 通道；若对应标签不存在则构建并发布为预发布。
+  - 已有标签的普通推送会直接跳过，不执行构建。
+- **`release` 任务**（仅在 `should_build == 'true'` 时运行）：
+  1. 使用 `submodules: recursive` 检出代码（拉取 `floret-kit` 子模块）；
+  2. 配置 JDK 17（Temurin）与 Android SDK（`platform-tools`、`platforms;android-37.0`、`build-tools;36.0.0`）；
+  3. 将 `app/build.gradle.kts` 中的 `versionCode` 固定为推导值，并运行 `./gradlew testDebugUnitTest`；
+  4. 检查签名 Secret（`KEYSTORE_BASE64`、`KEY_ALIAS`、`KEY_PASSWORD`）；若全部配置则写入临时 keystore 与 `key.properties` 并执行 `./gradlew assembleRelease`，结束后无论成功与否都会清理临时密钥文件；
+  5. 整理产物到 `dist/`（已签名时为 `BetterClock-v<version>.apk`，未签名时为 `BetterClock-v<version>-unsigned.apk`，并附带 `.sha256` 与 R8 `mapping.txt`（若存在）），同时调用 `scripts/release_notes.sh` 生成 `release-notes.md`；
+  6. 上传 Workflow Artifact（名称为 `BetterClock-v<version>`）；
+  7. 仅当已签名且 `should_publish == 'true'` 时，通过 `gh release create` 创建标签与 GitHub Release。
 
-### Codeberg direct-download channel
+### 手动触发（`workflow_dispatch`）
 
-Alongside F-Droid, each release is published on the Codeberg repo
-(`jlmakiola/clockula`) as a plain download for users who don't want F-Droid.
-Releases aren't git objects and don't sync with the push mirror in either
-direction, so the pipeline pushes the `vX.Y.Z` tag straight to Codeberg, creates
-the release over the Codeberg API, and attaches `clockula_v<version>.apk` + its
-`.sha256`. It's the same APK the F-Droid repo serves (same **app key**), so it
-adds no trust surface. The logic lives in `scripts/publish_codeberg_release.sh`,
-which `beta.yaml` uses too (with the pre-release flag set). It skips cleanly if `CODEBERG_RELEASE_TOKEN` is unset,
-but it is **not** `continue-on-error`: in Agendula 0.2.1–0.3.2 this step reported
-green while never once publishing, which is how a crash-fix release reached
-F-Droid but not the Codeberg/Obtainium users who needed it. A broken mirror
-fails the release loudly.
+在 GitHub Actions 页面手动运行 `release.yml` 时，会始终执行构建并上传 Workflow Artifact：
 
-### Google Play channel
+- 当勾选 `publish_release = true` 且 `v<version>` 标签尚不存在（且签名 Secret 已配置）时，会同时创建 GitHub Release；
+- 若标签已存在，则仅构建并上传 Artifact，不会覆盖既有 Release。
 
-**Artifact.** Play gets an **App Bundle** (`bundleRelease`), never the APK. It is
-built from the same source and signing config at the very end of the `release`
-job, `continue-on-error`, and handed to the `play` job as a workflow artifact
-(via a commit-pinned fork of `upload-artifact`/`download-artifact`; the official
-v4 actions refuse any non-github.com forge). The APK and the F-Droid
-reproducibility guarantee are untouched.
+### 本地校验脚本
 
-**Signature.** Play App Signing treats the app key as the **upload key** only
-and re-signs with Google's key. A Play install and an F-Droid/Codeberg install
-therefore have **different signatures** and cannot update each other; switching
-channels means uninstalling. Losing the app key is recoverable for Play (upload
-key reset) but not for F-Droid.
+在提交 PR 或发布前，可在本地运行以下辅助脚本：
 
-**fastlane** is only the Play Developer API client (`supply`), never the build.
-The `deploy` lane uploads the bundle plus `changelogs/<versionCode>.txt` for
-every locale that has one. It never touches the listing; that is the `listing`
-lane's job (see [Store listings](#store-listings-single-source-of-truth)).
-
-**Track.** Uploads go straight to `production` at full rollout, because the release
-branch review is already the gate. Set the `PLAY_TRACK` variable (e.g.
-`internal`) to stage, or `PLAY_RELEASE_STATUS=draft` to hold it unpublished.
-
-**First-time setup.**
-1. Create the app in the Play Console with **English (United States) – en-US**
-   as the default language, so Play and F-Droid fall back to the same locale.
-2. Upload the first AAB **by hand**; the API can't create an app's first
-   release. Enrol in Play App Signing on the way.
-3. Create a Google Cloud service account, grant it release permissions for the
-   app in the Play Console, and store its JSON key as
-   `PLAY_SERVICE_ACCOUNT_JSON`.
-4. Push the listing once with the `listing` lane (see
-   [Store listings](#store-listings-single-source-of-truth)), so every locale
-   that has a changelog also exists on Play before `deploy` sends its
-   "What's New".
-5. Rehearse with `PLAY_DRY_RUN=true`, then clear it.
-
-One-time setup: the Codeberg repo's **Releases** unit must be enabled and a
-`CODEBERG_RELEASE_TOKEN` secret (Codeberg access token, `write:repository` scope,
-since it pushes the tag as well as creating the release) added to Gitea Actions.
-
-### Manual re-sign / recovery
-
-A manual `workflow_dispatch` of the release workflow runs a **re-sign-only**
-path: `detect` reports it's not a release, so the `release` job skips the APK
-build, the version pin, and tag/release creation, and just re-signs the existing
-F-Droid index with the configured repo key and re-uploads. Use this for key
-rotation or repo recovery without publishing a new app version.
+- `scripts/version_info.sh --check`：检查 `versionCode` 与 `versionName` 的推导值是否一致；
+- `scripts/check_reproducible_release.sh`：检查主仓库与 `floret-kit` 子模块的可复现构建约束；
+- `scripts/check_translations.py`：检查 `values/`、`values-zh/`、`values-en/` 的字符串与复数一致性；
+- `scripts/check_store_listing.py`：校验 `fastlane/metadata/android/` 的文案长度与图片规格限制。
 
 ---
 
-## Two forges, one repo
+## 密钥配置（GitHub → 仓库 Settings → Secrets and variables → Actions → Secrets）
 
-**Codeberg (`jlmakiola/clockula`) is canonical** for git, issues, PRs, tags and
-releases. The self-hosted Gitea instance is build infrastructure: it holds the
-signing key, publishes the F-Droid repo, and runs the release pipeline. Codeberg
-push-mirrors `main` and tags to Gitea, and a bumped `versionName` arriving there
-triggers `release.yaml` exactly as before.
-
-Workflows are separated by **directory**, not by conditionals. Forgejo looks in
-`.forgejo/workflows` → `.gitea/workflows` → `.github/workflows` and stops at the
-first that exists; Gitea doesn't know `.forgejo/` at all:
-
-| Directory | Runs on | Contains | Secrets |
-| --- | --- | --- | --- |
-| `.forgejo/workflows/` | Codeberg | `ci.yaml`, `translations.yaml` | **none** |
-| `.gitea/workflows/` | Gitea | `release.yaml`, `renovate.yml` | signing key, F-Droid, Hetzner, bot tokens |
-
-The line is drawn at **secrets, not at CI-vs-release**, which makes fork
-PRs safe: everything a contributor can trigger lives in `.forgejo/` and can
-reference no secret. Renovate stays on the Gitea runner *even though it opens
-PRs on Codeberg*: it talks to Codeberg's API instead of moving its token onto
-the contributor-facing runner. `detect` (and the Renovate job) additionally
-carries a `github.repository_owner == 'makiolaj'` guard, because the directory split only
-holds while `.forgejo/` is non-empty; empty it and Codeberg would fall back to
-`.gitea/` and run the release pipeline on the contributor-facing runner.
-
-Two consequences worth remembering:
-
-- **`detect` reads tags from Codeberg**, not from the Gitea instance it runs on.
-  Push mirroring is `git push --mirror`, so a tag minted on Gitea is deleted by
-  the next sync until the Codeberg tag push propagates back. Asking Gitea inside
-  that window would re-cut a shipped release.
-- **Any ref that exists only on Gitea gets deleted** by the mirror. That's
-  correct under Codeberg-canonical, but don't debug a "vanished" branch without
-  remembering it.
-
-`floret-kit` is a submodule of this repo and follows the same move: `.gitmodules`
-points at `https://codeberg.org/jlmakiola/floret-kit.git`, so a clone resolves
-without reaching the personal Gitea instance. The Gitea copy is **kept**: every
-existing tag records the old submodule URL, so rebuilds of past releases still
-resolve.
-
----
-
-## Secrets (Gitea → repo Settings → Actions → Secrets)
-
-The workflow fails loudly if the F-Droid ones are missing. It will **never**
-auto-generate a repo key (that would rotate the repo fingerprint and break every
-user's pinned repo).
-
-| Secret | Purpose |
-| --- | --- |
-| `KEYSTORE_BASE64`, `KEY_PASSWORD`, `KEY_ALIAS` | **App** signing key. Signs the APK. Losing it means existing installs can't be updated. |
-| `FDROID_KEYSTORE_BASE64` | **F-Droid repo** signing key (`keystore.p12`, base64). Signs the repo index. |
-| `FDROID_CONFIG_BASE64` | F-Droid `config.yml` (base64): repo metadata + keystore passwords. |
-| `HETZNER_HOST`, `HETZNER_USER`, `HETZNER_PASS` | Upload target for the F-Droid repo. |
-| `GITHUB_TOKEN` | Provided by Gitea Actions; used to create the release + attach assets. |
-| `CODEBERG_RELEASE_TOKEN` | Codeberg access token (`write:repository` scope). Pushes the tag to Codeberg, creates the release there and uploads the APK/checksum. If unset the step skips; if set and failing, the release fails. |
-| `PLAY_SERVICE_ACCOUNT_JSON` | Google Cloud service-account key (full JSON) with Play Console release access. Uploads the AAB. If unset, the `play` job skips cleanly. |
-| `RENOVATE_TOKEN` | Codeberg bot-account token with repo read/write + PR scope on `jlmakiola/clockula`. Used only by `renovate.yml`. |
-| `GITHUB_COM_TOKEN` | Read-only github.com PAT (no scopes). Without it Renovate's changelog lookups hit the 60/h anonymous rate limit and PRs arrive with empty release notes. |
-
-The app key signs APKs; the repo key signs the index (its fingerprint is what
-users pin). Neither key nor `config.yml` is ever uploaded to the server. They
-live only in CI secrets and are reconstructed in-runner (nginx serves only
-`repo/`).
-
-### Variables (Gitea → repo Settings → Actions → Variables)
-
-| Variable | Default | Purpose |
+| 密钥 | 必需性 | 用途 |
 | --- | --- | --- |
-| `PLAY_TRACK` | `production` | Play track for the bundle; `internal`/`alpha`/`beta` to stage. |
-| `PLAY_RELEASE_STATUS` | `completed` | `completed`, `draft`, `inProgress` or `halted`. |
-| `PLAY_DRY_RUN` | `false` | `true` validates the Play edit and discards it. |
+| `KEYSTORE_BASE64` | 签名与发布所需 | Base64 编码的 JKS/keystore 签名文件。丢失意味着既有安装无法再原地更新。 |
+| `KEY_ALIAS` | 签名与发布所需 | 签名密钥别名。 |
+| `KEY_PASSWORD` | 签名与发布所需 | 签名密钥密码。 |
+| `STORE_PASSWORD` | 可选 | Keystore 密码；未设置时默认回退为 `KEY_PASSWORD`。 |
+
+如果上述三个必需签名 Secret 未全部配置，工作流会输出警告，改为构建未签名 release APK（`BetterClock-v<version>-unsigned.apk`）并仅作为 Workflow Artifact 上传，跳过创建 GitHub Release。`GITHUB_TOKEN` 由 GitHub Actions 自动注入（工作流已声明 `permissions: contents: write`），无需手动添加。
 
 ---
 
-## Store listings (single source of truth)
+## 商店展示信息（单一来源）
 
-Everything both stores show (title, short and full description, "What's New",
-icon, feature graphic, screenshots) lives in
-**`fastlane/metadata/android/<locale>/`**. Nothing is edited in the Play Console
-or kept in a second copy for F-Droid.
+应用标题、简短与完整描述、“更新内容”及图标等元数据均存放在 **`fastlane/metadata/android/<locale>/`**（当前包含 `en-US` 与 `zh-CN`）：
 
 ```
 fastlane/metadata/android/
-  en-US/                      fallback of both stores; holds every graphic
+  en-US/                      默认英文回退与图标资源
     title.txt                 ≤ 30 chars
     short_description.txt     ≤ 80 chars
     full_description.txt      ≤ 4000 chars
     changelogs/<code>.txt     ≤ 500 chars
     images/
       icon.png                512×512, 32-bit PNG
-      featureGraphic.png      1024×500, no alpha
-      phoneScreenshots/       2–8, no alpha, 320–3840 px, long side ≤ 2× short
-      sevenInchScreenshots/   optional, same rules
-      tenInchScreenshots/     optional, same rules
-  en-GB/, de-DE/, pt-BR/, …   text only; one per shipped values-* language
+  zh-CN/                      简体中文文案与更新日志
+    title.txt
+    short_description.txt
+    full_description.txt
+    changelogs/<code>.txt
 ```
 
-`en-US` is the fallback for both stores: F-Droid always uses it, and it is the
-Play app's default language. So text and graphics committed there cover every
-locale without its own. Graphics are committed **once, under `en-US`**; add them
-to another locale only when they actually differ (e.g. localized screenshots).
+`scripts/check_store_listing.py` 会按严格限制检查整棵目录树；添加 `--complete` 参数可进一步要求线上商店页所需的完整图片与当前版本更新日志。
 
-A raw phone capture (1080×2400, 20:9) breaks Play's 2:1 aspect cap. Frame or
-crop screenshots to at most 2:1, e.g. 1080×2160.
+## 崩溃反混淆
 
-**Validation.** `scripts/check_store_listing.py` checks the whole tree against
-Play's limits (the stricter of the two stores) and runs on every PR. Add
-`--complete` to also require what a live Play listing needs: icon, feature
-graphic, ≥ 2 phone screenshots and this version's `en-US` changelog.
-
-**F-Droid.** The official repo harvests the tree from the tagged source. The
-self-hosted repo gets it through `scripts/fastlane_to_fdroid_localized.sh` at
-release time. The app-level control file (`Categories`/`License`/links) stays in
-`fdroid-metadata/de.jeanlucmakiola.clockula.yml`.
-
-**Play.** `fastlane/Fastfile`'s `listing` lane pushes text and graphics
-(`supply`, only changed images are re-uploaded). It is run by hand, never by the
-release pipeline, because overwriting a live listing triggers a Play review:
-
-```sh
-bundle install
-SUPPLY_JSON_KEY=/path/to/play-service-account.json \
-  bundle exec fastlane listing dry_run:true   # validate, discard
-SUPPLY_JSON_KEY=/path/to/play-service-account.json \
-  bundle exec fastlane listing
-```
-
-The lane refuses to run unless `check_store_listing.py --complete` passes.
-If the Play app's default language is ever not `en-US`, set
-`PLAY_DEFAULT_LOCALE` and the lane copies the graphics into that locale.
-
-## Crash deobfuscation
-
-Each release attaches `mapping-<version>.txt.gz` (the R8 mapping) to its Gitea
-release. To deobfuscate a user stacktrace, download the mapping for that version
-and run it through `retrace`.
+当 R8 混淆生成了 `app/build/outputs/mapping/release/mapping.txt` 时，发布流水线会将其作为 `mapping.txt` 附带在 Workflow Artifact（`BetterClock-v<version>`）与对应的 GitHub Release 中。若要对用户上报的堆栈跟踪进行反混淆，下载对应版本的 `mapping.txt` 并使用 `retrace` 工具处理即可。

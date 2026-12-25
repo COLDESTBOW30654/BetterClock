@@ -1,155 +1,100 @@
-# Clockula backup format
+# 时钟（BetterClock）备份格式
 
-`clockula-backup-v1.json` is a documented, versioned JSON export of Clockula's
-own data, written to (and read from) a user-chosen folder via SAF
-(`docs/PLAN.md` §7). This file is the schema's source of truth; the codec
-(`data/backup/BackupDto.kt`, `BackupCodec.kt`) implements exactly what is
-written here. The envelope keys (`format`, `version`, `exportedAt`) and the
-format-name, version-range, size and byte-order-mark rules are floret-kit `core-backup`'s `BackupFormat`,
-shared with Calendula's settings backup. The file is still decoded in one
-streaming pass into Clockula's own classes, which also accept a number
-written as a string where floret's tree reader would not.
+**语言**：简体中文 | [English](en/BACKUP.md)
 
-## Top level
+`betterclock-backup-v1.json` 是时钟（BetterClock）自身数据的有文档规范、带版本号的 JSON 导出格式，通过 SAF 写入用户选定的文件夹并从中读取（见 `docs/PLAN.md` §7）。本文件是该 schema 的唯一权威来源；编解码器（`data/backup/BackupDto.kt`、`BackupCodec.kt`）严格按本文规范实现。信封字段（`format`、`version`、`exportedAt`）以及格式名、版本范围、文件大小和字节顺序标记（BOM）规则由共享备份格式模块统一约束。该文件通过单次流式解析直接解码为时钟应用自身的类，并支持将数字写成字符串的形式。
+
+## 顶层结构
 
 ```json
 {
-  "format": "clockula-backup",
-  "version": 2,
+  "format": "betterclock-backup",
+  "version": 3,
   "exportedAt": 1700000000000,
   "alarms": [ … ],
   "timers": [ … ],
   "worldClocks": [ … ],
-  "settings": { … }
+  "settings": { … },
+  "repeat_templates": [ … ],
+  "holiday_overrides": [ … ]
 }
 ```
 
-- `format`: must be exactly `"clockula-backup"`.
-- `version`: `2` on export. Import accepts `1` and `2`; any other value
-  rejects the whole file, since Clockula does not guess at a schema it has not
-  implemented. Version 2 adds an alarm's `scheduled_date`, `pause_start` and
-  `pause_end`; a version 1 file is a version 2 file without them, and imports
-  with every alarm unscheduled and unpaused. The bump is what keeps an older
-  Clockula from importing a v2 file and silently turning a dated alarm into
-  tomorrow's, or a paused one back on. The file name stays
-  `clockula-backup-v1.json` so an existing backup folder keeps working.
-- `exportedAt`: epoch milliseconds, informational only (not re-imported).
-- A leading byte-order mark (an editor re-saving the file) is ignored.
+- `format`：必须严格等于 `"betterclock-backup"`。旧的 `"clockula-backup"` 备份文件**不受支持**，导入时会被直接拒绝。
+- `version`：导出时为 `3`。导入支持 `1`、`2` 和 `3`；任何其他值都会拒绝整个文件，因为时钟不会去猜测尚未实现的 schema。版本 2 新增了闹钟的 `scheduled_date`、`pause_start` 和 `pause_end`；版本 3 新增了闹钟的 `repeat_rule_json`（智能工作日/休息日与积木自定义规则）、`repeat_templates`（规则模板列表）、`holiday_overrides`（仅含手动节假日/补班覆盖）以及节假日同步设置项（`holiday_sync_url`、`holiday_auto_sync`、`holiday_off_keywords`、`holiday_work_keywords`，不含绑定设备的系统日历 ID）。文件名仍保留为 `betterclock-backup-v1.json`，以便现有的备份文件夹继续正常工作。
+- `exportedAt`：Unix 纪元毫秒时间戳，仅供参考（导入时不会重新写入）。
+- 忽略开头的字节顺序标记（BOM，例如编辑器重新保存文件时可能引入）。
 
-## Parsing rules
+## 解析规则
 
-- **Tolerant of unknown fields, at any level.** An older or newer client's
-  extra field is ignored, never an error.
-- **Strict about known fields.** A malformed value in a field this schema
-  defines (`format`, `version`, an alarm's `hour`/`minute` or dates, a world
-  clock's `zone_id`, a timer's `duration_millis`) rejects the **whole file** with a
-  specific reason. Nothing is imported half-way.
-- Settings values (snooze minutes, volume ramp, …) are
-  **not** range-checked at parse time; they pass through the same clamps
-  `ClockPrefs`/`SettingsPrefs` already apply on every write, so a value from
-  a future, more permissive version degrades to the nearest valid one instead
-  of failing the import.
-- An alarm's own `snooze_minutes`, `snooze_limit` and `volume_ramp_seconds`
-  are clamped at parse time to the same ranges as the defaults they
-  override, and a timer's `duration_millis` to the setup range (1 second to
-  24 hours). Room has no clamp of its own, so this is where it happens.
-- A missing `default_timer_vibrate` (a file from before timers had their own
-  vibration setting) restores `default_vibrate` in its place: that is what
-  the exporting install's timers vibrated by. A missing
-  `default_timer_volume_ramp_seconds` restores 0, the ring timers had then.
-- A missing `timer_presets` keeps the built-in presets. An empty list is a
-  user who removed them all, and is imported as such.
-- A missing `quick_tile_duration_millis` (a file from before the Quick
-  Settings tiles), or one outside the quick-timer range of 1 second to 59:59,
-  keeps the quick-timer tile's default of five minutes — the same reading the
-  quick-timer widget gives its own stored duration.
-- An enum field with a name this version does not recognise (a `dismiss_
-  challenge` or `theme_mode` from a future version, say) degrades to that
-  field's default, the same forgiving-read posture `AlarmMapper` already uses
-  for a corrupt Room row. It does not fail the import.
-- Import and export are limited to 8 MiB. Import also rejects more than 10,000
-  alarms, 10,000 timers, 1,000 world clocks, oversized labels or ringtone URIs,
-  and more than 1,000 timer presets. These limits keep a picked document from
-  exhausting memory or creating an impractical number of rows.
+- **在任意层级均容忍未知字段。** 旧版或新版客户端多出的字段会被忽略，绝不会报错。
+- **对已知字段严格校验。** 本 schema 定义的字段（`format`、`version`、闹钟的 `hour`/`minute` 或日期、世界时钟的 `zone_id`、计时器的 `duration_millis`）若值格式错误，会附带具体原因拒绝**整个文件**。不会出现部分导入的情况。
+- 设置项的值（稍后提醒分钟数、音量渐强等）在解析时**不做**范围校验；它们会经过 `ClockPrefs`/`SettingsPrefs` 每次写入时已有的相同限幅（clamp）逻辑，因此来自未来更宽松版本的值会被收束到最近的有效值，而不会导致导入失败。
+- 闹钟自身的 `snooze_minutes`、`snooze_limit` 和 `volume_ramp_seconds` 会在解析时按其所覆盖的默认设置相同的范围进行限幅，计时器的 `duration_millis` 会限幅到设置范围（1 秒至 24 小时）。Room 本身没有限幅逻辑，因此在此处处理。
+- 若缺少 `default_timer_vibrate`（来自计时器尚无独立振动设置时期的文件），会用 `default_vibrate` 作为替代恢复：这与导出该文件的安装实例中计时器的振动行为一致。若缺少 `default_timer_volume_ramp_seconds`，则恢复为 0，即当时计时器响铃的设置。
+- 若缺少 `timer_presets`，则保留内置预设。空列表表示用户删除了全部预设，导入时会按空列表处理。
+- 若缺少 `quick_tile_duration_millis`（来自快捷设置磁贴出现之前的文件），或其值超出快速计时器的 1 秒至 59:59 范围，则保留快速计时器磁贴的默认值 5 分钟——这与快速计时器小组件读取自身存储时长的方式一致。
+- 若枚举字段包含本版本无法识别的名称（例如未来版本的 `dismiss_challenge` 或 `theme_mode`），会退回到该字段的默认值，与 `AlarmMapper` 处理损坏的 Room 行时采用的宽容读取策略相同，而不会导致导入失败。
+- 导入和导出均限制为 8 MiB。导入还会拒绝超过 10,000 个闹钟、10,000 个计时器、1,000 个世界时钟、过长的标签或铃声 URI，以及超过 1,000 个计时器预设的文件。这些限制可防止所选文档耗尽内存或创建不切实际数量的数据库行。
 
-## Import semantics
+## 导入语义
 
-Import **replaces all state**: alarms, timers and world clocks are deleted
-and re-created from the file, and every setting the file carries is written
-over the current value. This is not a merge, and the backup screen says so
-before the user confirms. Settings are written in one DataStore transaction;
-the three Room tables are replaced in one database transaction. The live ring
-and timer services are paused while the tables change. If the database replace
-fails, the old rows remain, the previous settings are restored, and the ring
-and timer registrations are resumed. Scheduling is reconciled after either
-outcome. An imported timer always starts idle.
+导入会**替换全部状态**：现有的闹钟、计时器和世界时钟都会被删除并按文件内容重建，文件携带的每一项设置都会覆盖当前值。这不是合并操作，备份界面在用户确认前也会明确提示。设置在一个 DataStore 事务中写入；三张 Room 表在一个数据库事务中替换。表变更期间，正在运行的响铃和计时器服务会暂停。如果数据库替换失败，原有数据行会保留，先前的设置会被恢复，响铃和计时器注册也会重新恢复。无论成功还是失败，之后都会重新协调调度状态。导入的计时器始终以空闲（idle）状态开始。
 
-Export writes a complete temporary document before removing an older backup.
-If the provider refuses the final rename, the complete temporary document is
-kept in the chosen folder and the app reports the failure with its filename.
+导出会在移除旧备份之前先写入一个完整的临时文档。如果文档提供方拒绝最终的重命名操作，该完整的临时文档会保留在所选文件夹中，应用会报告失败并显示其文件名。
 
-Every imported alarm and timer gets a **fresh id and fresh timestamps**.
-The backup carries no id and no `created_at`/`updated_at`, since those are
-local-database facts, not portable ones.
+每个导入的闹钟和计时器都会获得**新的 id 和新的时间戳**。备份不包含 id 以及 `created_at`/`updated_at`，因为它们属于本地数据库信息，而非可移植数据。
 
-## Alarms
+## 闹钟
 
-One object per row of `alarms`, config only:
+`alarms` 的每行对应一个对象，仅包含配置：
 
-| Field | Type | Notes |
+| 字段 | 类型 | 说明 |
 |---|---|---|
-| `hour` | Int | 0..23. Out of range rejects the whole file. |
-| `minute` | Int | 0..59. Out of range rejects the whole file. |
+| `hour` | Int | 0..23。超出范围会拒绝整个文件。 |
+| `minute` | Int | 0..59。超出范围会拒绝整个文件。 |
 | `label` | String | |
 | `enabled` | Boolean | |
-| `repeat_days` | Int | The 7-bit mask (`RepeatDays`); bit *n* is ISO day *n+1*. |
+| `repeat_days` | Int | 7 位掩码（`RepeatDays`）；第 *n* 位对应 ISO 星期 *n+1*。 |
 | `skip_next_occurrence` | Boolean | |
-| `ringtone_uri` | String? | Exported as-is. See "Ringtone URIs" below. |
-| `vibrate` | Boolean? | `null` = inherit the app default. |
-| `snooze_minutes` | Int? | `null` = inherit. |
-| `snooze_limit` | Int? | `null` = inherit. |
-| `volume_ramp_seconds` | Int? | `null` = inherit. |
-| `dismiss_challenge` | String? | `NONE`/`MATH`/`HOLD`, or `null` = inherit. |
-| `delete_after_use` | Boolean | A transient, contract-created alarm. |
-| `scheduled_date` | String? | v2. ISO-8601 local date (`2026-10-28`) a one-shot alarm rings on. Ignored on a repeating alarm. |
-| `pause_start` | String? | v2. First day of a repeating alarm's pause, ISO-8601. Ignored on a one-shot alarm. |
-| `pause_end` | String? | v2. Last day of the pause, inclusive. Present exactly when `pause_start` is. |
+| `ringtone_uri` | String? | 按原样导出。见下文“铃声 URI”。 |
+| `vibrate` | Boolean? | `null` = 继承应用默认设置。 |
+| `snooze_minutes` | Int? | `null` = 继承。 |
+| `snooze_limit` | Int? | `null` = 继承。 |
+| `volume_ramp_seconds` | Int? | `null` = 继承。 |
+| `dismiss_challenge` | String? | `NONE`/`MATH`/`HOLD`，或 `null` = 继承。 |
+| `delete_after_use` | Boolean | 通过契约接口创建的临时闹钟。 |
+| `scheduled_date` | String? | v2。一次性闹钟响铃的 ISO-8601 本地日期（`2026-10-28`）。对重复闹钟会被忽略。 |
+| `pause_start` | String? | v2。重复闹钟暂停期的首日（ISO-8601）。对一次性闹钟会被忽略。 |
+| `pause_end` | String? | v2。暂停期的最后一日（含当天）。与 `pause_start` 同时存在或同时缺失。 |
 
-A date that does not parse, lies outside 2000-01-01..9999-12-31, a pause with
-only one end, or a pause ending before it starts rejects the whole file, like
-an out-of-range `hour`. A date on a repeating alarm or a pause on a one-shot is
-ignored unread, valid or not, which is what the editor would do with it.
+无法解析的日期、超出 2000-01-01..9999-12-31 范围的日期、只有单端日期的暂停期，或结束早于开始的暂停期，都会像超出范围的 `hour` 一样拒绝整个文件。重复闹钟上的日期或一次性闹钟上的暂停期无论是否合法，都会被直接忽略而不予读取，这与编辑器的处理方式一致。
 
-**Not exported:** the `alarm_states` ring-state table (snooze/ringing/handled-
-occurrence bookkeeping). It is volatile, per-device state, not configuration,
-and `docs/ARCHITECTURE.md` §4/§6 are explicit that it must never appear here.
+**不导出：** `alarm_states` 响铃状态表（稍后提醒/响铃中/已处理实例等记账信息）。它属于易失的设备本地状态而非配置，`docs/ARCHITECTURE.md` §4/§6 明确规定该表绝不能出现在备份中。
 
-## Timers
+## 计时器
 
-One object per row of `timers`, config only:
+`timers` 的每行对应一个对象，仅包含配置：
 
-| Field | Type | Notes |
+| 字段 | 类型 | 说明 |
 |---|---|---|
 | `label` | String | |
-| `duration_millis` | Long | ≥ 0. Negative rejects the whole file. |
+| `duration_millis` | Long | ≥ 0。负数会拒绝整个文件。 |
 | `ringtone_uri` | String? | |
 | `sort_order` | Int | |
 | `delete_after_use` | Boolean | |
 
-**Not exported:** `state`, `remaining`, the elapsed-realtime anchors, or
-`ends_at_wall_clock`. A timer's running state is meaningless on another
-device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
-`IDLE`, with `remaining` equal to `duration`.
+**不导出：** `state`、`remaining`、单调时钟（elapsed-realtime）锚点，或 `ends_at_wall_clock`。计时器的运行状态在另一台设备上或重启后没有意义（`docs/PLAN.md` §5）。每个导入的计时器都会落在 `IDLE` 状态，且 `remaining` 等于 `duration`。
 
-## World clocks
+## 世界时钟
 
-| Field | Type | Notes |
+| 字段 | 类型 | 说明 |
 |---|---|---|
-| `zone_id` | String | Must be a zone id the *exporting* device's IANA tzdata knows (`Zones.isValid`). A bad id rejects the whole file. |
+| `zone_id` | String | 必须是*导出*设备的 IANA tzdata 所识别的时区 ID（`Zones.isValid`）。无效 ID 会拒绝整个文件。 |
 | `label` | String? | |
 | `sort_order` | Int | |
 
-## Settings
+## 设置
 
 ```json
 "settings": {
@@ -183,72 +128,33 @@ device or after a reboot (`docs/PLAN.md` §5). Every imported timer lands
     "dark_theme": true,
     "hide_always_on_display": false
   },
-  "screen_saver_style": "DIGITAL",
-  "screen_saver_night_mode": false,
   "quick_tile_duration_millis": 300000,
   "week_start": "AUTO",
   "layout_density": "COMFORTABLE",
   "action_style": "ICONS",
   "reduce_motion": false,
-  "timer_input": "KEYPAD"
+  "timer_input": "KEYPAD",
+  "design_style": "MIUIX",
+  "liquid_glass": false
 }
 ```
 
-`bedtime` is the opt-in bedtime schedule (issue #1). Its times are minutes
-since local midnight, `days` is the same 7-bit mask as an alarm's
-`repeat_days` (the nights bedtime is for, named by their evening), and `reminder_minutes` 0 means no
-reminder. A file without `bedtime` (any file written before it existed)
-leaves the device's current bedtime settings as they are, the one setting a
-restore does not replace when its file is silent about it. Like the other settings it
-is clamped rather than rejected: times into a day, the reminder into 0–120
-minutes, and a `days` of 0 (which the screen never allows) into every night. The id of the Do Not Disturb rule a device created is not part of it;
-the importing device creates its own (`docs/ARCHITECTURE.md` §18).
+`bedtime` 是可选启用的就寝时间计划（issue #1）。其时间字段表示距离本地午夜的分钟数，`days` 是与闹钟 `repeat_days` 相同的 7 位掩码（表示就寝计划适用的夜晚，以当晚的星期命名），`reminder_minutes` 为 0 表示不提醒。不包含 `bedtime` 的文件（即该功能出现之前生成的任何文件）会保留设备当前的就寝时间设置不变——这是文件未提及时，恢复操作唯一不会覆盖的设置。与其他设置一样，其字段会被限幅而非拒绝：时间限幅到一天之内，提醒限幅到 0–120 分钟，`days` 为 0（界面本身不允许此值）时收束为每晚。设备创建的勿扰模式规则 ID 不属于备份内容；导入设备会自行创建（`docs/ARCHITECTURE.md` §18）。
 
-Field names mirror `ClockPrefs`'/`SettingsPrefs`'/`ScreenSaverPrefs`' own
-on-disk keys. A file from before the screen saver has neither
-`screen_saver_*` field and restores its defaults (digital, night mode off);
-an unknown style degrades to `DIGITAL` rather than rejecting the file. Older
-files may also carry `default_timer_duration_millis`, from a default timer
-length setting that has since been removed; it is ignored on import like any
-other unknown field. `volume_buttons_while_ringing` is one of
-`CONTROL_VOLUME`/`SNOOZE`/`DISMISS`/`NOTHING`; a file without it (any backup made
-before the setting existed) or with a name this version does not know restores
-`CONTROL_VOLUME`, the behaviour that file's device had.
+字段名镜像自 `ClockPrefs`/`SettingsPrefs` 自身在磁盘上的键名。较旧的备份文件可能包含已移除的 `screen_saver_style`、`screen_saver_night_mode` 或 `default_timer_duration_millis`；导入时会像其他未知字段一样被安全忽略。`design_style` 取值为 `MIUIX` 或 `MD3`（缺少或无法识别时回退为 `MIUIX`），`liquid_glass` 为布尔值（缺少时回退为 `false`）。`volume_buttons_while_ringing` 取值为 `CONTROL_VOLUME`/`SNOOZE`/`DISMISS`/`NOTHING` 之一；缺少该字段的文件（即该设置出现之前生成的任何备份）或包含本版本无法识别的名称时，会恢复为 `CONTROL_VOLUME`，即导出设备当时的行为。
 
-`default_alarm_silence_after_minutes` and `default_timer_silence_after_minutes`
-are how long a ringing alarm or a finished timer keeps going before it stops on
-its own: whole minutes, with `0` meaning "Never" (which still stops after an
-hour). A file without them, from before the setting existed, imports as `10`,
-the value it was made with. A value of 60 or more reads as 0, "Never" (which
-rings for that long anyway); a negative one reads as the default, 10.
+`default_alarm_silence_after_minutes` 和 `default_timer_silence_after_minutes` 表示响铃中的闹钟或已结束的计时器在自动停止前会持续多久：单位为整分钟，`0` 表示“从不”（不过仍会在一小时后停止）。缺少这两个字段的旧文件导入时设为 `10`，即它们原本所对应的值。60 或更大的值会读作 0“从不”（反正最多也就响那么久）；负数会读作默认值 10。
 
-Files from before `world_clock_show_seconds` existed import with it off, its
-default. It travels with the settings but is not a clock default: nothing an
-alarm or timer inherits depends on it. The same goes for
-`world_clock_compact_home` (#29), which a file without it restores as off. A file without `automatic_local_clock`
-(one written before it existed) restores it as `true`, its default.
+`world_clock_show_seconds` 出现之前的文件在导入时会将其恢复为默认关闭状态。它随设置一同导出/导入，但不属于时钟默认值：没有任何闹钟或计时器的继承行为依赖它。`world_clock_compact_home`（#29）同理，缺少该字段的文件会将其恢复为关闭。缺少 `automatic_local_clock` 的文件（该功能出现之前生成）会将其恢复为默认值 `true`。
 
-`week_start` is the first day of the week (#30): `AUTO`, which follows the
-locale, or a day name from `MONDAY` to `SUNDAY`. A file without it, or with a
-value this version does not know or `null`, restores `AUTO`.
+`week_start` 表示每周的第一天（#30）：取值为跟随系统语言环境的 `AUTO`，或 `MONDAY` 到 `SUNDAY` 的星期名称。缺少该字段、值为本版本无法识别的名称或为 `null` 时，会恢复为 `AUTO`。
 
-`layout_density` (`COMFORTABLE` or `COMPACT`), `action_style` (`ICONS` or
-`SHAPES`) and `reduce_motion` are the appearance choices shared with the
-sibling apps (floret core-prefs' keys). A file without them, or with a value
-this version does not know, restores the defaults: comfortable, icons, motion
-on.
+`layout_density`（`COMFORTABLE` 或 `COMPACT`）、`action_style`（`ICONS` 或 `SHAPES`）和 `reduce_motion` 是应用的外观选项偏好键。缺少这些字段或值为本版本无法识别的名称时，会恢复为默认值：舒适、图标、开启动画。
 
-`timer_input` is how a timer's length is typed (#31): `KEYPAD` or `FIELDS`
-(hours, minutes and seconds on the device keyboard). A file without it, or
-with a value this version does not know, restores `KEYPAD`.
+`timer_input` 表示输入计时器时长的方式（#31）：`KEYPAD` 或 `FIELDS`（通过设备键盘分别输入时、分、秒）。缺少该字段或值为本版本无法识别的名称时，会恢复为 `KEYPAD`。
 
-Every numeric/duration value is clamped on *apply* using the same ranges and encoding
-as the existing preference setters, never on parse.
+所有数值/时长字段均在*应用*时使用与现有偏好设置 setter 相同的范围和编码进行限幅，而绝不在解析阶段限幅。
 
-## Ringtone URIs
+## 铃声 URI
 
-Exported exactly as stored (a `content://` URI, typically). On import the
-URI is written back unchanged; if the *importing* device cannot resolve it
-at ring/preview time, the existing ringtone-resolution fallback already used
-elsewhere in the app applies (falls through to the device default). This is
-not special-cased in the backup path itself.
+严格按存储原样导出（通常为 `content://` URI）。导入时该 URI 会原封不动地写回；如果*导入*设备在响铃或试听时无法解析它，则会沿用应用其他地方已有的铃声解析回退机制（回退到设备默认铃声）。备份路径本身不对此做特殊处理。

@@ -1,126 +1,82 @@
-# Contributing to Clockula
+# 参与贡献（BetterClock / 时钟）
 
-Thanks for your interest in Clockula, a Material 3 Expressive clock app for
-alarms, timers, stopwatch and world clock. Unlike its siblings it owns its
-storage, because there is no open provider behind a clock. Before you start, skim [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-(how it's built), [`docs/ROADMAP.md`](docs/ROADMAP.md) (what's next), and
-[`docs/PLAN.md`](docs/PLAN.md) (the design rationale). This file covers the
-practical how.
+**语言**：简体中文 | [English](CONTRIBUTING.en.md)
 
-## The one architectural rule
+感谢你关注 BetterClock（应用显示名「时钟」）——一款基于 Material 3 Expressive 的闹钟、计时器、秒表与世界时钟应用。由于时钟缺乏开放的系统 Provider，本项目自行管理数据存储。开始前建议先浏览 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)（架构实现）、[`docs/ROADMAP.md`](docs/ROADMAP.md)（后续计划）和 [`docs/PLAN.md`](docs/PLAN.md)（设计缘由）。本文介绍具体的开发与提交流程。
 
-Everything above the data layer talks to a repository and sees only domain types
-and Flows. **Room entities, DAOs and `@Query` strings never leak above the data
-layer.** Clockula owns its storage, which makes this rule more important here
-than in the siblings, not less: it is the only thing keeping the schema a
-private implementation detail rather than the app's de-facto domain model. If a
-change would expose a Room type to a ViewModel or the UI, it's in the wrong
-layer; see [`docs/PLAN.md`](docs/PLAN.md) §0.
+## 核心架构规则
 
-## Prerequisites
+数据层之上的所有模块都只能通过 Repository 交互，仅接触领域类型和 Flow。**Room 实体、DAO 与 `@Query` 字符串绝不能泄漏到数据层之上。** 由于本项目自行管理存储，这条规则尤为关键：它保证了数据库结构始终只是内部实现细节，而不会演变成整个应用的事实领域模型。如果改动会将 Room 类型暴露给 ViewModel 或 UI，说明它放错了层级；详见 [`docs/PLAN.md`](docs/PLAN.md) §0。
+
+## 环境要求
 
 - JDK 17
-- Android SDK: compileSdk 37, build-tools 36.0.0 (the Gradle wrapper handles AGP/Kotlin)
-- A real device for anything touching the alarm engine. An emulator will not
-  tell you whether an alarm survives doze, a reboot, or an OEM battery-saver,
-  and that is the only question that matters about an alarm.
+- Android SDK：`compileSdk 37`、`build-tools 36.0.0`（Gradle Wrapper 会自动处理 AGP/Kotlin）
+- 涉及闹钟引擎的改动**必须在真机上测试**。模拟器无法验证闹钟能否在 Doze 省电、重启或厂商后台限制下正常响铃，而这正是闹钟唯一重要的指标。
 
-## Build, test, lint
+## 构建、测试与 Lint
 
 ```sh
-./gradlew :app:assembleDebug        # build the debug APK
-./gradlew :app:testDebugUnitTest    # JVM unit tests (JUnit5 + Truth + Turbine)
-./gradlew lintDebug                 # Android lint (CI runs this on every PR)
+./gradlew :app:assembleDebug        # 构建 Debug APK
+./gradlew :app:testDebugUnitTest    # 运行 JVM 单元测试（JUnit5 + Truth + Turbine）
+./gradlew lintDebug                 # 运行 Android Lint
 ```
 
-CI (`.forgejo/workflows/ci.yaml`, on Codeberg) runs a reproducible-release invariant check,
-then lint → unit tests → debug build on every pull request, so run these locally
-before opening a PR. Keep CI green.
+提交 Pull Request 前请在本地跑通上述命令。发布流水线（`.github/workflows/release.yml`）会在构建前校验版本号并运行单元测试。
 
-## Translations
+## 多语言（i18n）
 
-**Never edit a `values-*/strings.xml` file in a pull request.** Translations are
-owned by a self-hosted Weblate that writes to this repository directly, and a
-hand-edit is overwritten on the next sync.
+本分支以简体中文为默认与回退语言：
 
-**[Translate Clockula on Weblate](https://weblate.dev.jeanlucmakiola.de/engage/clockula/)**
+- `app/src/main/res/values/`：简体中文默认基准（`strings.xml` 与覆盖 `floret-kit` 的 `floret_strings.xml`）
+- `app/src/main/res/values-zh/`：简体中文镜像（避免 `[zh-CN, en-US]` 双语系统列表误命中英文）
+- `app/src/main/res/values-en/`：英文翻译
 
-Adding a *new* English string to `values/strings.xml` is normal PR work; Weblate
-picks it up and offers it to translators. Partial translations are expected and
-fine; missing keys are informational. Stale and orphaned keys are not, so run
+修改文案时请同步维护三处资源，并在推送前运行：
 
 ```sh
 python3 scripts/check_translations.py
 ```
 
-before pushing. It reports those more clearly than lint's `MissingTranslation`
-does, and it's what the `Translations` check runs on every PR.
+该脚本会检查 XML 合法性、过期键、误翻 `translatable="false"`、占位符一致性以及 `values-zh/` 与 `values/` 的同步状态。
 
-A new language also needs one `<locale>` line in
-`app/src/main/res/xml/locales_config.xml`. That file is the single source of
-truth for both the in-app picker and the Android 13+ per-app language setting.
+新增语言时还需在 `app/src/main/res/xml/locales_config.xml` 中添加一行 `<locale>`。该文件是应用内语言选择器与 Android 13+ 系统按应用语言设置的唯一配置源。
 
-## Where to put code
+## 代码放置位置
 
-| Layer | Lives in | Rule of thumb |
+| 层级 | 目录 | 原则 |
 |---|---|---|
-| Pure logic (models, scheduling and ring policies, formatting, the self-check rules) | `domain/` | No Android imports; must be JVM-unit-testable. |
-| Storage | `data/` (`db/`, `alarms/`, `timers/`, `stopwatch/`, `worldclocks/`, `prefs/`, `backup/`) | The only place that knows Room or DataStore exists. Everything above it goes through a repository interface. |
-| Engines and their Android seams | `alarm/`, `timer/`, `stopwatch/`, `ring/`, `interop/`, `widget/` | The engine is plain Kotlin; AlarmManager, services and receivers sit behind seams in its `android/`, `receiver/` and `service/` subpackages. |
-| Screens | `ui/<area>/` | One ViewModel + immutable `UiState` per area; Compose for the screen. |
+| 纯逻辑（模型、调度与响铃策略、格式化、自检规则） | `domain/` | 不导入 Android 类，必须可进行 JVM 单元测试。 |
+| 存储 | `data/`（`db/`、`alarms/`、`timers/`、`stopwatch/`、`worldclocks/`、`prefs/`、`backup/`） | 唯一感知 Room 或 DataStore 存在的层；上层统一通过 Repository 接口访问。 |
+| 引擎与 Android 接缝 | `alarm/`、`timer/`、`stopwatch/`、`ring/`、`interop/`、`widget/` | 引擎本体为纯 Kotlin；`AlarmManager`、Service 与 Receiver 位于其 `android/`、`receiver/`、`service/` 子包中。 |
+| 界面 | `ui/<area>/` | 每个功能区配备一个 ViewModel 与不可变 `UiState`，界面使用 Compose 实现。 |
 
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §3 lists every package.
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §3 列出了全部包结构。
 
-## Code style & conventions
+## 代码风格与约定
 
-- **Kotlin**, 4-space indent, LF line endings, final newline, no trailing
-  whitespace, all enforced by `.editorconfig` (2-space for yaml/toml/json/md).
-  Match the surrounding code.
-- **Material 3 Expressive** for all UI: use `MaterialExpressiveTheme`, the
-  colour-scheme tokens (never hardcoded colours), and canonical M3 components
-  (e.g. `ListItem` for rows). Consult the `material-3` skill before designing a
-  new screen or component.
-- Prefer the domain layer for anything testable; keep Android APIs behind the
-  seams in each engine's `android/` subpackage so the rest stays JVM-testable.
+- **Kotlin**：4 空格缩进、LF 换行、文件末尾保留空行、无行尾空格，均由 `.editorconfig` 约束（yaml/toml/json/md 使用 2 空格）。请与周边代码风格保持一致。
+- **Material 3 Expressive**：所有界面使用 `MaterialExpressiveTheme`、配色方案 Token（严禁硬编码颜色）及标准 M3 组件（如 `ListItem`）。
+- 可测试逻辑尽量放在 `domain/` 层，将 Android API 隔离开在各引擎的 `android/` 子包后，以保持良好的 JVM 可测性。
 
-## Tests
+## 测试
 
-- New domain logic (scheduling, ring policies, formatting, mappers) **must**
-  come with JVM unit tests under `app/src/test/`. Repositories and engine seams
-  are the JVM-testable boundary: fake them rather than reaching for
-  instrumentation.
-- Add an instrumented test only when a path genuinely needs a real device
-  (Room migrations, AlarmManager, a foreground service).
+- 新增领域逻辑（调度、响铃策略、格式化、映射器）**必须**在 `app/src/test/` 下附带 JVM 单元测试。Repository 与引擎接缝构成 JVM 测试边界，优先使用 Fake 而非仪器测试。
+- 仅在必须依赖真机环境的路径（Room 迁移、`AlarmManager`、前台服务）补充仪器测试。
 
-## Commits & PRs
+## 提交与 PR
 
-- Write focused commits with clear messages (the existing history uses short,
-  conventional subjects like `feat(widgets): ...` / `fix(ringtones): ...`).
-- Update [`CHANGELOG.md`](CHANGELOG.md) under `[Unreleased]` for any
-  user-visible change. Its sections feed the release notes and F-Droid "What's
-  New" (see [`docs/RELEASING.md`](docs/RELEASING.md)).
-- If your change shifts the architecture or completes a milestone, update
-  [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) / [`docs/ROADMAP.md`](docs/ROADMAP.md)
-  in the same PR.
-- Don't bump `versionName` / `versionCode` in a regular PR. The committed
-  `versionName` is bumped only when **cutting a release** (that bump reaching
-  `main` is what triggers the release; the pipeline then mints the tag). See
-  [`docs/RELEASING.md`](docs/RELEASING.md).
+- 提交粒度保持聚焦、信息清晰（沿用现有仓库的约定式提交前缀，如 `feat(widgets): ...` / `fix(ringtones): ...`）。
+- 任何用户可见的改动请更新 [`CHANGELOG.md`](CHANGELOG.md) 的 `[Unreleased]` 段落；各版本段落会直接用于生成发布说明（详见 [`docs/RELEASING.md`](docs/RELEASING.md)）。
+- 如果改动调整了架构或完成了里程碑，请在同一 PR 中同步更新 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) / [`docs/ROADMAP.md`](docs/ROADMAP.md)。
+- 普通 PR 中不要改动 `versionName` / `versionCode`。推送至 `main`（稳定版）或 `release/**`（测试版）的 `versionName` 变更会触发 `.github/workflows/release.yml` 自动发布流水线。
 
-## Scope
+## 项目范围
 
-v1 is four surfaces (alarms, timers, stopwatch, world clock) done properly,
-and nothing else. Widgets, a Quick Settings tile, screensaver mode and a bedtime
-schedule are all wanted, and all deliberately deferred until v1 is finished; see
-[`docs/ROADMAP.md`](docs/ROADMAP.md).
+v1 聚焦于把四个核心页面（闹钟、计时器、秒表、世界时钟）做扎实。桌面微件、快捷设置磁贴、屏幕保护程序与就寝模式均已按里程碑落地或规划；详见 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
 
-Two things are out of scope by design. **A sync stack of our own**: your alarms
-export to a documented JSON file, and syncing them is a job for something that
-already does syncing well. **Anything that makes an alarm less reliable in
-exchange for a feature**: if a change trades away the certainty that an alarm
-rings, it loses, however nice the feature is.
+有两件事明确不在范围内：**自建云同步体系**（闹钟通过文档化的 JSON 文件导出，同步应交给专业同步工具）；**为换取功能而牺牲闹钟可靠性**（任何降低闹钟必响确定性的改动都不予采纳）。
 
-## License
+## 开源协议
 
-By contributing you agree your contributions are licensed under the project's
-[MIT License](LICENSE).
+提交贡献即表示你同意你的贡献依据本项目的 [GNU General Public License v3.0](LICENSE) 协议授权。未修改的上游代码仍保持其原开源协议（详见 [`docs/PROVENANCE.md`](docs/PROVENANCE.md)）。

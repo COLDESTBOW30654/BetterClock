@@ -1,650 +1,190 @@
-# Clockula — roadmap
+**语言**：简体中文 | [English](en/ROADMAP.md)
 
-The status view and the work queue. Design rationale for every decision here
-lives in [`PLAN.md`](PLAN.md); the shape of the code as it stands will live in
-[`ARCHITECTURE.md`](ARCHITECTURE.md) from M2 onward.
+# 时钟（BetterClock）— 路线图
 
-Status legend: ✅ done · 🚧 in progress · ⬜ not started
+状态视图与待办队列。本文各项决策的设计依据位于 [`PLAN.md`](PLAN.md)；从 M2 起，当前代码结构记录在 [`ARCHITECTURE.md`](ARCHITECTURE.md) 中。
 
----
-
-## Current state (one line)
-
-✅ **M10 done.** Clockula now has a settings hub (theme, dynamic colour,
-language, the alarm/timer/clock defaults every new alarm or timer inherits,
-help), a documented, versioned JSON backup (`docs/BACKUP.md`) that exports and
-restores alarms/timers/world clocks and settings through SAF (configuration
-only, never ring state, never a timer's running anchors) as a whole-state
-replace the screen is explicit about before the user confirms, a "why might my
-alarm not ring?" self-check that reads real device state (exact-alarm and
-notification permissions, full-screen intent, battery optimisation, DND, alarm
-volume, a known aggressive-OEM allowlist, and the system's own next alarm
-compared against what Clockula computed) and deep-links to the exact settings
-page for each, and three Glance home-screen widgets (next alarm, timer,
-clock) that mirror existing state and redraw event-driven, on every write,
-with no ticker of their own. M11 (release readiness) is next.
+状态图例：✅ 已完成 · 🚧 进行中 · ⬜ 未开始
 
 ---
 
-## How the loop works through this
+## 当前状态（一句话）
 
-One milestone per iteration, auto-continuing. Each iteration:
-
-1. Pick the first milestone not marked ✅.
-2. Implement it completely: every checklist item under it.
-3. Build, and run the tests the milestone names. A milestone is not done until
-   they pass.
-4. **Commit** (floret-kit submodule first where it changed, then Clockula's
-   pointer bump; separate commits, granular, lowercase area prefix).
-5. Mark the milestone ✅ here, update **Current state**, and commit that too.
-6. Continue to the next milestone.
-
-Rules that hold across every iteration:
-
-- **Never let a Room entity or `@Query` string leak above the data layer**
-  (`PLAN.md` §0).
-- **Never** add a foojay toolchain resolver, anywhere, not even in a comment.
-- Commit each finished unit of work; never accumulate a WIP pile.
-- If a milestone turns out to be wrong, say so and amend `PLAN.md`. Do not
-  silently build something else.
-- `ARCHITECTURE.md` and `CHANGELOG.md` are updated as part of the milestone that
-  changes them, not in a later cleanup pass.
+✅ **M10 已完成。** BetterClock（时钟）现已具备以下能力：设置中心（主题、动态取色、语言、每个新建闹钟或计时器继承的闹钟/计时器/时钟默认项、帮助）；文档化且带版本号的 JSON 备份（`docs/BACKUP.md`），通过 SAF 导出并恢复闹钟/计时器/世界时钟及设置（仅含配置，不含响铃状态，也不含计时器的运行锚点），并在用户确认前明确说明这是一次整体状态替换；"为什么我的闹钟可能不会响？"自检页面，会读取真实设备状态（精确闹钟与通知权限、全屏 Intent、电池优化、勿扰模式、闹钟音量、已知激进 OEM 白名单，以及系统自身记录的下一个闹钟与 BetterClock 计算结果的对比），并可直接深链跳转到各项对应的准确设置页面；以及三个 Glance 桌面小组件（下一个闹钟、计时器、时钟），镜像现有状态并在每次写入时由事件驱动重绘，自身不带定时器。下一步是 M11（发布就绪）。
 
 ---
 
-## v1 milestones
+## 迭代推进方式
 
-### ✅ M0 — Skeleton & pipeline
-The project exists, builds, is themed, and ships itself.
-- Gradle project: `settings.gradle.kts`, version catalog copied from Agendula
-  (drop `:provider`, add Room + KSP), AGP 9.x conventions, `vcsInfo` off on
-  release, no foojay resolver.
-- floret-kit as a git submodule + `includeBuild`, with the gitignored
-  `floret-kit/local.properties` arrangement documented.
-- Hilt, Compose, `MainActivity`, `FloretExpressiveTheme` reseeded to `#6B7A5C`
-  (`ui/theme/Color.kt` + `Theme.kt`), hand-tuned light/dark schemes.
-- `core-crash` wired; `core-locale` + `res/xml/locales_config.xml`.
-- Codeberg repo, canonical from the first commit. Full pipeline per `PLAN.md` §10:
-  `ci.yaml`, `translations.yaml`, `release.yaml` (Agendula spine + Calendula `play`
-  job), `renovate.yml`, issue/PR templates, F-Droid metadata, fastlane tree.
-- `README.md`, `LICENSE` (MIT), `CHANGELOG.md`, `.editorconfig`, `.gitattributes`,
-  `.gitignore`, `docs/README.md` index.
-- **Done when:** it builds, installs, shows a themed placeholder, and CI is green.
+每次迭代完成一个里程碑，并自动继续。每次迭代包含以下步骤：
 
-  ✅ `assembleDebug`, `lintDebug` and `testDebugUnitTest` all pass;
-  `scripts/check_reproducible_release.sh` reports every invariant holding.
-  Two notes for later: the store listing and `fastlane` changelogs are written
-  but no screenshots exist yet (M11), and `docs/ARCHITECTURE.md` is still
-  unwritten by design. M2 writes it, once there is an architecture to
-  describe.
+1. 选取第一个未标记为 ✅ 的里程碑。
+2. 完整实现该里程碑下的每一个清单项。
+3. 构建并运行该里程碑指定的测试。测试全部通过前，里程碑不算完成。
+4. **提交**（如果 `floret-kit` 子模块有变更，先提交子模块，再提交 BetterClock 的指针更新；分开提交，粒度细化，使用小写模块前缀）。
+5. 在本文中将该里程碑标记为 ✅，更新**当前状态**，并一并提交。
+6. 继续下一个里程碑。
 
-### ✅ M1 — floret-kit: `core-prefs` + `core-di`
-Pay the extraction the kit's roadmap has been waiting for a third app to trigger.
-- In the kit: `core-prefs` (`ThemeMode`, `dynamicColor`, typed DataStore wrapper,
-  `toEnum()`) and `core-di` (`@IoDispatcher` + provider), each with tests, module
-  docs, `CHANGELOG` and `ROADMAP`/`ARCHITECTURE` updates.
-- Clockula consumes both. Migrating Calendula and Agendula is explicitly out of
-  scope; note it in the kit's roadmap as a follow-up.
-- **Done when:** the kit's tests pass, Clockula builds against the new modules,
-  and both repos are committed (submodule first, then the pointer bump).
+每次迭代都必须遵守的规则：
 
-  ✅ floret-kit 0.4.0. `core-prefs` (56 kit tests) gives the family a typed
-  `Pref<T>`/`PrefStore` over DataStore; reads degrade to the default instead of
-  throwing, and `flow()` is distinct-until-changed. The appearance key names are
-  frozen at what Calendula and Agendula already write, so the sibling migration
-  (a follow-up in the kit's roadmap, not here) needs no data migration.
-  `core-di` carries `hilt-compiler` itself, since an `@InstallIn` module only
-  reaches a consumer's component if its own library was processed; Clockula's
-  `assembleDebug` is the integration test for that binding. Clockula's theme now
-  reads the stored preference, with the DataStore built on a corruption handler
-  so an unreadable prefs file cannot brick startup.
-
-### ✅ M2 — Data layer
-The whole storage stack, headless. No UI.
-- Room: `alarms`, `timers`, `world_clocks`, `stopwatch_laps` (`PLAN.md` §5),
-  schema exported and committed, DAOs.
-- Domain models (plain Kotlin) + mappers. Repositories exposing Flows.
-- DataStore prefs (theme, dynamic colour, defaults, stopwatch running state).
-- DI modules.
-- **Tests:** mappers, repository behaviour, the elapsed-realtime vs wall-clock
-  distinction under a simulated clock change.
-- Write the first `ARCHITECTURE.md`.
-- **Done when:** the schema is exported and committed, no Room type or query
-  string appears above `data/`, and the build, lint and unit tests pass.
-
-  ✅ Four tables (`alarms`, `timers`, `world_clocks`, `stopwatch_laps`), schema
-  v1 exported to `app/schemas` so migrations can be tested from the beginning.
-  The app talks to four repository interfaces speaking domain types and Flows,
-  and `ArchitectureRulesTest` fails the build if Room, an entity or a query
-  string ever appears above `data/`. Time is a parameter rather than an ambient
-  read: `WallClock` and `ElapsedRealtimeClock` are distinct types, so a running
-  timer anchors on the monotonic clock and keeps a wall-clock value only as a
-  post-reboot fallback, and the stopwatch keeps none at all. That leaves one
-  gap: once a new boot's uptime climbs past a stored anchor the reboot goes
-  unnoticed, so closing it needs a persisted boot id and M3's `BOOT_COMPLETED`
-  receiver. Every read-modify-write runs inside a DAO transaction, and the
-  stopwatch run record is written whole in one DataStore edit, so concurrent
-  writers cannot swallow each other's edits or persist a torn record. 151 JVM
-  tests over fake DAOs and injected fake clocks; the migration test is the only
-  thing needing a device.
-
-### ✅ M3 — Alarm engine
-The hard part (`PLAN.md` §4), still headless apart from the ring screen's
-plumbing.
-- Next-fire resolution: local time-of-day + repeat mask → next instant in the
-  device zone; `skipNextOccurrence`; snooze.
-- `AlarmScheduler` over `setAlarmClock`, single-next-alarm registration,
-  `USE_EXACT_ALARM` with a `SCHEDULE_EXACT_ALARM` fallback path.
-- Receivers: fire, `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`,
-  `MY_PACKAGE_REPLACED`.
-- Ringing foreground service: audio focus, `USAGE_ALARM`, volume ramp, vibration,
-  ringtone URIs; survives process death and reboot mid-ring.
-- Full-screen-intent notification + `canUseFullScreenIntent()` handling, degrading
-  to a high-priority heads-up notification that still rings, never to silence.
-- **Tests:** DST spring-forward and fall-back, every repeat configuration, skip,
-  snooze-vs-next-occurrence. These are the tests the app lives or dies on.
-
-  ✅ 326 JVM tests, 172 of them new. The engine is a plain Kotlin class that
-  reaches Android through four interfaces it does not implement, so the
-  behaviour the app lives or dies on is pinned without an emulator.
-  `ArchitectureRulesTest` fails the build if `android.*` ever appears in
-  `domain/`, `AlarmEngine.kt` or `system/`. Occurrences are generated by walking
-  local dates through `ZonedDateTime.of` rather than by adding 24 hours to an
-  instant, which is the whole DST story: a 02:30 alarm rings at 03:30 on a
-  spring-forward night instead of vanishing, and once rather than twice on a
-  fall-back night. Asserted for Berlin and New York and across all 128 repeat
-  masks. Two rules keep constant re-resolution honest: a two-minute grace window
-  so a late fire still counts, and a `handled_occurrence` watermark that can
-  suppress a re-fire but can never silence the future, because suppression also
-  requires the candidate to be at-or-before now. Skip needed a watermark of its
-  own, since a bare flag eats a second alarm once the skipped occurrence passes.
-  At most one alarm rings and a newly-firing one takes over, so closing a cycle
-  touches the shared ring and auto-silence slots only when that alarm is the one
-  ringing; every write to `alarm_states` runs under one mutex, because a cold
-  start triggered by the fire broadcast otherwise races its own reschedule pass.
-  The "never to silence" chain is a testable invariant: full-screen intent, else
-  a heads-up notification that still rings, else the default ringtone, else
-  forced vibration. Schema v2 adds `alarm_states`, and the boot id closes M2's
-  blind spot for running timers and the stopwatch, a scope move from M7
-  recorded in `ARCHITECTURE.md` §5. Knowingly open: the migration and the other
-  12 instrumentation tests compile but have never run on hardware, as no device
-  was attached; an auto-silenced alarm is silently missed, with no missed-alarm
-  notification until someone asks for one.
-
-### ✅ M4 — App shell
-- Navigation host, four tabs, M3 navigation bar, adaptive rail on wide layouts.
-- The **live pill** (`PLAN.md` §9): shared running-state surface, pause + stop
-  from any tab.
-- The ring screen UI: over-lockscreen, turn-screen-on, snooze/dismiss, optional
-  dismiss challenge that cannot strand the user.
-- Motion from the kit's `identity` module; predictive back.
-
-  ✅ 480 JVM tests, 154 of them new, and still no Robolectric. Keeping it that
-  way meant moving everything that decides something out of the composables:
-  `ShellNavigation` (what a tab tap does to the back stack, and that back from a
-  tab goes to Alarms while back from Alarms leaves the app),
-  `LivePillSelector` (which of several running things the pill is about),
-  `ClockFormat`, and `ChallengeGate`. The adaptive part is
-  `NavigationSuiteScaffold` taking its own default (the short bar on a phone,
-  the wide rail on a tablet) rather than a hand-rolled width branch that would
-  miss the tabletop posture. The pill shows for paused and expired timers too,
-  not only running ones: pausing from the pill must not make the pill disappear
-  under the thumb that pressed it. Its value comes from the snapshot, so a timer
-  that reaches zero flips to "finished" before M6's expiry write lands. The
-  challenge's escape hatch opens on three wrong answers or sixty seconds of
-  ringing, for every challenge kind, asserted as one parameterised invariant;
-  snooze is never gated; a completed hold *is* the dismissal, and an
-  accessibility click completes the hold, because a challenge TalkBack cannot
-  answer is exactly the stranding the requirement forbids. floret-kit went to
-  0.5.0 for one change: `CollapsingScaffold`'s `onBack` is nullable, so a
-  top-level tab draws no back arrow that would pop nothing.
-
-  Knowingly open: M4 ships no in-app way to *start* a timer or the stopwatch, so
-  the live pill cannot be demonstrated by hand until M6/M7. It is proven by its
-  unit tests and by an instrumentation test that seeds the repository directly,
-  and no debug button was added to paper over it. The nine new instrumentation
-  tests compile in the gate but have never run on hardware, as no device was
-  attached. `POST_NOTIFICATIONS` is asked for once on first launch; explaining a
-  denial, and the exact-alarm and full-screen-intent grant deep links, moved
-  wholly to M10's self-check, which is the screen with room to say why.
-
-### ✅ M5 — Alarms screen
-List, create, edit, delete, enable/disable. Time picker, repeat-day selector,
-label, ringtone picker, vibrate, snooze settings, per-alarm overrides. Next-fire
-line ("in 9h 12m") on each row. Built on `GroupedSurface`/`GroupedRow`.
-
-  ✅ 624 JVM tests, 144 of them new, and still no Robolectric, kept for a
-  whole *form*, which is where a screen usually reaches for one. Everything a
-  tap decides is a pure object (`AlarmListRows`, `NextFireFormat`,
-  `RepeatDaysSummary`, `AlarmDefaults`, `AlarmOverrides`, `RingtonePicker`,
-  `AudioSourcePolicy`, `AlarmRoutes`) or a ViewModel method tested over the
-  real `AlarmEngine`; three new `ArchitectureRulesTest` rules make that a
-  build fact rather than a habit.
-
-  The decisions worth knowing: the next-fire line comes from
-  `AlarmEngine.upcoming`, which grew a `refresh: Flow<Unit>` cadence parameter
-  so the countdown advances without a database write and the screen re-derives
-  none of the engine's time arithmetic; the list is ordered by time of day,
-  not by next fire, so rows never swap under a thumb at 07:00; every per-alarm
-  override is an `OptionPicker` whose first row is "App default (On)", because
-  the stored value is ternary and a `Switch` cannot say "I have not chosen";
-  silence is an explicit sentinel (`clockula://silent`) that resolves to an
-  empty audio-source list and therefore forces vibration, so a "silent" alarm
-  is still an alarm; an unreadable sound is reported, never rewritten, because
-  an unmounted card comes back; and every editor write is a transactional
-  read-modify-write, so a one-shot alarm that disabled itself underneath an open
-  editor is not re-enabled by the next unrelated tap.
-
-  The correctness find: disabling or deleting a ringing alarm used to clear
-  `ringingSince` without stopping the ring service (whose auto-silence backstop
-  then disarms itself on its own null guard), so the alarm would have sounded
-  until the 15-minute wake-lock timeout. Both new ViewModels now dismiss through
-  the engine first, conditionally, so a merely snoozed alarm keeps its snooze.
-
-  floret-kit went to 0.6.0 for one change: `CollapsingScaffold` takes a
-  `floatingActionButton` slot, forwarded to the underlying `Scaffold`, rather
-  than each app re-deriving the inset maths in a `Box`.
-
-  Knowingly open: no hand reordering of alarms (the time order answers it, and
-  `alarms` has no `sort_order` column), no multi-select or bulk delete, no undo
-  chip after a delete (traded for a confirmation that names the alarm; since
-  replaced by swipe to delete with Undo, #20), no
-  repeat presets, and no per-alarm auto-silence (still M10 at the earliest).
-  Editing the app-wide defaults every override row offers to follow is M10's
-  settings screen. The seven new instrumentation tests compile in the gate but
-  have never run on hardware, as no device was attached.
-
-### ✅ M6 — Timers
-Multiple concurrent timers, presets, labels, add/pause/reset/+1min. Foreground
-service with notification controls, expiry ringing reusing M3's audio path.
-Elapsed-realtime anchored.
-
-  ✅ 843 JVM tests, 219 of them new, and still no Robolectric, kept for a
-  second screen *and* for a foreground service, which is the other place a
-  project usually gives in. Every decision is a pure object (`TimerReadings`,
-  `TimerExpiry`, `TimerRingPolicy`, `TimerNotificationPolicy`, `TimerPresets`,
-  `TimerDurationEntry`, `TimerListRows`, `TimerRoutes`) or a method on the
-  engine or one of the two ViewModels, tested over the real
-  `TimerRepositoryImpl` and the real `TimerEngine`. `TimerService` holds no
-  policy and no state beyond one flag; even its two `delay` amounts come from
-  the engine, so the timings are asserted in a JVM test. Three new
-  `ArchitectureRulesTest` rules pin it, one of which makes a *second*
-  `MediaPlayer` a build failure. The four new instrumentation tests bring the
-  compiled total to 32.
-
-  The decisions worth knowing: the expiry slot is one registration on the
-  `ELAPSED_REALTIME_WAKEUP` base (so a `TIME_SET` cannot warp a running timer,
-  and a timer never populates `getNextAlarmClock()`, which belongs to the user's
-  next *alarm*), and its fire is an idempotent sweep carrying no id, so a
-  late delivery expires everything due, an early one writes nothing, and the
-  anchors *are* the watermark; the service adds a second, independent trigger
-  for the same sweep, because neither has to be reliable alone; one
-  `systemExempted` foreground service covers the countdown and the ring, alive
-  on the live pill's own "active, not running" predicate, and the countdown
-  holds no wake lock (the alarm slot is what wakes the device); an alarm
-  ringing wins the audio and the timer's ring is deferred, because the
-  arbitration is a pure function of current state rather than an event, so the
-  reverse case is symmetric and free; two timers expiring
-  together share one ring session and one ten-minute window, and each is stopped
-  on its own, because silently resetting both destroys the information "which
-  one finished"; auto-silence stops the noise and leaves the row EXPIRED, which
-  is the load-bearing difference from an alarm; presets are app-wide in
-  DataStore with out-of-range values dropped, never clamped; and the
-  notification's countdown is the platform chronometer, so the service posts
-  once per state change rather than once per second for forty-five minutes.
-
-  Two things the checklist did not name were changed anyway, and are recorded in
-  `ARCHITECTURE.md`: "+1 min" on an expired timer now resumes it with
-  exactly the extra, in one transaction (M2 left it paused, written before any
-  UI existed and pinned by no test; resuming is the only way to avoid
-  emitting an intermediate PAUSED frame to the pill and the row); and the live
-  pill's timer actions now go through `TimerEngine`, because after M6 there is
-  an AlarmManager registration and a service that have to move with the state.
-  The pill's contract is otherwise unchanged: M6 *extracted* its precedence into
-  `TimerReadings` so the pill, the notification and the ring share one ordering,
-  and `LivePillSelectorTest` passing unmodified is the proof.
-
-  No schema change (the database stays at v2; the ring session's one volatile
-  fact is a DataStore record, which is `PLAN.md` §5's own record-versus-rows
-  split and keeps it out of M10's backup), no new permission (a timer never
-  takes over the screen: no full-screen intent, no ring activity), and no
-  floret-kit change: the kit earned `CollapsingScaffold`'s
-  `floatingActionButton` slot at 0.6.0 for exactly this shape of tab, and M6
-  consumes it.
-
-  Knowingly open: no hand reordering of timers (`sort_order` and
-  `TimerRepository.reorder` stay caller-less, as they do for alarms), no
-  per-timer vibrate, volume-ramp or dismiss-challenge overrides (`timers` has
-  one nullable settings column and four more would be a schema change), no
-  "stop all" when several timers are expired, no undo after a delete (traded for
-  a confirmation, as with alarms; added since, #20), no ramp on a timer's ring
-  (since added as an app-wide timer setting, #22), no presets
-  management screen and no editing of `default_timer_duration_millis` or
-  `default_timer_ringtone_uri` (M10's settings screen). `TimerSnapshot.anchorIsStale`
-  is still not surfaced in the UI. Of `AlarmClock`'s intent contract only the
-  in-process hook `ShellNavigation.tabForAction` exists, wired to one action;
-  M9 owns the rest. The four new instrumentation tests compile in the gate but
-  have never run on hardware, as no device was attached; M5's seven carry the
-  same caveat.
-
-  Two cases in the new suite are left red. Both are defects in the test, not in
-  the code, so they are a design conversation rather than a behaviour gap:
-  `TimerIntentsTest` §5.17 #3 asserts `containsNoDuplicates` over a list that
-  contains the *same* `requestCodeFor(REQUEST_PAUSE, 1L)` call twice by
-  construction, which no deterministic function can satisfy; and `TimerPrefsTest`
-  §5.10 #11 opens a second DataStore over a live file in the same scope, which
-  DataStore refuses by design, as `SettingsPrefsTest` itself documents.
-
-### ✅ M7 — Stopwatch
-Start/stop/reset, laps with splits and cumulative times, best/worst lap emphasis.
-Foreground service so it survives backgrounding; laps persist across process
-death. This is where the big-readout typography gets settled for the whole app.
-The post-reboot repair is not here: M3 took it (`ARCHITECTURE.md` §5), and
-M7 owns only how the paused result is presented.
-
-  ✅ 968 JVM tests, 125 of them new, and still no Robolectric, kept now for
-  a third screen and a third service. Everything the tab decides is a pure
-  object (`StopwatchFormat`, `StopwatchReadings`, `LapStats`, `StopwatchLaps`,
-  `StopwatchNotificationPolicy`, `StopwatchRows`) or a method on the engine or
-  the ViewModel, tested over the real `StopwatchRepositoryImpl` across the
-  real `appendLap` transaction and a real DataStore under a `@TempDir`.
-  `StopwatchService` holds no policy and no state at all (not even the
-  timers' one `alreadyAlerted` flag, because nothing here ever alerts), and it
-  has no `delay`. Two new `ArchitectureRulesTest` rules and two extended; the
-  four new instrumentation tests bring the compiled total to 36.
-
-  The decisions worth knowing: the foreground service is `specialUse`, not
-  `systemExempted`, because a stopwatch is not alarm functionality. It
-  schedules nothing, wakes nothing and rings nothing, and claiming the type
-  would have the app tell the platform something untrue. It holds no wake
-  lock, ever, since the elapsed value is derived from a persisted monotonic
-  anchor at read time; the notification is the platform chronometer counting
-  up, with its base `now - elapsed` derived at post time and never stored,
-  which is how the run record keeps its "no wall-clock field whatsoever" rule;
-  its channel is `IMPORTANCE_LOW` and silent, because nothing here ever
-  finishes, so there is no alert-once rule and no session window anywhere in the
-  path; the readout is hundredths and it is two strings, so the
-  fastest-changing glyphs are not the loudest ones; best and worst need three
-  laps, ties go to the earliest, and all-equal means neither; laps are capped at
-  999, guarded in the engine over one `COUNT(*)` so appending never
-  materialises the rows; and the tab ticks at ~60 Hz only while running, so
-  a paused or idle stopwatch costs nothing.
-
-  Three things the checklist did not name were changed anyway, and are recorded
-  in `ARCHITECTURE.md`: the live pill's stopwatch actions now go through
-  `StopwatchEngine` (M6 recorded this as knowingly open), with the pill's own
-  contract unchanged and `LivePillSelectorTest` passing unmodified as the
-  proof; `LivePillSelector` was re-pointed at a new pure `StopwatchReadings`,
-  the same extraction M6 made for timers, so the pill, the shade and the tab
-  cannot answer "what does this read right now" three different ways; and
-  `ui/theme/Type.kt` stopped being `Typography()`: tabular figures on the
-  display, headline and title roles, app-wide, with no call-site change
-  anywhere, plus `ClockulaReadoutDefaults` naming the three roles a readout uses.
-
-  The correctness find: a run that met a reboot mid-lap had `accumulated = 0`
-  while its laps still recorded forty seconds, so the honest reading is
-  floored at the last lap's total as well as at zero. A readout sitting
-  below a lap the same run printed is not one anyone can believe, and the laps
-  are real measurements that are never deleted to tidy the arithmetic. Recorded
-  in `ARCHITECTURE.md` §5. The review found the other half of it: the floor has
-  to be banked as well as displayed. Resuming writes
-  `accumulated = max(accumulated, lastLapCumulative)`, and pausing and lapping
-  bank the same floored reading; otherwise the record ticks from below its own
-  last lap, the shade's free-running chronometer counts while the tab sits
-  frozen, and the next lap records a cumulative below the previous one. The
-  same review pass moved the engine's verbs onto the reading's mode rather than
-  the stored row's, so a stale record's Resume button resumes instead of hitting
-  a silent no-op. `pauseAfterReboot` itself is still untouched.
-
-  No schema change (the database stays at v2; `LapDao` gains one `COUNT(*)` and
-  nothing else), one new permission (`FOREGROUND_SERVICE_SPECIAL_USE`, the
-  one that names what the service actually does), and no floret-kit change:
-  the kit stays at 0.6.0, untouched.
-
-  Knowingly open: no lap export, sharing, deletion or editing, and no "previous
-  run" history; no Lap button on the live pill (it has two controls by design);
-  no user-configurable lap cap or readout precision; no reordering, grouping or
-  filtering of laps; no countdown-to-start, split-lap alarm, sound or vibration
-  from the stopwatch (a build rule enforces the silence); no analog stopwatch
-  face and no `MaterialShapes` showpiece, which `PLAN.md` §8 reserves for the
-  world-clock face, the ring screen and timer progress. `StopwatchReading.anchorIsStale`
-  is still not surfaced, the same answer M6 gave for timers. Of `AlarmClock`'s
-  intent contract only the in-process hook `ShellNavigation.tabForAction` grew a
-  second action; M9 owns the rest. The four new instrumentation tests compile in
-  the gate but have never run on hardware, as no device was attached; M5's
-  seven and M6's four carry the same caveat.
-
-### ✅ M8 — World clock
-IANA zone list with search, ICU-localised city and zone display names, offset and
-day-difference relative to home, reorder, home-zone handling. The analog face
-built from `MaterialShapes` / `androidx.graphics.shapes` is the app's one
-deliberate showpiece.
-
-  ✅ 1 139 JVM tests, 171 of them new, and still no Robolectric, kept now
-  for a fourth screen. This was the milestone most tempted to break it,
-  because ICU and `Canvas` both look like they need a device. They do not:
-  everything ICU answers is behind `ZoneNames` (faked, with per-method call
-  counters and a `failEverything` flag), everything the face draws is
-  `DrawScope` calls over `AnalogFace`'s angles and `DayNight`'s fraction (two
-  pure objects asserted at every minute of the day without a pixel), and
-  everything the list and the picker decide is `WorldClockRows`,
-  `ZonePickerRows`, `ZoneSearch`, `ZoneComparisons`, `ZoneCatalog` and
-  `WorldClocks`. Every write is a `WorldClockViewModel` method over the real
-  `WorldClockRepositoryImpl` across `FakeWorldClockDao` (so `addIfAbsent` and
-  `reorder`'s real transactions run) and a real DataStore under a `@TempDir`.
-  Three new `ArchitectureRulesTest` rules; the four new instrumentation tests
-  bring the compiled total to 40.
-
-  The decisions worth knowing: there is no engine and must not be one, because a
-  world clock owns no AlarmManager slot, no service and no ring session, so a
-  fourth engine would be three empty seams and a `Mutex` guarding nothing; the
-  tab reads the wall clock, and re-reads both the instant and the device
-  zone on every tick, which is what makes `TIME_SET` and `TIMEZONE_CHANGED`
-  free (no new receiver branch); the zone ids stay pure (through a new
-  `ZoneProvider.available()`) while only the names cross the ICU seam, which
-  is one file, `runCatching`-guarded end to end and pinned there by a build
-  rule; the catalog keeps only region-based ids that are their own canonical
-  id (so the tzdata's own canonicalisation drops Asia/Calcutta in favour of
-  Asia/Kolkata and no table of ours can rot), unless the canonical id is not on
-  the device at all, since ICU and tzdata are separately updatable APEX modules
-  that can disagree, plus `UTC` by name; search is
-  word-prefix over folded text, so "erl" deliberately does not find Berlin;
-  the offset and day are computed at the instant from both zones' rules, the
-  same discipline `AlarmOccurrences` uses, so Berlin↔Sydney is ten hours in
-  January and eight in July; labels are data, not strings, so Kathmandu is
-  `Ahead(4, 45)` rather than a signed 285 for a translator to interpret; the
-  cadence is 200 ms with the state truncated to the second (face) and the
-  minute (rows) and `distinctUntilChanged` over it (since #23, a tick aligned
-  to the wall clock: once a minute, or once a second with "Display time with
-  seconds" on); the list is capped at
-  24, with the cap spelled out on the screen once it is reached, because
-  M3's `ExtendedFloatingActionButton` has no `enabled` to dim; and
-  reduce-motion snaps the morph but never stops the second hand,
-  because a clock whose second hand stops is a broken clock.
-
-  Three things outside the checklist were changed anyway, and are recorded in
-  `ARCHITECTURE.md`: `ZoneProvider` gained `available()`, because
-  `ZoneId.getAvailableZoneIds()` at a call site is the same ambient read
-  `PLAN.md` §5 bans for `now()`; `ui/common/AlarmTimeFormatter.kt` gained
-  `rememberLocalTimeFormatter` with the existing function delegating to it, so
-  M5's "one 12/24-hour formatter" survives a fourth caller instead of growing a
-  second answer; and `ShellDefaults.EmptyTabScreen` was deleted, its own
-  KDoc having said it existed only until each of M5–M8 replaced its own tab;
-  the world clock was its last caller.
-
-  No schema change at all (the database stays at v2; `WorldClockEntity`, its
-  DAO, its mapper and its repository are not edited), no new permission and no
-  manifest entry, one new dependency coordinate
-  (`androidx.graphics:graphics-shapes:1.0.1`, pinned to the version that already
-  resolved transitively, because M8 imports that package directly), and no
-  floret-kit change: the kit stays at 0.6.0, untouched, with
-  `ReorderableColumn`, `GroupedSurface`, `FullScreenPicker`, `InlineTextField`
-  and `CollapsingScaffold`'s FAB slot already covering the screen.
-
-  Knowingly open: no rename UI for `world_clocks.label` (the column is honoured
-  on read and M10's backup import will carry labels); no automatic "home" row
-  while travelling (a separate feature with its own preference, and the hero
-  face already follows the device); no per-city detail screen, map,
-  sunrise/sunset or day-length bar (`DayNight` is a stated convention for a
-  shape morph, not an ephemeris); no live times or long zone names in the picker;
-  no seeded data, so a fresh install really has an empty list; no reordering by
-  anything but `sort_order`; and no `MaterialShapes` on the ring screen or timer
-  progress, which `PLAN.md` §8 also sanctions; the build rule makes widening
-  that allowlist a deliberate edit. The four new instrumentation tests compile
-  in the gate but have never run on hardware, as no device was attached;
-  M5's seven, M6's four and M7's four carry the same caveat.
-
-### ✅ M9 — System interop
-The full `android.provider.AlarmClock` contract (`PLAN.md` §6): `SET_ALARM`,
-`SET_TIMER`, `SHOW_ALARMS`, `SHOW_TIMERS`, `DISMISS_ALARM`, `SNOOZE_ALARM`, plus
-next-alarm publishing. Hostile-input validation at the intent boundary.
-- **Tests:** extra validation, including malformed and out-of-range input.
-
-  ✅ 1 420 JVM tests, 281 of them new, and still no Robolectric, kept now
-  for a *boundary*, which is the last place a project usually gives in, because
-  "it is an `Intent`" sounds like it needs a device. It does not: the door is
-  split so that everything which decides is pure (`AlarmClockRequests`,
-  `AlarmMatching`, `IntentExtras`, `InteropText`, `InteropDeepLinks`) and the
-  Android half is two policy-free files: a `Bundle` reader and an `Intent`
-  builder. `AlarmClockHandler` orchestrates with no `android.*` import, as
-  all three engines do, and is tested over both real engines through a new
-  `InteropHarness`. It is deliberately not a composition of the existing
-  harnesses, since each builds a DataStore over the same file name and DataStore
-  refuses a second instance over a live one. Four new `ArchitectureRulesTest`
-  rules and a new `ManifestRulesTest`, because the manifest is where this
-  milestone could be silently wrong and none of it fails a compiler. The five
-  new instrumentation tests bring the compiled total to 45.
-
-  `ACTION_DISMISS_TIMER`, the seventh action, named neither in this checklist
-  nor in `PLAN.md` §6's table, was built anyway: "the full contract" is the
-  milestone's own first sentence, and shipping six of seven and calling it full
-  would be the kind of quiet gap this loop exists to avoid.
-
-  The decisions worth knowing: one range rule settles every extra. A value
-  that decides when something will ring in the *future* is dropped out of
-  range, and a value that modifies what the user is doing *now* is clamped, so
-  hour 25 never becomes an enabled 23:00 alarm while a 1 000-minute snooze
-  becomes the 60 minutes `ClockPrefs` would have allowed; a `Bundle` is
-  modelled honestly as `Map<String, Any?>` with four *total* accessors,
-  because hostile input is an `Int` where a `String` was documented far more
-  often than it is an out-of-range number, and the platform's typed getters
-  cannot tell "absent" from "wrong type"; `SKIP_UI` never means skip
-  validation, so an incomplete `SET_ALARM` creates the row from the extras that
-  *were* valid, at the next whole hour, and lands the user in its editor, since
-  M5 locked that the editor edits a persisted row and nothing is ever written
-  and hidden; `ALARM_SEARCH_MODE_TIME` matches exactly, never "nearest", and
-  an ambiguous 0..12 hour with no `IS_PM` carries *both* readings as candidates
-  so the question only reaches the user when the data cannot settle it;
-  `ALARM_SEARCH_MODE_ALL` never asks (taken literally, the contract's "show
-  the results" would make the mode useless), while every other search with two
-  or more matches opens the milestone's one new surface, an M3 basic dialog with
-  a `ListItem` list where tapping a row *is* the answer.
-
-  A correctness find, fixed here: the `AlarmClockInfo` `showIntent` (the
-  thing the system opens when the user taps the status-bar alarm icon or the
-  lockscreen's next-alarm line) pointed at the *ring screen* with
-  `CLEAR_TASK`, so tapping "my next alarm" opened a ring screen for an alarm
-  that was not ringing, which resolved to `Finished` and closed itself. It now
-  opens `MainActivity` on the Alarms tab, and a build rule fails the build if
-  `AndroidAlarmScheduler` ever names `AlarmRingActivity` again. That intent is
-  what "next-alarm publishing" means to a user.
-
-  The schema went to v3: `delete_after_use` on `alarms` and on `timers`, two
-  `ALTER TABLE`s in `MIGRATION_2_3`, `3.json` exported and committed, `1.json`
-  and `2.json` untouched. The contract says in two places that a `SKIP_UI`
-  alarm or timer should be removed once dismissed, and without the column a
-  daily "wake me at 6:30" turns the Alarms tab into a graveyard.
-  The flag is set only on the `SKIP_UI` create path and honoured inside the two
-  engines, under their locks.
-
-  Four things outside the checklist were changed anyway, and are recorded in
-  `ARCHITECTURE.md`: `AlarmEngine` gained `dismissUpcoming(id)` and a
-  `minutesOverride` on `snooze`, because both move the ring slot, the
-  auto-silence backstop and the next-alarm registration, and a handler calling
-  three repositories in a row would race a fire broadcast; `TimerEngine` gained
-  `dismissAllExpired()` and `dismissExpired(id)` (the first is the "stop all"
-  the UI still deliberately does not offer, because that rule was about a thumb
-  on a ring and a programmatic request has stated exactly what it is discarding);
-  `domain/text/TextFolding` was extracted and `ZoneSearch` delegates to it,
-  with `ZoneSearchTest` passing unmodified as the proof; and the shell's
-  `openTab` became `openRequest: ShellRequest?`, since three of the contract's
-  outcomes are not "select a tab".
-
-  No new `<uses-permission>`: the one new permission string is
-  `android:permission` *on the door*, a requirement on the caller. No new
-  dependency coordinate and no floret-kit change; the kit stays at 0.6.0,
-  untouched, because the one new surface is material3's own `AlertDialog`.
-
-  Knowingly open: no voice-interaction follow-on flows
-  (`VoiceInteractor.CompleteVoiceRequest`/`PickOptionRequest`), so
-  `android.intent.category.VOICE` is deliberately not declared and Clockula
-  accepts a `clockula://` deeplink while publishing none; no "most closely
-  matched" time search; no toast on a `SKIP_UI` write (the status-bar icon is
-  the platform's own receipt); no `delete_after_use` surface in either editor, so
-  an assistant-set alarm the user edits stays transient, as it does in Google
-  Clock; no `EXTRA_MESSAGE` carried into the timer setup panel when no length
-  was given; and `AlarmScheduler.systemNextAlarm()` is still caller-less, since it
-  belongs to M10's self-check screen. The five new instrumentation tests and the
-  two new migration cases compile in the gate but have never run on
-  hardware, as no device was attached; M5's seven, M6's four, M7's four and
-  M8's four carry the same caveat.
-
-### ✅ M10 — Settings, backup, the self-check, and widgets
-- Settings composed from kit components: theme, dynamic colour, language,
-  alarm/timer/clock defaults, about + crash reporting.
-- JSON backup export/import via SAF (`PLAN.md` §7), schema documented in
-  `docs/BACKUP.md`.
-- The "why might my alarm not ring?" self-check screen (`PLAN.md` §4):
-  real device state, deep links to the exact settings pages.
-- Three Glance home-screen widgets: next alarm, timer, clock (`PLAN.md` §9).
-- **Tests:** backup round-trip and unknown-field tolerance; self-check rule
-  logic per permission/state combination; widget model selection/formatting.
-
-### ⬜ M11 — Release readiness
-Translations wired to Weblate, fastlane metadata and screenshots, F-Droid
-reproducibility guard verified against the submodule, instrumentation smoke
-tests, accessibility pass (TalkBack on the ring screen especially), on-device
-reliability soak across a few real nights. Then 1.0.0.
+- **绝不让 Room 实体或 `@Query` 字符串泄露到数据层之上**（`PLAN.md` §0）。
+- **绝不**在任何地方添加 foojay 工具链解析器，哪怕是在注释中。
+- 每完成一个工作单元即提交，绝不堆积 WIP 改动。
+- 如果某个里程碑事后证明有误，明确指出并修订 `PLAN.md`，不要悄悄改做别的东西。
+- `ARCHITECTURE.md` 和 `CHANGELOG.md` 随引入变更的里程碑同步更新，而不是留到后续清理阶段。
 
 ---
 
-## Post-v1
+## v1 里程碑
 
-Deferred deliberately, in rough priority order:
+### ✅ M0 — 骨架与流水线
+项目搭建完成、可构建、已套用主题，并具备自动发布能力。
+- Gradle 项目：`settings.gradle.kts`、从 Agendula 复制的版本目录（移除 `:provider`，新增 Room + KSP）、AGP 9.x 约定、release 构建关闭 `vcsInfo`、不使用 foojay 解析器。
+- 将 floret-kit 作为 git 子模块并配置 `includeBuild`，记录被 gitignore 忽略的 `floret-kit/local.properties` 约定。
+- 接入 Hilt、Compose、`MainActivity`，将 `FloretExpressiveTheme` 重新取种为 `#6B7A5C`（`ui/theme/Color.kt` + `Theme.kt`），并手工微调浅色/深色配色方案。
+- 接入 `core-crash`；接入 `core-locale` + `res/xml/locales_config.xml`。
+- 以 GitHub 仓库（`github.com/COLDESTBOW30654/BetterClock`）为权威源。按 `PLAN.md` §10 搭建发布与协作配置：`.github/workflows/release.yml`、GitHub Issue/PR 模板以及 fastlane 目录树（已移除上游额外的 CI/翻译同步/依赖更新流水线与独立商店元数据）。
+- `README.md`、`LICENSE`（MIT）、`CHANGELOG.md`、`.editorconfig`、`.gitattributes`、`.gitignore` 以及 `docs/README.md` 索引。
+- **完成标准：** 可构建、可安装、展示套用主题的占位界面，且 CI 变绿。
 
-- ~~**Dock / screensaver mode**: a `DreamService` full-screen clock. Cheapest big
-  win, and the surface people look at most.~~ Done (issue #25):
-  `ClockulaDreamService` plus `ScreenSaverActivity` for the overflow menu's
-  "Screen saver", digital or analog, with a dim night mode and a once-a-minute
-  drift against burn-in (`ARCHITECTURE.md` §3, §6).
-- ✅ **Quick Settings tiles** (#26): next alarm and a quick timer from the
-  shade. "Next alarm" reads the next-alarm widget's model and opens the Alarms
-  tab (after an unlock, on a locked device); "Quick timer" is the quick-timer
-  widget's twin, with its own duration (long-press to choose; in the backup),
-  and works on a locked device as the timer notification does. Both are active
-  tiles, redrawn by `WidgetSync` on a write rather than bound on every panel
-  open. No new permission.
-- 🚧 **Bedtime / sleep schedule** (issue #1): a first version exists as an
-  opt-in screen under Settings, not a fifth tab. Clockula's own Do Not Disturb
-  mode (a real mode in Settings › Modes on Android 15+, with grayscale, dimmed
-  wallpaper, dark theme and hidden always-on display; a plain DND rule on 10–14),
-  bedtime and wake-up times, nights, an optional reminder, and backup. Digital
-  Wellbeing's Bedtime mode stays out of reach (the platform refuses
-  `TYPE_BEDTIME` to third parties). Still open: a wind-down phase before
-  bedtime, and whether the wake-up should tie into an alarm. See
-  `ARCHITECTURE.md` §18.
-- **`core-notification` in floret-kit**: revisit once Clockula's real
-  notification surface is known (`PLAN.md` §3).
-- **Migrate Calendula and Agendula onto `core-prefs` + `core-di`**: tracked in
-  the kit's roadmap, not here.
-- **Wear OS companion**
-  ([#27](https://codeberg.org/jlmakiola/clockula/issues/27)): blocked on a
-  privacy and distribution decision. A watch that shows and controls the phone's
-  timers and next alarm needs a phone-to-watch channel. The usual one, Google
-  Play Services' Wearable Data Layer, is a "third-party service" that
-  `PRIVACY.md` §2 rules out, and with no product flavours it would be in every
-  APK, so official F-Droid would refuse to build it. Any channel of our own
-  would need new permissions (`PRIVACY.md` §7) and would be a new data path: §5
-  calls crash reports the only one, and §4 covers Auto Backup. A standalone
-  watch app with its own timers and alarms needs neither, but doesn't control
-  the phone and has no F-Droid route onto a watch.
+  ✅ `assembleDebug`、`lintDebug` 和 `testDebugUnitTest` 全部通过；`scripts/check_reproducible_release.sh` 报告所有不变量均成立。两点留待后续处理：商店列表文案和 `fastlane` 更新日志已写好，但目前尚无截图（M11）；`docs/ARCHITECTURE.md` 按设计暂未编写，将在 M2 有实际架构可描述时再写。
+
+### ✅ M1 — floret-kit：`core-prefs` + `core-di`
+偿还工具库路线图中一直在等待第三个应用来触发的公共模块提取。
+- 在工具库中新增：`core-prefs`（`ThemeMode`、`dynamicColor`、类型化 DataStore 封装、`toEnum()`）和 `core-di`（`@IoDispatcher` + 提供者），各自附带测试、模块文档、`CHANGELOG` 以及 `ROADMAP`/`ARCHITECTURE` 更新。
+- BetterClock 接入这两个模块。迁移 Calendula 和 Agendula 明确不在本次范围内，仅在工具库路线图中记为后续事项。
+- **完成标准：** 工具库测试通过，BetterClock 能够基于新模块成功构建，且两个仓库均已提交（先提交子模块，再更新指针）。
+
+  ✅ floret-kit 0.4.0。`core-prefs`（56 个工具库测试）为家族应用提供了基于 DataStore 的类型化 `Pref<T>`/`PrefStore`：读取出错时会退回默认值而非抛异常，且 `flow()` 具备 `distinct-until-changed` 语义。外观相关的键名冻结为 Calendula 和 Agendula 已写入的名称，因此兄弟应用后续迁移（记录在工具库路线图中，不在此处执行）无需做数据迁移。`core-di` 自身携带 `hilt-compiler`，因为 `@InstallIn` 模块只有在自身库被注解处理器处理过后才会进入消费方的组件；BetterClock 的 `assembleDebug` 就是该绑定的集成测试。BetterClock 的主题现已读取已存储的偏好设置，且 DataStore 配置了损坏处理器，确保无法读取的 prefs 文件不会导致启动变砖。
+
+### ✅ M2 — 数据层
+完整的无头存储栈，不包含 UI。
+- Room：`alarms`、`timers`、`world_clocks`、`stopwatch_laps`（`PLAN.md` §5），导出并提交 schema，编写 DAO。
+- 领域模型（纯 Kotlin）+ 映射器。暴露 Flow 的 Repository。
+- DataStore 偏好设置（主题、动态取色、默认项、秒表运行状态）。
+- DI 模块。
+- **测试：** 映射器、Repository 行为，以及在模拟时钟跳变下 `elapsed-realtime` 与 `wall-clock` 的区分。
+- 编写初版 `ARCHITECTURE.md`。
+- **完成标准：** schema 已导出并提交，`data/` 之上的任何层都未出现 Room 类型或查询字符串，且构建、lint 和单元测试全部通过。
+
+  ✅ 共四张表（`alarms`、`timers`、`world_clocks`、`stopwatch_laps`），schema v1 导出至 `app/schemas`，以便从一开始就测试迁移。应用层面对的是四个使用领域类型和 Flow 的 Repository 接口；一旦 `data/` 之上出现 Room、实体类或查询字符串，`ArchitectureRulesTest` 就会让构建失败。时间作为参数传入而非隐式环境读取：`WallClock` 和 `ElapsedRealtimeClock` 是两个独立类型，因此运行中的计时器锚定在单调时钟上，仅将墙上时钟值保留为重启后的回退值，而秒表则完全不保留墙上时钟值。这留下一个缺口：一旦重启后的运行时长超过已存锚点，重启就会被漏检，因此需要持久化一个启动 ID 并配合 M3 的 `BOOT_COMPLETED` 接收器来闭合。每次读-改-写都在 DAO 事务内执行，秒表运行记录则在单次 DataStore 编辑中整体写入，因此并发写入不会互相覆盖，也不会持久化出撕裂记录。基于假 DAO 和注入假时钟编写了 151 个 JVM 测试；迁移测试是唯一需要设备的测试。
+
+### ✅ M3 — 闹钟引擎
+核心难点（`PLAN.md` §4），除响铃界面的底层管道外仍保持无头。
+- 下次响铃时间解析：本地时间 + 重复掩码 → 设备时区下的下一个时刻；`skipNextOccurrence`；稍后提醒（snooze）。
+- 基于 `setAlarmClock` 的 `AlarmScheduler`，单一下一个闹钟注册，`USE_EXACT_ALARM` 及 `SCHEDULE_EXACT_ALARM` 回退路径。
+- 接收器：触发、`BOOT_COMPLETED`、`TIME_SET`、`TIMEZONE_CHANGED`、`MY_PACKAGE_REPLACED`。
+- 响铃前台服务：音频焦点、`USAGE_ALARM`、音量渐强、振动、铃声 URI；在响铃途中经历进程被杀和重启仍能存活。
+- 全屏 Intent 通知 + `canUseFullScreenIntent()` 处理，无法使用时降级为仍会响铃的高优先级浮动通知，绝不降级为静音。
+- **测试：** 夏令时（DST）拨快与拨慢、全部重复组合、跳过、稍后提醒与下一次响铃的交互。这些是决定应用成败的测试。
+
+  ✅ 326 个 JVM 测试，其中 172 个为新增。引擎是一个纯 Kotlin 类，通过它自身并不实现的四个接口访问 Android，因此决定应用成败的核心行为无需模拟器即可锁定。一旦 `domain/`、`AlarmEngine.kt` 或 `system/` 中出现 `android.*`，`ArchitectureRulesTest` 就会让构建失败。响铃时刻通过 `ZonedDateTime.of` 逐日推进本地日期来生成，而非给时间戳加 24 小时，这正是夏令时处理的全部要领：拨快之夜 02:30 的闹钟会在 03:30 响铃而不会消失，拨慢之夜则只响一次而非两次。上述行为已在 Berlin 和 New York 时区以及全部 128 种重复掩码上断言验证。两条规则保证了持续重解析的可靠性：2 分钟宽限窗口让迟到的触发依然算数，以及 `handled_occurrence` 水位线——它能抑制重复触发，却永远不会静音未来的闹钟，因为抑制还要求候选时刻不晚于当前时间。跳过功能需要自己独立的水位线，因为光靠一个布尔标志会在跳过时刻过后吞掉第二次响铃。同一时间最多只有一个闹钟在响，新触发的闹钟会接管响铃，因此结束一个周期时，只有在该闹钟正是当前响铃闹钟的前提下，才会动到共享的响铃与自动静音槽位；对 `alarm_states` 的每次写入都在同一把互斥锁下执行，否则触发广播引发的冷启动会与自身的重调度流程产生竞态。"绝不静音"链路是一项可测试的不变量：全屏 Intent → 否则仍会响铃的浮动通知 → 否则默认铃声 → 否则强制振动。Schema v2 新增了 `alarm_states`，同时启动 ID 补上了 M2 中运行中计时器与秒表的盲区（这项从 M7 前移的范围调整记录在 `ARCHITECTURE.md` §5 中）。已知未完成项：迁移测试与其余 12 个插桩测试可以编译，但因未连接设备而从未在真机上运行；被自动静音的闹钟会被静默错过，目前尚无漏接闹钟通知，待有需求时再加。
+
+### ✅ M4 — 应用外壳
+- 导航宿主、四个标签页、M3 导航栏，宽屏布局下自适应切换为侧边导航栏（rail）。
+- **实时胶囊（live pill）**（`PLAN.md` §9）：共享的运行状态界面，可在任意标签页执行暂停与停止。
+- 响铃界面 UI：锁屏上方显示、点亮屏幕、稍后提醒/关闭、不会把用户困死的可选关闭挑战。
+- 动效来自工具库的 `identity` 模块；支持预测性返回（predictive back）。
+
+  ✅ 480 个 JVM 测试，其中 154 个为新增，依然没有引入 Robolectric。要保持这一点，就必须把所有做决策的逻辑都移出 Composable：`ShellNavigation`（点击标签页如何影响返回栈，以及从其他标签页返回时回到闹钟页、从闹钟页返回时退出应用）、`LivePillSelector`（多个任务同时运行时胶囊该展示哪一个）、`ClockFormat` 和 `ChallengeGate`。自适应部分直接采用 `NavigationSuiteScaffold` 的默认行为（手机用底部短栏，平板用宽侧边栏），而不是手写宽度分支以免漏掉桌面折叠态（tabletop posture）。实时胶囊不仅对运行中的计时器显示，也对暂停和已到期的计时器显示：点击胶囊上的暂停，不能让胶囊在按下的手指底下突然消失。其数值取自快照，因此在 M6 的到期写入落盘前，归零的计时器就已经切换为"已结束"。挑战的逃生出口在答错三次或响铃满六十秒后开放，对所有挑战类型均如此，并作为一条参数化不变量进行断言；稍后提醒永远不受挑战限制；完成长按操作*即*完成关闭，且无障碍点击会直接完成该长按——因为 TalkBack 无法回答的挑战正是需求所禁止的"困死用户"。floret-kit 升至 0.5.0 仅做了一处修改：将 `CollapsingScaffold` 的 `onBack` 改为可空，这样顶级标签页就不会画出一个点下去什么也不弹出的返回箭头。
+
+  已知未完成项：M4 没有提供应用内*启动*计时器或秒表的入口，因此在 M6/M7 前无法手工演示实时胶囊。其行为由单元测试和直接向 Repository 注入数据的插桩测试证明，且没有为此塞入任何调试按钮。9 个新增插桩测试已在构建门禁中编译，但因未连接设备而从未在真机上运行。`POST_NOTIFICATIONS` 在首次启动时请求一次；拒权后的原因说明以及精确闹钟与全屏 Intent 的授权深链全部移至 M10 的自检页面，因为那里才有空间把缘由讲清楚。
+
+### ✅ M5 — 闹钟页面
+列表、创建、编辑、删除、启用/禁用。时间选择器、重复日选择器、标签、铃声选择器、振动、稍后提醒设置、单闹钟覆盖选项。每行显示下次响铃倒计时（"in 9h 12m"）。基于 `GroupedSurface`/`GroupedRow` 构建。
+
+  ✅ 624 个 JVM 测试，其中 144 个为新增，依然没有引入 Robolectric——即便面对一整个*表单*（页面最容易妥协引入 Robolectric 的地方）也坚持了下来。每次点击所做的决策都是纯对象（`AlarmListRows`、`NextFireFormat`、`RepeatDaysSummary`、`AlarmDefaults`、`AlarmOverrides`、`RingtonePicker`、`AudioSourcePolicy`、`AlarmRoutes`），或是基于真实 `AlarmEngine` 测试的 ViewModel 方法；三条新增的 `ArchitectureRulesTest` 规则让这一点成为构建约束，而非仅靠习惯。
+
+  值得了解的设计决策：下次响铃提示行来自 `AlarmEngine.upcoming`，该方法新增了一个 `refresh: Flow<Unit>` 节奏参数，使倒计时无需写数据库就能推进，页面也无需重复实现引擎的时间运算；列表按一天中的时间排序而非按下次响铃排序，以免行项在 07:00 突然在手指底下互换位置；每个单闹钟覆盖项都是一个 `OptionPicker`，其第一行是"应用默认（开）"，因为存储值是三态的，`Switch` 无法表达"我尚未做出选择"；静音是一个显式哨兵值（`betterclock://silent`），会解析为空音频源列表并因此强制振动，确保"静音"闹钟仍然是一个闹钟；无法读取的铃声仅做报告而不做覆盖写入，因为卸载的存储卡还会再挂载回来；每次编辑写入都是事务性的读-改-写，因此若单次闹钟在编辑页打开期间自动禁用了，下一次不相关的点击也不会把它重新启用。
+
+  发现的正确性问题：过去禁用或删除正在响铃的闹钟时，会直接清空 `ringingSince` 却不停止响铃服务（其自动静音兜底又会因自身的空值判断而解除武装），导致闹钟一直响到 15 分钟唤醒锁超时为止。现在两个新增 ViewModel 都会先通过引擎有条件地关闭响铃，因此仅处于稍后提醒状态的闹钟会保留其稍后提醒。
+
+  floret-kit 升至 0.6.0 仅做了一处修改：`CollapsingScaffold` 接收一个 `floatingActionButton` 插槽并转发给底层的 `Scaffold`，而不是让每个应用自己在 `Box` 里重新推导 inset 数学。
+
+  已知未完成项：不支持手动重排闹钟（按时间排序已足够，且 `alarms` 没有 `sort_order` 列）、不支持多选或批量删除、删除后不显示撤销提示条（改为带闹钟名称的确认弹窗；后已替换为滑动删除并支持撤销，#20）、不支持重复预设，也不支持单闹钟自动静音（最早到 M10 再考虑）。编辑各覆盖行所跟随的应用级默认项属于 M10 的设置页面。7 个新增插桩测试已在构建门禁中编译，但因未连接设备而从未在真机上运行。
+
+### ✅ M6 — 计时器
+多个并发计时器、预设、标签、添加/暂停/重置/+1 分钟。带通知控制的前台服务，到期响铃复用 M3 的音频路径。锚定在单调时钟（elapsed-realtime）上。
+
+  ✅ 843 个 JVM 测试，其中 219 个为新增，依然没有引入 Robolectric——面对第二个页面*以及*前台服务（项目最常妥协的另一个地方）依然守住了底线。每个决策都是纯对象（`TimerReadings`、`TimerExpiry`、`TimerRingPolicy`、`TimerNotificationPolicy`、`TimerPresets`、`TimerDurationEntry`、`TimerListRows`、`TimerRoutes`），或是引擎与两个 ViewModel 上的方法，并在真实的 `TimerRepositoryImpl` 与真实的 `TimerEngine` 上测试。`TimerService` 除了一个标志位外不持有任何策略或状态；甚至它的两个 `delay` 时长也取自引擎，因此时序可以在 JVM 测试中断言验证。三条新增的 `ArchitectureRulesTest` 规则锁定了这一设计，其中一条会让出现*第二个* `MediaPlayer` 直接导致构建失败。4 个新增插桩测试使已编译总数达到 32 个。
+
+  值得了解的设计决策：到期槽位是 `ELAPSED_REALTIME_WAKEUP` 基准上的单一注册（因此 `TIME_SET` 不会扭曲运行中的计时器，计时器也永远不会写入属于用户下一个*闹钟*的 `getNextAlarmClock()`），其触发是一次不带 ID 的幂等扫描：迟到的触发会让所有已到期计时器到期，提前的触发什么也不写，锚点*本身*就是水位线；服务为同一扫描增加了第二个独立触发源，因为二者无需单独可靠；单一 `systemExempted` 前台服务同时覆盖倒计时与响铃，存活条件复用实时胶囊自己的"活跃但非运行"谓词，倒计时期间不持有唤醒锁（负责唤醒设备的是闹钟槽位）；正在响铃的闹钟会赢得音频仲裁，计时器响铃延后，由于仲裁是当前状态的纯函数而非事件，反向场景对称且零额外成本；两个计时器同时到期时共享同一次响铃会话和同一个 10 分钟窗口，并各自单独停止，因为静默重置两者会丢失"到底是哪一个结束了"的信息；自动静音会停止声音但将行状态保留为 EXPIRED，这是与闹钟最核心的结构性差异；预设保存在 DataStore 的应用级配置中，越界值直接丢弃而不做钳制；通知倒计时使用平台原生 chronometer，因此服务只需在每次状态变化时发布一次通知，而不是在四十五分钟里每秒发布一次。
+
+  清单未列出的两处改动也已一并完成，并记录在 `ARCHITECTURE.md` 中：对已到期计时器点击"+1 分钟"现在会在单个事务内直接以新增时长恢复运行（M2 当时尚无任何 UI 且无测试锁定，把它留在了暂停状态；只有直接恢复才能避免向胶囊和列表行发出一个中间 PAUSED 帧）；实时胶囊的计时器操作现在统一走 `TimerEngine`，因为 M6 之后有 AlarmManager 注册和服务需要随状态同步变化。胶囊自身契约保持不变：M6 将其优先级规则*提取*到了 `TimerReadings` 中，使胶囊、通知和响铃共享同一套排序，`LivePillSelectorTest` 无需修改即可通过就是证明。
+
+  无 schema 变更（数据库仍为 v2；响铃会话唯一易失的状态是一条 DataStore 记录，符合 `PLAN.md` §5 的记录与行分离原则，也能将其排除在 M10 的备份之外）、无新增权限（计时器从不接管屏幕：无全屏 Intent、无响铃 Activity），也无 floret-kit 变更：工具库已在 0.6.0 为这种标签页形状准备好了 `CollapsingScaffold` 的 `floatingActionButton` 插槽，M6 直接消费即可。
+
+  已知未完成项：不支持手动重排计时器（`sort_order` 和 `TimerRepository.reorder` 与闹钟一样保持无调用方）、不支持单计时器的振动、音量渐强或关闭挑战覆盖（`timers` 只有一列可空设置字段，再加四列就需要变更 schema）、多个计时器到期时没有"全部停止"、删除后无撤销（与闹钟一样改为确认弹窗；后已补充，#20）、计时器响铃无渐强（后已作为应用级计时器设置补充，#22）、无预设管理页面且暂不可编辑 `default_timer_duration_millis` 或 `default_timer_ringtone_uri`（M10 的设置页面）。`TimerSnapshot.anchorIsStale` 仍未在 UI 中展示。在 `AlarmClock` Intent 契约中，目前只有进程内钩子 `ShellNavigation.tabForAction` 接通了一个动作；其余归 M9 负责。4 个新增插桩测试已在构建门禁中编译，但因未连接设备而从未在真机上运行；M5 的 7 个测试也有同样的前提。
+
+  新测试套中有两条用例目前仍为红灯。两者都是测试本身而非代码的缺陷，因此属于设计讨论而非行为缺口：`TimerIntentsTest` §5.17 #3 对一个按构造就包含两次*相同* `requestCodeFor(REQUEST_PAUSE, 1L)` 调用的列表断言了 `containsNoDuplicates`，任何确定性函数都不可能满足该断言；`TimerPrefsTest` §5.10 #11 在同一作用域下对一个已打开的活跃文件创建了第二个 DataStore，而正如 `SettingsPrefsTest` 自身文档所述，DataStore 按设计拒绝这样做。
+
+### ✅ M7 — 秒表
+开始/停止/重置、带分段与累计时间的计次、最佳/最差计次高亮。配备前台服务以保证退到后台后继续存活；计次记录跨进程被杀持久化。全应用的大字号读数排版也在此定型。重启后修复逻辑不在此处：已由 M3 接管（`ARCHITECTURE.md` §5），M7 只负责如何呈现暂停后的结果。
+
+  ✅ 968 个 JVM 测试，其中 125 个为新增，依然没有引入 Robolectric，如今已覆盖第三个页面和第三个服务。该标签页的所有决策都是纯对象（`StopwatchFormat`、`StopwatchReadings`、`LapStats`、`StopwatchLaps`、`StopwatchNotificationPolicy`、`StopwatchRows`），或是引擎与 ViewModel 上的方法，并基于真实的 `StopwatchRepositoryImpl`（经过真实的 `appendLap` 事务）以及 `@TempDir` 下的真实 DataStore 测试。`StopwatchService` 不持有任何策略和任何状态（连计时器那一个 `alreadyAlerted` 标志也没有，因为这里永远不会触发提醒），也没有任何 `delay`。新增 2 条并扩展 2 条 `ArchitectureRulesTest` 规则；4 个新增插桩测试使已编译总数达到 36 个。
+
+  值得了解的设计决策：前台服务类型是 `specialUse` 而非 `systemExempted`，因为秒表不是闹钟功能——它不调度任何东西、不唤醒任何东西、也不响铃，冒用该类型相当于让应用向平台说谎。它永远不持有唤醒锁，因为已用时长是在读取时根据持久化的单调锚点推算出来的；通知使用向上计数的平台 chronometer，其基准 `now - elapsed` 在发布时推算且绝不存储，这样运行记录才能守住"完全不包含墙上时钟字段"的规则；通知渠道为 `IMPORTANCE_LOW` 且静音，因为这里永远不会"结束"，所以整条路径中不存在"仅提醒一次"规则或会话窗口；读数精确到百分之一秒且拆成两个字符串，让变化最快的字符不是视觉上最抢眼的部分；最佳和最差计次至少需要三条记录，平局取最早的一条，全部相等则都不标记；计次上限为 999 条，由引擎通过一次 `COUNT(*)` 守卫，避免追加时把所有行都物化出来；标签页仅在运行中以约 60 Hz 刷新，暂停或空闲的秒表几乎零开销。
+
+  清单未列出的三处改动也已一并完成，并记录在 `ARCHITECTURE.md` 中：实时胶囊的秒表操作现在走 `StopwatchEngine`（M6 曾将其记为已知未完成项），胶囊自身契约不变，`LivePillSelectorTest` 未修改即通过就是证明；`LivePillSelector` 改为指向新的纯对象 `StopwatchReadings`，与 M6 为计时器做的提取如出一辙，防止胶囊、通知栏和标签页对"当前读数是多少"给出三种答案；`ui/theme/Type.kt` 不再只是 `Typography()`，而是在全局范围内为 display、headline 和 title 角色启用了等宽数字（tabular figures），所有调用点无需改动，同时由 `ClockulaReadoutDefaults` 命名读数使用的三个字体角色。
+
+  发现的正确性问题：若某次运行在计次中途遇到重启，会出现 `accumulated = 0` 而计次表仍记录着四十秒的情况，因此诚实的读数除了不低于零外，还必须以最后一次计次的累计值为下限。显示一个低于同一轮运行已打印计次的读数是没人会信的，而计次是真实测量结果，绝不会为了凑平算术而被删掉。此事已记录在 `ARCHITECTURE.md` §5。评审还发现了问题的另一半：这个下限不仅要用于显示，也必须真正入账。恢复运行会写入 `accumulated = max(accumulated, lastLapCumulative)`，暂停和计次也会入账同一个取下限后的读数；否则记录会从低于上次计次的值开始走表、通知栏里自由走时的 chronometer 会继续跑动而标签页却停滞不动，下一次计次还会记录出低于上一次的累计值。同一轮评审还将引擎的动作方法改为基于读数的模式而非存储行本身，使一条过期记录上的"恢复"按钮能够真正恢复，而不是悄悄变成空操作。`pauseAfterReboot` 本身依然未动。
+
+  无 schema 变更（数据库仍为 v2；`LapDao` 仅新增一个 `COUNT(*)`）、新增一个权限（`FOREGROUND_SERVICE_SPECIAL_USE`，如实表达服务实际用途），也无 floret-kit 变更：工具库保持在 0.6.0，未动。
+
+  已知未完成项：不支持计次导出、分享、删除或编辑，也无"历史运行"记录；实时胶囊上没有计次按钮（设计上只保留两个控件）；不支持用户配置计次上限或读数精度；不支持计次的重排、分组或筛选；秒表没有任何倒计时开始、分段计次闹钟、声音或振动（一条构建规则强制保证其静音）；无模拟秒表表盘，也无 `MaterialShapes` 展示元素（`PLAN.md` §8 将其保留给世界时钟表盘、响铃界面和计时器进度）。`StopwatchReading.anchorIsStale` 仍未在 UI 中展示，与 M6 对计时器的处理一致。在 `AlarmClock` Intent 契约中，仅进程内钩子 `ShellNavigation.tabForAction` 新增了第二个动作；其余归 M9 负责。4 个新增插桩测试已在构建门禁中编译，但因未连接设备而从未在真机上运行；M5 的 7 个和 M6 的 4 个测试也有同样的前提。
+
+### ✅ M8 — 世界时钟
+带搜索的 IANA 时区列表、经过 ICU 本地化的城市和时区显示名、相对本地时区的时差与跨日差、重排、本地时区处理。基于 `MaterialShapes` / `androidx.graphics.shapes` 构建的模拟表盘是全应用刻意打造的一个视觉亮点。
+
+  ✅ 1,139 个 JVM 测试，其中 171 个为新增，依然没有引入 Robolectric，如今已覆盖第四个页面。这是最容易让人想破戒的里程碑，因为 ICU 和 `Canvas` 看起来都离不开设备。实际上并不需要：所有由 ICU 回答的问题都隔离在 `ZoneNames` 后面（提供假实现，带分方法调用计数器和 `failEverything` 标志），表盘绘制的所有内容都是基于 `AnalogFace` 角度与 `DayNight` 分数的 `DrawScope` 调用（两个纯对象无需一个像素即可在一天中的每一分钟上断言），列表与选择器的所有决策都位于 `WorldClockRows`、`ZonePickerRows`、`ZoneSearch`、`ZoneComparisons`、`ZoneCatalog` 和 `WorldClocks` 中。每次写入都是 `WorldClockViewModel` 的方法，经由真实的 `WorldClockRepositoryImpl` 调用 `FakeWorldClockDao`（因此会跑通 `addIfAbsent` 和 `reorder` 的真实事务）以及 `@TempDir` 下的真实 DataStore。新增 3 条 `ArchitectureRulesTest` 规则；4 个新增插桩测试使已编译总数达到 40 个。
+
+  值得了解的设计决策：这里没有也不得有引擎，因为世界时钟不持有任何 AlarmManager 槽位、服务或响铃会话，第四个引擎只会是三个空接缝和一把什么也不保护的 `Mutex`；标签页读取墙上时钟，并在每次 tick 时同时重读时刻与设备时区，从而零成本支持 `TIME_SET` 和 `TIMEZONE_CHANGED`（无需新增接收器分支）；时区 ID 保持纯粹（通过新增的 `ZoneProvider.available()`），只有名称穿过 ICU 接缝——该接缝仅位于单个文件中，端到端用 `runCatching` 保护，并由构建规则钉死在此；目录只保留自身即为规范 ID 的地区型 ID（从而借 tzdata 自身的规范化自动丢弃 Asia/Calcutta 并保留 Asia/Kolkata，不会有自家映射表腐化），除非设备上压根没有那个规范 ID——因为 ICU 和 tzdata 是可分别更新的 APEX 模块，可能出现不一致——外加显式收录的 `UTC`；搜索是在折叠规范化后的文本上做词前缀匹配，因此"erl"刻意不会匹配到 Berlin；时差和跨日差在当前时刻按两个时区的规则计算，延续 `AlarmOccurrences` 的纪律，因此 Berlin↔Sydney 在一月相差十小时、在七月相差八小时；标签以数据而非字符串表达，因此 Kathmandu 是 `Ahead(4, 45)` 而不是丢给译者去解读的带符号 285；刷新节奏为 200 ms，状态截断到秒（表盘）和分（列表行）后接 `distinctUntilChanged`（自 #23 起改为与墙上时钟对齐的 tick：每分钟一次，或在开启"显示秒"后每秒一次）；列表上限为 24 个，达到上限时直接在页面写明，因为 M3 的 `ExtendedFloatingActionButton` 没有 `enabled` 可置灰；减弱动态效果会让形状变形直接跳变，但绝不停止秒针，因为秒针不走的时钟就是坏时钟。
+
+  清单之外的三处改动也已一并完成，并记录在 `ARCHITECTURE.md` 中：`ZoneProvider` 新增了 `available()`，因为在调用点直接用 `ZoneId.getAvailableZoneIds()` 与 `PLAN.md` §5 禁止的 `now()` 同样属于隐式环境读取；`ui/common/AlarmTimeFormatter.kt` 新增了 `rememberLocalTimeFormatter` 并让原函数委托给它，使 M5 的"单一 12/24 小时格式化器"得以延续到第四个调用方，而非长出第二套实现；`ShellDefaults.EmptyTabScreen` 已删除，其自身 KDoc 已说明它只存在到 M5–M8 各自替换掉自己的标签页为止，世界时钟是它的最后一个调用方。
+
+  完全无 schema 变更（数据库仍为 v2；`WorldClockEntity`、其 DAO、映射器及 Repository 均未编辑）、无新增权限与清单条目、新增一个依赖坐标（`androidx.graphics:graphics-shapes:1.0.1`，钉死在原本已传递解析出的版本，因为 M8 直接导入了该包），也无 floret-kit 变更：工具库保持在 0.6.0 未动，已有的 `ReorderableColumn`、`GroupedSurface`、`FullScreenPicker`、`InlineTextField` 和 `CollapsingScaffold` 的 FAB 插槽已经足以支撑整个页面。
+
+  已知未完成项：`world_clocks.label` 暂无重命名 UI（读取时会尊重该列，M10 的备份导入也会携带标签）；旅行时不会自动显示"本地"行（那是带独立偏好的另一个功能，而且顶部主表盘本就跟随设备时区）；无单城市详情页、地图、日出/日落或昼长条（`DayNight` 是用于形状变形的约定，不是星历表）；选择器中不显示实时时间或完整长时区名；无预置数据，全新安装确实是空列表；不支持除 `sort_order` 外的排序方式；响铃界面或计时器进度上也尚未使用 `MaterialShapes`（`PLAN.md` §8 同样允许它们使用；构建规则让放宽这份白名单必须经过一次刻意的编辑）。4 个新增插桩测试已在构建门禁中编译，但因未连接设备而从未在真机上运行；M5 的 7 个、M6 的 4 个和 M7 的 4 个测试也有同样的前提。
+
+### ✅ M9 — 系统互操作
+完整的 `android.provider.AlarmClock` 契约（`PLAN.md` §6）：`SET_ALARM`、`SET_TIMER`、`SHOW_ALARMS`、`SHOW_TIMERS`、`DISMISS_ALARM`、`SNOOZE_ALARM`，以及下一个闹钟发布。在 Intent 边界执行恶意/异常输入校验。
+- **测试：** extra 校验，包括格式错误和越界输入。
+
+  ✅ 1,420 个 JVM 测试，其中 281 个为新增，依然没有引入 Robolectric，如今连*边界层*（项目最后通常妥协的地方，因为"它是 `Intent`"听起来总像离不开设备）也守住了。实际上并不需要：入口被拆分为纯决策层（`AlarmClockRequests`、`AlarmMatching`、`IntentExtras`、`InteropText`、`InteropDeepLinks`）和不含策略的两个 Android 文件（一个 `Bundle` 读取器和一个 `Intent` 构建器）。`AlarmClockHandler` 像三个引擎一样在不含任何 `android.*` 导入的前提下编排流程，并通过新的 `InteropHarness` 在两个真实引擎上接受测试。它刻意没有组合现有的 harness，因为每个 harness 都会在同一个文件名上构建 DataStore，而 DataStore 会拒绝在同一活跃文件上创建第二个实例。新增 4 条 `ArchitectureRulesTest` 规则并新增 `ManifestRulesTest`，因为清单文件正是这个里程碑最容易悄悄出错、且编译器完全不会报错的地方。5 个新增插桩测试使已编译总数达到 45 个。
+
+  第七个动作 `ACTION_DISMISS_TIMER` 既未在本清单中也未在 `PLAN.md` §6 的表格里列出，但依然一并实现：因为该里程碑第一句话就是"完整的契约"，交付七个里的六个却称作完整，正是这套循环要避免的那种悄无声息的缺口。
+
+  值得了解的设计决策：一条范围规则解决了所有 extra——决定*未来*何时响铃的值若越界则直接丢弃，修改用户*当前*操作的值则做钳制，因此 25 点绝不会变成已启用的 23:00 闹钟，而 1,000 分钟的稍后提醒会被钳制到 `ClockPrefs` 允许的 60 分钟；`Bundle` 被如实建模为带四个*全函数*访问器的 `Map<String, Any?>`，因为异常输入更常见的是本应为 `String` 的字段里塞了个 `Int`，而非数字越界，而平台的强类型 getter 无法区分"缺失"和"类型错误"；`SKIP_UI` 绝不意味着跳过校验，因此不完整的 `SET_ALARM` 会按*确实合法*的那些 extra 在下一个整点创建行，并把用户带到其编辑页，因为 M5 已约定编辑页编辑的是持久化行，绝不会写入却隐藏起来；`ALARM_SEARCH_MODE_TIME` 采用精确匹配而非"最近"，且缺少 `IS_PM` 的模糊 0..12 小时值会同时携带*两种*解读作为候选，只有在数据自身无法定夺时才会询问用户；`ALARM_SEARCH_MODE_ALL` 绝不弹问（若照字面理解契约里的"展示结果"，该模式将毫无用处），而其他搜索只要命中两条及以上，就会打开本里程碑唯一的新界面——一个使用 M3 基础对话框的 `ListItem` 列表，点击某一行*即*作出选择。
+
+  这里修复了一个正确性问题：`AlarmClockInfo` 的 `showIntent`（用户点击状态栏闹钟图标或锁屏下一闹钟行时系统打开的入口）原本带 `CLEAR_TASK` 指向*响铃界面*，导致点击"我的下一个闹钟"时会为未在响铃的闹钟打开响铃界面，进而解析为 `Finished` 并自行关闭。现在它改为打开 `MainActivity` 的闹钟标签页，且一条构建规则保证一旦 `AndroidAlarmScheduler` 再提及 `AlarmRingActivity` 就会让构建失败。对用户而言，这个 Intent 才是"下一个闹钟发布"的真正含义。
+
+  Schema 升至 v3：在 `alarms` 和 `timers` 上新增 `delete_after_use`，`MIGRATION_2_3` 中包含两条 `ALTER TABLE`，导出并提交 `3.json`，`1.json` 和 `2.json` 保持未动。契约在两处提到 `SKIP_UI` 闹钟或计时器在关闭后应当移除，没有这一列，每天一句"6:30 叫我"就会把闹钟标签页变成坟场。该标志仅在 `SKIP_UI` 创建路径上设置，并在两个引擎各自的锁内执行。
+
+  清单之外的四处改动也已一并完成，并记录在 `ARCHITECTURE.md` 中：`AlarmEngine` 新增 `dismissUpcoming(id)` 并为 `snooze` 新增 `minutesOverride`，因为两者都会改动响铃槽位、自动静音兜底和下一闹钟注册，而让处理器连续调用三个 Repository 会与触发广播竞态；`TimerEngine` 新增 `dismissAllExpired()` 和 `dismissExpired(id)`（前者正是 UI 刻意不提供的"全部停止"，因为那条规则针对的是响铃时的拇指误触，而程序化请求已经明确说明了它要丢弃什么）；提取出 `domain/text/TextFolding`，让 `ZoneSearch` 委托给它，`ZoneSearchTest` 未修改即通过就是证明；外壳的 `openTab` 改为 `openRequest: ShellRequest?`，因为契约的三种结果并非"选中某个标签页"。
+
+  无新增 `<uses-permission>`：唯一新增的权限字符串是入口上的 `android:permission`，它是对调用方的要求。无新增依赖坐标，也无 floret-kit 变更；工具库保持在 0.6.0 未动，因为唯一的新界面直接使用了 material3 自带的 `AlertDialog`。
+
+  已知未完成项：不支持语音交互后续流程（`VoiceInteractor.CompleteVoiceRequest`/`PickOptionRequest`），因此刻意未声明 `android.intent.category.VOICE`，BetterClock 会接受 `betterclock://` 深链但不对外发布；不支持"最接近匹配"的时间搜索；`SKIP_UI` 写入时无 toast 提示（状态栏图标本身就是平台的回执）；两个编辑页均不展示 `delete_after_use`，因此用户编辑过的语音助手闹钟仍保持临时属性，与 Google 时钟一致；未提供时长时不会把 `EXTRA_MESSAGE` 带入计时器设置面板；`AlarmScheduler.systemNextAlarm()` 目前仍无调用方，归属 M10 的自检页面。5 个新增插桩测试与 2 个新增迁移用例已在构建门禁中编译，但因未连接设备而从未在真机上运行；M5 的 7 个、M6 的 4 个、M7 的 4 个和 M8 的 4 个测试也有同样的前提。
+
+### ✅ M10 — 设置、备份、自检与小组件
+- 使用工具库组件组合设置页：主题、动态取色、语言、闹钟/计时器/时钟默认项、关于 + 崩溃报告。
+- 通过 SAF 进行 JSON 备份导出/导入（`PLAN.md` §7），schema 文档见 `docs/BACKUP.md`。
+- "为什么我的闹钟可能不会响？"自检页面（`PLAN.md` §4）：读取真实设备状态，并深链跳转到对应的准确设置页面。
+- 三个 Glance 桌面小组件：下一个闹钟、计时器、时钟（`PLAN.md` §9）。
+- **测试：** 备份往返测试与未知字段容忍度；每种权限/状态组合下的自检规则逻辑；小组件模型选择/格式化。
+
+### ⬜ M11 — 发布就绪
+完善中英文文案（`scripts/check_translations.py`）、完成 fastlane 元数据与截图、针对子模块验证可复现性构建守卫、运行插桩冒烟测试、无障碍走查（尤其是响铃界面的 TalkBack）、真机跨数晚的可靠性长测。之后通过 `.github/workflows/release.yml` 发布 1.0.0。
+
+---
+
+## v1 之后
+
+刻意延后，大致按优先级排序：
+
+- ~~**底座 / 屏保模式**：基于 `DreamService` 的全屏时钟。~~ 已于 BetterClock 精简版本中移除（历史备份中的 `screen_saver_*` 字段在导入时会被安全忽略）。
+- ✅ **快捷设置磁贴**（#26）：在下拉面板中查看下一个闹钟和启动快速计时器。"下一个闹钟"读取下一个闹钟小组件的模型并打开闹钟标签页（锁屏状态下解锁后打开）；"快速计时器"是快速计时器小组件的孪生项，拥有独立时长（长按选择，纳入备份），并像计时器通知一样支持在锁屏状态下直接操作。两者均为活跃磁贴，由 `WidgetSync` 在写入时重绘，而非在每次打开面板时绑定。无新增权限。
+- 🚧 **就寝 / 睡眠计划**（Issue #1）：初版已作为设置页下的可选页面上线，而非第五个标签页。采用 BetterClock 自己的勿扰模式（在 Android 15+ 的"设置 › 模式"中是真实模式，支持灰度、调暗壁纸、深色主题和隐藏息屏显示；在 Android 10–14 上是普通勿扰规则），包含就寝和起床时间、生效夜晚、可选提醒与备份。数字健康（Digital Wellbeing）的就寝模式仍不可触及（平台拒绝向第三方开放 `TYPE_BEDTIME`）。仍待解决：就寝前的放松准备（wind-down）阶段，以及起床是否应联动闹钟。详见 `ARCHITECTURE.md` §18。
+- **floret-kit 中的 `core-notification`**：待 BetterClock 真实的通知界面形态确定后再重新评估（`PLAN.md` §3）。
+- **将 Calendula 和 Agendula 迁移至 `core-prefs` + `core-di`**：在工具库的路线图中追踪，不在此处记录。
+- **Wear OS 伴侣应用**（[#27](https://github.com/COLDESTBOW30654/BetterClock/issues/27)）：受限于隐私与分发决策而暂缓。要在手表上显示并控制手机的计时器和下一个闹钟，需要一条手机到表端的通道。最常见的方案——Google Play Services 的 Wearable Data Layer——属于 `PRIVACY.md` §2 排除的"第三方服务"，且在没有产品风味（product flavor）的情况下会进入每个 APK，导致官方 F-Droid 拒绝构建。任何自建通道都需要新增权限（`PRIVACY.md` §7）并引入一条新的数据路径：§5 明确称崩溃报告是唯一的数据路径，§4 则涵盖了自动备份（Auto Backup）。自带计时器和闹钟的独立手表应用虽不需要以上任何一项，但无法控制手机，也没有通过 F-Droid 安装到手表的途径。

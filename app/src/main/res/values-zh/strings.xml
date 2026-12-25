@@ -1,0 +1,1013 @@
+<resources>
+    <!-- 启动器与系统显示名称：统一为「时钟」。 -->
+    <string name="app_name">时钟</string>
+    <string name="app_tagline">简洁可靠的现代 Material 3 Expressive 时钟应用。</string>
+
+    <!-- 闹钟（M3）：通知渠道与响铃操作 -->
+    <string name="channel_alarm_ring_name">正在响铃的闹钟</string>
+    <string name="channel_alarm_ring_description">闹钟响铃时的全屏提醒。关闭此通知渠道不会让闹钟静音。</string>
+    <string name="channel_alarm_snoozed_name">已稍后提醒的闹钟</string>
+    <string name="channel_alarm_snoozed_description">安静提示闹钟已进入稍后提醒，以及下次响铃时间。</string>
+    <string name="channel_alarm_upcoming_name">即将响铃的闹钟</string>
+    <string name="channel_alarm_upcoming_description">在闹钟响铃前最多两小时显示静音提示，方便已起床时提前关闭。关闭此通知渠道不影响闹钟响铃。</string>
+    <string name="alarm_upcoming_title">即将响铃的闹钟</string>
+    <string name="alarm_upcoming_text_labelled">%1$s · %2$s</string>
+    <string name="alarm_notification_title">闹钟</string>
+    <string name="alarm_action_snooze">稍后提醒</string>
+    <string name="alarm_action_dismiss">关闭</string>
+    <string name="alarm_snoozed_until">稍后提醒至 %1$s</string>
+
+    <!-- 崩溃报告（floret-kit core-crash） -->
+
+    <!-- M4：应用主界面四个标签页 -->
+    <string name="tab_alarms">闹钟</string>
+    <string name="tab_timers">计时器</string>
+    <string name="tab_stopwatch">秒表</string>
+    <string name="tab_world_clock">世界时钟</string>
+
+    <!-- M4：各标签页空状态 -->
+    <string name="alarms_empty">暂无闹钟</string>
+    <string name="world_clocks_empty">暂无世界时钟</string>
+
+    <!-- M6：计时器标签页、列表项与设置面板 -->
+    <string name="timers_set_title">设置计时器</string>
+    <string name="timers_setup_start">开始</string>
+    <string name="timers_setup_range_hint">范围：1 秒至 24 小时</string>
+    <string name="timers_presets">预设</string>
+    <string name="timers_preset_save">保存</string>
+    <string name="timers_preset_remove">移除预设</string>
+    <string name="timer_keypad_backspace">删除一位数字</string>
+    <string name="timer_keypad_digit">输入 %1$s</string>
+    <string name="timer_keypad_double_zero">输入 00</string>
+    <string name="timers_setup_clear">清除</string>
+    <string name="timer_unit_hours">时</string>
+    <string name="timer_unit_minutes">分</string>
+    <string name="timer_unit_seconds">秒</string>
+    <string name="timer_start">开始</string>
+    <string name="timer_pause">暂停</string>
+    <string name="timer_resume">继续</string>
+    <string name="timer_stop">停止</string>
+    <string name="timer_restart">重新开始</string>
+    <string name="timer_stopped">计时器已停止</string>
+    <string name="timer_overtime">+%1$s</string>
+    <string name="settings_timer_input">计时器输入方式</string>
+    <string name="timer_field_hours">小时</string>
+    <string name="timer_field_minutes">分钟</string>
+    <string name="timer_field_seconds">秒</string>
+    <string name="timers_empty">暂无计时器</string>
+    <string name="timers_empty_hint">点击 + 添加第一个计时器</string>
+    <string name="settings_timer_input_keypad">数字键盘</string>
+    <string name="settings_timer_input_fields">输入框</string>
+    <string name="settings_timer_input_hint">使用输入框时，可通过系统键盘直接输入小时、分钟和秒（类似设置闹钟时间），点击 + 按钮即可打开。</string>
+    <string name="timer_overtime_description">已于 %1$s 前结束</string>
+    <string name="timer_add_minute">+1 分钟</string>
+    <string name="timer_subtract_minute">−1 分钟</string>
+    <string name="timer_adjustment_added">+%1$d 分钟</string>
+    <string name="timer_adjustment_removed">−%1$d 分钟</string>
+    <string name="timer_finished">已完成</string>
+    <string name="timer_paused_at">已暂停 \u00b7 %1$s</string>
+    <string name="timer_untitled">计时器</string>
+    <string name="timer_row_progress">剩余 %1$s</string>
+    <string name="timer_row_open">计时器设置</string>
+
+    <!-- M6：计时器编辑页 -->
+    <string name="timer_editor_title">倒计时</string>
+    <string name="timer_editor_label">标签</string>
+    <string name="timer_editor_duration">时长</string>
+    <string name="timer_editor_duration_locked">重置计时器后才能修改时长</string>
+    <string name="timer_editor_sound">铃声</string>
+    <string name="timer_editor_delete">删除计时器</string>
+    <string name="timer_editor_delete_confirm">确定删除此计时器？</string>
+    <string name="timer_deleted">计时器已删除</string>
+
+    <!-- M6：计时器通知。无论有多少个计时器，均共用一个渠道和一个通知 ID。 -->
+    <string name="channel_timers_name">计时器</string>
+    <string name="channel_timers_description">显示正在进行的倒计时与结束提示音。关闭此通知渠道不会让计时器静音。</string>
+    <string name="timer_notification_title">计时器</string>
+    <plurals name="timer_more_active">
+        <item quantity="other">另外还有 %1$d 个计时器</item>
+    </plurals>
+
+    <!-- M4：实时状态胶囊 -->
+    <string name="live_pill_pause">暂停</string>
+    <string name="live_pill_resume">继续</string>
+    <string name="live_pill_stop">停止</string>
+    <plurals name="live_pill_more_timers">
+        <item quantity="other">另有 %1$d 个</item>
+    </plurals>
+    <string name="live_pill_timer_running">计时器 %1$s，剩余 %2$s</string>
+    <string name="live_pill_timer_paused">计时器 %1$s 已暂停，剩余 %2$s</string>
+    <string name="live_pill_timer_expired">计时器 %1$s 已结束</string>
+    <string name="live_pill_timer_untitled">计时器</string>
+    <string name="live_pill_stopwatch_running">秒表运行中，%1$s</string>
+    <string name="live_pill_stopwatch_paused">秒表已暂停，%1$s</string>
+
+    <!-- M4：响铃界面的关闭挑战 -->
+    <string name="ring_challenge_math_prompt">%1$s 等于多少？</string>
+    <string name="ring_challenge_math_hint">答案</string>
+    <string name="ring_challenge_wrong">答错了 \u2014 再试一题</string>
+    <string name="ring_challenge_hold">长按关闭</string>
+    <string name="ring_challenge_escape">不答题直接关闭</string>
+    <string name="ring_snooze_unavailable">稍后提醒次数已用完</string>
+
+    <!-- M5：闹钟列表 -->
+    <string name="alarms_add">添加闹钟</string>
+    <string name="alarms_empty_hint">点击 + 设置第一个闹钟</string>
+    <string name="alarm_row_toggle">%1$s 的闹钟</string>
+    <string name="alarm_row_dismiss_upcoming">关闭 %1$s 的闹钟</string>
+    <string name="alarm_next_imminent">不到 1 分钟后</string>
+    <plurals name="alarm_next_in_minutes">
+        <item quantity="other">%1$d 分钟后</item>
+    </plurals>
+    <string name="alarm_next_in_hours">%1$d 小时后</string>
+    <string name="alarm_next_in_hours_minutes">%1$d 小时 %2$d 分钟后</string>
+    <string name="alarm_next_in_days">%1$d 天后</string>
+    <string name="alarm_next_in_days_hours">%1$d 天 %2$d 小时后</string>
+    <string name="alarm_next_ringing">正在响铃</string>
+    <string name="alarm_next_snoozed">已稍后提醒 \u00b7 %1$s</string>
+    <!-- #19：设置闹钟后显示在悬浮按钮旁的提示条。%1$s 为 alarm_set_days/hours/minutes，或由 alarm_set_units_pair 拼接的两项。 -->
+    <string name="alarm_set_for">闹钟将在 %1$s后响铃</string>
+    <string name="alarm_set_imminent">闹钟将在不到 1 分钟后响铃</string>
+    <string name="alarm_set_units_pair">%1$s %2$s</string>
+    <plurals name="alarm_set_days">
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <plurals name="alarm_set_hours">
+        <item quantity="other">%1$d 小时</item>
+    </plurals>
+    <plurals name="alarm_set_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <string name="alarm_skipping_next">跳过下次</string>
+    <string name="alarm_repeat_once">仅一次</string>
+    <string name="alarm_repeat_every_day">每天</string>
+    <string name="alarm_repeat_weekdays">工作日</string>
+    <string name="alarm_repeat_weekends">周末</string>
+    <!-- %1$s 为本地化日期，如「10月28日周三」 -->
+    <string name="alarm_scheduled_for">定时于 %1$s</string>
+    <!-- %1$s 为日期范围，如「10月26日–28日」 -->
+    <string name="alarm_paused_dates">暂停于 %1$s</string>
+    <!-- %1$s 为暂停期的最后一天（当天仍暂停），说明暂停已生效 -->
+    <string name="alarm_paused_through">暂停至 %1$s</string>
+
+    <!-- M5：闹钟编辑页 -->
+    <string name="editor_title">闹钟</string>
+    <string name="editor_repeat">重复</string>
+    <string name="editor_skip_next">跳过下次闹钟</string>
+    <string name="editor_skip_next_summary">改为下一次响铃</string>
+    <string name="editor_schedule">指定日期</string>
+    <string name="editor_schedule_none">选择此闹钟响铃的日期</string>
+    <string name="editor_pause">暂停闹钟</string>
+    <string name="editor_pause_none">在假期等几天内保持静音</string>
+    <string name="editor_label_placeholder">闹钟标签</string>
+    <string name="editor_section_sound">铃声与振动</string>
+    <string name="editor_section_snooze">稍后提醒与关闭</string>
+    <string name="editor_ringtone">铃声</string>
+    <string name="editor_vibrate">振动</string>
+    <string name="editor_volume_ramp">音量渐强</string>
+    <string name="editor_snooze_length">稍后提醒时长</string>
+    <string name="editor_snooze_limit">稍后提醒次数上限</string>
+    <string name="editor_dismiss_challenge">关闭方式</string>
+    <string name="editor_delete">删除闹钟</string>
+    <string name="alarm_deleted">已删除 %1$s 的闹钟</string>
+    <string name="action_delete">删除</string>
+    <string name="action_undo">撤销</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_ok">确定</string>
+
+    <!-- M5：单个闹钟的覆盖设置 -->
+    <string name="override_app_default">应用默认</string>
+    <string name="override_app_default_value">应用默认（%1$s）</string>
+    <string name="value_on">开</string>
+    <string name="value_off">关</string>
+    <string name="volume_ramp_none">关闭音量渐强</string>
+    <plurals name="volume_ramp_seconds">
+        <item quantity="other">%1$d 秒</item>
+    </plurals>
+    <plurals name="snooze_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <string name="snooze_limit_none">不允许稍后提醒</string>
+    <plurals name="snooze_limit_times">
+        <item quantity="other">%1$d 次</item>
+    </plurals>
+    <string name="challenge_none">轻点关闭</string>
+    <string name="challenge_math">完成算术题</string>
+    <string name="challenge_hold">长按按钮</string>
+
+    <!-- #17：响铃自动停止时长 -->
+    <string name="settings_silence_after">自动静音时间</string>
+    <string name="silence_after_never">从不</string>
+    <plurals name="silence_after_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <string name="settings_alarm_silence_after_hint">适用于所有闹钟。无人停止的闹钟会在该时长后静音并记为未接。选择「从不」时仍会在 1 小时后停止，以免手机放在家里一直响铃耗尽电量。</string>
+    <string name="settings_timer_silence_after_hint">适用于所有计时器。已结束且无人停止的计时器会在该时长后静音，但仍保持已完成状态，方便继续加 1 分钟。选择「从不」时仍会在 1 小时后停止。</string>
+
+    <!-- M5：铃声选择器 -->
+    <string name="ringtone_picker_title">闹钟铃声</string>
+    <string name="ringtone_silent">静音</string>
+    <string name="ringtone_silent_summary">仅振动</string>
+    <string name="ringtone_device_default">设备默认闹钟铃声</string>
+    <string name="ringtone_preview_play">试听 %1$s</string>
+    <string name="ringtone_preview_stop">停止试听 %1$s</string>
+    <string name="ringtone_pick_file">从文件选择\u2026</string>
+    <string name="ringtone_none_available">此设备没有可用的闹钟铃声，时钟应用将使用系统默认铃声。</string>
+    <string name="ringtone_unavailable">不可用 \u2014 将使用默认闹钟铃声</string>
+    <string name="ringtone_unknown">未知铃声</string>
+    <!-- 内置的计时器结束提示音（来自 Google Clock / AOSP DeskClock） -->
+    <string name="ringtone_timer_expired">计时结束</string>
+    <string name="ringtone_access_may_lapse">时钟应用后续可能会失去此文件的访问权限</string>
+    <string name="ringtone_pick_media_app">从音乐应用选择\u2026</string>
+    <string name="ringtone_pick_media_app_summary">由该应用播放闹钟铃声</string>
+    <string name="media_picker_title">音乐应用</string>
+    <string name="media_picker_explainer">闹钟将由所选应用播放。若该应用无法播放（如未安装、未登录或离线），或已连接耳机/蓝牙设备，时钟应用将改用默认闹钟铃声响铃。</string>
+    <string name="media_picker_no_apps">此设备上没有向其他应用开放媒体库的音乐应用。</string>
+    <string name="media_picker_refused">%1$s 未向其他应用开放媒体库。</string>
+    <string name="media_picker_empty">暂无内容。</string>
+    <string name="media_picker_resume">从上次位置继续播放</string>
+    <string name="media_picker_resume_summary">%1$s 上次播放的内容</string>
+    <string name="media_picker_use">使用 %1$s</string>
+    <string name="media_resume_title">在 %1$s 中继续播放</string>
+
+    <!-- M7：秒表标签页 -->
+    <string name="stopwatch_start">开始</string>
+    <string name="stopwatch_pause">暂停</string>
+    <string name="stopwatch_resume">继续</string>
+    <string name="stopwatch_reset">重置</string>
+    <string name="stopwatch_lap">计次</string>
+    <string name="stopwatch_lap_limit">已达计次上限</string>
+    <string name="stopwatch_readout">已用时 %1$s</string>
+    <string name="stopwatch_laps_header_lap">计次</string>
+    <string name="stopwatch_laps_header_split">分段</string>
+    <string name="stopwatch_laps_header_total">总计</string>
+    <string name="stopwatch_lap_number">第 %1$d 次</string>
+    <string name="stopwatch_lap_row">第 %1$d 次，分段 %2$s，总计 %3$s</string>
+    <string name="stopwatch_lap_row_best">第 %1$d 次，最快，分段 %2$s，总计 %3$s</string>
+    <string name="stopwatch_lap_row_worst">第 %1$d 次，最慢，分段 %2$s，总计 %3$s</string>
+    <string name="stopwatch_lap_row_in_progress">第 %1$d 次进行中，分段 %2$s，总计 %3$s</string>
+
+    <!-- M7：秒表通知（静音） -->
+    <string name="channel_stopwatch_name">秒表</string>
+    <string name="channel_stopwatch_description">显示正在运行的秒表及其控制按钮，不发出声音。</string>
+    <string name="stopwatch_notification_title">秒表</string>
+    <string name="stopwatch_paused_at">已暂停 \u00b7 %1$s</string>
+    <plurals name="stopwatch_laps_recorded">
+        <item quantity="other">已计次 %1$d 次</item>
+    </plurals>
+
+    <!-- M8：世界时钟标签页、列表项与时区选择器 -->
+    <string name="world_clock_add">添加城市</string>
+    <string name="world_clock_limit">最多添加 %1$d 个城市</string>
+    <string name="world_clock_home_action">主时区</string>
+    <string name="world_clock_home">常用地</string>
+    <!-- #24：当设备当前时区与主时区不同时，临时显示本地时间行 -->
+    <string name="world_clock_local">当地时间</string>
+    <string name="world_clock_empty_hint">添加城市即可与本地时间进行对比。</string>
+    <string name="world_clock_offset_same">与主时区相同</string>
+    <string name="world_clock_ahead">快 %1$s</string>
+    <string name="world_clock_behind">慢 %1$s</string>
+    <string name="world_clock_hours_minutes">%1$s %2$s</string>
+    <string name="world_clock_summary">%1$s \u00b7 %2$s</string>
+    <string name="world_clock_day_yesterday">昨天</string>
+    <string name="world_clock_day_today">今天</string>
+    <string name="world_clock_day_tomorrow">明天</string>
+    <string name="world_clock_unknown_zone">设备已不再包含该时区</string>
+    <string name="world_clock_row_description">%1$s，%2$s，%3$s</string>
+    <!-- 设备不再识别该时区时没有可朗读的时间 -->
+    <string name="world_clock_row_description_unknown">%1$s，%2$s</string>
+    <string name="world_clock_row_drag">调整 %1$s 的顺序</string>
+    <string name="world_clock_row_move_up">上移</string>
+    <string name="world_clock_row_move_down">下移</string>
+    <string name="world_clock_row_remove">移除</string>
+    <string name="world_clock_remove_title">移除 %1$s？</string>
+    <string name="world_clock_remove_message">该城市将从世界时钟列表中移除。</string>
+    <string name="action_remove">移除</string>
+    <string name="zone_picker_add_title">添加城市</string>
+    <string name="zone_picker_home_title">主时区</string>
+    <string name="zone_picker_search">搜索城市</string>
+    <string name="zone_picker_search_clear">清除搜索</string>
+    <string name="zone_picker_no_results">未找到匹配\u201c%1$s\u201d的城市</string>
+    <string name="zone_picker_device_zone">设备时区</string>
+    <plurals name="world_clock_hours">
+        <item quantity="other">%d 小时</item>
+    </plurals>
+    <plurals name="world_clock_minutes">
+        <item quantity="other">%d 分钟</item>
+    </plurals>
+
+    <!-- M9：AlarmClock 契约唯一需要询问的弹窗 -->
+    <string name="interop_dismiss_title">关闭哪个闹钟？</string>
+    <!-- %1$s 为时间，有标签时紧随其后 -->
+    <string name="interop_dismiss_row_description">关闭 %1$s 的闹钟</string>
+
+    <!-- M10：设置 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_about_author">作者：白鹿原嚒</string>
+    <string name="settings_about_logo_desc">时钟应用图标</string>
+    <string name="settings_about_source">源代码</string>
+    <string name="settings_license">开源协议</string>
+    <string name="settings_privacy">隐私政策</string>
+    <string name="settings_about_version">版本 %1$s</string>
+    <string name="settings_group_developer">开发者</string>
+    <string name="settings_developer_name">白鹿原嚒</string>
+    <string name="settings_group_project">项目</string>
+    <string name="settings_about_github">GitHub</string>
+    <string name="settings_check_updates">检查更新</string>
+    <string name="settings_check_updates_reserved_title">检查更新</string>
+    <string name="settings_check_updates_reserved_body">当前版本：%1$s\n\n应用内在线检查更新功能尚未接入，你可前往 GitHub Releases 手动查看最新版本。</string>
+    <string name="settings_check_updates_open_releases">前往 Releases</string>
+    <string name="settings_check_updates_close">知道了</string>
+    <string name="settings_changelog">更新日志</string>
+    <string name="legal_tab_gpl3">GPLv3</string>
+    <string name="legal_tab_provenance">来源清单</string>
+    <string name="legal_tab_mit">MIT</string>
+    <string name="legal_tab_apache2">Apache-2.0</string>
+    <string name="legal_tab_mpl2">MPL-2.0</string>
+    <string name="legal_tab_notice">NOTICE</string>
+    <string name="legal_load_error">无法读取内置文档。</string>
+    <string name="settings_design_style">界面风格</string>
+    <string name="settings_design_style_miuix">Miuix</string>
+    <string name="settings_design_style_md3">MD3</string>
+    <string name="settings_design_style_hint">在 Miuix 与 Material 3 Expressive 风格之间切换</string>
+    <string name="settings_liquid_glass">液态玻璃</string>
+    <string name="settings_liquid_glass_hint">在悬浮导航栏、实时胶囊、顶栏、菜单、FAB 与对话框上启用液态玻璃效果</string>
+    <string name="settings_liquid_glass_reduced_motion_hint">已开启减弱动态效果，当前仅保留静态模糊</string>
+    <string name="settings_liquid_glass_unavailable">需要 Android 13 及以上版本（液态玻璃依赖 AGSL 着色器折射渲染）</string>
+    <string name="settings_back">返回</string>
+    <string name="settings_group_look">外观与行为</string>
+    <string name="settings_group_data">数据</string>
+    <string name="settings_group_app">应用</string>
+    <string name="settings_group_about">关于</string>
+    <string name="settings_section_appearance">外观</string>
+    <string name="settings_appearance_subtitle">主题、配色与应用图标</string>
+    <string name="settings_theme">主题</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_theme_black">纯黑</string>
+    <string name="settings_theme_black_summary">深色纯黑背景，适合 AMOLED 屏幕</string>
+    <string name="settings_dynamic_color">动态取色</string>
+    <string name="settings_dynamic_color_hint">根据壁纸自动生成配色</string>
+    <string name="settings_dynamic_color_unavailable">需要 Android 12 及以上版本</string>
+    <string name="settings_app_icon">应用图标</string>
+    <string name="settings_app_icon_hint">启动器中显示的图标。切换后，图标可能会在主屏幕上移动位置。</string>
+    <string name="settings_app_icon_bloom">花形</string>
+    <string name="settings_app_icon_plain">简约</string>
+    <string name="settings_density">界面密度</string>
+    <string name="settings_density_comfortable">舒适</string>
+    <string name="settings_density_compact">紧凑</string>
+    <string name="settings_density_hint">紧凑模式会缩短列表行高，以在屏幕上显示更多内容。</string>
+    <string name="settings_buttons">按钮样式</string>
+    <string name="settings_buttons_icons">仅图标</string>
+    <string name="settings_buttons_shapes">表现力形状</string>
+    <string name="settings_motion">动效</string>
+    <string name="settings_reduce_motion">减弱动态效果</string>
+    <string name="settings_reduce_motion_hint">页面切换改为淡入淡出，响铃界面的脉冲动效与世界时钟表盘保持静止。系统的“移除动画”设置效果相同。</string>
+    <string name="settings_language">语言</string>
+    <string name="settings_language_auto">跟随系统</string>
+    <string name="settings_section_alarms">闹钟</string>
+    <string name="settings_alarms_subtitle">新建闹钟的默认铃声、稍后提醒与关闭方式</string>
+    <string name="settings_alarm_defaults_hint">新建闹钟将默认采用以下设置，每个闹钟仍可在编辑页中单独修改。</string>
+    <!-- #18：响铃时音量键行为 -->
+    <string name="settings_volume_buttons">响铃时音量键行为</string>
+    <string name="settings_volume_buttons_hint">适用于所有闹钟响铃界面显示期间。若已设置关闭挑战，选择「关闭」时将改为稍后提醒，仍需完成挑战。若选择「稍后提醒」但次数已用完，按键将改为调整音量并继续响铃。</string>
+    <string name="settings_ring_over_other_apps">在其他应用上层显示响铃界面</string>
+    <string name="settings_ring_over_other_apps_hint">当你正在使用其他应用且闹钟或计时器响铃时，直接显示全屏响铃界面而非通知横幅。需要授予“显示在其他应用上层”权限。</string>
+    <string name="volume_buttons_control_volume">调整音量</string>
+    <string name="volume_buttons_snooze">稍后提醒</string>
+    <string name="volume_buttons_dismiss">关闭</string>
+    <string name="volume_buttons_nothing">无操作</string>
+    <string name="settings_section_timers">计时器</string>
+    <string name="settings_timers_subtitle">铃声、振动与音量渐强</string>
+    <string name="settings_timer_defaults_hint">计时器的默认响铃方式。每个计时器仍可在编辑页中单独选择铃声。</string>
+    <string name="settings_timer_vibrate_off">关闭。设为静音的计时器仍会振动</string>
+    <string name="settings_section_clock">时钟</string>
+    <string name="settings_clock_subtitle">主时区与主时钟、秒数显示、当地时间与每周起始日</string>
+    <string name="settings_clock_hint">世界时钟会显示各个城市相对于主时区的时差。</string>
+    <string name="settings_home_zone">主时区</string>
+    <string name="settings_compact_home_clock">紧凑主时钟</string>
+    <string name="settings_compact_home_clock_hint">将常用地像其他城市一样显示为列表行，不显示模拟表盘。</string>
+    <string name="settings_world_clock_seconds">显示秒数</string>
+    <string name="settings_world_clock_seconds_hint">世界时钟显示秒数与秒针，会略微增加耗电。</string>
+    <string name="settings_automatic_local_clock">自动显示当地时间</string>
+    <string name="settings_automatic_local_clock_hint">当你所在位置的时区与主时区不同时，在主时钟下方显示当地时间。</string>
+    <string name="settings_automatic_local_clock_needs_home">需先设置主时区。当前主时区跟随设备，因此始终为当地时间。</string>
+    <string name="settings_week_start">每周起始日</string>
+    <string name="settings_week_start_auto">自动</string>
+    <string name="settings_week_start_auto_summary">当前为%1$s</string>
+    <string name="settings_week_start_auto_row">自动（%1$s）</string>
+    <string name="settings_week_start_hint">闹钟与就寝模式中每周的第一天。</string>
+    <string name="menu_more_options">更多选项</string>
+    <string name="settings_self_check">为什么闹钟可能不响？</string>
+    <string name="settings_self_check_title">为什么闹钟可能不响？</string>
+    <string name="settings_self_check_summary">检查精准闹钟、通知与电池设置</string>
+    <plurals name="settings_self_check_problems">
+        <item quantity="other">发现 %1$d 个问题</item>
+    </plurals>
+    <string name="settings_self_check_all_clear">一切正常</string>
+    <string name="settings_backup">备份与恢复</string>
+    <string name="settings_backup_title">备份与恢复</string>
+    <string name="settings_backup_summary">导出或导入闹钟、计时器和世界时钟</string>
+    <string name="settings_report_problem">报告问题</string>
+    <string name="settings_report_problem_hint">打开问题追踪页面</string>
+    <string name="settings_ringtone_custom">自定义铃声</string>
+
+    <!-- M10：备份 -->
+    <string name="settings_backup_section">备份与恢复</string>
+    <string name="settings_backup_export">导出备份</string>
+    <string name="settings_backup_export_summary">选择用于保存 betterclock-backup-v1.json 的文件夹</string>
+    <string name="settings_backup_import">导入备份</string>
+    <string name="settings_backup_import_summary">将替换所有现有闹钟、计时器和世界时钟</string>
+    <string name="settings_backup_export_succeeded">备份已保存</string>
+    <string name="settings_backup_export_failed">无法保存备份</string>
+    <string name="settings_backup_import_succeeded">备份已恢复</string>
+    <string name="settings_backup_import_failed">无法恢复备份</string>
+    <string name="settings_backup_import_failed_not_backup">无法恢复：此文件不是本应用的备份</string>
+    <string name="settings_backup_import_failed_newer">无法恢复：此备份来自更新版本的时钟应用，请先更新应用</string>
+    <string name="settings_backup_import_failed_invalid">无法恢复：备份文件包含无效数据</string>
+    <string name="settings_backup_import_failed_too_large">无法恢复：备份文件过大</string>
+    <string name="settings_backup_import_failed_unreadable">无法恢复：无法打开该文件</string>
+    <string name="settings_backup_import_confirm_title">替换所有数据？</string>
+    <string name="settings_backup_import_confirm_message">这将用备份文件的内容替换你当前所有的闹钟、计时器、世界时钟和设置，且无法撤销。</string>
+    <string name="settings_backup_import_confirm_action">替换</string>
+
+    <!-- M10：自检 -->
+    <string name="selfcheck_fix">去修复</string>
+
+    <string name="selfcheck_exact_alarm_title">精准闹钟</string>
+    <string name="selfcheck_exact_alarm_ok">已允许 \u2014 闹钟将准时响铃</string>
+    <string name="selfcheck_exact_alarm_problem">未允许 \u2014 闹钟可能会延迟响铃</string>
+
+    <string name="selfcheck_notifications_title">通知</string>
+    <string name="selfcheck_notifications_ok">已允许 \u2014 可在其他应用上层显示响铃提醒</string>
+    <string name="selfcheck_notifications_warn">已关闭 \u2014 闹钟仍会响铃，但不会显示界面或横幅通知</string>
+
+    <string name="selfcheck_alarm_channel_title">闹钟通知渠道</string>
+    <string name="selfcheck_alarm_channel_ok">未被屏蔽</string>
+    <string name="selfcheck_alarm_channel_warn">已被屏蔽 \u2014 闹钟仍会响铃，但不会显示界面或横幅通知</string>
+
+    <string name="selfcheck_fsi_title">全屏闹钟</string>
+    <string name="selfcheck_fsi_ok">已允许 \u2014 可在锁屏上显示全屏响铃界面</string>
+    <string name="selfcheck_fsi_warn">未允许 \u2014 闹钟仍会响铃，但仅以横幅通知显示</string>
+
+    <string name="selfcheck_battery_title">电池优化</string>
+    <string name="selfcheck_battery_ok">已忽略优化</string>
+    <string name="selfcheck_battery_warn">未忽略优化 \u2014 将时钟应用设为不受限制可提高闹钟可靠性</string>
+
+    <string name="selfcheck_background_restricted_title">后台活动</string>
+    <string name="selfcheck_background_restricted_ok">未受限制</string>
+    <string name="selfcheck_background_restricted_problem">已受限制 \u2014 闹钟可能无法可靠响铃</string>
+
+    <string name="selfcheck_dnd_title">勿扰模式</string>
+    <string name="selfcheck_dnd_ok">未拦截闹钟</string>
+    <string name="selfcheck_dnd_problem">已开启完全静音 \u2014 闹钟也会被静音</string>
+
+    <string name="selfcheck_alarm_volume_title">闹钟音量</string>
+    <string name="selfcheck_alarm_volume_ok">正常</string>
+    <string name="selfcheck_alarm_volume_problem">已静音 \u2014 闹钟将无声响铃</string>
+
+    <string name="selfcheck_oem_title">设备厂商限制</string>
+    <string name="selfcheck_oem_warn">部分厂商会激进地清理后台应用 \u2014 查看如何让时钟应用保持后台运行</string>
+
+    <string name="selfcheck_next_alarm_title">系统记录的下一个闹钟</string>
+    <string name="selfcheck_next_alarm_ok">与时钟应用的排期一致</string>
+    <string name="selfcheck_next_alarm_problem">与时钟应用的排期不一致 \u2014 请打开应用重新检查</string>
+
+    <!-- M10：微件 -->
+    <!-- 微件预览示例值（`layout/widget_preview_*.xml`）。 -->
+    <string name="widget_next_alarm_label">下一个闹钟</string>
+    <string name="widget_next_alarm_empty">未设置闹钟</string>
+    <string name="widget_next_alarm_today">今天</string>
+    <string name="widget_timer_label">计时器</string>
+    <string name="widget_timer_description">显示正在运行的计时器</string>
+    <string name="widget_timer_new">新建计时器</string>
+    <string name="widget_timer_expired">已完成</string>
+    <string name="widget_clock_label">数字时钟</string>
+    <string name="widget_clock_description">含日期与世界时钟</string>
+
+    <!-- M11：数字时钟微件样式与实例配置 -->
+    <string name="widget_config_title">数字时钟</string>
+    <string name="widget_config_style">样式</string>
+    <string name="clock_face_regular">经典</string>
+    <string name="clock_face_bold">粗体</string>
+    <string name="clock_face_light">纤细</string>
+    <string name="clock_face_pill">胶囊</string>
+    <string name="clock_face_stacked">堆叠</string>
+    <string name="widget_config_show_date">显示日期</string>
+    <string name="widget_config_show_world_clocks">世界时钟</string>
+    <string name="widget_config_show_world_clocks_hint">最多显示世界时钟标签页中的三个城市</string>
+
+    <!-- #8：点击时钟微件时打开的标签页；选项复用各标签页名称 -->
+    <string name="widget_config_on_tap">点击时打开</string>
+
+    <!-- M11：模拟时钟微件 -->
+    <string name="widget_analog_label">模拟时钟</string>
+    <string name="widget_analog_config_title">模拟时钟</string>
+    <string name="analog_style_round">圆形</string>
+    <string name="analog_style_numeral">数字刻度</string>
+    <string name="analog_style_badge">日期</string>
+    <string name="analog_style_cookie">饼干</string>
+    <string name="analog_style_clover">四叶草</string>
+    <string name="analog_style_petal">花瓣</string>
+    <string name="analog_style_sunny">阳光</string>
+    <string name="analog_style_square">方形</string>
+    <string name="analog_style_scallop">扇贝</string>
+
+    <!-- M11：秒表微件 -->
+    <string name="widget_stopwatch_label">秒表</string>
+    <string name="widget_stopwatch_laps">计次：%1$d</string>
+    <string name="widget_stopwatch_config_title">秒表</string>
+    <string name="stopwatch_style_card">卡片</string>
+    <string name="stopwatch_style_circle">圆形</string>
+
+    <!-- M11：快速计时器微件 -->
+    <string name="widget_quick_timer_label">快速计时器</string>
+    <string name="widget_quick_timer_description">轻点一次即可启动计时器</string>
+    <string name="widget_quick_timer_config_title">快速计时器</string>
+    <string name="widget_quick_timer_start">启动 %1$s</string>
+    <string name="widget_quick_timer_custom">自定义\u2026</string>
+    <string name="widget_quick_timer_custom_title">自定义时长</string>
+    <string name="widget_quick_timer_range_hint">范围：1 秒至 59:59</string>
+
+    <!-- Issue #1：就寝模式 -->
+    <string name="settings_group_sleep">睡眠</string>
+    <string name="settings_bedtime_summary">夜间自动开启的勿扰模式</string>
+    <string name="bedtime_title">就寝</string>
+    <string name="bedtime_hint">时钟应用会在就寝时间自动开启专属勿扰模式，并在起床时间自动关闭。闹钟始终会响铃。</string>
+    <string name="bedtime_enabled">就寝模式</string>
+    <string name="bedtime_enabled_on">已开启，%1$s 至 %2$s</string>
+    <string name="bedtime_enabled_off">已关闭</string>
+    <string name="bedtime_enabled_same_time">就寝时间与起床时间相同，因此不会启动</string>
+    <string name="bedtime_access_title">允许勿扰权限</string>
+    <string name="bedtime_access_summary">需要此权限来自动开关就寝模式。请在列表中找到「时钟」并授予权限。未授权时仅提醒功能生效。</string>
+    <string name="bedtime_access_allow">允许</string>
+    <string name="bedtime_section_schedule">时间安排</string>
+    <string name="bedtime_start">就寝时间</string>
+    <string name="bedtime_wake">起床时间</string>
+    <string name="bedtime_days_hint">勾选需要启用就寝模式的夜晚（按当晚命名）：例如勾选周四且就寝时间在午夜至 6:00 之间时，会在周五凌晨生效。早于就寝时间的起床时间视为次日早晨。</string>
+    <string name="bedtime_section_reminder">提醒</string>
+    <string name="bedtime_reminder">就寝前提醒我</string>
+    <string name="bedtime_reminder_off">关闭</string>
+    <plurals name="bedtime_reminder_before">
+        <item quantity="other">提前 %1$d 分钟</item>
+    </plurals>
+    <string name="bedtime_section_effects">屏幕效果</string>
+    <string name="bedtime_effect_grayscale">灰度显示</string>
+    <string name="bedtime_effect_dim_wallpaper">调暗壁纸</string>
+    <string name="bedtime_effect_dark_theme">深色主题</string>
+    <string name="bedtime_effect_hide_aod">隐藏息屏显示</string>
+    <string name="bedtime_effects_unavailable">屏幕效果需要 Android 15 及以上版本。在此设备上，就寝模式会像勿扰模式一样静音通知与来电。</string>
+    <string name="bedtime_open_mode">在系统设置中打开</string>
+    <string name="bedtime_open_mode_summary">在“设置 › 模式”中调整允许打扰的联系人及更多效果。只要就寝模式保持开启，这些更改就会保留。</string>
+    <string name="bedtime_alarms_note">就寝模式绝不会将闹钟或计时器静音：它始终允许闹钟响铃。</string>
+    <string name="bedtime_wellbeing_note">这并非“数字健康”的就寝模式。Android 仅允许系统开启后者，因此如果同时使用两者，“设置 › 模式”中会出现两个模式，建议只启用其中一个。</string>
+    <string name="bedtime_mode_name">时钟就寝</string>
+    <string name="bedtime_mode_trigger">%1$s 至 %2$s</string>
+    <string name="channel_bedtime_name">就寝提醒</string>
+    <string name="channel_bedtime_description">在就寝模式开始前短暂提醒。</string>
+    <plurals name="bedtime_reminder_title">
+        <item quantity="other">%1$d 分钟后进入就寝时间</item>
+    </plurals>
+    <string name="bedtime_reminder_text">就寝模式将于 %1$s 开始。</string>
+
+    <!-- #26：快捷设置磁贴 -->
+    <string name="tile_next_alarm_label">下一个闹钟</string>
+    <string name="tile_next_alarm_empty">无闹钟</string>
+    <!-- 下一个闹钟的星期与时间，如「周二 07:00」。%1$s：星期缩写，%2$s：时间。 -->
+    <string name="tile_next_alarm_subtitle">%1$s %2$s</string>
+    <string name="tile_quick_timer_label">快速计时器</string>
+    <!-- 正在运行的快速计时器结束时间，如「至 14:32」。 -->
+    <string name="tile_quick_timer_until">至 %1$s</string>
+    <string name="tile_quick_timer_config_title">快速计时器磁贴</string>
+
+    <!-- 重复规则升级与智能节假日 -->
+    <string name="alarm_repeat_smart_workday">智能工作日</string>
+    <string name="alarm_repeat_smart_rest_day">智能休息日</string>
+    <string name="alarm_repeat_custom_rule">自定义规则（%1$d 个积木）</string>
+    <string name="alarm_repeat_custom_rule_short">自定义规则</string>
+    <string name="editor_repeat_mode_title">重复模式</string>
+    <string name="editor_repeat_edit_blocks">编辑积木规则</string>
+    <string name="editor_repeat_blocks_summary">共 %1$d 个条件积木，点击编辑</string>
+    <string name="editor_repeat_preview_title">未来响铃预览</string>
+    <string name="editor_repeat_preview_hint">点按某一天可临时设为休息或补班</string>
+    <string name="editor_repeat_preview_empty">未来 4 年内没有符合条件的日期，请检查规则</string>
+    <string name="editor_repeat_preview_skipped">已跳过</string>
+    <string name="editor_repeat_preview_override_title">%1$s 临时调整</string>
+    <string name="editor_repeat_preview_mark_off">标记这天为休息/假期</string>
+    <string name="editor_repeat_preview_mark_work">标记这天为补班/工作</string>
+    <string name="editor_repeat_preview_clear_override">恢复默认节假日判断</string>
+    <string name="editor_repeat_preview_skip_next">跳过下一次响铃</string>
+    <string name="editor_repeat_missing_years">缺少 %1$s 年节假日数据，已暂按周一至周五/周末计算</string>
+    <string name="repeat_mode_once_desc">仅响铃一次，响铃后自动关闭</string>
+    <string name="repeat_mode_every_day_desc">每周一至周日每天响铃</string>
+    <string name="repeat_mode_weekdays_desc">每周一至周五（不含法定调休）</string>
+    <string name="repeat_mode_weekends_desc">每周六与周日（不含法定调休）</string>
+    <string name="repeat_mode_smart_workday_desc">结合法定节假日与调休补班，跳过假期、补班照响</string>
+    <string name="repeat_mode_smart_rest_day_desc">周末与法定节假日响铃，排除调休补班日</string>
+    <string name="repeat_mode_custom_weekly_title">自定义星期</string>
+    <string name="repeat_mode_custom_weekly_desc">在编辑页勾选每周需要响铃的星期</string>
+    <string name="repeat_mode_better_custom_title">更好的自定义（积木规则）</string>
+    <string name="repeat_mode_better_custom_desc">用积木组合星期、周期、节假日、农历与节气条件</string>
+    <string name="repeat_mode_holiday_entry">管理节假日与调休</string>
+    <string name="repeat_mode_holiday_entry_summary">已覆盖 %1$s 年 · 可联网同步或读取系统日历</string>
+    <string name="repeat_mode_holiday_entry_empty">暂无节假日覆盖年份，点此同步或查看</string>
+    <string name="repeat_mode_templates_title">我的规则模板</string>
+    <string name="repeat_mode_templates_empty">还没有保存的规则模板，可在积木编辑器中保存</string>
+    <string name="repeat_mode_template_apply_hint">点按将模板快照复制到当前闹钟</string>
+    <string name="repeat_mode_template_rename">重命名模板</string>
+    <string name="repeat_mode_template_delete">删除模板</string>
+    <string name="repeat_mode_template_name_label">模板名称</string>
+
+    <!-- Scratch 式积木编辑器 -->
+    <string name="block_editor_title">积木规则编辑器</string>
+    <string name="block_editor_view_blocks">积木</string>
+    <string name="block_editor_view_expression">表达式</string>
+    <string name="block_editor_undo">撤销</string>
+    <string name="block_editor_redo">重做</string>
+    <string name="block_editor_more">更多</string>
+    <string name="block_editor_save_template">保存为新模板</string>
+    <string name="block_editor_overwrite_template">覆盖更新模板</string>
+    <string name="block_editor_clear_all">清空积木</string>
+    <string name="block_editor_copy_expression">复制表达式</string>
+    <string name="block_editor_expression_copied">已复制规则表达式</string>
+    <string name="block_editor_target_container">当前插入到：%1$s</string>
+    <string name="block_editor_target_root">根容器</string>
+    <string name="block_editor_empty_container">暂无条件，点击底部积木添加</string>
+    <string name="block_editor_move_up">上移</string>
+    <string name="block_editor_move_down">下移</string>
+    <string name="block_editor_move_out">移出容器</string>
+    <string name="block_editor_select_target">设为插入目标</string>
+    <string name="block_editor_delete_block">删除积木</string>
+    <string name="block_editor_edit_params">编辑参数</string>
+    <string name="block_editor_node_count">积木：%1$d/%2$d</string>
+    <string name="block_editor_cat_logic">逻辑</string>
+    <string name="block_editor_cat_weekday">星期</string>
+    <string name="block_editor_cat_holiday">节假日</string>
+    <string name="block_editor_cat_calendar">周期与日历</string>
+    <string name="block_editor_cat_lunar">农历与节气</string>
+    <string name="block_feedback_max_depth">已达到最大嵌套层数（8 层）</string>
+    <string name="block_feedback_max_nodes">已达到积木数量上限（120 个）</string>
+    <string name="block_feedback_template_saved">已保存为规则模板</string>
+    <string name="block_feedback_template_updated">已覆盖更新规则模板</string>
+    <string name="block_feedback_template_deleted">已删除规则模板</string>
+    <string name="block_error_empty">存在空条件或未选择的日期/月份/节气</string>
+    <string name="block_error_max_depth">嵌套层数超出限制</string>
+    <string name="block_error_max_nodes">积木总数超出限制</string>
+    <string name="block_error_invalid_interval">间隔天数/周数/月数须在 1 到 365 之间</string>
+    <string name="block_error_invalid_day">日期数值超出有效范围</string>
+    <string name="block_and">满足全部（且）</string>
+    <string name="block_or">满足任一（或）</string>
+    <string name="block_not">不满足 / 排除（非）</string>
+    <string name="block_days_of_week">星期：%1$s</string>
+    <string name="block_holiday_state">日期性质：%1$s</string>
+    <string name="block_every_n_days">自 %1$s 起每 %2$d 天</string>
+    <string name="block_every_n_weeks">自 %1$s 起每 %2$d 周的 %3$s</string>
+    <string name="block_every_n_months">自 %1$s 起每 %2$d 个月的 %3$d 日</string>
+    <string name="block_days_of_month">每月 %1$s</string>
+    <string name="block_last_day_of_month">月末</string>
+    <string name="block_nth_weekday">每月第 %1$d 个%2$s</string>
+    <string name="block_last_weekday">每月最后一个%1$s</string>
+    <string name="block_exact_dates">指定日期：%1$s</string>
+    <string name="block_date_range">日期区间：%1$s 至 %2$s</string>
+    <string name="block_months_of_year">月份：%1$s</string>
+    <string name="block_lunar_date">农历 %1$s · %2$s（%3$s）</string>
+    <string name="block_lunar_any_month">每月</string>
+    <string name="block_lunar_last_day">月末</string>
+    <string name="block_lunar_leap_regular">仅平月</string>
+    <string name="block_lunar_leap_only">仅闰月</string>
+    <string name="block_lunar_leap_both">平月与闰月</string>
+    <string name="block_solar_term">节气：%1$s</string>
+    <string name="block_add_and">且（All）</string>
+    <string name="block_add_or">或（Any）</string>
+    <string name="block_add_not">非（排除）</string>
+    <string name="block_add_weekday">星期勾选</string>
+    <string name="block_add_holiday_smart_work">智能工作日</string>
+    <string name="block_add_holiday_smart_rest">智能休息日</string>
+    <string name="block_add_holiday_off">法定节假日</string>
+    <string name="block_add_holiday_makeup">调休补班日</string>
+    <string name="block_add_every_n_days">隔 N 天</string>
+    <string name="block_add_every_n_weeks">隔 N 周</string>
+    <string name="block_add_every_n_months">隔 N 月</string>
+    <string name="block_add_days_of_month">每月几号</string>
+    <string name="block_add_nth_weekday">第 N 个星期 X</string>
+    <string name="block_add_exact_dates">指定日期</string>
+    <string name="block_add_date_range">日期区间</string>
+    <string name="block_add_months">指定月份</string>
+    <string name="block_add_lunar">农历日期</string>
+    <string name="block_add_solar_term">二十四节气</string>
+    <string name="block_param_interval">间隔</string>
+    <string name="block_param_anchor">起始日期</string>
+    <string name="block_param_start_date">开始日期</string>
+    <string name="block_param_end_date">结束日期</string>
+    <string name="block_param_day_of_month">日期（1–31）</string>
+    <string name="block_param_include_last_day">包含月末</string>
+    <string name="block_param_include_lunar_last_day">包含农历月末（含除夕）</string>
+    <string name="block_param_ordinal">序号</string>
+    <string name="block_param_ordinal_last">最后一个</string>
+    <string name="block_param_leap_mode">闰月策略</string>
+    <string name="block_param_lunar_months">农历月份（留空表示每月）</string>
+    <string name="block_param_lunar_days">农历日期（1–30）</string>
+    <string name="block_param_add_date">添加日期</string>
+    <string name="holiday_matcher_workday">普通工作日（周一至周五）</string>
+    <string name="holiday_matcher_rest_day">普通休息日（周六日）</string>
+    <string name="holiday_matcher_smart_workday">智能工作日</string>
+    <string name="holiday_matcher_smart_rest_day">智能休息日</string>
+    <string name="holiday_matcher_statutory_off">法定节假日</string>
+    <string name="holiday_matcher_makeup_work">调休补班日</string>
+
+    <!-- 节气名称 -->
+    <string name="solar_term_minor_cold">小寒</string>
+    <string name="solar_term_major_cold">大寒</string>
+    <string name="solar_term_start_of_spring">立春</string>
+    <string name="solar_term_rain_water">雨水</string>
+    <string name="solar_term_awakening_insects">惊蛰</string>
+    <string name="solar_term_spring_equinox">春分</string>
+    <string name="solar_term_pure_brightness">清明</string>
+    <string name="solar_term_grain_rain">谷雨</string>
+    <string name="solar_term_start_of_summer">立夏</string>
+    <string name="solar_term_grain_buds">小满</string>
+    <string name="solar_term_grain_in_ear">芒种</string>
+    <string name="solar_term_summer_solstice">夏至</string>
+    <string name="solar_term_minor_heat">小暑</string>
+    <string name="solar_term_major_heat">大暑</string>
+    <string name="solar_term_start_of_autumn">立秋</string>
+    <string name="solar_term_end_of_heat">处暑</string>
+    <string name="solar_term_white_dew">白露</string>
+    <string name="solar_term_autumn_equinox">秋分</string>
+    <string name="solar_term_cold_dew">寒露</string>
+    <string name="solar_term_frost_descent">霜降</string>
+    <string name="solar_term_start_of_winter">立冬</string>
+    <string name="solar_term_minor_snow">小雪</string>
+    <string name="solar_term_major_snow">大雪</string>
+    <string name="solar_term_winter_solstice">冬至</string>
+
+    <!-- 节假日与调休设置 -->
+    <string name="settings_holidays_title">节假日与调休</string>
+    <string name="settings_holidays_summary">管理内置、在线同步、系统日历与手动覆盖</string>
+    <string name="holiday_source_manual">手动覆盖</string>
+    <string name="holiday_source_online">在线缓存</string>
+    <string name="holiday_source_calendar">系统日历</string>
+    <string name="holiday_source_built_in">内置数据</string>
+    <string name="holiday_source_fallback">周一至周五回退</string>
+    <string name="holiday_kind_off">休息/假期</string>
+    <string name="holiday_kind_work">补班/工作</string>
+    <string name="holiday_section_status">数据状态与优先级</string>
+    <string name="holiday_priority_hint">优先级：手动覆盖 &gt; 在线缓存 &gt; 系统日历快照 &gt; 内置离线表 &gt; 周一至周五回退。所有数据均快照存于设备保护存储，闹钟离线与重启解锁前均可可靠运行。</string>
+    <string name="holiday_built_in_years">内置年份：%1$s</string>
+    <string name="holiday_summary_count">%1$d 条记录</string>
+    <string name="holiday_section_online">在线同步（holiday-cn）</string>
+    <string name="holiday_sync_url_label">JSON 源模板（支持 {year}，仅限 HTTPS）</string>
+    <string name="holiday_sync_url_hint">留空使用默认源：NateScarlet/holiday-cn（jsDelivr）。不会上传任何个人数据。</string>
+    <string name="holiday_sync_auto">开启低频自动同步</string>
+    <string name="holiday_sync_now">立即同步在线数据</string>
+    <string name="holiday_syncing">正在同步\u2026</string>
+    <string name="holiday_last_sync">上次同步：%1$s</string>
+    <string name="holiday_last_sync_never">尚未在线同步</string>
+    <string name="holiday_section_calendar">系统日历快照</string>
+    <string name="holiday_calendar_permission_title">授予日历读取权限</string>
+    <string name="holiday_calendar_permission_desc">仅在你勾选具体日历并点击同步时读取事件快照，不读取或上传其他个人数据。</string>
+    <string name="holiday_calendar_grant">授权</string>
+    <string name="holiday_calendar_none">未发现可见的系统日历</string>
+    <string name="holiday_keywords_off">休息日匹配关键词（逗号分隔）</string>
+    <string name="holiday_keywords_work">补班日匹配关键词（逗号分隔）</string>
+    <string name="holiday_calendar_sync_now">立即读取日历快照</string>
+    <string name="holiday_section_manual">手动覆盖</string>
+    <string name="holiday_manual_add">添加覆盖日期</string>
+    <string name="holiday_manual_empty">暂无手动覆盖，点按闹钟编辑页的未来预览也可快捷添加</string>
+    <string name="holiday_manual_note_label">备注名称（可选）</string>
+    <string name="holiday_manual_delete">删除覆盖</string>
+    <string name="holiday_sync_success">已同步 %1$d 条记录（%2$s 年）</string>
+    <string name="holiday_err_invalid_url">同步地址无效，请使用有效的 HTTPS URL</string>
+    <string name="holiday_err_network">网络请求失败或超时，已保留原有本地数据</string>
+    <string name="holiday_err_invalid_payload">返回内容不符合 holiday-cn JSON 格式</string>
+    <string name="holiday_err_permission">尚未授予日历读取权限</string>
+    <string name="holiday_err_no_calendar">请先至少勾选一个系统日历</string>
+    <string name="holiday_err_locked">设备尚未解锁，无法读取系统日历，请解锁后重试</string>
+    <string name="holiday_default_manual_off">临时休息</string>
+    <string name="holiday_default_manual_work">临时补班</string>
+    <string name="holiday_badge_off">休</string>
+    <string name="holiday_badge_work">班</string>
+
+    <!-- Scratch 3.0 积木升级与总闹钟高级自定义 -->
+    <string name="alarm_badge_disabled_by_rule">曾被全局规则停用：%1$s</string>
+    <string name="alarm_badge_global_muted">全局规则静音</string>
+    <string name="alarm_badge_matched_rules">命中规则：%1$s</string>
+    <string name="alarm_badge_shifted">原 %1$s -&gt; %2$s</string>
+    <string name="editor_disabled_by_global_rule">此闹钟曾被全局规则「%1$s」停用，手动重新开启后将清除该提示。</string>
+    <string name="editor_open_global_rules">编辑总闹钟高级自定义</string>
+    <string name="editor_use_global_rules">应用总闹钟高级规则</string>
+    <string name="editor_use_global_rules_summary">允许全局规则动态调整、平移、静音或覆盖此闹钟</string>
+    <string name="global_rules_title">总闹钟高级自定义</string>
+    <string name="settings_global_rules_summary">使用积木统一管理所有闹钟的动态条件与覆盖动作</string>
+    <string name="block_editor_view_canvas">画布</string>
+    <string name="block_canvas_auto_arrange">自动排版</string>
+    <string name="block_canvas_fit">适应屏幕</string>
+    <string name="block_cat_operators">运算</string>
+    <string name="block_cat_variables">变量</string>
+    <string name="block_hat_single_alarm">当判断此闹钟是否响铃时</string>
+    <string name="block_hat_global_alarm">当评估闹钟时</string>
+    <string name="block_presets_title">内置预设库</string>
+    <string name="block_sandbox_title">沙盒测试</string>
+    <string name="block_vars_manage">变量管理</string>
+    <string name="block_export_json">导出规则 JSON</string>
+    <string name="block_export_copied">已复制规则 JSON 到剪贴板</string>
+    <string name="block_import_json">导入规则 JSON</string>
+    <string name="block_import_json_hint">粘贴 betterclock-rule 格式的 JSON 内容</string>
+    <string name="block_feedback_preset_applied">已应用预设规则</string>
+    <string name="block_feedback_import_ok">导入成功</string>
+    <string name="block_feedback_import_fail">导入失败，JSON 格式无效或超出限制</string>
+    <string name="block_feedback_var_limit">已达到变量数量上限（16 个）</string>
+    <string name="block_feedback_var_invalid">变量名无效或已存在</string>
+    <string name="block_error_duplicate_var">变量名重复：%1$s</string>
+    <string name="block_error_invalid_shift">时间平移须在 -180 到 +180 分钟之间</string>
+    <string name="block_error_undeclared_var">引用了未声明的变量：%1$s</string>
+    <string name="block_warn_alarm_selector_single">单闹钟重复规则中不建议使用闹钟筛选积木</string>
+    <string name="block_warn_contains_disable">包含「停用闹钟」动作，仅在真实响铃评估时刻才会执行</string>
+    <string name="block_xor">异或（仅满足一个）</string>
+    <string name="block_at_least_n">至少满足 %1$d 项</string>
+    <string name="block_at_least_short">至少 N 项</string>
+    <string name="block_if_then_else">如果...那么...否则...</string>
+    <string name="block_else">否则</string>
+    <string name="block_if_then_else_hint">分别编辑条件、成立分支与否则分支</string>
+    <string name="block_date_offset">相对今天偏移 %1$d 天后满足</string>
+    <string name="block_date_offset_short">相对日期偏移</string>
+    <string name="block_streak_first">连续%1$s第 1 天</string>
+    <string name="block_streak_last">连续%1$s最后一天</string>
+    <string name="block_streak_nth_start">连续%1$s第 %2$d 天</string>
+    <string name="block_streak_nth_end">连续%1$s倒数第 %2$d 天</string>
+    <string name="streak_first_workday_short">连续工作日第 1 天</string>
+    <string name="streak_nth_workday_short">连续工作日第 N 天</string>
+    <string name="streak_pos_first">第 1 天</string>
+    <string name="streak_pos_last">最后一天</string>
+    <string name="streak_pos_nth_start">正数第 N 天</string>
+    <string name="streak_pos_nth_end">倒数第 N 天</string>
+    <string name="block_workday_period_idx">%1$s第 %2$d 个工作日</string>
+    <string name="block_workday_period_rev">%1$s倒数第 %2$d 个工作日</string>
+    <string name="workday_in_week_short">本周第 N 工作日</string>
+    <string name="workday_in_month_short">本月第 N 工作日</string>
+    <string name="period_week">本周</string>
+    <string name="period_month">本月</string>
+    <string name="block_workday_weekday">%1$s且%2$s：%3$s</string>
+    <string name="workday_weekday_short">工作日+星期</string>
+    <string name="weekday_match_on_day">当天属于</string>
+    <string name="weekday_match_run_contains">本段连续期包含</string>
+    <string name="block_odd_week">单周（ISO 奇数周）</string>
+    <string name="block_even_week">双周（ISO 偶数周）</string>
+    <string name="block_quarter">季度：%1$s</string>
+    <string name="block_quarter_short">指定季度</string>
+    <string name="block_leap_year">闰年</string>
+    <string name="block_day_of_year_range">年内第 %1$d 至 %2$d 天</string>
+    <string name="block_day_of_year_short">年内第几天区间</string>
+    <string name="block_month_days_from_end">距月末倒数第 %1$s 天</string>
+    <string name="block_month_from_end_short">月末倒数第几天</string>
+    <string name="block_yearly_date">每年 %1$d 月 %2$d 日</string>
+    <string name="block_yearly_date_short">每年固定日期</string>
+    <string name="block_solar_term_offset">节气「%1$s」偏移 %2$d 天</string>
+    <string name="block_solar_term_offset_short">节气前后偏移</string>
+    <string name="lunar_special_eve">除夕</string>
+    <string name="lunar_special_spring">春节（正月初一）</string>
+    <string name="lunar_special_lantern">元宵节（正月十五）</string>
+    <string name="lunar_special_dragon_boat">端午节（五月初五）</string>
+    <string name="lunar_special_qixi">七夕（七月初七）</string>
+    <string name="lunar_special_mid_autumn">中秋节（八月十五）</string>
+    <string name="lunar_special_double_ninth">重阳节（九月初九）</string>
+    <string name="lunar_special_laba">腊八节（腊月初八）</string>
+    <string name="block_compare_streak_len">连续天数比较</string>
+    <string name="block_compare_week_mod">周数奇偶比较</string>
+    <string name="block_compare_days_holiday">距假期天数比较</string>
+    <string name="block_if_else_num_label">若(%1$s)则 %2$s 否则 %3$s</string>
+    <string name="num_expr_literal">常量数值</string>
+    <string name="num_expr_metric">日期指标</string>
+    <string name="num_expr_binary">二元运算</string>
+    <string name="num_expr_right_operand">右侧操作数</string>
+    <string name="metric_year">公历年份</string>
+    <string name="metric_month">公历月份</string>
+    <string name="metric_day_of_month">当月几号</string>
+    <string name="metric_day_of_week">星期几（1-7）</string>
+    <string name="metric_day_of_year">年内第几天</string>
+    <string name="metric_days_in_month">本月总天数</string>
+    <string name="metric_iso_week">ISO 周序号</string>
+    <string name="metric_quarter">季度（1-4）</string>
+    <string name="metric_streak_index_start">当前连续期第几天</string>
+    <string name="metric_streak_index_end">当前连续期倒数第几天</string>
+    <string name="metric_streak_length">当前连续期总天数</string>
+    <string name="metric_workday_week_idx">本周第几个工作日</string>
+    <string name="metric_workdays_in_week">本周工作日总数</string>
+    <string name="metric_workday_month_idx">本月第几个工作日</string>
+    <string name="metric_workday_month_rev">本月倒数第几个工作日</string>
+    <string name="metric_days_next_workday">距下个工作日天数</string>
+    <string name="metric_days_next_rest">距下个休息日天数</string>
+    <string name="metric_days_next_holiday">距下个法定假日天数</string>
+    <string name="metric_days_next_makeup">距下个补班日天数</string>
+    <string name="metric_lunar_month">农历月份</string>
+    <string name="metric_lunar_day">农历日期</string>
+    <string name="metric_alarm_hour">闹钟小时</string>
+    <string name="metric_alarm_minute">闹钟分钟</string>
+    <string name="block_var_bool_read">变量：%1$s</string>
+    <string name="block_vars_empty">尚未声明变量，请在「变量管理」中添加</string>
+    <string name="var_add_button">添加变量</string>
+    <string name="var_init_value">初始值</string>
+    <string name="var_name_hint">变量名（支持字母、数字、下划线或中文）</string>
+    <string name="var_type_boolean">布尔</string>
+    <string name="var_type_number">数值</string>
+    <string name="block_param_alarm_ids">闹钟 ID 列表（逗号分隔）</string>
+    <string name="block_param_at_least_n">至少满足几项（N）</string>
+    <string name="block_param_compare_left">左侧数值</string>
+    <string name="block_param_compare_right">右侧数值</string>
+    <string name="block_param_date_offset">偏移天数（-30 至 +30）</string>
+    <string name="block_param_end_day_year">结束日（1–366）</string>
+    <string name="block_param_from_end">从末尾倒数</string>
+    <string name="block_param_ignore_case">忽略大小写</string>
+    <string name="block_param_start_day_year">开始日（1–366）</string>
+    <string name="block_alarm_ids">闹钟 ID：%1$s</string>
+    <string name="block_alarm_kind_once">仅单次闹钟</string>
+    <string name="block_alarm_kind_repeating">仅重复闹钟</string>
+    <string name="block_alarm_label_match">标签%1$s「%2$s」</string>
+    <string name="block_alarm_time_after">闹钟时间晚于 %1$s</string>
+    <string name="block_alarm_time_before">闹钟时间早于 %1$s</string>
+    <string name="block_alarm_time_between">闹钟时间在 %1$s 至 %2$s 之间</string>
+    <string name="block_alarm_time_gte">闹钟时间不早于 %1$s</string>
+    <string name="block_alarm_time_lte">闹钟时间不晚于 %1$s</string>
+    <string name="label_match_contains">包含</string>
+    <string name="label_match_ends">结尾是</string>
+    <string name="label_match_equals">等于</string>
+    <string name="label_match_starts">开头是</string>
+    <string name="filter_label_contains">标签包含文字</string>
+    <string name="filter_time_before">时间早于</string>
+    <string name="global_action_challenge">解除方式：%1$s</string>
+    <string name="global_action_disable_alarm">停用该闹钟（直到手动重开）</string>
+    <string name="global_action_disable_alarm_preview">将停用该闹钟（沙盒只读，不会真实修改）</string>
+    <string name="global_action_mute_only">仅静音（不发声不振动）</string>
+    <string name="global_action_override_label">覆盖标签为「%1$s」</string>
+    <string name="global_action_ramp_seconds">渐强音量 %1$d 秒</string>
+    <string name="global_action_ringtone">覆盖铃声：%1$s</string>
+    <string name="global_action_shift_minutes">平移时间 %1$d 分钟</string>
+    <string name="global_action_silence_after">%1$d 分钟后自动静音</string>
+    <string name="global_action_skip_today">跳过本次响铃</string>
+    <string name="global_action_snooze_limit">最多稍后提醒 %1$d 次</string>
+    <string name="global_action_snooze_minutes">稍后提醒时长 %1$d 分钟</string>
+    <string name="global_action_stop_matching">停止继续匹配后续规则</string>
+    <string name="global_action_vibrate_off">关闭振动</string>
+    <string name="global_action_vibrate_on">开启振动</string>
+    <string name="global_action_volume_buttons">音量键行为：%1$s</string>
+    <string name="global_add_challenge">解除挑战</string>
+    <string name="global_add_label">覆盖标签</string>
+    <string name="global_add_ramp">渐强时长</string>
+    <string name="global_add_rule">条件规则分支</string>
+    <string name="global_add_shift">平移分钟</string>
+    <string name="global_add_silence">自动静音时长</string>
+    <string name="global_add_snooze_len">稍后提醒时长</string>
+    <string name="global_add_snooze_lim">稍后提醒次数</string>
+    <string name="global_add_volume_btn">音量键行为</string>
+    <string name="global_cat_actions">动作</string>
+    <string name="global_cat_alarm_filter">闹钟筛选</string>
+    <string name="global_param_shift_hint">平移分钟数（-180 至 +180，负数提前、正数推迟）</string>
+    <string name="global_priority_force">强制覆盖</string>
+    <string name="global_priority_if_unset">仅未单独设置时生效</string>
+    <string name="global_rule_edit_meta">编辑规则名称与优先级</string>
+    <string name="global_rule_name_hint">规则名称</string>
+    <string name="global_rule_unnamed">未命名规则</string>
+    <string name="global_rules_empty_hint">暂无全局规则，点击底部积木添加规则分支或默认动作。</string>
+    <string name="global_rules_enable_summary">关闭后所有全局规则暂停生效，但不影响单闹钟自带规则</string>
+    <string name="global_rules_enable_title">启用全局高级规则</string>
+    <string name="global_rules_safety_note">安全提示：沙盒测试与列表预览均为只读操作；「停用闹钟」动作仅在真实触发评估时刻执行。</string>
+    <string name="block_sandbox_alarm">测试目标闹钟</string>
+    <string name="block_sandbox_date">测试日期</string>
+    <string name="block_sandbox_day_facts">当日日期事实</string>
+    <string name="block_sandbox_global_hit">命中规则：%1$s</string>
+    <string name="block_sandbox_global_none">未命中任何全局规则</string>
+    <string name="block_sandbox_matched">结果：符合条件，当日将响铃</string>
+    <string name="block_sandbox_not_matched">结果：不符合条件，当日不响铃</string>
+    <string name="block_sandbox_period_line">本周工作日 %1$d/%2$d · 本月第 %3$d（倒数第 %4$d）</string>
+    <string name="block_sandbox_streak_line">%1$s · 连续第 %2$d 天 / 倒数第 %3$d 天（共 %4$s 天）</string>
+    <string name="block_sandbox_trace_title">逐块求值明细</string>
+    <string name="block_sandbox_vars_title">最终变量快照</string>
+    <string name="block_trace_false">假</string>
+    <string name="block_trace_skipped">跳过</string>
+    <string name="block_trace_true">真</string>
+    <string name="preset_last_workday_title">连续工作日最后一天</string>
+    <string name="preset_last_workday_summary">普通周五或长假前最后一个调休工作日</string>
+    <string name="preset_last_rest_day_title">连续休息日最后一天</string>
+    <string name="preset_last_rest_day_summary">周末或长假结束前的最后一天（适合准备次日）</string>
+    <string name="preset_sixth_workday_title">连续第 6 天工作日</string>
+    <string name="preset_sixth_workday_summary">调休连上 6 天及以上时的第 6 天</string>
+    <string name="preset_last_month_workday_title">每月最后一个工作日</string>
+    <string name="preset_last_month_workday_summary">本月倒数第 1 个智能工作日</string>
+    <string name="preset_first_month_workday_title">每月第一个工作日</string>
+    <string name="preset_first_month_workday_summary">本月第 1 个智能工作日</string>
+    <string name="preset_workday_wed_title">工作日里的星期三</string>
+    <string name="preset_workday_wed_summary">当天是智能工作日且为星期三</string>
+    <string name="preset_big_small_title">大小周交替</string>
+    <string name="preset_big_small_summary">单周双休、双周周六也响铃（按 ISO 周奇偶）</string>
+    <string name="preset_day_before_holiday_title">法定节假日前一天</string>
+    <string name="preset_day_before_holiday_summary">明天是法定节假日且今天是工作日</string>
+    <string name="preset_lunar_1_15_title">农历初一与十五</string>
+    <string name="preset_lunar_1_15_summary">每月农历初一和十五响铃</string>
+    <string name="global_preset_rest_delay_title">连续休息日最后一天推迟 30 分钟</string>
+    <string name="global_preset_rest_delay_summary">休息日最后一天将所有闹钟推迟 30 分钟并改用渐强</string>
+    <string name="global_preset_makeup_early_title">调休补班提前 10 分钟并渐强</string>
+    <string name="global_preset_makeup_early_summary">调休补班日早于 08:00 的闹钟提前 10 分钟并开启 20 秒渐强</string>
+    <string name="global_preset_skip_work_title">法定假期跳过早间工作闹钟</string>
+    <string name="global_preset_skip_work_summary">法定节假日跳过标签含「工作」或早于 07:30 的重复闹钟</string>
+</resources>

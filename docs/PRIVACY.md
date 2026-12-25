@@ -1,208 +1,127 @@
 ---
-title: Privacy Policy — Clockula
-description: What Clockula does with your data. It collects nothing, sends nothing, and has no internet permission at all.
-updated: 2026-10-22
+title: 隐私政策 — 时钟
+description: BetterClock（时钟）如何处理你的数据：核心功能完全离线，不收集或上传个人数据；网络请求仅用于检查更新与获取更新日志。
+updated: 2026-12-22
 ---
 
 <!--
-  THIS FILE IS THE POLICY. Edit it here, in a PR, reviewed like any other
-  change. It is the source of truth.
-
-  It is published at https://jeanlucmakiola.de/clockula/privacy, which is the
-  address for the app's privacy-policy link and the Play Console field. That
-  page holds no copy of the prose: the website build checks this repository out
-  beside itself and renders this file through an Astro content collection, so
-  there is exactly one copy of the policy anywhere and the two cannot drift. An
-  edit here reaches the live page on the site's next build.
-
-  The page supplies its own <h1> from the `title` above, so this body starts at
-  the first section. Do not add one. This comment is HTML so that it cannot
-  render on the published page.
+  本文件是 BetterClock（时钟）隐私政策的简体中文正文，英文版见 docs/en/PRIVACY.md。
+  两份文件应保持内容同步。本文件为 HTML 注释，不会在渲染后的页面中显示。
 -->
 
-**Last updated:** 22 October 2026  
-Applies to the Android app **Clockula** (package `de.jeanlucmakiola.clockula`),
-all versions and all distribution channels.
+**语言**：简体中文 | [English](en/PRIVACY.md)
 
-## In short
+**最近更新：** 2026 年 12 月 22 日  
+适用于 Android 应用 **时钟**（仓库 `BetterClock`，包名 `io.github.coldestbow30654.betterclock`）的所有版本及所有分发渠道。
 
-Clockula collects nothing, sends nothing, and has no user accounts. It has no
-internet permission, so it cannot transmit your data anywhere. Your alarms,
-timers and world clocks are stored on your device and nowhere else.
+## 简而言之
 
-## 1. Controller
+时钟（BetterClock）不收集任何个人数据，没有用户账号，也不含任何遥测、分析或广告服务。你的闹钟、计时器和世界时钟仅存储在你的设备上，核心功能完全离线可用。网络请求仅严格限定用于用户主动触发或明确启用的节假日与调休 JSON 同步（默认 `NateScarlet/holiday-cn` 静态源或自定义 HTTPS 地址）以及版本更新检查（不附带任何个人数据）。
 
-IT-Dienstleister | Jean-Luc Makiola  
-Mahlerstraße 10  
-14772 Brandenburg an der Havel  
-Email: [support@jeanlucmakiola.de](mailto:support@jeanlucmakiola.de)
+## 1. 开发者与联系方式
 
-## 2. No data collection
+作者：白鹿原嚒（GitHub：`COLDESTBOW30654`）  
+问题反馈：[GitHub Issues](https://github.com/COLDESTBOW30654/BetterClock/issues)  
+源代码仓库：[https://github.com/COLDESTBOW30654/BetterClock](https://github.com/COLDESTBOW30654/BetterClock)
 
-Clockula contains no analytics, tracking, advertising, crash-reporting SDK or
-third-party service of any kind. It creates no user profile and generates no
-identifier, and it shares or sells no data to anyone.
+## 2. 不收集任何数据
 
-The app does not request the `android.permission.INTERNET` permission, and
-without it Android does not let an app open a network connection. You can check
-this yourself in the permission list of any released APK, or in the
-[source code](https://codeberg.org/jlmakiola/clockula).
+时钟不包含任何分析、追踪、广告、崩溃上报 SDK 或任何形式的第三方服务。它不会创建用户画像，不会生成任何标识符，也不会向任何人共享或出售数据。
 
-## 3. Data Clockula keeps on your device
+本应用使用 `android.permission.INTERNET` 权限仅用于用户主动触发或明确开启的静态节假日数据同步（默认源 `NateScarlet/holiday-cn` 或你填写的 HTTPS 地址）与后续在线检查更新；可选运行时权限 `android.permission.READ_CALENDAR` 仅在你开启并手动勾选系统日历读取节假日事件快照时申请。应用绝不会利用网络或日历权限向开发者或任何第三方发送闹钟、计时器、城市、标签或设备画像。你可以在任意已发布 APK 的权限列表中或[源代码](https://github.com/COLDESTBOW30654/BetterClock)中自行核查。
 
-Everything below is processed locally on your device. None of it is
-transmitted, and the developer never receives or stores any of it.
+## 3. 时钟在你设备上保存的数据
 
-### Alarms, timers, stopwatch and world clocks
+以下所有内容均在你的设备本地处理。没有任何数据会被传输，开发者也永远不会接收或存储其中任何内容。
 
-Clockula keeps its own database in the app's private storage. It holds your
-alarms (time, repeat days, label, sound and similar options), your timers and
-their labels, the stopwatch and its laps, and the list of cities you added as
-world clocks. No other app can read this database. Uninstalling Clockula
-deletes it.
+### 闹钟、计时器、秒表与世界时钟
 
-World clock times are calculated from the time zone data built into Android.
-Adding a city does not look anything up online.
+时钟在应用的私有存储空间中维护自己的数据库，其中保存你的闹钟（时间、重复日期、标签、铃声及类似选项）、计时器及其标签、秒表及其计次记录，以及你添加到世界时钟的城市列表。其他应用无法读取该数据库。卸载时钟会将其删除。
 
-### Other apps setting alarms
+世界时钟的时间基于 Android 内置的时区数据计算。添加城市时不会进行任何联网查询。
 
-Clockula supports Android's standard alarm interface, so a voice assistant or
-automation app can set, show or dismiss alarms and timers in Clockula. Android
-only lets apps that declare the `SET_ALARM` permission do this. Clockula
-receives what that app sends (for example a time and a label) and stores it
-like an alarm you created yourself. It sends nothing back beyond the result of
-the request.
+### 其他应用设置闹钟
 
-### Alarm and timer sounds
+时钟支持 Android 的标准闹钟接口，因此语音助手或自动化应用可以在时钟中设置、显示或关闭闹钟和计时器。Android 仅允许声明了 `SET_ALARM` 权限的应用执行此操作。时钟接收该应用传入的内容（例如时间和标签），并像你手动创建的闹钟一样进行存储。除了返回请求结果外，它不会向对方发送任何其他内容。
 
-You can choose one of the ringtones that come with your device, or pick your
-own audio file through Android's system file picker. Clockula can then read
-exactly that file, so it can play it when the alarm rings. It has no access to
-your other files.
+### 闹钟与计时器铃声
 
-You can also let a music app on your device play the alarm. Clockula then sees
-which installed apps share their music library through Android's standard media
-interface, and nothing else about your installed apps. When you browse one,
-Clockula reads the folder and track names that app chooses to share and stores
-the item you pick. When the alarm rings, Clockula asks that app to play it. The
-music app plays it with its own permissions and under its own privacy policy.
-If it streams the music, the music app opens that connection, not Clockula.
-Clockula still has no internet access.
+你可以选择设备自带的铃声，或通过 Android 系统文件选择器挑选自己的音频文件。之后时钟只能读取你选中的那一个文件，以便在闹钟响起时播放。它无权访问你的其他文件。
 
-### Notifications and the lock screen
+你也可以让设备上的音乐应用来播放闹钟。此时，时钟只会看到哪些已安装的应用通过 Android 标准媒体接口共享了自己的音乐库，不会获取有关你已安装应用的其他信息。当你浏览某个音乐应用时，时钟会读取该应用选择共享的文件夹和曲目名称，并保存你选中的项目。闹钟响起时，时钟会请求该应用进行播放。该音乐应用会使用自身权限并在其自身的隐私政策下播放音乐。如果涉及在线串流，建立网络连接的是该音乐应用，而不是时钟。时钟不会上传你的播放选择或媒体信息。
 
-Alarms, timers and the running stopwatch appear as local notifications, and a
-ringing alarm can show a full-screen view over the lock screen. Android also
-shows your next alarm in the status bar and on the lock screen. None of this
-uses a push service.
+### 通知与锁屏
 
-### Home-screen widgets
+闹钟、计时器和运行中的秒表会以本地通知的形式显示，响铃中的闹钟还可以在锁屏上显示全屏界面。Android 也会在状态栏和锁屏上显示下一个闹钟。以上功能均不使用任何推送服务。
 
-The widgets show data from Clockula's own database, such as your next alarm,
-a running timer or the stopwatch. Each widget's style and settings are stored
-on your device.
+### 主屏幕小组件
 
-### Backup files
+小组件显示来自时钟自身数据库的数据，例如下一个闹钟、正在运行的计时器或秒表。每个小组件的样式和设置均保存在你的设备上。
 
-Clockula can export your alarms, timers, world clocks and settings to a
-`clockula-backup-v1.json` file in a folder you pick, and import such a file
-again. The app reads and writes only the folder or file you select through
-Android's system file picker. The file contains your alarm and timer labels,
-so treat it like any other personal file when you move or share it.
+### 检查更新与更新日志（网络请求范围）
 
-### App settings
+当你主动点击检查更新或启用在线更新检查功能时，时钟会直接请求 GitHub Releases 接口以获取最新版本号与更新日志。该请求仅包含常规 HTTP 请求信息（例如 IP 地址与 User-Agent），GitHub 会依其自身隐私声明处理这些信息；时钟不会附带任何闹钟、计时器、城市列表、标签、账号或设备识别符。
 
-Your preferences (theme, language, snooze length, default sounds and similar)
-are stored on your device and are removed when you uninstall the app.
+### 备份文件
 
-## 4. Android backup
+时钟可以将你的闹钟、计时器、世界时钟和设置导出到你所选文件夹中的 `betterclock-backup-v1.json` 文件，也可以重新导入此类文件。应用仅读写你通过 Android 系统文件选择器选中的文件夹或文件。由于该文件包含你的闹钟和计时器标签，在移动或分享它时请像对待其他个人文件一样妥善保管。
 
-If Android Auto Backup is turned on for your device, Android may back up
-Clockula's database and settings to your own Google account, under Google's
-terms. The developer has no access to that backup. You can turn Auto Backup off
-in your device's system settings.
+### 应用设置
 
-## 5. Crash reports: the only case where data can leave your device
+你的偏好设置（主题、语言、稍后提醒时长、默认铃声等）均存储在你的设备上，并在卸载应用时被移除。
 
-If Clockula crashes, it offers to report the problem. It never sends anything
-on its own. The report is copied to your clipboard and your browser opens the
-project's issue tracker with the text filled in. You can read the full report,
-edit it, or discard it, and nothing is submitted unless you submit it.
+## 4. Android 自动备份
 
-The report contains:
+如果你的设备开启了 Android 自动备份（Android Auto Backup），Android 可能会依据 Google 的条款将时钟的数据库和设置备份到你自己的 Google 账号中。开发者无权访问该备份。你可以在设备的系统设置中关闭自动备份。
 
-- the app version,
-- the Android version,
-- the device manufacturer and model,
-- your device language,
-- the time of the crash,
-- and the technical stack trace.
+## 5. 崩溃报告：数据唯一可能离开设备的情况
 
-It contains no alarms, timers, labels or other personal data.
+如果时钟发生崩溃，它会提示你是否上报该问题，而绝不会自行发送任何数据。报告内容会被手动复制到你的剪贴板，同时你可以打开项目的 [GitHub Issues](https://github.com/COLDESTBOW30654/BetterClock/issues) 页面自行创建问题反馈。你可以阅读完整报告、进行编辑或直接放弃；除非你主动在 GitHub 上粘贴并提交，否则不会发送任何内容。
 
-If you submit it, the report becomes a public issue on the project's issue
-tracker at Codeberg, which Codeberg e. V. operates. Their privacy policy
-applies to that submission.
+报告包含以下信息：
 
-## 6. External links
+- 应用版本，
+- Android 版本，
+- 设备制造商与型号，
+- 你的设备语言，
+- 崩溃时间，
+- 以及技术堆栈跟踪（stack trace）。
 
-The settings screen links to the source code, the licence, the issue tracker
-and a voluntary donation page (Ko-fi). The "Why might my alarm not ring?"
-check can also link to dontkillmyapp.com, which explains battery restrictions
-for your phone's manufacturer. Opening any of these links starts your browser
-and leaves the app, and the privacy policy of that website applies from then
-on. Clockula only opens the address and sends no data of yours with it.
+报告不包含任何闹钟、计时器、标签或其他个人数据。
 
-## 7. Permissions and why they exist
+如果你选择提交，该报告将成为项目在 GitHub（由 GitHub, Inc. 运营）上的问题追踪器中的一个公开 issue。该提交适用 GitHub 的隐私声明。
 
-- `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM`: ring alarms and timers at the
-  exact time.
-- `RECEIVE_BOOT_COMPLETED`: schedule the next alarm again after the phone
-  restarts.
-- `USE_FULL_SCREEN_INTENT`: show the ringing alarm over the lock screen.
-- `POST_NOTIFICATIONS`, `POST_PROMOTED_NOTIFICATIONS`: show alarm, timer and
-  stopwatch notifications, including the live timer in the status bar.
-- `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`,
-  `FOREGROUND_SERVICE_SPECIAL_USE`: keep a ringing alarm, a running timer or the
-  stopwatch going while the app is in the background.
-- `WAKE_LOCK`: keep the phone awake while an alarm or timer rings.
-- `VIBRATE`: vibrate when an alarm or timer rings.
-- `ACCESS_NOTIFICATION_POLICY`: only used if you turn on Bedtime and allow
-  Clockula Do Not Disturb access yourself. Clockula then adds one Do Not
-  Disturb mode of its own and turns it on and off on your schedule. It does not
-  read your notifications.
-- `SYSTEM_ALERT_WINDOW`: only used if you turn on "Ring screen over other apps"
-  and grant it yourself. A ringing alarm or timer then opens its ring screen
-  over the app you're using. Clockula draws nothing else over other apps.
-- `ACCESS_NETWORK_STATE`: added by the Android library that updates the
-  home-screen widgets (WorkManager). It lets an app see whether a network
-  connection exists. It does not let it use one, and without `INTERNET` no
-  connection is possible.
+## 6. 外部链接
 
-## 8. Distribution channels
+设置界面包含指向源代码仓库、许可证和问题追踪器（GitHub Issues）的链接。“为什么闹钟可能不会响？”检查项还可能链接到 dontkillmyapp.com，用于说明你手机制造商的电池限制策略。打开其中任何链接都会启动你的浏览器并离开本应用，此后适用目标网站的隐私政策。时钟仅打开相应网址，不会随请求发送你的任何数据。
 
-Clockula is distributed through the project's releases on Codeberg, a
-self-hosted F-Droid repository, Obtainium and, where available, F-Droid and the
-Google Play Store. When you download or update the app, the operator of that
-channel processes data such as your IP address under its own privacy policy.
-The developer has no control over this, and it is separate from what the app
-itself does.
+## 7. 权限及其用途
 
-## 9. Children
+- `USE_EXACT_ALARM`、`SCHEDULE_EXACT_ALARM`：在准确的时间触发闹钟和计时器响铃。
+- `RECEIVE_BOOT_COMPLETED`：在手机重启后重新调度下一个闹钟。
+- `USE_FULL_SCREEN_INTENT`：在锁屏上显示响铃中的闹钟界面。
+- `POST_NOTIFICATIONS`、`POST_PROMOTED_NOTIFICATIONS`：显示闹钟、计时器和秒表通知，包括状态栏中的实时计时器。
+- `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SYSTEM_EXEMPTED`、`FOREGROUND_SERVICE_SPECIAL_USE`：当应用处于后台时，保持响铃中的闹钟、运行中的计时器或秒表继续工作。
+- `WAKE_LOCK`：在闹钟或计时器响铃期间保持手机唤醒。
+- `VIBRATE`：在闹钟或计时器响铃时振动。
+- `ACCESS_NOTIFICATION_POLICY`：仅在你开启“就寝时间”并手动授予时钟勿扰模式访问权限时使用。此后时钟会添加一个专属的勿扰模式，并按你的计划自动开启和关闭。它不会读取你的通知内容。
+- `SYSTEM_ALERT_WINDOW`：仅在你开启“在其他应用上层显示响铃界面”并手动授权时使用。此后响铃中的闹钟或计时器会在你正在使用的应用上层打开响铃界面。时钟不会在其他应用上层绘制任何其他内容。
+- `INTERNET`：仅用于用户主动触发或开启的节假日与调休静态 JSON 同步（默认 `NateScarlet/holiday-cn` 或自定义 HTTPS 源）以及后续版本更新检查，不用于遥测、广告或上传个人数据。
+- `READ_CALENDAR`（可选运行时权限）：仅在你主动开启并勾选系统日历以导入节假日与调休快照时使用；快照仅保存在本机设备保护数据库中，用于智能工作日/休息日闹钟离线判断。
+- `ACCESS_NETWORK_STATE`：由用于更新主屏幕小组件的 Android 库（WorkManager）引入，用于判断当前网络连接状态（如在线检查更新前检测网络可用性）。
 
-Clockula is suitable for all ages. It collects no data from anyone, children
-included.
+## 8. 分发渠道
 
-## 10. Your rights
+时钟通过 [GitHub](https://github.com/COLDESTBOW30654/BetterClock) 项目仓库及其发布页分发。当你下载或更新本应用时，GitHub 会在其自身的隐私声明下处理诸如你的 IP 地址等数据。开发者对此无控制权，且这与应用自身的行为相互独立。
 
-The developer processes no personal data of yours, so there is no stored data
-to which the rights of access, rectification, erasure, restriction, data
-portability or objection (Art. 15–21 GDPR) could apply. You can still contact
-the address above with any question, and you have the right to lodge a
-complaint with a supervisory authority.
+## 9. 儿童
 
-## 11. Changes to this policy
+时钟适合所有年龄段使用。它不收集任何人的数据，包括儿童。
 
-If a change to the app affects how it handles data, this policy will be updated
-and the date at the top changed. The history of this file is public in the
-project's repository.
+## 10. 你的权利
+
+由于开发者不处理你的任何个人数据，不存在可适用访问权、更正权、删除权、限制处理权、数据可携带权或反对权（GDPR 第 15–21 条）的已存储数据。如有任何疑问，你仍可通过上述 [GitHub Issues](https://github.com/COLDESTBOW30654/BetterClock/issues) 页面联系开发者，并且你有权向监管机构提出申诉。
+
+## 11. 政策变更
+
+如果应用的变更影响了数据处理方式，本政策将随之更新，顶部的日期也会相应更改。本文件的修改历史公开保存在项目仓库中。

@@ -1,14 +1,12 @@
-Clockula is a clock app for Android built with Material 3 Expressive: alarms, timers, a stopwatch and a world clock in one app.
-
-It is the third app in the Floret family, after Calendula (calendar) and Agendula (tasks).
+Clock is a clock app for Android built with Material 3 Expressive: alarms, timers, a stopwatch and a world clock in one app.
 
 <b>Alarms</b>
 
-Clockula schedules alarms the way Android intends, as real alarm clocks: exempt from battery saving and shown on the lock screen and in the status bar. When a setting on your device would stop an alarm from ringing, Clockula names that setting and opens it for you.
+Schedules alarms the way Android intends, as real alarm clocks: exempt from battery saving and shown on the lock screen and in the status bar. When a setting on your device would stop an alarm from ringing, Clock names that setting and opens it for you.
 
 <b>What's in it</b>
 
-• Alarms with repeat schedules, snooze, your own ringtones and per-alarm settings
+• Alarms with weekdays, weekends, smart workday/rest day schedules (statutory holidays and makeup workdays), Scratch-style custom rule blocks (including lunar dates and solar terms), and reusable templates
 • Several timers at once, with controls in the notification shade
 • A stopwatch with laps
 • World clocks from the standard IANA time-zone database
@@ -17,6 +15,6 @@ A running timer or stopwatch stays in view on every tab.
 
 <b>Works with other apps</b>
 
-Clockula handles Android's standard alarm intents, so your assistant and automation apps can set alarms and timers in it as they would in any clock app. You can export your alarms, timers and clocks to a documented JSON file at any time.
+Handles Android's standard alarm intents, so your assistant and automation apps can set alarms and timers in it as they would in any clock app. You can export your alarms, timers and clocks to a documented JSON file (betterclock-backup-v1.json) at any time.
 
-There is no account, no tracking and no ads. Clockula is free software under the MIT licence.
+Core features work fully offline on device. Network access is strictly limited to user-initiated static holiday JSON sync and update checks, and calendar permission is optional for snapshotting selected system holiday calendars locally. No account, no tracking and no ads. This project is distributed under GPLv3, with unmodified upstream components retaining their original licenses.

@@ -1,0 +1,13 @@
+<resources>
+    <!-- 与 values/floret_strings.xml 保持一致，避免 [zh-CN, en-US] 系统列表回退到 values-en/ -->
+    <string name="back">返回</string>
+
+    <string name="crash_dialog_title">%1$s 已崩溃</string>
+    <string name="crash_dialog_message">%1$s 上次意外关闭。你可以将此报告作为问题提交，以协助修复。报告在你主动选择分享前仅保存在本机，不包含任何个人数据或应用内容，仅包含以下技术信息。</string>
+    <string name="crash_dialog_report">报告</string>
+    <string name="crash_dialog_dismiss">暂不</string>
+    <string name="crash_report_clip_label">%1$s 崩溃报告</string>
+    <string name="crash_report_copied">报告已复制到剪贴板</string>
+    <string name="crash_report_open_failed">无法打开问题追踪页面，报告已复制到剪贴板。</string>
+    <string name="crash_app_fallback">应用</string>
+</resources>
