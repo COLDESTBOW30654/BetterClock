@@ -121,11 +121,19 @@ def check_images(locale_dir):
 
 
 def version_code():
-    """The committed version's code, or None for a beta (it ships no What's New)."""
-    def info(key):
-        return subprocess.run(["bash", str(ROOT / "scripts/version_info.sh"), key],
-                              check=True, capture_output=True, text=True).stdout.strip()
-    return None if info("channel") == "beta" else int(info("version_code"))
+    """The committed version's code, or None for a dev pre-release."""
+    gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
+    name_m = re.search(r'versionName\s*=\s*"([^"]+)"', gradle)
+    code_m = re.search(r'versionCode\s*=\s*([0-9]+)', gradle)
+    if not name_m or not code_m:
+        raise RuntimeError("Could not read versionName/versionCode from app/build.gradle.kts")
+    name = name_m.group(1)
+    code = int(code_m.group(1))
+    if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-dev(\.[0-9]+)?", name):
+        return None
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", name):
+        raise RuntimeError(f"Unsupported versionName '{name}'")
+    return code
 
 
 def shipped_languages():

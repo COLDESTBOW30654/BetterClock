@@ -34,14 +34,13 @@ android {
         applicationId = "io.github.coldestbow30654.betterclock"
         minSdk = 29
         targetSdk = 36
-        // These committed values ARE the source of truth for a release: merging
-        // a bumped versionName into main triggers .github/workflows/release.yml,
-        // which builds this version and then creates the matching vX.Y.Z tag +
-        // release itself. A versionName of X.Y.Z-beta.N pushed to a release/*
-        // branch instead cuts a GitHub pre-release.
-        // versionCode is derived from versionName by scripts/version_info.sh
-        // (1.0.0-beta.1 -> 1000001, 1.0.0 -> 1000099), and CI fails if the
-        // committed one doesn't match. See docs/RELEASING.md.
+        // Committed values are the single source of truth for a release:
+        //   - main branch: stable X.Y.Z -> GitHub Release (triggers release.yml)
+        //   - dev branch: optional X.Y.Z-dev / X.Y.Z-dev.N -> Pre-release via
+        //     workflow_dispatch when needed
+        // versionCode is globally strictly monotonic across dev and stable
+        // releases (1.0.0 baseline: 1000099; increment by +1 thereafter).
+        // scripts/version_info.sh --check validates format and monotonicity.
         versionCode = 1000099
         versionName = "1.0.0"
 
@@ -55,6 +54,21 @@ android {
                 keyPassword = keystoreProperties["keyPassword"] as String
                 storeFile = file(keystoreProperties["storeFile"] as String)
                 storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
+    // Optional per-ABI splits (+ universal APK) enabled strictly via -PsplitAbis=true
+    // so local debug/releaseTest builds and verify-release.sh keep single APK paths.
+    // All split APKs share the same monotonic versionCode for consistent upgrades.
+    val enableAbiSplits = project.findProperty("splitAbis") == "true"
+    if (enableAbiSplits) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+                isUniversalApk = true
             }
         }
     }

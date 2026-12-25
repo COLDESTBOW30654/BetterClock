@@ -1,24 +1,24 @@
 name: Release — Android APK & GitHub Release
 
-# Stable releases are cut by pushing a bumped versionName (X.Y.Z) to `main`.
-# Beta pre-releases are cut by pushing X.Y.Z-beta.N to a `release/**` branch.
-# The tag (vX.Y.Z or vX.Y.Z-beta.N) is created by this workflow when it does
-# not already exist. Ordinary pushes without a version bump skip the build.
+# Stable releases are cut automatically when a bumped versionName (X.Y.Z) with a
+# strictly increasing versionCode is pushed to `main`.
+# Dev pre-releases (X.Y.Z-dev or X.Y.Z-dev.N) can be built and published on
+# demand via workflow_dispatch from `dev` (ordinary dev pushes do not trigger CI).
 #
-# Optional repository secrets for signing:
-#   KEYSTORE_BASE64  - Base64-encoded JKS/keystore file
+# Tags (vX.Y.Z or vX.Y.Z-dev.N) are created by this workflow on success.
+#
+# Required repository secrets for signing and publishing a GitHub Release:
+#   KEYSTORE_BASE64  - Base64-encoded JKS/keystore file (no line wraps)
 #   KEY_ALIAS        - Signing key alias
 #   KEY_PASSWORD     - Signing key password
 #   STORE_PASSWORD   - Keystore password (optional; defaults to KEY_PASSWORD)
 #
-# If signing secrets are not configured, the workflow still builds an unsigned
-# release APK and uploads it as a workflow artifact instead of creating a
-# GitHub Release.
+# Without signing secrets, the workflow still builds an unsigned release APK and
+# uploads it as a workflow artifact without creating a GitHub Release.
 on:
   push:
     branches:
       - main
-      - 'release/**'
   workflow_dispatch:
     inputs:
       publish_release:
@@ -47,12 +47,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Resolve version and release state
+      - name: Resolve version, monotonicity and release state
         id: v
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           PUBLISH_INPUT: ${{ inputs.publish_release }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           INFO=$(bash scripts/version_info.sh)
@@ -60,6 +62,7 @@ jobs:
           echo "$INFO" >> "$GITHUB_OUTPUT"
 
           VERSION=$(echo "$INFO" | sed -n 's/^version=//p')
+          VERSION_CODE=$(echo "$INFO" | sed -n 's/^version_code=//p')
           CHANNEL=$(echo "$INFO" | sed -n 's/^channel=//p')
 
           set +e
@@ -76,6 +79,24 @@ jobs:
               ;;
           esac
 
+          # Read the highest versionCode across existing GitHub Releases' release-meta.json.
+          PREV_MAX_CODE=0
+          if [ "$TAG_EXISTS" = "false" ]; then
+            META_URLS=$(gh api "repos/${REPO}/releases?per_page=100" --jq '.[].assets[]? | select(.name == "release-meta.json") | .browser_download_url' 2>/dev/null || true)
+            for URL in $META_URLS; do
+              CODE=$(curl -fsSL "$URL" | python3 -c 'import json,sys; print(int(json.load(sys.stdin).get("versionCode", 0)))' 2>/dev/null || echo 0)
+              if [ "$CODE" -gt "$PREV_MAX_CODE" ]; then
+                PREV_MAX_CODE="$CODE"
+              fi
+            done
+            echo "Highest previously released versionCode: $PREV_MAX_CODE"
+            if [ "$PREV_MAX_CODE" -gt 0 ]; then
+              bash scripts/version_info.sh --check --previous-code "$PREV_MAX_CODE"
+            else
+              bash scripts/version_info.sh --check
+            fi
+          fi
+
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
             if [ "$PUBLISH_INPUT" = "true" ] && [ "$TAG_EXISTS" = "false" ]; then
@@ -90,15 +111,8 @@ jobs:
           fi
 
           if [ "$REF_NAME" = "main" ] && [ "$CHANNEL" != "stable" ]; then
-            echo "versionName $VERSION on main is a beta. Set a stable version before merging to main." >&2
+            echo "versionName $VERSION on main is not a stable version. Remove -dev suffix before merging to main." >&2
             exit 1
-          fi
-
-          if [ "$REF_NAME" != "main" ] && [ "$CHANNEL" != "beta" ]; then
-            echo "Branch $REF_NAME carries non-beta version $VERSION — skipping."
-            echo "should_build=false" >> "$GITHUB_OUTPUT"
-            echo "should_publish=false" >> "$GITHUB_OUTPUT"
-            exit 0
           fi
 
           if [ "$TAG_EXISTS" = "true" ]; then
@@ -120,6 +134,7 @@ jobs:
     env:
       VERSION: ${{ needs.detect.outputs.version }}
       VERSION_CODE: ${{ needs.detect.outputs.version_code }}
+      CHANNEL: ${{ needs.detect.outputs.channel }}
       PRERELEASE: ${{ needs.detect.outputs.prerelease }}
       SHOULD_PUBLISH: ${{ needs.detect.outputs.should_publish }}
     steps:
@@ -128,11 +143,11 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Setup Java
+      - name: Setup Java 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
@@ -154,14 +169,18 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
-      - name: Pin versionCode to versionName
+      - name: Run static checks
         run: |
           set -euo pipefail
-          sed -i "s/versionCode = .*/versionCode = $VERSION_CODE/" app/build.gradle.kts
-          grep -E 'versionName|versionCode' app/build.gradle.kts
+          bash scripts/version_info.sh --check
+          python3 scripts/check_translations.py
+          bash scripts/check_reproducible_release.sh
+          if [ "$CHANNEL" = "stable" ]; then
+            python3 scripts/check_store_listing.py
+          fi
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest
+        run: ./gradlew :app:testDebugUnitTest
 
       - name: Check signing secrets
         id: signing
@@ -195,8 +214,8 @@ jobs:
           storeFile=upload-keystore.jks
           EOF
 
-      - name: Build release APK
-        run: ./gradlew assembleRelease
+      - name: Build release APKs (universal + per-ABI)
+        run: ./gradlew :app:assembleRelease -PsplitAbis=true
 
       - name: Clean up keystore files
         if: always()
@@ -208,22 +227,98 @@ jobs:
           SIGNED: ${{ steps.signing.outputs.signed }}
         run: |
           set -euo pipefail
+          rm -rf dist
           mkdir -p dist
-          if [ "$SIGNED" = "true" ]; then
-            SRC="app/build/outputs/apk/release/app-release.apk"
-            DEST="dist/BetterClock-v${VERSION}.apk"
-          else
-            SRC="app/build/outputs/apk/release/app-release-unsigned.apk"
-            DEST="dist/BetterClock-v${VERSION}-unsigned.apk"
+          APK_DIR="app/build/outputs/apk/release"
+          SUFFIX=""
+          if [ "$SIGNED" != "true" ]; then
+            SUFFIX="-unsigned"
           fi
-          cp "$SRC" "$DEST"
-          (cd dist && sha256sum "$(basename "$DEST")" > "$(basename "$DEST").sha256")
+          UNIVERSAL_DEST=""
+          APK_NAMES=()
+          for ABI in universal arm64-v8a armeabi-v7a x86 x86_64; do
+            SRC="${APK_DIR}/app-${ABI}-release${SUFFIX}.apk"
+            if [ ! -f "$SRC" ]; then
+              echo "ERROR: Expected APK not found: $SRC" >&2
+              ls -la "$APK_DIR" >&2 || true
+              exit 1
+            fi
+            NAME="BetterClock-v${VERSION}-${ABI}${SUFFIX}.apk"
+            cp "$SRC" "dist/${NAME}"
+            APK_NAMES+=("$NAME")
+            if [ "$ABI" = "universal" ]; then
+              UNIVERSAL_DEST="dist/${NAME}"
+              (cd dist && sha256sum "$NAME" > "${NAME}.sha256")
+            fi
+          done
           if [ -f app/build/outputs/mapping/release/mapping.txt ]; then
             cp app/build/outputs/mapping/release/mapping.txt dist/mapping.txt
           fi
-          echo "apk=$DEST" >> "$GITHUB_OUTPUT"
-          echo "sha=${DEST}.sha256" >> "$GITHUB_OUTPUT"
+          APK_LIST_JOINED=$(printf '%s\n' "${APK_NAMES[@]}")
+          APK_LIST_ENV="$APK_LIST_JOINED" python3 - <<'PY'
+          import json, os
+          apks = [x for x in os.environ["APK_LIST_ENV"].splitlines() if x]
+          meta = {
+              "versionName": os.environ["VERSION"],
+              "versionCode": int(os.environ["VERSION_CODE"]),
+              "channel": os.environ["CHANNEL"],
+              "prerelease": os.environ["PRERELEASE"].lower() == "true",
+              "apks": apks,
+          }
+          with open("dist/release-meta.json", "w", encoding="utf-8", newline="\n") as f:
+              json.dump(meta, f, indent=2)
+              f.write("\n")
+          PY
+          # Build SHA256SUMS.txt covering all APKs, release-meta.json and mapping.txt.
+          (
+            cd dist
+            FILES=("${APK_NAMES[@]}" "release-meta.json")
+            [ -f "mapping.txt" ] && FILES+=("mapping.txt")
+            sha256sum "${FILES[@]}" > SHA256SUMS.txt
+          )
           bash scripts/release_notes.sh "$VERSION" > release-notes.md
+          python3 - <<'PY'
+          import os
+
+          dist = "dist"
+          sums_path = os.path.join(dist, "SHA256SUMS.txt")
+          rows = []
+          raw_lines = []
+          with open(sums_path, encoding="utf-8") as f:
+              for line in f:
+                  line = line.strip()
+                  if not line:
+                      continue
+                  digest, fname = line.split(None, 1)
+                  size = os.path.getsize(os.path.join(dist, fname))
+                  size_mb = f"{size / (1024 * 1024):.2f} MB ({size:,} B)"
+                  rows.append(f"| `{fname}` | {size_mb} | `{digest}` |")
+                  raw_lines.append(line)
+
+          appendix = [
+              "",
+              "---",
+              "",
+              "## 文件校验（SHA-256）",
+              "",
+              "安装说明：不确定设备架构时请优先下载 `universal` 通用包；主流现代 Android 手机也可选择 `arm64-v8a`。",
+              "",
+              "| 文件 | 大小 | SHA-256 |",
+              "| --- | --- | --- |",
+              *rows,
+              "",
+              "总校验文件：`SHA256SUMS.txt`（下载到同一目录后可执行 `sha256sum -c SHA256SUMS.txt` 校验）。",
+              "",
+              "```text",
+              *raw_lines,
+              "```",
+              "",
+          ]
+          with open("release-notes.md", "a", encoding="utf-8", newline="\n") as out:
+              out.write("\n".join(appendix))
+          PY
+          echo "apk=$UNIVERSAL_DEST" >> "$GITHUB_OUTPUT"
+          echo "sha=${UNIVERSAL_DEST}.sha256" >> "$GITHUB_OUTPUT"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -235,21 +330,20 @@ jobs:
         if: env.SHOULD_PUBLISH == 'true' && steps.signing.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          APK_PATH: ${{ steps.assets.outputs.apk }}
-          SHA_PATH: ${{ steps.assets.outputs.sha }}
         run: |
           set -euo pipefail
+          ASSETS=()
+          for f in dist/*.apk dist/*.apk.sha256 dist/SHA256SUMS.txt dist/release-meta.json; do
+            [ -f "$f" ] && ASSETS+=("$f")
+          done
+          [ -f dist/mapping.txt ] && ASSETS+=("dist/mapping.txt")
           ARGS=(
             "v${VERSION}"
-            "$APK_PATH"
-            "$SHA_PATH"
+            "${ASSETS[@]}"
             --target "$GITHUB_SHA"
             --title "v${VERSION}"
             --notes-file release-notes.md
           )
-          if [ -f dist/mapping.txt ]; then
-            ARGS+=("dist/mapping.txt")
-          fi
           if [ "$PRERELEASE" = "true" ]; then
             ARGS+=(--prerelease)
           fi
